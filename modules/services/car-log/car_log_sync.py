@@ -77,17 +77,18 @@ def notion_reason(error):
     return "notion gave an odd answer"
 
 
-def _publish(cfg, state, records, now, error, skipped):
-    """Applies the HA writes Notion's query doesn't show yet, then swaps the answer. Call with state.swap held"""
+def _publish(cfg, state, records, now, error, skipped, from_notion):
+    """Applies the HA writes Notion's query doesn't show yet, then swaps the answer. Call with state.swap held.
+    Only a Notion read can tell that a pending write arrived, so only then are they cleared"""
     ids = {record.id for record in records}
-    for page_id, (record, since) in list(state.added.items()):
-        if page_id in ids or (now - since).total_seconds() > PENDING_SECONDS:
-            del state.added[page_id]
-        else:
-            records = records + [record]
-    for page_id, since in list(state.removed.items()):
-        if page_id not in ids or (now - since).total_seconds() > PENDING_SECONDS:
-            del state.removed[page_id]
+    if from_notion:
+        for page_id, (_, since) in list(state.added.items()):
+            if page_id in ids or (now - since).total_seconds() > PENDING_SECONDS:
+                del state.added[page_id]
+        for page_id, since in list(state.removed.items()):
+            if (page_id not in ids and page_id not in state.added) or (now - since).total_seconds() > PENDING_SECONDS:
+                del state.removed[page_id]
+    records = records + [record for page_id, (record, _) in state.added.items() if page_id not in ids]
     records = [record for record in records if record.id not in state.removed]
     read_at = state.answer.get("read_at") if error else now.astimezone(cfg.tz).isoformat()
     state.answer = core.to_json(records, core.latest_by_part(records), read_at, error, skipped)
@@ -106,7 +107,7 @@ def read_once(cfg, state, now):
             return
         with state.swap:
             state.records = records
-            _publish(cfg, state, records, now, None, skipped)
+            _publish(cfg, state, records, now, None, skipped, from_notion=True)
             state.save()
         LOG.info("Read %d records, skipped %d", len(records), skipped)
 
@@ -122,7 +123,7 @@ def remember(cfg, state, now, added=None, removed=None):
             known = [core.Record(r["id"], r["part"], dt.date.fromisoformat(r["date"]), r["km"], r["note"], "") for r in state.answer["records"]]
         else:
             known = state.records
-        _publish(cfg, state, known, now, state.answer.get("error"), state.answer.get("skipped", 0))
+        _publish(cfg, state, known, now, state.answer.get("error"), state.answer.get("skipped", 0), from_notion=False)
     state.wake.set()
 
 

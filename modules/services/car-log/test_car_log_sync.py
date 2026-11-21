@@ -237,3 +237,15 @@ def test_get_answers_while_a_read_holds_the_lock(service):
     _, state, base = service
     with state.lock:
         assert len(get(base)["records"]) == 3
+
+
+def test_delete_right_after_add_hides_it_before_notion_shows_it(service, fake):
+    _, _, base = service
+    fake.show_created = False
+    _, added = post(base, "/car/log", {"part": "oil", "km": 184651})
+    assert get(base)["latest"]["oil"]["id"] == added["id"]
+    status, _ = post(base, "/car/log/delete", {"id": added["id"]})
+    assert status == 200
+    answer = get(base)
+    assert answer["latest"]["oil"]["id"] == "new"
+    assert added["id"] not in [row["id"] for row in answer["records"]]
