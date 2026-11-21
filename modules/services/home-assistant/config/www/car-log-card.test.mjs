@@ -119,3 +119,15 @@ test("an update of another entity does not rebuild the card", () => {
   card.hass = { states: { "sensor.car_log": { ...log, state: "2026-11-21T12:15:00+01:00" } } };
   assert.notEqual(card.shadowRoot.innerHTML, "kept");
 });
+
+test("car-log-sync down shows an error", () => {
+  const { Card } = load();
+  const down = new Card();
+  down.setConfig({});
+  down.hass = { states: { "sensor.car_log": { state: "unavailable", attributes: {} } } };
+  assert.match(down.shadowRoot.innerHTML, /car-log-sync is down/);
+  const missing = new Card();
+  missing.setConfig({});
+  missing.hass = { states: {} };
+  assert.match(missing.shadowRoot.innerHTML, /car-log-sync is down/);
+});

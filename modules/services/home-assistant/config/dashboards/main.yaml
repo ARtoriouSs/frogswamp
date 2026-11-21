@@ -3489,6 +3489,19 @@ views:
             heading: Records
             heading_style: subtitle
           - type: custom:mushroom-template-card
+            primary: car-log-sync is down
+            secondary: Service bars can't be read. Check journalctl -u car-log-sync on the server
+            icon: mdi:alert-circle
+            color: red
+            multiline_secondary: true
+            grid_options:
+              columns: 12
+              rows: auto
+            visibility:
+              - condition: state
+                entity: sensor.car_log
+                state: unavailable
+          - type: custom:mushroom-template-card
             primary: Service history
             secondary: All records, delete a wrong one
             icon: mdi:history

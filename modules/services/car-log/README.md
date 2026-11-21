@@ -7,7 +7,7 @@ The car service log for the HA Maintenance tab. The records live in the Notion d
 | Name | title | `<Part> dd.mm.yyyy`, only for reading in Notion |
 | Part | select | one of the labels in `car_log_core.PARTS`, for example "Oil and Oil filter" |
 | Date | date | the day of the service |
-| Km | number | empty when unknown |
+| Km | number | the odometer, empty when unknown. Inspection and brake fluid keep it too, their bars count only days |
 | Note | text | "HA" for rows added from HA, the dealer order number for old ones |
 
 A row with no Part, an unknown Part or no Date is skipped (counted in `skipped`). Renaming a select option in Notion breaks its rows until `PARTS` is changed too.

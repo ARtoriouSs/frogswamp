@@ -65,7 +65,8 @@ class FrogCarLogCard extends HTMLElement {
     const parts = [...new Map(records.map((record) => [record.part, record.label])).entries()].sort((a, b) => a[1].localeCompare(b[1]));
     if (this.part !== "all" && !parts.some(([part]) => part === this.part)) this.part = "all";
     const readAt = stateObj && !["unknown", "unavailable"].includes(stateObj.state) ? new Date(stateObj.state) : null;
-    const warning = stateObj?.attributes.error || (stateObj ? null : "car-log-sync is not reachable");
+    const down = !stateObj || stateObj.state === "unavailable";
+    const warning = down ? null : stateObj.attributes.error;
     const rows = FrogCarLogCard.rows(records, this.part)
       .map(
         (record) => `<tr>
@@ -101,6 +102,7 @@ class FrogCarLogCard extends HTMLElement {
           </select>
           <span class="meta">${readAt ? `Read from Notion ${escape(readAt.toLocaleString())}` : ""}</span>
         </div>
+        ${down ? `<div class="warning">car-log-sync is down, so the history and the service bars can't be read. Check it on the server: journalctl -u car-log-sync</div>` : ""}
         ${warning ? `<div class="warning">Notion read failed: ${escape(warning)}. Showing the last good read</div>` : ""}
         ${this.failure ? `<div class="failure">${escape(this.failure)}</div>` : ""}
         ${
