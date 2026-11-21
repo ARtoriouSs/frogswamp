@@ -15,6 +15,7 @@ let
     cp ${./nutrition_core.py} $out/nutrition_core.py
     cp ${./health_sync.py} $out/health_sync.py
     cp ${./health_core.py} $out/health_core.py
+    cp ${../notion-api/notion_api.py} $out/notion_api.py
   '';
   secretOption =
     description:

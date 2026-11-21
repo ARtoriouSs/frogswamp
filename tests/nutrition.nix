@@ -10,6 +10,7 @@ pkgs.runCommand "test-nutrition"
   }
   ''
     cp ${../modules/services/nutrition}/*.py .
+    cp ${../modules/services/notion-api/notion_api.py} notion_api.py
     python -m pytest -q -p no:cacheprovider test_*.py
     touch $out
   ''
