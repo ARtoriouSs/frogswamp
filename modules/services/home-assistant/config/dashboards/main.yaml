@@ -3501,6 +3501,28 @@ views:
               - condition: state
                 entity: sensor.car_log
                 state: unavailable
+          # The last failed save or delete, see packages/maintenance.yaml
+          - &car_log_failure
+            type: custom:mushroom-template-card
+            primary: "{{ states(entity) }}"
+            secondary: Tap to dismiss
+            entity: sensor.car_log_failure
+            icon: mdi:alert-circle
+            color: red
+            multiline_secondary: true
+            grid_options:
+              columns: 12
+              rows: auto
+            tap_action:
+              action: perform-action
+              perform_action: script.car_log_failure_clear
+            visibility:
+              - condition: state
+                entity: sensor.car_log_failure
+                state_not:
+                  - ""
+                  - unknown
+                  - unavailable
           - type: custom:mushroom-template-card
             primary: Service history
             secondary: All records, delete a wrong one

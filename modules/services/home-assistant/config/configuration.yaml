@@ -37,7 +37,7 @@ frontend:
     - /local/frogswamp/tab-dividers.js?v=2
     - /local/frogswamp/hint-card.js?v=2
     - /local/frogswamp/bar-card.js?v=6
-    - /local/frogswamp/car-log-card.js?v=1
+    - /local/frogswamp/car-log-card.js?v=2
     - /local/frogswamp/calendar-resize.js
     - /local/frogswamp/daily-chart.js?v=17
     # Installed through HACS, its config is custom-sidebar-config.yaml

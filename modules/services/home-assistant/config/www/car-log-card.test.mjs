@@ -131,3 +131,14 @@ test("car-log-sync down shows an error", () => {
   missing.hass = { states: {} };
   assert.match(missing.shadowRoot.innerHTML, /car-log-sync is down/);
 });
+
+test("the last failed save or delete is shown", () => {
+  const { Card } = load();
+  const card = new Card();
+  card.setConfig({});
+  const log = { state: "2026-11-21T12:00:00+01:00", attributes: { records, error: null } };
+  card.hass = { states: { "sensor.car_log": log, "sensor.car_log_failure": { state: "" } } };
+  assert.doesNotMatch(card.shadowRoot.innerHTML, /not deleted/);
+  card.hass = { states: { "sensor.car_log": log, "sensor.car_log_failure": { state: "Car record not deleted: notion 503" } } };
+  assert.match(card.shadowRoot.innerHTML, /Car record not deleted: notion 503/);
+});

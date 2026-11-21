@@ -2,6 +2,7 @@
 // Loaded by frontend.extra_module_url in configuration.yaml
 //   type: custom:frog-car-log-card
 //   entity: sensor.car_log            (optional, this is the default)
+//   failure_entity: sensor.car_log_failure   (optional, this is the default; the last failed save or delete)
 const escape = (text) => String(text ?? "").replace(/[&<>"]/g, (char) => `&#${char.charCodeAt(0)};`);
 
 class FrogCarLogCard extends HTMLElement {
@@ -19,7 +20,7 @@ class FrogCarLogCard extends HTMLElement {
   }
 
   setConfig(config) {
-    this.config = { entity: "sensor.car_log", ...config };
+    this.config = { entity: "sensor.car_log", failure_entity: "sensor.car_log_failure", ...config };
     this.part = "all";
     this.failure = null;
     if (!this.shadowRoot) this.attachShadow({ mode: "open" });
@@ -28,9 +29,9 @@ class FrogCarLogCard extends HTMLElement {
   // HA sets hass on every state change; rebuilding then would close an open part list
   set hass(hass) {
     this._hass = hass;
-    const stateObj = hass.states[this.config.entity];
-    if (stateObj === this._stateObj && this.shadowRoot.innerHTML) return;
-    this._stateObj = stateObj;
+    const watched = [hass.states[this.config.entity], hass.states[this.config.failure_entity]];
+    if (this._watched && watched.every((stateObj, i) => stateObj === this._watched[i]) && this.shadowRoot.innerHTML) return;
+    this._watched = watched;
     this.render();
   }
 
@@ -67,6 +68,8 @@ class FrogCarLogCard extends HTMLElement {
     const readAt = stateObj && !["unknown", "unavailable"].includes(stateObj.state) ? new Date(stateObj.state) : null;
     const down = !stateObj || stateObj.state === "unavailable";
     const warning = down ? null : stateObj.attributes.error;
+    const lastFailure = this._hass.states[this.config.failure_entity]?.state;
+    const failure = this.failure || (lastFailure && !["unknown", "unavailable"].includes(lastFailure) ? lastFailure : null);
     const rows = FrogCarLogCard.rows(records, this.part)
       .map(
         (record) => `<tr>
@@ -104,7 +107,7 @@ class FrogCarLogCard extends HTMLElement {
         </div>
         ${down ? `<div class="warning">car-log-sync is down, so the history and the service bars can't be read. Check it on the server: journalctl -u car-log-sync</div>` : ""}
         ${warning ? `<div class="warning">Notion read failed: ${escape(warning)}. Showing the last good read</div>` : ""}
-        ${this.failure ? `<div class="failure">${escape(this.failure)}</div>` : ""}
+        ${failure ? `<div class="failure">${escape(failure)}</div>` : ""}
         ${
           rows
             ? `<table><thead><tr><th>Date</th><th>Part</th><th class="km">Km</th><th class="note">Note</th><th></th></tr></thead><tbody>${rows}</tbody></table>`

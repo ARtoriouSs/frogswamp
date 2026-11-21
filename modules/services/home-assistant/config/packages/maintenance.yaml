@@ -48,8 +48,14 @@ script:
               message: "Car service not saved: {{ failure }}"
               data:
                 tag: car-log-failure
-          - stop: Car service not saved, the reason is in the phone notification
+          - event: car_log_result
+            event_data:
+              message: "Car service not saved: {{ failure }}"
+          - stop: Car service not saved
             error: true
+      - event: car_log_result
+        event_data:
+          message: ""
       - action: homeassistant.update_entity
         target:
           entity_id: sensor.car_log
@@ -79,11 +85,26 @@ script:
               message: "Car record not deleted: {{ failure }}"
               data:
                 tag: car-log-failure
-          - stop: Car record not deleted, the reason is in the phone notification
+          - event: car_log_result
+            event_data:
+              message: "Car record not deleted: {{ failure }}"
+          - stop: Car record not deleted
             error: true
+      - event: car_log_result
+        event_data:
+          message: ""
       - action: homeassistant.update_entity
         target:
           entity_id: sensor.car_log
+
+  # The Dismiss tap on the red line
+  car_log_failure_clear:
+    alias: Car log failure dismissed
+    icon: mdi:close
+    sequence:
+      - event: car_log_result
+        event_data:
+          message: ""
 
 rest_command:
   car_log_add:
@@ -99,23 +120,35 @@ rest_command:
     payload: "{{ body | to_json }}"
     timeout: 30
 
-# All records newest first and the newest per part, from car-log-sync. The state is the time of the last good read
-rest:
-  - resource: http://127.0.0.1:8132/car/log
+# All records newest first and the newest per part, from car-log-sync. The state is the time of the last good read.
+# The platform form, not rest:, because rest: waits 10 s between refreshes and the scripts refresh right after a write
+sensor:
+  - platform: rest
+    resource: http://127.0.0.1:8132/car/log
     scan_interval: 900
-    sensor:
-      - name: Car log
-        unique_id: repo_car_log
-        icon: mdi:wrench-clock
-        value_template: "{{ value_json.read_at or 'unknown' }}"
-        json_attributes:
-          - ok
-          - error
-          - skipped
-          - records
-          - latest
+    name: Car log
+    unique_id: repo_car_log
+    icon: mdi:wrench-clock
+    value_template: "{{ value_json.read_at or 'unknown' }}"
+    json_attributes:
+      - ok
+      - error
+      - skipped
+      - records
+      - latest
 
 template:
+  # The last failed car save or delete, empty after a good one. HA doesn't pass a script error to the dashboard,
+  # so the Maintenance tab and the Service history page show this instead
+  - triggers:
+      - trigger: event
+        event_type: car_log_result
+    sensor:
+      - name: Car log failure
+        unique_id: repo_car_log_failure
+        icon: mdi:alert-circle
+        state: "{{ trigger.event.data.message[:250] }}"
+
   - sensor:
       # Falls from 100% to 0% in the 365 days after the change
       - name: Fridge filter capacity
