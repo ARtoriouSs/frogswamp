@@ -27,6 +27,7 @@ in
   test-car-log = call ./car-log.nix;
   test-car-log-service = call ./car-log-service.nix;
   test-wellness-charts = call ./wellness-charts.nix;
+  test-car-log-card = call ./car-log-card.nix;
   test-football-unit = call ./football-unit.nix;
   test-voice-bridge-unit = call ./voice-bridge-unit.nix;
   test-voice = call ./voice.nix;

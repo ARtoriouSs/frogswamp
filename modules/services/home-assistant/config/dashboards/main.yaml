@@ -3484,21 +3484,21 @@ views:
           - type: custom:frog-hint-card
             heading: Service
             icon: mdi:wrench
-            hint: Tapping a service resets it to today's date and the current mileage. It asks first.
+            hint: Tapping a service saves today's date and the current mileage to the Notion Maintenance log. It asks first.
           - type: heading
             heading: Records
             heading_style: subtitle
           - type: custom:mushroom-template-card
-            primary: Edit dates and km
-            secondary: Correct a service by hand
-            icon: mdi:pencil
+            primary: Service history
+            secondary: All records, delete a wrong one
+            icon: mdi:history
             color: grey
             grid_options:
               columns: 12
               rows: 1
             tap_action:
               action: navigate
-              navigation_path: /main-yaml/maintenance-data
+              navigation_path: /main-yaml/car-history
           # The Links tab uses this card too
           - &link
             type: custom:mushroom-template-card
@@ -3511,6 +3511,12 @@ views:
             tap_action:
               action: url
               url_path: https://app.notion.com/p/History-and-service-28f5a7bba4ca467e92b31a9f319244bb
+          - <<: *link
+            primary: Notion - Maintenance log
+            icon: mdi:notebook-edit
+            tap_action:
+              action: url
+              url_path: https://app.notion.com/p/41f659e30275815db227cf7895ab2f08
           - type: custom:frog-hint-card
             items:
               - label: Inspection
@@ -3544,9 +3550,22 @@ views:
               data:
                 part: inspection
               confirmation:
-                text: Part changed? This saves today's date and the current odometer.
+                text: Part changed? This saves today's date and the current odometer to the Notion log.
             hold_action:
               action: more-info
+          - type: custom:frog-hint-card
+            items:
+              - label: Brake fluid
+                hint: |-
+                  Brake fluid: 730 days, no km limit
+          - <<: *car_part
+            entity: sensor.car_brake_fluid
+            primary: Brake fluid
+            icon: mdi:car-brake-fluid-level
+            tap_action:
+              <<: *car_part_tap
+              data:
+                part: brake_fluid
           - type: custom:frog-hint-card
             items:
               - label: Oil and filters
@@ -3670,47 +3689,28 @@ views:
               data:
                 part: adblue
 
-  # Opened from the Edit button on the Maintenance tab
-  - title: Service data
-    path: maintenance-data
+  # Opened from the Service history button on the Maintenance tab
+  - title: Service history
+    path: car-history
     subview: true
     back_path: /main-yaml/maintenance
     visible:
       - user: 276c6c52cb474dd9bdf6dac5ca4fad31 # Aleksander
       - user: 06ec04272df9426db1d4322dfc5bda92 # Natallia
-    icon: mdi:pencil
+    icon: mdi:history
     type: sections
     max_columns: 1
     sections:
       - type: grid
         cards:
+          # From the Notion Maintenance log, see www/car-log-card.js
+          - type: custom:frog-car-log-card
+            grid_options:
+              columns: full
           - type: entities
-            title: Last change
+            title: Fridge filter
             entities:
               - input_datetime.fridge_filter_changed
-              - input_datetime.car_inspection_changed
-              - input_number.car_oil_km
-              - input_datetime.car_oil_changed
-              - input_number.car_air_filter_km
-              - input_datetime.car_air_filter_changed
-              - input_number.car_cabin_filter_km
-              - input_datetime.car_cabin_filter_changed
-              - input_number.car_fuel_filter_km
-              - input_datetime.car_fuel_filter_changed
-              - input_number.car_gearbox_hydraulic_km
-              - input_datetime.car_gearbox_hydraulic_changed
-              - input_number.car_gearbox_mechanical_km
-              - input_datetime.car_gearbox_mechanical_changed
-              - input_number.car_front_pads_km
-              - input_datetime.car_front_pads_changed
-              - input_number.car_front_discs_km
-              - input_datetime.car_front_discs_changed
-              - input_number.car_rear_pads_km
-              - input_datetime.car_rear_pads_changed
-              - input_number.car_rear_discs_km
-              - input_datetime.car_rear_discs_changed
-              - input_number.car_adblue_km
-              - input_datetime.car_adblue_changed
             grid_options:
               columns: full
 
