@@ -22,6 +22,8 @@ from notion_api import HttpError, NotionWriter, notion_query
 
 LOG = logging.getLogger("car-log-sync")
 MAX_BODY = 4096
+# A write HA made but Notion's query doesn't show yet is kept this long, then Notion wins
+PENDING_SECONDS = 3600
 
 
 class Config(typing.NamedTuple):
@@ -37,11 +39,16 @@ class Refused(Exception):
 
 
 class State:
+    """answer is swapped as a whole, so GET reads it without a lock. lock only keeps two Notion reads apart"""
+
     def __init__(self, state_dir, answer):
         self.path = pathlib.Path(state_dir) / "last.json"
-        self.records = []
+        self.records = None
         self.answer = answer
+        self.added = {}
+        self.removed = {}
         self.lock = threading.Lock()
+        self.swap = threading.Lock()
         self.wake = threading.Event()
 
     @property
@@ -70,24 +77,53 @@ def notion_reason(error):
     return "notion gave an odd answer"
 
 
-def read_once(cfg, state, now, added=None, removed=None):
-    """Never raises. A failed read keeps the last good records. added/removed cover a Notion query that lags behind a write"""
+def _publish(cfg, state, records, now, error, skipped):
+    """Applies the HA writes Notion's query doesn't show yet, then swaps the answer. Call with state.swap held"""
+    ids = {record.id for record in records}
+    for page_id, (record, since) in list(state.added.items()):
+        if page_id in ids or (now - since).total_seconds() > PENDING_SECONDS:
+            del state.added[page_id]
+        else:
+            records = records + [record]
+    for page_id, since in list(state.removed.items()):
+        if page_id not in ids or (now - since).total_seconds() > PENDING_SECONDS:
+            del state.removed[page_id]
+    records = [record for record in records if record.id not in state.removed]
+    read_at = state.answer.get("read_at") if error else now.astimezone(cfg.tz).isoformat()
+    state.answer = core.to_json(records, core.latest_by_part(records), read_at, error, skipped)
+
+
+def read_once(cfg, state, now):
+    """Never raises. A failed read keeps the last good records"""
     with state.lock:
         try:
-            pages = notion_query(cfg.notion_url, cfg.notion_token, cfg.source)
-            records, skipped = core.parse_rows(pages)
-        except (HttpError, urllib.error.URLError, OSError, ValueError, KeyError, TypeError) as error:
+            records, skipped = core.parse_rows(notion_query(cfg.notion_url, cfg.notion_token, cfg.source))
+        except Exception as error:
             reason = notion_reason(error)
             LOG.warning("Notion read failed: %s", reason)
-            state.answer = {**state.answer, "ok": False, "error": reason}
+            with state.swap:
+                state.answer = {**state.answer, "ok": False, "error": reason}
             return
-        records = [record for record in records if record.id != removed]
-        if added is not None and added.id not in {record.id for record in records}:
-            records.append(added)
-        state.records = records
-        state.answer = core.to_json(records, core.latest_by_part(records), now.astimezone(cfg.tz).isoformat(), None, skipped)
-        state.save()
+        with state.swap:
+            state.records = records
+            _publish(cfg, state, records, now, None, skipped)
+            state.save()
         LOG.info("Read %d records, skipped %d", len(records), skipped)
+
+
+def remember(cfg, state, now, added=None, removed=None):
+    """Shows an HA write at once, without waiting for a Notion read"""
+    with state.swap:
+        if added is not None:
+            state.added[added.id] = (added, now)
+        if removed is not None:
+            state.removed[removed] = now
+        if state.records is None:
+            known = [core.Record(r["id"], r["part"], dt.date.fromisoformat(r["date"]), r["km"], r["note"], "") for r in state.answer["records"]]
+        else:
+            known = state.records
+        _publish(cfg, state, known, now, state.answer.get("error"), state.answer.get("skipped", 0))
+    state.wake.set()
 
 
 def add(writer, body, today):
@@ -123,9 +159,7 @@ def serve(state, port, cfg, clock=None):
             if urllib.parse.urlparse(self.path).path != "/car/log":
                 self.send_error(404)
                 return
-            with state.lock:
-                answer = state.answer
-            self._answer(200, answer)
+            self._answer(200, state.answer)
 
         def do_POST(self):
             path = urllib.parse.urlparse(self.path).path
@@ -150,16 +184,16 @@ def serve(state, port, cfg, clock=None):
             try:
                 if path == "/car/log":
                     record = add(writer, body, now.date())
-                    read_once(cfg, state, now, added=record)
+                    remember(cfg, state, now, added=record)
                     result = {"id": record.id}
                 else:
                     page_id = delete(state, writer, body)
-                    read_once(cfg, state, now, removed=page_id)
+                    remember(cfg, state, now, removed=page_id)
                     result = {"id": page_id}
             except (core.LogError, Refused) as error:
                 self._answer(400, {"ok": False, "error": str(error)})
                 return
-            except (HttpError, urllib.error.URLError, OSError, ValueError, KeyError) as error:
+            except Exception as error:
                 reason = notion_reason(error)
                 LOG.warning("Notion refused a write: %s", reason)
                 self._answer(502, {"ok": False, "error": reason})

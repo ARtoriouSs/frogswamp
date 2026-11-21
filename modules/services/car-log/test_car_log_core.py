@@ -104,3 +104,13 @@ def test_new_page_properties():
     assert properties["Date"] == {"date": {"start": "2026-11-21"}}
     assert properties["Km"] == {"number": None}
     assert properties["Note"]["rich_text"][0]["text"]["content"] == "HA"
+
+
+def test_parse_rows_skips_malformed_pages():
+    bad_select = page("p2", "Air filter", "2026-01-01")
+    bad_select["properties"]["Part"]["select"] = "Air filter"
+    bad_created = page("p3", "Inspection", "2026-01-01", created=None)
+    records, skipped = core.parse_rows([None, "x", bad_select, {"id": "p4", "properties": []}, bad_created])
+    assert skipped == 4
+    assert [record.id for record in records] == ["p3"]
+    assert core.sort_newest(records)[0].created == ""

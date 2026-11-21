@@ -25,8 +25,12 @@ class FrogCarLogCard extends HTMLElement {
     if (!this.shadowRoot) this.attachShadow({ mode: "open" });
   }
 
+  // HA sets hass on every state change; rebuilding then would close an open part list
   set hass(hass) {
     this._hass = hass;
+    const stateObj = hass.states[this.config.entity];
+    if (stateObj === this._stateObj && this.shadowRoot.innerHTML) return;
+    this._stateObj = stateObj;
     this.render();
   }
 

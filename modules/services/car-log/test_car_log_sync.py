@@ -208,3 +208,32 @@ def test_secrets_not_in_logs(service, fake, caplog):
     cls.read_once(cfg, state, NOW)
     post(base, "/car/log", {"part": "oil"})
     assert TOKEN not in caplog.text
+
+
+def test_http_error_reason_falls_back_to_status():
+    import notion_api
+    assert notion_api.HttpError(502, {}).reason == "HTTP 502"
+    assert notion_api.HttpError(400, {"error": "invalid_grant"}).reason == "invalid_grant"
+
+
+def test_garbage_from_notion_sets_error_and_keeps_records(service, fake):
+    cfg, state, base = service
+    fake.rows = "not a list of pages"
+    cls.read_once(cfg, state, NOW)
+    answer = get(base)
+    assert len(answer["records"]) == 3
+    assert answer["ok"] is False and answer["error"] == "notion gave an odd answer"
+
+
+def test_write_answers_while_a_read_holds_the_lock(service, fake):
+    _, state, base = service
+    with state.lock:
+        status, answer = post(base, "/car/log", {"part": "oil", "km": 184651})
+    assert status == 200 and answer["ok"]
+    assert get(base)["latest"]["oil"]["km"] == 184651
+
+
+def test_get_answers_while_a_read_holds_the_lock(service):
+    _, state, base = service
+    with state.lock:
+        assert len(get(base)["records"]) == 3

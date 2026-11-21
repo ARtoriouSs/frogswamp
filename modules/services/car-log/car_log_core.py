@@ -50,15 +50,17 @@ def _record(page):
         return None
     if km is not None and (isinstance(km, bool) or km != int(km) or not 0 <= km <= MAX_KM):
         return None
-    return Record(page["id"], part, dt.date.fromisoformat(start[:10]), None if km is None else int(km), _text(props.get("Note")), page.get("created_time", ""))
+    created = page.get("created_time")
+    return Record(page["id"], part, dt.date.fromisoformat(start[:10]), None if km is None else int(km), _text(props.get("Note")), created if isinstance(created, str) else "")
 
 
 def parse_rows(pages):
     records, skipped = [], 0
     for page in pages:
+        # Any odd row is skipped, it must never stop the read
         try:
             record = _record(page)
-        except (KeyError, TypeError, ValueError):
+        except Exception:
             record = None
         if record is None:
             skipped += 1

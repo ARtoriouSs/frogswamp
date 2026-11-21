@@ -106,3 +106,16 @@ test("a failed Notion read shows a warning", () => {
   card.hass = { states: { "sensor.car_log": { state: "2026-11-21T12:00:00+01:00", attributes: { records, error: "notion 503" } } } };
   assert.match(card.shadowRoot.innerHTML, /notion 503/);
 });
+
+test("an update of another entity does not rebuild the card", () => {
+  const { Card } = load();
+  const card = new Card();
+  card.setConfig({});
+  const log = { state: "2026-11-21T12:00:00+01:00", attributes: { records, error: null } };
+  card.hass = { states: { "sensor.car_log": log, "light.a": { state: "on" } } };
+  card.shadowRoot.innerHTML = "kept";
+  card.hass = { states: { "sensor.car_log": log, "light.a": { state: "off" } } };
+  assert.equal(card.shadowRoot.innerHTML, "kept");
+  card.hass = { states: { "sensor.car_log": { ...log, state: "2026-11-21T12:15:00+01:00" } } };
+  assert.notEqual(card.shadowRoot.innerHTML, "kept");
+});

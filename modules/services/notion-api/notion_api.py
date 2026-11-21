@@ -23,6 +23,7 @@ class HttpError(Exception):
             return error
         if isinstance(error, dict) and error.get("status"):
             return error["status"]
+        return f"HTTP {self.status}"
 
 
 def request_json(method, url, headers=None, body=None, form=None, timeout=30):
@@ -61,6 +62,8 @@ def notion_query(base, token, source_id):
             # Notion allows about 3 requests a second; one wait is enough at 5 minutes between reads
             time.sleep(min(float(error.headers.get("Retry-After") or 1), 60))
             answer = request_json("POST", url, headers, body=body)
+        if not isinstance(answer, dict) or not isinstance(answer.get("results", []), list):
+            raise ValueError("Notion query answer is not a page list")
         results.extend(answer.get("results", []))
         if not answer.get("has_more"):
             return results
