@@ -1,160 +1,11 @@
-# Helpers without an initial value keep what was set in the UI after a restart. Edit them on the Service data page
+# The fridge helper has no initial value, so it keeps what was set in the UI after a restart. Edit it on the Service history page.
+# Car services live in the Notion Maintenance log (modules/services/car-log); sensor.car_log mirrors it
 input_datetime:
   fridge_filter_changed:
     name: Fridge filter changed
     icon: mdi:calendar-check
     has_date: true
     has_time: false
-  car_oil_changed:
-    name: Oil and filter date
-    icon: mdi:calendar-check
-    has_date: true
-    has_time: false
-  car_air_filter_changed:
-    name: Air filter date
-    icon: mdi:calendar-check
-    has_date: true
-    has_time: false
-  car_cabin_filter_changed:
-    name: Cabin filter date
-    icon: mdi:calendar-check
-    has_date: true
-    has_time: false
-  car_fuel_filter_changed:
-    name: Fuel filter date
-    icon: mdi:calendar-check
-    has_date: true
-    has_time: false
-  car_gearbox_hydraulic_changed:
-    name: Gearbox hydraulic date
-    icon: mdi:calendar-check
-    has_date: true
-    has_time: false
-  car_gearbox_mechanical_changed:
-    name: Gearbox mechanical date
-    icon: mdi:calendar-check
-    has_date: true
-    has_time: false
-  car_inspection_changed:
-    name: Inspection date
-    icon: mdi:calendar-check
-    has_date: true
-    has_time: false
-  car_front_pads_changed:
-    name: Front pads date
-    icon: mdi:calendar-check
-    has_date: true
-    has_time: false
-  car_front_discs_changed:
-    name: Front discs date
-    icon: mdi:calendar-check
-    has_date: true
-    has_time: false
-  car_rear_pads_changed:
-    name: Rear pads date
-    icon: mdi:calendar-check
-    has_date: true
-    has_time: false
-  car_rear_discs_changed:
-    name: Rear discs date
-    icon: mdi:calendar-check
-    has_date: true
-    has_time: false
-  car_adblue_changed:
-    name: AdBlue date
-    icon: mdi:calendar-check
-    has_date: true
-    has_time: false
-
-input_number:
-  car_oil_km:
-    name: Oil and filter km
-    icon: mdi:counter
-    min: 0
-    max: 999999
-    step: 1
-    mode: box
-    unit_of_measurement: km
-  car_air_filter_km:
-    name: Air filter km
-    icon: mdi:counter
-    min: 0
-    max: 999999
-    step: 1
-    mode: box
-    unit_of_measurement: km
-  car_cabin_filter_km:
-    name: Cabin filter km
-    icon: mdi:counter
-    min: 0
-    max: 999999
-    step: 1
-    mode: box
-    unit_of_measurement: km
-  car_fuel_filter_km:
-    name: Fuel filter km
-    icon: mdi:counter
-    min: 0
-    max: 999999
-    step: 1
-    mode: box
-    unit_of_measurement: km
-  car_gearbox_hydraulic_km:
-    name: Gearbox hydraulic km
-    icon: mdi:counter
-    min: 0
-    max: 999999
-    step: 1
-    mode: box
-    unit_of_measurement: km
-  car_gearbox_mechanical_km:
-    name: Gearbox mechanical km
-    icon: mdi:counter
-    min: 0
-    max: 999999
-    step: 1
-    mode: box
-    unit_of_measurement: km
-  car_front_pads_km:
-    name: Front pads km
-    icon: mdi:counter
-    min: 0
-    max: 999999
-    step: 1
-    mode: box
-    unit_of_measurement: km
-  car_front_discs_km:
-    name: Front discs km
-    icon: mdi:counter
-    min: 0
-    max: 999999
-    step: 1
-    mode: box
-    unit_of_measurement: km
-  car_rear_pads_km:
-    name: Rear pads km
-    icon: mdi:counter
-    min: 0
-    max: 999999
-    step: 1
-    mode: box
-    unit_of_measurement: km
-  car_rear_discs_km:
-    name: Rear discs km
-    icon: mdi:counter
-    min: 0
-    max: 999999
-    step: 1
-    mode: box
-    unit_of_measurement: km
-  car_adblue_km:
-    name: AdBlue km
-    icon: mdi:counter
-    min: 0
-    max: 999999
-    step: 1
-    mode: box
-    unit_of_measurement: km
 
 script:
   fridge_filter_reset:
@@ -166,29 +17,104 @@ script:
           entity_id: input_datetime.fridge_filter_changed
         data:
           date: "{{ now().date() }}"
-  # With no odometer value (or for the inspection, which has no km) only the date is saved
+  # Adds a record to the Notion log: today and the odometer. Inspection and brake fluid have no km,
+  # and without an odometer value the km stays empty. A failure is sent to the phone and shown in the UI
   car_part_reset:
     alias: Car part changed
     icon: mdi:wrench
     fields:
       part:
-        description: The middle of the helper names, for example oil
+        description: A part key of the log, for example oil
         required: true
         selector:
           text:
     sequence:
-      - action: input_datetime.set_datetime
-        target:
-          entity_id: "input_datetime.car_{{ part }}_changed"
+      - action: rest_command.car_log_add
         data:
-          date: "{{ now().date() }}"
-      - if: "{{ has_value('input_number.car_' ~ part ~ '_km') and has_value('sensor.garage_audi_a5_sportback_odometer') }}"
+          body: >-
+            {% set odometer = 'sensor.garage_audi_a5_sportback_odometer' %}
+            {{ {'part': part, 'km': states(odometer) | float | round(0) | int
+                 if part not in ['inspection', 'brake_fluid'] and has_value(odometer) else none} }}
+        response_variable: answer
+        continue_on_error: true
+      - variables: &car_log_failure
+          failure: >-
+            {% if answer is not defined or answer.content is not mapping %}car-log-sync did not answer
+            {%- elif not answer.content.ok %}{{ answer.content.error }}{% endif %}
+      - if: "{{ failure != '' }}"
         then:
-          - action: input_number.set_value
-            target:
-              entity_id: "input_number.car_{{ part }}_km"
+          - action: notify.mobile_app_pixel_7
             data:
-              value: "{{ states('sensor.garage_audi_a5_sportback_odometer') | float }}"
+              title: Car service not saved
+              message: "Car service not saved: {{ failure }}"
+              data:
+                tag: car-log-failure
+          - stop: Car service not saved, the reason is in the phone notification
+            error: true
+      - action: homeassistant.update_entity
+        target:
+          entity_id: sensor.car_log
+
+  # Moves one record to the Notion trash. The bars then follow the next newest record
+  car_log_delete:
+    alias: Car record deleted
+    icon: mdi:delete
+    fields:
+      id:
+        description: Notion page id of the record
+        required: true
+        selector:
+          text:
+    sequence:
+      - action: rest_command.car_log_delete
+        data:
+          body: "{{ {'id': id} }}"
+        response_variable: answer
+        continue_on_error: true
+      - variables: *car_log_failure
+      - if: "{{ failure != '' }}"
+        then:
+          - action: notify.mobile_app_pixel_7
+            data:
+              title: Car record not deleted
+              message: "Car record not deleted: {{ failure }}"
+              data:
+                tag: car-log-failure
+          - stop: Car record not deleted, the reason is in the phone notification
+            error: true
+      - action: homeassistant.update_entity
+        target:
+          entity_id: sensor.car_log
+
+rest_command:
+  car_log_add:
+    url: http://127.0.0.1:8132/car/log
+    method: post
+    content_type: application/json
+    payload: "{{ body | to_json }}"
+    timeout: 30
+  car_log_delete:
+    url: http://127.0.0.1:8132/car/log/delete
+    method: post
+    content_type: application/json
+    payload: "{{ body | to_json }}"
+    timeout: 30
+
+# All records newest first and the newest per part, from car-log-sync. The state is the time of the last good read
+rest:
+  - resource: http://127.0.0.1:8132/car/log
+    scan_interval: 900
+    sensor:
+      - name: Car log
+        unique_id: repo_car_log
+        icon: mdi:wrench-clock
+        value_template: "{{ value_json.read_at or 'unknown' }}"
+        json_attributes:
+          - ok
+          - error
+          - skipped
+          - records
+          - latest
 
 template:
   - sensor:
@@ -259,8 +185,17 @@ template:
         icon: mdi:clipboard-check
         unit_of_measurement: "%"
         state: "{% from 'car_parts.jinja' import capacity %}{{ capacity('inspection', 0, 365) }}"
+        availability: "{% from 'car_parts.jinja' import has_record %}{{ has_record('inspection') }}"
         attributes:
           days_left: "{% from 'car_parts.jinja' import days_left %}{{ days_left('inspection', 365) }}"
+      - name: Car brake fluid
+        unique_id: car_part_brake_fluid
+        icon: mdi:car-brake-fluid-level
+        unit_of_measurement: "%"
+        state: "{% from 'car_parts.jinja' import capacity %}{{ capacity('brake_fluid', 0, 730) }}"
+        availability: "{% from 'car_parts.jinja' import has_record %}{{ has_record('brake_fluid') }}"
+        attributes:
+          days_left: "{% from 'car_parts.jinja' import days_left %}{{ days_left('brake_fluid', 730) }}"
       # The car's own AdBlue range, a full tank is about 15 000 km
       - name: Car AdBlue
         unique_id: car_part_adblue
@@ -296,3 +231,98 @@ template:
         unit_of_measurement: km
         state: "{% from 'car_parts.jinja' import km_used %}{{ km_used('rear_discs') }}"
         availability: "{% from 'car_parts.jinja' import km_known %}{{ km_known('rear_discs') }}"
+
+  # For Android Auto, which runs a button but can't pass a field to a script. It asks nothing, so a mis-tap
+  # is undone with delete on the Service history page
+  - button:
+      - name: Car oil serviced
+        unique_id: car_part_oil_serviced
+        icon: mdi:oil
+        press:
+          - action: script.car_part_reset
+            data:
+              part: oil
+      - name: Car air filter serviced
+        unique_id: car_part_air_filter_serviced
+        icon: mdi:air-filter
+        press:
+          - action: script.car_part_reset
+            data:
+              part: air_filter
+      - name: Car cabin filter serviced
+        unique_id: car_part_cabin_filter_serviced
+        icon: mdi:air-purifier
+        press:
+          - action: script.car_part_reset
+            data:
+              part: cabin_filter
+      - name: Car fuel filter serviced
+        unique_id: car_part_fuel_filter_serviced
+        icon: mdi:filter
+        press:
+          - action: script.car_part_reset
+            data:
+              part: fuel_filter
+      - name: Car gearbox hydraulic serviced
+        unique_id: car_part_gearbox_hydraulic_serviced
+        icon: mdi:car-shift-pattern
+        press:
+          - action: script.car_part_reset
+            data:
+              part: gearbox_hydraulic
+      - name: Car gearbox mechanical serviced
+        unique_id: car_part_gearbox_mechanical_serviced
+        icon: mdi:car-shift-pattern
+        press:
+          - action: script.car_part_reset
+            data:
+              part: gearbox_mechanical
+      - name: Car inspection serviced
+        unique_id: car_part_inspection_serviced
+        icon: mdi:clipboard-check
+        press:
+          - action: script.car_part_reset
+            data:
+              part: inspection
+      - name: Car AdBlue serviced
+        unique_id: car_part_adblue_serviced
+        icon: mdi:car-coolant-level
+        press:
+          - action: script.car_part_reset
+            data:
+              part: adblue
+      - name: Car brake fluid serviced
+        unique_id: car_part_brake_fluid_serviced
+        icon: mdi:car-brake-fluid-level
+        press:
+          - action: script.car_part_reset
+            data:
+              part: brake_fluid
+      - name: Car front pads serviced
+        unique_id: car_part_front_pads_serviced
+        icon: mdi:car-brake-alert
+        press:
+          - action: script.car_part_reset
+            data:
+              part: front_pads
+      - name: Car front discs serviced
+        unique_id: car_part_front_discs_serviced
+        icon: mdi:disc
+        press:
+          - action: script.car_part_reset
+            data:
+              part: front_discs
+      - name: Car rear pads serviced
+        unique_id: car_part_rear_pads_serviced
+        icon: mdi:car-brake-alert
+        press:
+          - action: script.car_part_reset
+            data:
+              part: rear_pads
+      - name: Car rear discs serviced
+        unique_id: car_part_rear_discs_serviced
+        icon: mdi:disc
+        press:
+          - action: script.car_part_reset
+            data:
+              part: rear_discs

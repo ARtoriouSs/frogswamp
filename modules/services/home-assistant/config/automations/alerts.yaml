@@ -433,7 +433,7 @@
       at: "10:00:00"
   variables:
     due: >-
-      {{ ['sensor.car_oil', 'sensor.car_air_filter', 'sensor.car_cabin_filter', 'sensor.car_inspection']
+      {{ ['sensor.car_oil', 'sensor.car_air_filter', 'sensor.car_cabin_filter', 'sensor.car_inspection', 'sensor.car_brake_fluid']
          | select('is_state_attr', 'days_left', 29) | list }}
   conditions:
     - "{{ due | count > 0 }}"

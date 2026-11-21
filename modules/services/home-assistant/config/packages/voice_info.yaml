@@ -68,7 +68,7 @@ script:
   maintenance_status:
     alias: Maintenance status
     description: >-
-      Read only. Car service and parts (oil, filters, gearbox, inspection, brake pads and discs) and the
+      Read only. Car service and parts (oil, filters, gearbox, inspection, brake fluid, brake pads and discs) and the
       fridge water filter: how many km and days are left, when they were last changed. Call it for any
       question about car maintenance or the fridge filter
     icon: mdi:wrench-clock
@@ -77,21 +77,22 @@ script:
       - variables:
           result: >-
             {% set ns = namespace(car=[], wear=[]) %}
+            {% set latest = state_attr('sensor.car_log', 'latest') or {} %}
             {% for part in ['oil', 'air_filter', 'cabin_filter', 'fuel_filter', 'gearbox_hydraulic',
-                            'gearbox_mechanical', 'inspection'] %}
+                            'gearbox_mechanical', 'inspection', 'brake_fluid'] %}
               {% set sensor = 'sensor.car_' ~ part %}
               {% set ns.car = ns.car + [(part, {
                 'percent_left': states(sensor),
                 'km_left': state_attr(sensor, 'km_left'),
                 'days_left': state_attr(sensor, 'days_left'),
-                'last_changed': states('input_datetime.car_' ~ part ~ '_changed'),
-                'last_changed_at_km': states('input_number.car_' ~ part ~ '_km'),
+                'last_changed': (latest.get(part) or {}).get('date'),
+                'last_changed_at_km': (latest.get(part) or {}).get('km'),
               })] %}
             {% endfor %}
             {% for part in ['front_pads', 'front_discs', 'rear_pads', 'rear_discs'] %}
               {% set ns.wear = ns.wear + [(part, {
                 'km_since_change': states('sensor.car_' ~ part),
-                'last_changed': states('input_datetime.car_' ~ part ~ '_changed'),
+                'last_changed': (latest.get(part) or {}).get('date'),
               })] %}
             {% endfor %}
             {% set car = 'sensor.garage_audi_a5_sportback_' %}

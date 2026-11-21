@@ -1,6 +1,11 @@
-{# Used by packages/maintenance.yaml. part is the middle of the helper names: input_number.car_<part>_km, input_datetime.car_<part>_changed #}
+{# Used by packages/maintenance.yaml. part is a part key of the Notion Maintenance log (oil, air_filter, ...). The newest record of each part comes from the latest attribute of sensor.car_log: {"date": "2026-05-05", "km": 180000 or null} #}
+{% macro _record(part) -%}
+{{ ((state_attr('sensor.car_log', 'latest') or {}).get(part) or {}) | to_json }}
+{%- endmacro %}
+
 {% macro km_used(part) -%}
-{{ (states('sensor.garage_audi_a5_sportback_odometer') | float(0) - states('input_number.car_' ~ part ~ '_km') | float(0)) | round(0) | int }}
+{%- set record = _record(part) | from_json -%}
+{{ (states('sensor.garage_audi_a5_sportback_odometer') | float(0) - (record.km or 0)) | round(0) | int }}
 {%- endmacro %}
 
 {% macro km_left(part, km_limit) -%}
@@ -8,28 +13,33 @@
 {%- endmacro %}
 
 {% macro days_left(part, day_limit) -%}
-{{ day_limit - (now() - (states('input_datetime.car_' ~ part ~ '_changed') | as_datetime | as_local)).days }}
+{%- set record = _record(part) | from_json -%}
+{{ day_limit - (now() - (record.date | as_datetime | as_local)).days }}
 {%- endmacro %}
 
 {# The lower of the km and the time percentage. A limit of 0 means this part has no such limit #}
 {% macro capacity(part, km_limit, day_limit) -%}
+{%- set record = _record(part) | from_json -%}
 {% set km_percent = 100 - km_used(part) | int / km_limit * 100 if km_limit else 100 %}
-{% set seconds = (now() - (states('input_datetime.car_' ~ part ~ '_changed') | as_datetime | as_local)).total_seconds() %}
+{% set seconds = (now() - (record.date | as_datetime | as_local)).total_seconds() %}
 {% set day_percent = 100 - seconds / 86400 / day_limit * 100 if day_limit else 100 %}
 {{- [0, [100, km_percent, day_percent] | min] | max | round(1) -}}
 {%- endmacro %}
 
-{# False while the odometer is unavailable or the part has no km recorded yet #}
-{% macro km_known(part) -%}
-{{ has_value('sensor.garage_audi_a5_sportback_odometer') and states('input_number.car_' ~ part ~ '_km') | float(0) > 0 }}
+{% macro has_record(part) -%}
+{{ (_record(part) | from_json).date is defined }}
 {%- endmacro %}
 
-{# Empty when no km is recorded yet. The inspection has no km, so it shows only the date. No-break spaces keep the separator as it is #}
+{# False while the odometer is unavailable or the newest record of the part has no km #}
+{% macro km_known(part) -%}
+{%- set record = _record(part) | from_json -%}
+{{ has_value('sensor.garage_audi_a5_sportback_odometer') and record.km is defined and record.km is not none }}
+{%- endmacro %}
+
+{# Empty when the part has no record. A record without km shows only the date. No-break spaces keep the separator as it is #}
 {% macro last_service(part) -%}
-{%- set km = states('input_number.car_' ~ part ~ '_km') | float(0) | int -%}
-{%- set has_km = has_value('input_number.car_' ~ part ~ '_km') -%}
-{%- set changed = states('input_datetime.car_' ~ part ~ '_changed') | as_datetime(none) -%}
-{%- if changed is not none and (km > 0 or not has_km) -%}
-{{- '  |  Last service: ' ~ (km ~ ' km, ' if has_km else '') ~ changed.strftime('%d.%m.%Y') -}}
+{%- set record = _record(part) | from_json -%}
+{%- if record.date is defined -%}
+{{- '  |  Last service: ' ~ (record.km ~ ' km, ' if record.km is not none else '') ~ (record.date | as_datetime).strftime('%d.%m.%Y') -}}
 {%- endif -%}
 {%- endmacro %}
