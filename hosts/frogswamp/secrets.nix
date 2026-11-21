@@ -112,12 +112,12 @@
       (lib.mkIf config.frogswamp.nutrition.enable (
         lib.genAttrs
           [
-            "nutrition/notion_token"
+            "notion/api_token"
             "nutrition/notion_meals_source"
             "nutrition/notion_days_source"
-            "nutrition/google_client_id"
-            "nutrition/google_client_secret"
-            "nutrition/google_refresh_token"
+            "google_cloud/client_id"
+            "google_cloud/client_secret"
+            "google_cloud/refresh_token"
           ]
           (_: {
             restartUnits = [ "nutrition-sync.service" ];
@@ -188,12 +188,12 @@
       emailFile = lib.mkDefault config.sops.secrets."work_calendar/email".path;
     };
     nutrition = {
-      notionTokenFile = lib.mkDefault config.sops.secrets."nutrition/notion_token".path;
+      notionTokenFile = lib.mkDefault config.sops.secrets."notion/api_token".path;
       notionMealsSourceFile = lib.mkDefault config.sops.secrets."nutrition/notion_meals_source".path;
       notionDaysSourceFile = lib.mkDefault config.sops.secrets."nutrition/notion_days_source".path;
-      googleClientIdFile = lib.mkDefault config.sops.secrets."nutrition/google_client_id".path;
-      googleClientSecretFile = lib.mkDefault config.sops.secrets."nutrition/google_client_secret".path;
-      googleRefreshTokenFile = lib.mkDefault config.sops.secrets."nutrition/google_refresh_token".path;
+      googleClientIdFile = lib.mkDefault config.sops.secrets."google_cloud/client_id".path;
+      googleClientSecretFile = lib.mkDefault config.sops.secrets."google_cloud/client_secret".path;
+      googleRefreshTokenFile = lib.mkDefault config.sops.secrets."google_cloud/refresh_token".path;
     };
     # Later tasks add their secret file options here.
   };

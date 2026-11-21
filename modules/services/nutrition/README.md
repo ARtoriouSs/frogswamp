@@ -52,16 +52,16 @@ Files:
 
 ### 3. Secrets
 
-`just secrets`, under `nutrition:`:
+`just secrets`. The Notion token and the Google keys are shared with other services, so they don't live under `nutrition:`:
 
 | Key | Value |
 |---|---|
-| `notion_token` | the Notion integration token |
-| `notion_meals_source` | data source id of Nutrition log |
-| `notion_days_source` | data source id of Nutrition days |
-| `google_client_id` | Desktop client id |
-| `google_client_secret` | Desktop client secret |
-| `google_refresh_token` | last line of `just nutrition-google-auth` |
+| `notion/api_token` | the Notion integration token (car-log-sync uses it too) |
+| `nutrition/notion_meals_source` | data source id of Nutrition log |
+| `nutrition/notion_days_source` | data source id of Nutrition days |
+| `google_cloud/client_id` | Desktop client id |
+| `google_cloud/client_secret` | Desktop client secret |
+| `google_cloud/refresh_token` | last line of `just nutrition-google-auth` |
 
 Then `just deploy`. Check on the server: `curl -s 127.0.0.1:8131/status` shows a fresh `last_read`, `google.ok: true`, `pending: 0`. Without Google, set `frogswamp.nutrition.google.enable = false` and leave the Google keys out.
 
