@@ -14,6 +14,8 @@ Each module does one thing and is switched on in `hosts/frogswamp/default.nix` (
 | `services/samba.nix` | `media` network share | 445 |
 | `services/work-calendar/` | Accepted work meetings from a secret calendar link, for HA | 8129 (localhost) |
 | `services/nutrition/` | Meals from the Notion log (written by Claude) for the Wellness charts and Google Health ([README](services/nutrition/README.md)) | 8131 (localhost) |
+| `services/car-log/` | The car Maintenance log in Notion for the Maintenance tab: read every 15 min, add and delete from HA ([README](services/car-log/README.md)) | 8132 (localhost) |
+| `services/notion-api/` | Notion API calls shared by nutrition-sync and car-log-sync | |
 | `services/homepage.nix` | Start page with links and widgets | 8082 |
 | `services/qbittorrent.nix` | Torrent client: sequential downloads, stops seeding at completion | 8090, 51413 |
 | `services/arr.nix` | Radarr, Sonarr, Prowlarr, Bazarr | 7878, 8989, 9696, 6767 |
