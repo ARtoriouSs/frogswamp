@@ -39,7 +39,7 @@ frontend:
     - /local/frogswamp/bar-card.js?v=6
     - /local/frogswamp/car-log-card.js?v=1
     - /local/frogswamp/calendar-resize.js
-    - /local/frogswamp/daily-chart.js?v=15
+    - /local/frogswamp/daily-chart.js?v=17
     # Installed through HACS, its config is custom-sidebar-config.yaml
     - /hacsfiles/custom-sidebar/custom-sidebar-plugin.js
   themes: !include_dir_merge_named themes

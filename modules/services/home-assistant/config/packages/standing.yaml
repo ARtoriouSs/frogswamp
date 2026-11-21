@@ -1,0 +1,48 @@
+# Standing at the desk, for the Wellness tab. The desk reports only its child lock (no height), so this follows
+# HA's own commands (scene.office_desk_up / _down, also sent by the lease and the meeting automations):
+# - up starts standing, but only while the desk is online, else it didn't move
+# - down ends it, online or not. The desk going offline in between changes nothing
+# Moves with the desk's own buttons or the Tuya app are not seen
+template:
+  - triggers:
+      # A scene's state is the time it was last run; leaving out unavailable skips HA restarts
+      - trigger: state
+        entity_id: scene.office_desk_up
+        not_from: [unavailable, unknown]
+        not_to: [unavailable, unknown]
+        id: up
+      - trigger: state
+        entity_id: scene.office_desk_down
+        not_from: [unavailable, unknown]
+        not_to: [unavailable, unknown]
+        id: down
+    binary_sensor:
+      - name: Desk standing
+        unique_id: repo_desk_standing
+        default_entity_id: binary_sensor.desk_standing
+        icon: mdi:human-handsup
+        state: "{{ trigger.id == 'up' and not is_state('switch.desk_child_lock', 'unavailable') }}"
+
+  # 8 h on a working day: a Workday day (Poland, Monday to Friday, no public holidays) that isn't a Day off or Vacation.
+  # The daily mean goes to the long-term statistics, so past goals stay after the 31-day history is gone
+  - sensor:
+      - name: Desk standing goal
+        unique_id: repo_desk_standing_goal
+        default_entity_id: sensor.desk_standing_goal
+        icon: mdi:briefcase-clock
+        unit_of_measurement: h
+        state_class: measurement
+        state: >-
+          {{ 8 if is_state('binary_sensor.workday_sensor_pl', 'on') and is_state('input_boolean.day_off', 'off')
+                  and is_state('input_boolean.vacation', 'off') else 0 }}
+
+# Hours standing since midnight. Its daily max is the day's total in the long-term statistics
+sensor:
+  - platform: history_stats
+    name: Desk standing today
+    unique_id: repo_desk_standing_today
+    entity_id: binary_sensor.desk_standing
+    state: "on"
+    type: time
+    start: "{{ today_at() }}"
+    end: "{{ now() }}"
