@@ -123,6 +123,12 @@
             restartUnits = [ "nutrition-sync.service" ];
           })
       ))
+      # notion/api_token is also in the nutrition block; the two restartUnits lists merge
+      (lib.mkIf config.frogswamp.carLog.enable (
+        lib.genAttrs [ "notion/api_token" "car_log/notion_source" ] (_: {
+          restartUnits = [ "car-log-sync.service" ];
+        })
+      ))
       # Later tasks append blocks here, one per module:
       # (lib.mkIf config.frogswamp.<module>.enable { ... })
     ];
@@ -194,6 +200,10 @@
       googleClientIdFile = lib.mkDefault config.sops.secrets."google_cloud/client_id".path;
       googleClientSecretFile = lib.mkDefault config.sops.secrets."google_cloud/client_secret".path;
       googleRefreshTokenFile = lib.mkDefault config.sops.secrets."google_cloud/refresh_token".path;
+    };
+    carLog = {
+      notionTokenFile = lib.mkDefault config.sops.secrets."notion/api_token".path;
+      notionSourceFile = lib.mkDefault config.sops.secrets."car_log/notion_source".path;
     };
     # Later tasks add their secret file options here.
   };

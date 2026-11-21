@@ -21,5 +21,6 @@
     ./services/ps5-mqtt
     ./services/work-calendar
     ./services/nutrition
+    ./services/car-log
   ];
 }

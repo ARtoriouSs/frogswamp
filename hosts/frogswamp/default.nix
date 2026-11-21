@@ -66,6 +66,8 @@
     workCalendar.enable = true;
     # Meals from Notion for the Wellness charts and Google Health, see modules/services/nutrition
     nutrition.enable = true;
+    # Car service records from the Notion Maintenance log for HA, see modules/services/car-log
+    carLog.enable = true;
     jellyfin.enable = true;
     samba.enable = true;
     homepage.enable = true;
