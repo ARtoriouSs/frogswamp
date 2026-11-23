@@ -75,6 +75,12 @@ blind_run_left_door:
           sequence:
             - variables:
                 start: "{{ state_attr(blind, 'current_position') | int(0) }}"
+            # After Full close ends with a slat step, the motor uses the next position command only
+            # to turn the slats back and doesn't travel. This slat step turns them first
+            - action: cover.open_cover
+              target:
+                entity_id: "{{ blind }}"
+            - delay: "00:00:02"
             - action: cover.set_cover_position
               target:
                 entity_id: "{{ blind }}"
