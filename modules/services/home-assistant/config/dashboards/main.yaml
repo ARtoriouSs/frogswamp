@@ -4356,6 +4356,8 @@ views:
     icon: mdi:heart-pulse
     type: sections
     max_columns: 2
+    # Each column takes half the page, see themes/frogswamp.yaml
+    theme: Frogswamp wide
     sections:
       # Two columns: the range, nutrition and body on the left, activity, standing, sleep and heart on the right
       - type: grid
