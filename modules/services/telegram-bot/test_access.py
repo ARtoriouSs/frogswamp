@@ -219,3 +219,46 @@ def test_missing_state_starts_empty(access):
 def test_write_is_atomic_and_leaves_no_temp(access, tmp_path):
     make_guest(access, 10)
     assert [path.name for path in tmp_path.iterdir()] == ["state.json"]
+
+
+def test_unset_ids_never_match(state_file, clock):
+    access = Access({"owner": 0, "partner": 0}, state_file, clock)
+    assert access.role(0) == "stranger"
+    assert access.decide(0, 10, True) is None
+    assert access.revoke(0, 10) is False
+    assert access.unban(0, 10) is False
+    assert access.audience("home") == []
+    partner_missing = Access({"owner": OWNER}, state_file, clock)
+    assert partner_missing.role(0) == "stranger"
+    assert partner_missing.role(OWNER) == "owner"
+
+
+@pytest.mark.parametrize(
+    "content",
+    [
+        {"guests": {"10": {}}},
+        {"guests": {"10": {"until": "x"}}},
+        {"guests": {"10": 5}},
+        {"guests": {"abc": {"until": 5}}},
+        {"guests": []},
+        {"pending": {"10": {"name": "x"}}},
+        {"banned": {"10": "x"}},
+        {"requests": ["x"]},
+        {"requests": 5},
+        [1, 2],
+    ],
+)
+def test_wrong_shape_state_starts_empty(state_file, clock, content, caplog):
+    with open(state_file, "w") as file:
+        json.dump(content, file)
+    access = Access({"owner": OWNER, "partner": PARTNER}, state_file, clock)
+    assert access.listing() == {"guests": [], "banned": []}
+    assert "state" in caplog.text.lower()
+
+
+def test_string_ids_are_normalised(access):
+    make_guest(access, 10)
+    assert access.role("10") == "guest"
+    assert access.role("junk") == "stranger"
+    assert access.role(None) == "stranger"
+    assert access.revoke(str(OWNER), "10") is True

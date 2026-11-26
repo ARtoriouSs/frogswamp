@@ -20,10 +20,37 @@ PERMISSIONS = {
 }
 
 
+def _to_id(value):
+    # an unset or invalid ID is None and never matches anyone
+    if isinstance(value, bool):
+        return None
+    try:
+        return int(value) or None
+    except (TypeError, ValueError):
+        return None
+
+
+def _is_number(value):
+    return isinstance(value, (int, float)) and not isinstance(value, bool)
+
+
+def _id_map(raw, required_number=None):
+    if not isinstance(raw, dict):
+        raise ValueError("not a dict")
+    result = {}
+    for key, value in raw.items():
+        if not isinstance(value, dict):
+            raise ValueError("entry not a dict")
+        if required_number and not _is_number(value.get(required_number)):
+            raise ValueError("bad number")
+        result[int(key)] = value
+    return result
+
+
 class Access:
     def __init__(self, people, state_file, clock=time.time):
-        self.owner = int(people.get("owner") or 0)
-        self.partner = int(people.get("partner") or 0)
+        self.owner = _to_id(people.get("owner"))
+        self.partner = _to_id(people.get("partner"))
         self.state_file = state_file
         self.clock = clock
         self.guests = {}
@@ -36,10 +63,15 @@ class Access:
         try:
             with open(self.state_file) as file:
                 raw = json.load(file)
-            self.guests = {int(key): value for key, value in raw.get("guests", {}).items()}
-            self.banned = {int(key): value for key, value in raw.get("banned", {}).items()}
-            self.pending = {int(key): value for key, value in raw.get("pending", {}).items()}
-            self.requests = [float(stamp) for stamp in raw.get("requests", [])]
+            if not isinstance(raw, dict):
+                raise ValueError("not a dict")
+            requests = raw.get("requests", [])
+            if not isinstance(requests, list) or not all(_is_number(stamp) for stamp in requests):
+                raise ValueError("bad requests")
+            self.guests = _id_map(raw.get("guests", {}), "until")
+            self.banned = _id_map(raw.get("banned", {}))
+            self.pending = _id_map(raw.get("pending", {}), "at")
+            self.requests = [float(stamp) for stamp in requests]
         except FileNotFoundError:
             pass
         except (OSError, ValueError, TypeError, AttributeError) as error:
@@ -59,6 +91,8 @@ class Access:
         try:
             with os.fdopen(descriptor, "w") as file:
                 json.dump(raw, file)
+                file.flush()
+                os.fsync(file.fileno())
             os.replace(temp_path, self.state_file)
         except BaseException:
             if os.path.exists(temp_path):
@@ -66,7 +100,10 @@ class Access:
             raise
 
     def _is_home(self, user_id):
-        return user_id in (self.owner, self.partner)
+        return user_id is not None and user_id in (self.owner, self.partner)
+
+    def _is_owner(self, user_id):
+        return user_id is not None and user_id == self.owner
 
     def _prune(self):
         now = self.clock()
@@ -91,7 +128,10 @@ class Access:
                 log.warning("access state not saved: %s", type(error).__name__)
 
     def role(self, user_id):
+        user_id = _to_id(user_id)
         self._prune()
+        if user_id is None:
+            return "stranger"
         if user_id == self.owner:
             return "owner"
         if user_id == self.partner:
@@ -110,8 +150,8 @@ class Access:
         return [user_id for user_id in ids if user_id]
 
     def request(self, user, text):
-        user_id = int(user["id"])
-        if self.role(user_id) != "stranger" or user_id in self.pending:
+        user_id = _to_id(user.get("id"))
+        if user_id is None or self.role(user_id) != "stranger" or user_id in self.pending:
             return False
         if len(self.requests) >= REQUESTS_PER_HOUR:
             return False
@@ -129,7 +169,8 @@ class Access:
 
     def decide(self, actor_id, user_id, approve):
         self._prune()
-        if actor_id != self.owner or self._is_home(user_id):
+        actor_id, user_id = _to_id(actor_id), _to_id(user_id)
+        if user_id is None or not self._is_owner(actor_id) or self._is_home(user_id):
             return None
         item = self.pending.pop(user_id, None)
         if item is None:
@@ -143,7 +184,8 @@ class Access:
 
     def revoke(self, actor_id, user_id):
         self._prune()
-        if actor_id != self.owner or self._is_home(user_id) or user_id not in self.guests:
+        actor_id, user_id = _to_id(actor_id), _to_id(user_id)
+        if user_id is None or not self._is_owner(actor_id) or self._is_home(user_id) or user_id not in self.guests:
             return False
         del self.guests[user_id]
         self._save()
@@ -151,7 +193,8 @@ class Access:
 
     def unban(self, actor_id, user_id):
         self._prune()
-        if actor_id != self.owner or self._is_home(user_id) or user_id not in self.banned:
+        actor_id, user_id = _to_id(actor_id), _to_id(user_id)
+        if user_id is None or not self._is_owner(actor_id) or self._is_home(user_id) or user_id not in self.banned:
             return False
         del self.banned[user_id]
         self._save()
