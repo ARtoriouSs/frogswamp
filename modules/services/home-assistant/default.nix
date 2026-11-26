@@ -53,25 +53,7 @@ in
       default = false;
       description = "HACS (community store), pinned in hacs.nix and mounted read-only. What it installs goes to the writable custom_components/";
     };
-    cubematrix = {
-      enable = lib.mkEnableOption "the Yeelight Cube Matrix integration (pinned in cubematrix.nix, mounted read-only)";
-      src = lib.mkOption {
-        type = lib.types.path;
-        default =
-          let
-            pin = import ./cubematrix.nix;
-          in
-          pkgs.fetchFromGitHub {
-            inherit (pin)
-              owner
-              repo
-              rev
-              hash
-              ;
-          };
-        description = "Source of the integration repo; tests read the parser from it";
-      };
-    };
+    cubematrix.enable = lib.mkEnableOption "the Yeelight Cube Matrix presets from config/cubematrix (the integration itself is installed by HACS)";
     speedtest = lib.mkEnableOption "Ookla's speedtest CLI in the container, run by HA on demand (packages/speedtest.yaml). Unfree: the host allows ookla-speedtest";
     recoverBluetooth = lib.mkOption {
       type = lib.types.bool;
@@ -107,10 +89,7 @@ in
         ++ lib.optional cfg.hacs "${hacs}:/config/custom_components/hacs:ro"
         # a static binary, so the file alone is enough
         ++ lib.optional cfg.speedtest "${pkgs.ookla-speedtest}/bin/speedtest:/usr/local/bin/speedtest:ro"
-        ++ lib.optionals cfg.cubematrix.enable [
-          "${cfg.cubematrix.src}/custom_components/cubematrix:/config/custom_components/cubematrix:ro"
-          "${./config/cubematrix}:/config/cubematrix:ro"
-        ]
+        ++ lib.optional cfg.cubematrix.enable "${./config/cubematrix}:/config/cubematrix:ro"
         ++ lib.optional cfg.recoverBluetooth "${usbWatchDir}:/dev/bus/usb:ro";
         extraOptions = [
           "--network=host"
