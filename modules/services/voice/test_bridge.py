@@ -25,7 +25,8 @@ class FakeRun:
         out = self.outputs.pop(0)
         if isinstance(out, Exception):
             raise out
-        return subprocess.CompletedProcess(args, 0, stdout=json.dumps(out), stderr="")
+        stdout = out if isinstance(out, str) else json.dumps(out)
+        return subprocess.CompletedProcess(args, 0, stdout=stdout, stderr="")
 
 
 class FakeBackend:
@@ -41,7 +42,7 @@ class FakeBackend:
         self.max_active = 0
         self.lock = threading.Lock()
 
-    def ask(self, prompt, system_prompt, session_id, timeout):
+    def ask(self, prompt, system_prompt, session_id, timeout, attachments=()):
         with self.lock:
             self.calls.append((prompt, session_id))
             self.system_prompts.append(system_prompt)
@@ -200,6 +201,77 @@ def test_claude_backend_ask(claude_cfg):
     assert call["args"][-2:] == ["--resume", "s0"]
 
 
+PNG = {"media_type": "image/png", "data": "aGk="}
+
+
+def test_attachment_uses_stream_json(claude_cfg):
+    run = FakeRun([json.dumps(ok("seen")) + "\n"])
+    bridge.ClaudeCodeBackend(claude_cfg, run=run).ask("what is this", "", None, 20, attachments=[PNG])
+    call = run.calls[0]
+    args = call["args"]
+    assert args[args.index("--input-format") + 1] == "stream-json"
+    assert args[args.index("--output-format") + 1] == "stream-json"
+    assert "--verbose" in args
+    lines = call["input"].strip().split("\n")
+    assert len(lines) == 1
+    msg = json.loads(lines[0])
+    assert msg["type"] == "user" and msg["message"]["role"] == "user"
+    image, text = msg["message"]["content"]
+    assert image == {"type": "image", "source": {"type": "base64", "media_type": "image/png", "data": "aGk="}}
+    assert text == {"type": "text", "text": "what is this"}
+
+
+def test_pdf_is_document_block(claude_cfg):
+    run = FakeRun([json.dumps(ok("read")) + "\n"])
+    pdf = {"media_type": "application/pdf", "data": "aGk="}
+    bridge.ClaudeCodeBackend(claude_cfg, run=run).ask("sum", "", None, 20, attachments=[pdf])
+    block = json.loads(run.calls[0]["input"])["message"]["content"][0]
+    assert block["type"] == "document"
+    assert block["source"] == {"type": "base64", "media_type": "application/pdf", "data": "aGk="}
+
+
+def test_stream_json_result_parsed(claude_cfg):
+    out = "\n".join([
+        json.dumps({"type": "system", "subtype": "init", "session_id": "s1"}),
+        json.dumps({"type": "assistant", "message": {}}),
+        json.dumps({"type": "result", "result": "ok", "session_id": "s1"}),
+    ])
+    run = FakeRun([out])
+    reply = bridge.ClaudeCodeBackend(claude_cfg, run=run).ask("hi", "", None, 20, attachments=[PNG])
+    assert reply == bridge.Reply("ok", "s1")
+
+
+def test_stream_json_lost_session(claude_cfg):
+    out = json.dumps({"type": "result", "is_error": True, "result": "No conversation found with session ID: x"})
+    with pytest.raises(bridge.SessionLost):
+        bridge.ClaudeCodeBackend(claude_cfg, run=FakeRun([out])).ask("hi", "", "x", 20, attachments=[PNG])
+
+
+def test_stream_json_without_result(claude_cfg):
+    with pytest.raises(bridge.BackendError):
+        bridge.ClaudeCodeBackend(claude_cfg, run=FakeRun(['{"type":"system"}'])).ask("hi", "", None, 20, attachments=[PNG])
+
+
+def test_attachment_rejected():
+    base = {"text": "hi"}
+    assert bridge.valid_request({**base, "attachments": [PNG]})
+    assert not bridge.valid_request({**base, "attachments": [{**PNG, "media_type": "image/gif"}]})
+    assert not bridge.valid_request({**base, "attachments": [PNG, PNG]})
+    assert not bridge.valid_request({**base, "attachments": [{**PNG, "data": "A" * (14 * 1024 * 1024 + 1)}]})
+    assert not bridge.valid_request({**base, "attachments": [{"media_type": "image/png"}]})
+    assert not bridge.valid_request({**base, "attachments": "x"})
+
+
+def test_no_attachment_keeps_plain_json(claude_cfg):
+    run = FakeRun([ok("Hello.")])
+    b = bridge.ClaudeCodeBackend(claude_cfg, run=run)
+    b.ask("hi", "Be short.", None, 20)
+    args = run.calls[0]["args"]
+    assert args == b.args("Be short.", None)
+    assert "--input-format" not in args and "--verbose" not in args
+    assert run.calls[0]["input"] == "hi"
+
+
 def test_claude_backend_errors(claude_cfg):
     error = {"type": "result", "is_error": True, "result": "No conversation found", "session_id": "x"}
     run = FakeRun([error, subprocess.TimeoutExpired("claude", 20)])
@@ -284,7 +356,7 @@ def test_wait_for_lock_shortens_backend_timeout():
     seen = []
 
     class Recorder(FakeBackend):
-        def ask(self, prompt, system_prompt, session_id, timeout):
+        def ask(self, prompt, system_prompt, session_id, timeout, attachments=()):
             seen.append(timeout)
             return super().ask(prompt, system_prompt, session_id, timeout)
 

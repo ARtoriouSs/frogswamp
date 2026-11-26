@@ -1,6 +1,6 @@
 """Voice bridge: text from Home Assistant's voice pipeline in, a short spoken answer out.
 
-POST /converse {"text", "language", "earlier", "speaker", "channel", "reply", "timeout"} -> {"speech", "ok"}
+POST /converse {"text", "language", "earlier", "speaker", "channel", "reply", "attachments", "timeout"} -> {"speech", "ok"}
 Only "text" is required. "speaker" is {"person"} from HA or {"role", "id", "name"} from the bot,
 "reply" is "speech" (default) or "text". Memory is kept per person, not per HA conversation.
 
@@ -28,6 +28,9 @@ from typing import NamedTuple
 log = logging.getLogger("voice-bridge")
 
 LANGUAGES = ("ru", "en")
+ATTACHMENT_TYPES = ("image/jpeg", "image/png", "image/webp", "application/pdf")
+MAX_ATTACHMENTS = 1
+MAX_ATTACHMENT_BASE64 = 14 * 1024 * 1024
 ERROR_SPEECH = {
     "ru": "Claude сейчас недоступен",
     "en": "Claude is not available right now",
@@ -176,11 +179,16 @@ class ClaudeCodeBackend:
         self.cfg = cfg
         self.run = run
 
-    def args(self, system_prompt, session_id):
+    # `--input-format stream-json` works only with `--output-format stream-json`, and `-p` needs
+    # `--verbose` for that output (checked in claude-code 2.1.223, its --help names the first rule only)
+    # Input is one JSON line per user turn: {"type":"user","message":{"role":"user","content":[blocks]}}
+    def args(self, system_prompt, session_id, stream=False):
         c = self.cfg
+        formats = ["--input-format", "stream-json", "--output-format", "stream-json", "--verbose"] if stream \
+            else ["--output-format", "json"]
         args = [
             c["claude"], "-p",
-            "--output-format", "json",
+            *formats,
             "--model", c["model"],
             "--append-system-prompt", system_prompt,
             "--mcp-config", c["mcp_config"],
@@ -208,11 +216,40 @@ class ClaudeCodeBackend:
             "CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC": "1",
         }
 
-    def ask(self, prompt, system_prompt, session_id, timeout):
+    @staticmethod
+    def stream_input(prompt, attachments):
+        blocks = [
+            {
+                "type": "document" if item["media_type"] == "application/pdf" else "image",
+                "source": {"type": "base64", "media_type": item["media_type"], "data": item["data"]},
+            }
+            for item in attachments
+        ]
+        blocks.append({"type": "text", "text": prompt})
+        return json.dumps({"type": "user", "message": {"role": "user", "content": blocks}}) + "\n"
+
+    @staticmethod
+    def parse_output(stdout, stream):
+        if not stream:
+            return json.loads(stdout)
+        results = []
+        for line in stdout.splitlines():
+            try:
+                event = json.loads(line)
+            except ValueError:
+                continue
+            if isinstance(event, dict) and event.get("type") == "result":
+                results.append(event)
+        if not results:
+            raise ValueError("no result line")
+        return results[-1]
+
+    def ask(self, prompt, system_prompt, session_id, timeout, attachments=()):
+        stream = bool(attachments)
         try:
             done = self.run(
-                self.args(system_prompt, session_id),
-                input=prompt,
+                self.args(system_prompt, session_id, stream),
+                input=self.stream_input(prompt, attachments) if stream else prompt,
                 capture_output=True,
                 text=True,
                 timeout=timeout,
@@ -224,7 +261,7 @@ class ClaudeCodeBackend:
         if SESSION_LOST in done.stdout or SESSION_LOST in done.stderr:
             raise SessionLost("session lost")
         try:
-            out = json.loads(done.stdout)
+            out = self.parse_output(done.stdout, stream)
         except ValueError:
             raise BackendError(f"exit {done.returncode}, no JSON")
         if out.get("is_error") or not out.get("result"):
@@ -248,6 +285,7 @@ def converse(backend, store, req, system_prompt, timeout, debug_log=False, peopl
     speaker = resolve_speaker(req.get("speaker"), people or {})
     conv_id = session_key(speaker)
     as_text = req.get("reply") == "text"
+    attachments = req.get("attachments") or ()
     prompt = build_prompt(
         req["text"], language, req.get("earlier") or [], speaker, req.get("channel"), req.get("reply", "speech")
     )
@@ -267,12 +305,12 @@ def converse(backend, store, req, system_prompt, timeout, debug_log=False, peopl
         session_id = store.get(conv_id)
         try:
             try:
-                reply = backend.ask(prompt, system_prompt, session_id, left())
+                reply = backend.ask(prompt, system_prompt, session_id, left(), attachments)
             except SessionLost:
                 if left() < MIN_RUN_SECONDS:
                     raise
                 # nothing ran in a lost session, so asking again is safe
-                reply = backend.ask(prompt, system_prompt, None, left())
+                reply = backend.ask(prompt, system_prompt, None, left(), attachments)
         except BackendError as e:
             return fail(e)
         store.put(conv_id, reply.session_id)
@@ -287,6 +325,20 @@ def converse(backend, store, req, system_prompt, timeout, debug_log=False, peopl
     return {"speech": speech, "ok": True}
 
 
+def valid_attachments(items):
+    return (
+        isinstance(items, list)
+        and len(items) <= MAX_ATTACHMENTS
+        and all(
+            isinstance(item, dict)
+            and item.get("media_type") in ATTACHMENT_TYPES
+            and isinstance(item.get("data"), str)
+            and len(item["data"]) <= MAX_ATTACHMENT_BASE64
+            for item in items
+        )
+    )
+
+
 def valid_request(req):
     return (
         isinstance(req, dict)
@@ -295,6 +347,7 @@ def valid_request(req):
         and isinstance(req.get("earlier", []), list)
         and isinstance(req.get("speaker", {}), dict)
         and req.get("reply", "speech") in REPLY_KINDS
+        and valid_attachments(req.get("attachments", []))
     )
 
 
