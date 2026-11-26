@@ -53,7 +53,7 @@ script:
               },
               'notes': [
                 'A food day (eaten) runs from 04:00 to 04:00: food after midnight counts for the day before. Everything else is per calendar day',
-                'eaten.full false means the owner marked that day as not fully logged, so its totals are too low',
+                'eaten.goal_kcal is the kcal goal that day had (goals change over time, goals is today). eaten.full false means that day ate under 75 % or over 150 % of its goal_kcal, so it is most likely not all logged or logged wrong: leave it out of averages and say so. Today is always full, it is not over yet',
                 'Goals of 0 mean no goal',
                 'sleep in days is per calendar day, a night is split at midnight. It comes from Google Health and only exists for nights with the watch on. Other nights are in sleep_health_connect (the phone sleep detection, one block per night, start and end in local time). For "how long did I sleep" use sleep_health_connect when days has no sleep',
                 'Sleep stages (deep, rem, light), HRV, blood oxygen and breathing rate need the watch worn at night. The owner usually charges it at night, so these are mostly missing',

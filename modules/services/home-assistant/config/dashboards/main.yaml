@@ -2097,6 +2097,8 @@ views:
                   name: "TV\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u200A\u200A\u200A\u200A\u200A\u200A\u200A\u200A"
                 - entity: binary_sensor.ps5_online
                   name: "PS5\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u200A\u200A\u200A\u200A\u200A\u200A"
+                - entity: binary_sensor.laptop_online
+                  name: "Laptop\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u200A\u200A"
                 - entity: binary_sensor.fridge_online
                   name: "Fridge\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u200A\u200A\u200A"
                 - entity: binary_sensor.leak_sensor_kitchen_online
@@ -2122,6 +2124,8 @@ views:
                   name: "TV\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u200A\u200A\u200A\u200A\u200A\u200A\u200A\u200A"
                 - entity: binary_sensor.ps5_online
                   name: "PS5\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u200A\u200A\u200A\u200A\u200A\u200A"
+                - entity: binary_sensor.laptop_online
+                  name: "Laptop\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u200A\u200A"
                 - entity: binary_sensor.fridge_online
                   name: "Fridge\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u200A\u200A\u200A"
                 - entity: binary_sensor.leak_sensor_kitchen_online
@@ -2147,6 +2151,8 @@ views:
                   name: "TV\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u200A\u200A\u200A\u200A\u200A\u200A\u200A\u200A"
                 - entity: binary_sensor.ps5_online
                   name: "PS5\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u200A\u200A\u200A\u200A\u200A\u200A"
+                - entity: binary_sensor.laptop_online
+                  name: "Laptop\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u200A\u200A"
                 - entity: binary_sensor.fridge_online
                   name: "Fridge\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u200A\u200A\u200A"
                 - entity: binary_sensor.leak_sensor_kitchen_online
@@ -2533,6 +2539,20 @@ views:
             primary: PS5
             secondary: "{% set u = state_attr(entity, 'uptime') %}{{ (u ~ ' %') if u is not none else '—' }} · {{ 'on' if is_state(entity, 'on') else 'off' }}"
             icon: mdi:sony-playstation
+            color: "{{ 'green' if is_state(entity, 'on') else 'disabled' }}"
+            grid_options:
+              columns: 6
+              rows: 1
+            tap_action:
+              action: more-info
+          - type: custom:frog-bar-card
+            bar:
+              attribute: uptime
+              color: blue
+            entity: binary_sensor.laptop_online
+            primary: Laptop
+            secondary: "{% set u = state_attr(entity, 'uptime') %}{{ (u ~ ' %') if u is not none else '—' }} · {{ 'online' if is_state(entity, 'on') else 'offline' }}"
+            icon: mdi:laptop
             color: "{{ 'green' if is_state(entity, 'on') else 'disabled' }}"
             grid_options:
               columns: 6
@@ -3914,6 +3934,20 @@ views:
           - *ps5_power
           - *ps5_game
           - *game_mode
+          - type: heading
+            heading: Laptop
+            heading_style: subtitle
+          - type: custom:mushroom-template-card
+            entity: binary_sensor.laptop_online
+            primary: Laptop
+            secondary: "{{ 'Online' if is_state(entity, 'on') else 'Offline' }}"
+            icon: mdi:laptop
+            color: "{{ 'green' if is_state(entity, 'on') else 'disabled' }}"
+            grid_options:
+              columns: 12
+              rows: 1
+            tap_action:
+              action: more-info
 
           - type: heading
             heading: Fridge
@@ -4338,8 +4372,9 @@ views:
           - type: heading
             heading: Nutrition
             icon: mdi:food-apple
-          # The picked day against the goals below, or a period's total against goal × logged days (today and days
-          # marked incomplete left out). The bar is full at 100 %, red over 115 % (the alert's limit)
+          # The picked day against its goals, or a period's total against the full days' own goals (nutrition-sync keeps
+          # the goals each day had). Today and not full days are left out. The bar is full at 100 %, red over 115 %
+          # (the alert's limit)
           - &nutrition_total
             type: custom:frog-nutrition-total
             range: input_select.wellness_range
@@ -4347,6 +4382,7 @@ views:
               source: sensor.calories_sheet
               updated: sensor.nutrition_last_read
             column: 1
+            goal_column: 7
             label: Calories
             unit: kcal
             icon: mdi:food-apple
@@ -4368,6 +4404,7 @@ views:
           - &nutrition_macro
             <<: *nutrition_total
             column: 3
+            goal_column: 9
             label: Proteins
             unit: g
             icon: mdi:food-drumstick
@@ -4378,12 +4415,14 @@ views:
               rows: 1
           - <<: *nutrition_macro
             column: 4
+            goal_column: 10
             label: Carbohydrates
             icon: mdi:bread-slice
             goal: input_number.nutrition_goal_carbohydrates
             today: sensor.nutrition_today_carbohydrates
           - <<: *nutrition_macro
             column: 2
+            goal_column: 8
             label: Fats
             icon: mdi:oil
             goal: input_number.nutrition_goal_fats
@@ -4392,6 +4431,7 @@ views:
           # logged don't count
           - <<: *nutrition_macro
             column: 6
+            goal_column: 11
             label: Water
             unit: ml
             icon: mdi:cup-water
@@ -4432,9 +4472,11 @@ views:
               range: input_select.wellness_range
             title: Calories in vs out
             info: >-
-              Burned is what each source shows at the end of the day. Health Connect gets it from Fitbit, which counts the
-              whole day's resting burn from midnight, so its line starts the day at about 1,800 kcal. Google is Google
-              Health's own daily total, on Day added up hour by hour
+              Only full days are drawn: a day whose eaten calories are 75–150 % of that day's calories goal. Others are most
+              likely not all logged, or logged wrong. Today is always drawn. Burned is what each source shows at the end of
+              the day. Health Connect gets it from Fitbit, which counts the whole day's resting burn from midnight, so its
+              line starts the day at about 1,800 kcal. Google is Google Health's own daily total, on Day added up hour by
+              hour
             updated: sensor.nutrition_last_read
             # Day adds up the meals at their times and shows the burned totals every 5 minutes
             sheet: &calories_sheet
@@ -4466,6 +4508,9 @@ views:
                 skip_today: true
           - <<: *daily_chart
             title: Macros
+            info: >-
+              Only full days are drawn: a day whose eaten calories are 75–150 % of that day's calories goal. Others are most
+              likely not all logged, or logged wrong. Today is always drawn
             sheet: *calories_sheet
             stack: true
             series:

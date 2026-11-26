@@ -40,7 +40,6 @@ class Config(typing.NamedTuple):
     notion_url: str
     notion_token: str
     meals_source: str
-    days_source: str
     google: typing.Optional[GoogleConfig]
     tz: zoneinfo.ZoneInfo
     state_dir: pathlib.Path
@@ -253,6 +252,8 @@ class State:
         self.updates = []
         self.trashed = {}
         self.logged_at = {}
+        # The goals from HA: the current ones and the ones each day had, so a new goal doesn't change old days
+        self.goals = {"current": None, "days": {}}
         self.lock = threading.Lock()
         # Set after a voice write, so the next read comes at once
         self.wake = threading.Event()
@@ -268,11 +269,20 @@ class State:
         except (OSError, ValueError, TypeError):
             # Missing or broken: start counting again rather than not starting
             state.deletes = []
+        try:
+            goals = json.loads((pathlib.Path(state_dir) / "goals.json").read_text())
+            state.goals = {"current": goals.get("current"), "days": dict(goals.get("days") or {})}
+        except (OSError, ValueError, TypeError, AttributeError):
+            # Missing or broken: HA sends the goals again within an hour
+            pass
         return state
 
     def save_deletes(self, now):
         self.deletes = [moment for moment in self.deletes if now - moment < nc.DELETE_WINDOW]
         _write_atomic(self.state_dir / "voice_deletes.json", json.dumps([moment.isoformat() for moment in self.deletes]))
+
+    def save_goals(self):
+        _write_atomic(self.state_dir / "goals.json", json.dumps(self.goals, indent=1))
 
     def save_synced(self):
         _write_atomic(self.state_dir / "google.json", json.dumps(self.synced, indent=1))
@@ -349,7 +359,6 @@ def sync_once(cfg, state, now=None):
     now = now or dt.datetime.now(cfg.tz)
     try:
         meal_pages = notion_query(cfg.notion_url, cfg.notion_token, cfg.meals_source)
-        day_pages = notion_query(cfg.notion_url, cfg.notion_token, cfg.days_source)
     except (HttpError, urllib.error.URLError, OSError) as error:
         # Without a good read nothing changes, so a Notion outage can't delete anything in Google
         LOG.warning("Couldn't read Notion: %s", error.reason if isinstance(error, HttpError) else type(error).__name__)
@@ -364,7 +373,12 @@ def sync_once(cfg, state, now=None):
         state.logged = [meal for meal in state.logged if meal.id not in state.meal_rows and state.logged_at.get(meal.id, now) > fresh]
         state.logged_at = {meal.id: state.logged_at[meal.id] for meal in state.logged if meal.id in state.logged_at}
     today_date = nc.meal_day(now, cfg.tz)
-    days = nc.daily_totals(meals, nc.parse_day_flags(day_pages), cfg.tz)
+    with state.lock:
+        goals = nc.day_goals(state.goals["days"], state.goals["current"], {nc.meal_day(meal.eaten, cfg.tz) for meal in meals}, today_date)
+        if goals != state.goals["days"]:
+            state.goals["days"] = goals
+            state.save_goals()
+    days = nc.daily_totals(meals, goals, today_date, cfg.tz)
     _write_atomic(cfg.state_dir / "www" / "daily.csv", nc.to_csv(days))
     _write_atomic(cfg.state_dir / "www" / "meals.csv", nc.meals_csv(meals, cfg.tz))
     today = next((d for d in days if d.day == today_date), None)
@@ -380,7 +394,8 @@ def sync_once(cfg, state, now=None):
         },
     )
     state.eaten = {
-        d.day.isoformat(): {"kcal": d.kcal, "fats": d.fat, "proteins": d.protein, "carbohydrates": d.carbs, "water_ml": d.water, "full": d.full}
+        d.day.isoformat(): {"kcal": d.kcal, "fats": d.fat, "proteins": d.protein, "carbohydrates": d.carbs, "water_ml": d.water, "full": d.full,
+                       "goal_kcal": (d.goals or {}).get("kcal")}
         for d in days
     }
     if skipped:
@@ -494,24 +509,47 @@ def serve(state, port, cfg=None, clock=None):
             self.end_headers()
             self.wfile.write(data)
 
-        def do_POST(self):
-            path = urllib.parse.urlparse(self.path).path
-            if writer is None or path not in (*writes, "/log/delete"):
-                self.send_error(404)
-                return
+        def _body(self):
+            """The JSON object of the request, or None after answering 400"""
             try:
                 length = int(self.headers.get("Content-Length") or 0)
             except ValueError:
                 length = -1
             if not 0 <= length <= 4096:
                 self._answer(400, {"ok": False, "error": "request too big"})
-                return
+                return None
             try:
                 body = json.loads(self.rfile.read(length) or b"{}")
                 if not isinstance(body, dict):
                     raise ValueError
             except ValueError:
                 self._answer(400, {"ok": False, "error": "body must be a JSON object"})
+                return None
+            return body
+
+        def do_POST(self):
+            path = urllib.parse.urlparse(self.path).path
+            if path == "/goals" and cfg is not None:
+                body = self._body()
+                if body is None:
+                    return
+                try:
+                    goals = nc.parse_goals(body)
+                except nc.LogError as error:
+                    self._answer(400, {"ok": False, "error": str(error)})
+                    return
+                with state.lock:
+                    state.goals["current"] = goals
+                    state.goals["days"] = nc.day_goals(state.goals["days"], goals, (), nc.meal_day(clock(), cfg.tz))
+                    state.save_goals()
+                state.wake.set()
+                self._answer(200, {"ok": True})
+                return
+            if writer is None or path not in (*writes, "/log/delete"):
+                self.send_error(404)
+                return
+            body = self._body()
+            if body is None:
                 return
             now = clock()
             try:
@@ -599,7 +637,6 @@ def read_config(args):
         notion_url=args.notion_url,
         notion_token=secret("notion_token"),
         meals_source=secret("notion_meals_source"),
-        days_source=secret("notion_days_source"),
         google=google,
         tz=zoneinfo.ZoneInfo(args.timezone),
         state_dir=pathlib.Path(args.state_dir),

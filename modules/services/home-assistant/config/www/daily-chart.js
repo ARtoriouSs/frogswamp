@@ -8,10 +8,12 @@
 //   type: custom:frog-wellness-nav        the range buttons, ◀ period ▶ and Today. Pinned under the top bar once it
 //   range: input_select.wellness_range    scrolls away
 //
-//   type: custom:frog-nutrition-total     a day's total against the goal, or the period's total against the goal
-//   range: input_select.wellness_range    times the logged days (today and incomplete days left out)
+//   type: custom:frog-nutrition-total     a day's total against its goal, or the period's total against the sum of
+//   range: input_select.wellness_range    the full days' goals (today and not full days left out)
 //   sheet: {source: sensor.calories_sheet, updated: sensor.nutrition_last_read}
-//   column: 1                             (the daily CSV column; keep_column 5 is the Full flag)
+//   column: 1                             (the daily CSV column; keep_column 5 is the Full flag: nutrition-sync sets it
+//                                         when a day's kcal are 75–150 % of that day's goal, today always)
+//   goal_column: 7                        (the day's own goal in the CSV, the goal entity when it is empty)
 //   label: Calories
 //   unit: kcal
 //   icon: mdi:food-apple
@@ -1096,11 +1098,13 @@ class FrogActivityTimeline extends WellnessCard {
   }
 }
 
-// The total of one CSV column for a day, or for the period's logged days: {value, days}. A period leaves out today,
-// which isn't over, and the days marked incomplete. A day shows its own row and says if it is incomplete
-const nutritionTotal = (rows, p, { column, keepColumn = 5, skipZero = false, today = startOfDay(Date.now()) }) => {
+// The total of one CSV column for a day, or for the period's full days, and the goal: {value, days, goal}. Each day
+// brings its own goal from goalColumn, or the fallback when it has none. A period leaves out today, which isn't over,
+// and the days that are not full. A day shows its own row and says if it is incomplete
+const nutritionTotal = (rows, p, { column, goalColumn, fallbackGoal = 0, keepColumn = 5, skipZero = false, today = startOfDay(Date.now()) }) => {
   let value = null;
   let days = 0;
+  let goal = 0;
   let incomplete = false;
   for (const row of rows) {
     const date = parseDate(row[0]);
@@ -1115,8 +1119,9 @@ const nutritionTotal = (rows, p, { column, keepColumn = 5, skipZero = false, tod
     } else if (!full || time >= today) continue;
     value = (value ?? 0) + number;
     days += 1;
+    goal += (goalColumn === undefined ? null : parseNumber(row[goalColumn])) ?? fallbackGoal;
   }
-  return incomplete ? { value, days, incomplete } : { value, days };
+  return incomplete ? { value, days, goal, incomplete } : { value, days, goal };
 };
 
 const stepColor = (steps, percent) => {
@@ -1124,6 +1129,9 @@ const stepColor = (steps, percent) => {
   for (const [step, name] of Object.entries(steps || {}).sort((a, b) => a[0] - b[0])) if (percent >= Number(step)) color = name;
   return color;
 };
+
+const FULL_DAY_RULE =
+  "A day is full when its calories are 75–150 % of that day's calories goal. Only full days count in the totals and on the charts, today always";
 
 const cssColor = (name) => (!name ? "var(--disabled-color)" : name.startsWith("#") ? name : `var(--${name}-color)`);
 const formatAmount = (value) => Math.round(value).toLocaleString("ru-RU");
@@ -1166,15 +1174,16 @@ class FrogNutritionTotal extends WellnessCard {
   render() {
     const root = this.shadowRoot;
     if (!root || !this.config || !this.period || !this._hass) return;
-    const { label, unit = "", icon, goal: goalId, today, column, keep_column: keepColumn = 5, skip_zero: skipZero, steps } = this.config;
+    const { label, unit = "", icon, goal: goalId, today, column, goal_column: goalColumn, keep_column: keepColumn = 5, skip_zero: skipZero, steps } =
+      this.config;
     const p = this.period;
     // Short, the range bar above says which period
     const where = p.isDay ? (view.offset === 0 ? "today" : formatDay(p.start)) : view.range;
-    let total = this.data ? nutritionTotal(this.data, p, { column, keepColumn, skipZero }) : { value: null, days: 0 };
-    const liveToday = p.isDay && view.offset === 0 && today && this._hass.states[today];
-    if (liveToday && !isNaN(parseFloat(liveToday.state))) total = { ...total, value: parseFloat(liveToday.state), days: 1 };
     const daily = parseFloat(this._hass.states[goalId]?.state) || 0;
-    const goal = daily * total.days;
+    let total = this.data ? nutritionTotal(this.data, p, { column, goalColumn, fallbackGoal: daily, keepColumn, skipZero }) : { value: null, days: 0, goal: 0 };
+    const liveToday = p.isDay && view.offset === 0 && today && this._hass.states[today];
+    if (liveToday && !isNaN(parseFloat(liveToday.state))) total = { value: parseFloat(liveToday.state), days: 1, goal: daily };
+    const goal = total.goal;
     let text;
     let percent = null;
     if (this.error) text = this.error;
@@ -1184,10 +1193,10 @@ class FrogNutritionTotal extends WellnessCard {
       percent = goal > 0 ? Math.round((total.value / goal) * 100) : null;
       text = goal > 0 ? `${formatAmount(total.value)} / ${formatAmount(goal)} ${unit} · ${percent} %` : `${formatAmount(total.value)} ${unit} · no goal`;
       if (!p.isDay) text += ` · ⌀ ${formatAmount(total.value / total.days)} · ${total.days} d`;
-      if (total.incomplete) text += " · incomplete";
+      if (total.incomplete) text += " · not full";
     }
     const color = cssColor(percent === null ? null : stepColor(steps, percent));
-    const title = p.isDay ? "" : `Goal: ${formatAmount(daily)} ${unit} a day × ${total.days} logged days. Today and incomplete days are left out`;
+    const title = `${p.isDay ? "Against this day's goal" : `Against the goals of ${total.days} full days`}. ${FULL_DAY_RULE}`;
     root.innerHTML = `<style>
       :host { display: block; height: 100%; }
       ha-card { height: 100%; box-sizing: border-box; padding: 8px 12px; display: flex; align-items: center; gap: 10px; }

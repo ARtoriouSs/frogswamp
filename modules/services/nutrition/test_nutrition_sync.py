@@ -10,7 +10,7 @@ import pytest
 
 import nutrition_core as nc
 import nutrition_sync as ns
-from test_nutrition_core import day_page, page
+from test_nutrition_core import page
 
 TZ = zoneinfo.ZoneInfo("Europe/Warsaw")
 NOW = dt.datetime(2026, 11, 14, 20, 0, tzinfo=TZ)
@@ -24,7 +24,6 @@ class FakeApi:
     def __init__(self):
         self.requests = []
         self.meals = [page("m1", product="Секретный суп", eaten="2026-11-14T12:00:00+01:00", kcal=300)]
-        self.days = [day_page("2026-11-14", True)]
         self.answers = {}
         self.created = 0
         api = self
@@ -72,8 +71,6 @@ class FakeApi:
             return queued
         if path.startswith("/v1/data_sources/meals/query"):
             return 200, {"results": self.meals, "has_more": False, "next_cursor": None}, {}
-        if path.startswith("/v1/data_sources/days/query"):
-            return 200, {"results": self.days, "has_more": False, "next_cursor": None}, {}
         if path == "/token":
             return 200, {"access_token": "access-1", "expires_in": 3599}, {}
         if path.endswith("/dataPoints:batchDelete"):
@@ -104,7 +101,6 @@ def cfg(api, tmp_path):
         notion_url=api.url,
         notion_token=TOKEN,
         meals_source="meals",
-        days_source="days",
         google=ns.GoogleConfig(
             api_url=api.url + "/v4/users/me/dataTypes/nutrition-log/dataPoints",
             token_url=api.url + "/token",
@@ -146,7 +142,10 @@ def test_notion_429_retried(api, cfg):
 def test_sync_writes_csv_and_status(api, cfg):
     state = run(cfg)
     csv = (cfg.state_dir / "www" / "daily.csv").read_text()
-    assert csv == "date,calories,fats,proteins,carbohydrates,full?,water\n2026-11-14,300,1.6,1.8,2.4,TRUE,0\n"
+    assert csv.splitlines() == [
+        "date,calories,fats,proteins,carbohydrates,full?,water,goal_kcal,goal_fats,goal_proteins,goal_carbohydrates,goal_water",
+        "2026-11-14,300,1.6,1.8,2.4,TRUE,0,,,,,",
+    ]
     status = state.status
     assert status["last_read"] == NOW.isoformat()
     assert status["skipped"] == 0
@@ -164,12 +163,16 @@ def test_today_before_four_is_still_yesterday(api, cfg):
     assert state.status["today"]["kcal"] == 400
 
 
-def test_days_are_drawn_without_a_notion_row(api, cfg):
-    api.days = []
+def test_full_days_follow_the_goal_but_today_always_counts(api, cfg):
     api.meals = [page("m1", eaten="2026-11-13T12:00:00+01:00", kcal=100), page("m2", eaten="2026-11-14T12:00:00+01:00", kcal=200)]
-    run(cfg)
+    state = run(cfg)
+    # No goals from HA yet: nothing to compare with
     lines = (cfg.state_dir / "www" / "daily.csv").read_text().splitlines()
-    assert lines[1:] == ["2026-11-13,100,1.6,1.8,2.4,TRUE,0", "2026-11-14,200,1.6,1.8,2.4,TRUE,0"]
+    assert lines[1:] == ["2026-11-13,100,1.6,1.8,2.4,TRUE,0,,,,,", "2026-11-14,200,1.6,1.8,2.4,TRUE,0,,,,,"]
+    state.goals["current"] = {"kcal": 2000.0, "fats": 0.0, "proteins": 0.0, "carbohydrates": 0.0, "water": 0.0}
+    run(cfg, state)
+    lines = (cfg.state_dir / "www" / "daily.csv").read_text().splitlines()
+    assert lines[1:] == ["2026-11-13,100,1.6,1.8,2.4,FALSE,0,2000,0,0,0,0", "2026-11-14,200,1.6,1.8,2.4,TRUE,0,2000,0,0,0,0"]
 
 
 def test_today_is_zero_without_meals(api, cfg):
@@ -312,7 +315,7 @@ def test_logs_have_no_secrets(api, cfg, caplog):
 def test_read_config(tmp_path):
     creds = tmp_path / "creds"
     creds.mkdir()
-    for name, value in [("notion_token", TOKEN), ("notion_meals_source", "m"), ("notion_days_source", "d"), ("google_client_id", "c"), ("google_client_secret", "s"), ("google_refresh_token", REFRESH)]:
+    for name, value in [("notion_token", TOKEN), ("notion_meals_source", "m"), ("google_client_id", "c"), ("google_client_secret", "s"), ("google_refresh_token", REFRESH)]:
         (creds / name).write_text(value + "\n")
     args = ns.parse_args(["--credentials", str(creds), "--state-dir", str(tmp_path), "--timezone", "Europe/Warsaw"])
     cfg = ns.read_config(args)

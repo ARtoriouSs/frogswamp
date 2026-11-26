@@ -1,6 +1,8 @@
 import datetime as dt
 import zoneinfo
 
+import pytest
+
 import nutrition_core as nc
 
 TZ = zoneinfo.ZoneInfo("Europe/Warsaw")
@@ -24,10 +26,6 @@ def page(page_id="p1", product="Кофе", eaten="2026-11-14T12:59:00.000+01:00"
         "Water": {"type": "number", "number": water},
     }
     return {"object": "page", "id": page_id, "in_trash": False, "properties": props}
-
-
-def day_page(date, full):
-    return {"object": "page", "id": date, "properties": {"Date": text("title", date), "Full": {"type": "checkbox", "checkbox": full}}}
 
 
 def meal(page_id="p1", kcal=35.0, eaten=dt.datetime(2026, 11, 14, 12, 59, tzinfo=TZ), **kwargs):
@@ -68,27 +66,58 @@ def test_parse_naive_time_uses_given_zone():
     assert meals[1].eaten == dt.datetime(2026, 11, 14, 12, 0, tzinfo=TZ)
 
 
-def test_parse_day_flags():
-    flags = nc.parse_day_flags([day_page("2026-11-13", True), day_page("2026-10-27", False), day_page("not a date", True)])
-    assert flags == {dt.date(2026, 11, 13): True, dt.date(2026, 10, 27): False}
+GOALS = {"kcal": 2000.0, "fats": 70.0, "proteins": 100.0, "carbohydrates": 250.0, "water": 2000.0}
+# A day after all the test days, so none of them is today
+LATER = dt.date(2026, 12, 1)
 
 
-def test_days_are_drawn_unless_unticked():
-    meals, _ = nc.parse_meals([page("a", eaten="2026-10-27T12:00:00+01:00"), page("b", eaten="2026-11-18T12:00:00+01:00"), page("c", eaten="2026-11-20T12:00:00+01:00")], TZ)
-    days = nc.daily_totals(meals, {dt.date(2026, 10, 27): False}, TZ)
-    assert [(d.day, d.full) for d in days] == [(dt.date(2026, 10, 27), False), (dt.date(2026, 11, 18), True), (dt.date(2026, 11, 20), True)]
+def test_parse_goals():
+    assert nc.parse_goals({**GOALS, "kcal": "2550.0"}) == {**GOALS, "kcal": 2550.0}
+    with pytest.raises(nc.LogError):
+        nc.parse_goals({**GOALS, "water": "unknown"})
+    with pytest.raises(nc.LogError):
+        nc.parse_goals({**GOALS, "kcal": -1})
+    with pytest.raises(nc.LogError):
+        nc.parse_goals({key: value for key, value in GOALS.items() if key != "fats"})
+
+
+def test_day_goals_keep_old_days():
+    known = {"2026-11-13": {"kcal": 1800.0}, "2026-11-14": {"kcal": 1900.0}}
+    days = [dt.date(2026, 11, 12), dt.date(2026, 11, 13), dt.date(2026, 11, 14)]
+    goals = nc.day_goals(known, GOALS, days, dt.date(2026, 11, 14))
+    # A day seen first gets the current goals, an old day keeps its own, today follows the current ones
+    assert goals == {"2026-11-12": GOALS, "2026-11-13": {"kcal": 1800.0}, "2026-11-14": GOALS}
+    assert nc.day_goals(known, None, days, dt.date(2026, 11, 14)) == known
+
+
+def test_full_is_75_to_150_percent_of_the_kcal_goal():
+    goal = {"kcal": 2000.0}
+    assert [nc.is_full(kcal, goal, False) for kcal in (1499, 1500, 3000, 3001)] == [False, True, True, False]
+    # Today isn't over, a day without a kcal goal has nothing to compare with
+    assert nc.is_full(100, goal, True)
+    assert nc.is_full(100, {"kcal": 0.0}, False)
+    assert nc.is_full(100, None, False)
+
+
+def test_days_are_full_by_their_own_goal():
+    pages = [page("a", eaten="2026-11-13T12:00:00+01:00", kcal=1600), page("b", eaten="2026-11-14T12:00:00+01:00", kcal=1600), page("c", eaten="2026-11-15T12:00:00+01:00", kcal=100)]
+    meals, _ = nc.parse_meals(pages, TZ)
+    goals = {"2026-11-13": {"kcal": 2000.0}, "2026-11-14": {"kcal": 2550.0}, "2026-11-15": {"kcal": 2550.0}}
+    days = nc.daily_totals(meals, goals, dt.date(2026, 11, 15), TZ)
+    assert [(d.day, d.full) for d in days] == [(dt.date(2026, 11, 13), True), (dt.date(2026, 11, 14), False), (dt.date(2026, 11, 15), True)]
+    assert days[1].goals == {"kcal": 2550.0}
 
 
 def test_day_uses_local_time_zone():
     meals, _ = nc.parse_meals([page("a", eaten="2026-11-17T10:30:00+01:00"), page("b", eaten="2026-11-17T09:30:00Z")], TZ)
-    days = nc.daily_totals(meals, {}, TZ)
+    days = nc.daily_totals(meals, {}, LATER, TZ)
     assert [d.day for d in days] == [dt.date(2026, 11, 17)]
     assert days[0].kcal == 70
 
 
 def test_meals_before_four_count_for_previous_day():
     meals, _ = nc.parse_meals([page("a", eaten="2026-11-17T03:59:00+01:00"), page("b", eaten="2026-11-17T02:30:00Z"), page("c", eaten="2026-11-17T04:00:00+01:00")], TZ)
-    days = nc.daily_totals(meals, {}, TZ)
+    days = nc.daily_totals(meals, {}, LATER, TZ)
     assert [(d.day, d.kcal) for d in days] == [(dt.date(2026, 11, 16), 70), (dt.date(2026, 11, 17), 35)]
     assert nc.meal_day(dt.datetime(2026, 11, 17, 3, 59, tzinfo=TZ), TZ) == dt.date(2026, 11, 16)
 
@@ -101,20 +130,20 @@ def test_daily_totals_matches_old_sheet():
         page("4", eaten="2026-11-14T12:31:00+01:00", kcal=1740, protein=62.6, fat=83.4, carbs=179.8),
     ]
     meals, _ = nc.parse_meals(pages, TZ)
-    days = nc.daily_totals(meals, {}, TZ)
+    days = nc.daily_totals(meals, {}, LATER, TZ)
     assert [(d.day, d.kcal, d.full) for d in days] == [(dt.date(2026, 11, 13), 1545, True), (dt.date(2026, 11, 14), 2040, True)]
     assert (days[1].fat, days[1].protein, days[1].carbs) == (104.4, 81.6, 185.8)
 
 
 def test_csv_format():
     days = [
-        nc.DayTotal(day=dt.date(2026, 11, 13), kcal=1545.0, fat=85.0, protein=44.0, carbs=116.0, full=True),
+        nc.DayTotal(day=dt.date(2026, 11, 13), kcal=1545.0, fat=85.0, protein=44.0, carbs=116.0, full=True, goals=GOALS),
         nc.DayTotal(day=dt.date(2026, 11, 14), kcal=2040.0, fat=104.4, protein=81.6, carbs=185.8, full=False),
     ]
     assert nc.to_csv(days) == (
-        "date,calories,fats,proteins,carbohydrates,full?,water\n"
-        "2026-11-13,1545,85,44,116,TRUE,0\n"
-        "2026-11-14,2040,104.4,81.6,185.8,FALSE,0\n"
+        "date,calories,fats,proteins,carbohydrates,full?,water,goal_kcal,goal_fats,goal_proteins,goal_carbohydrates,goal_water\n"
+        "2026-11-13,1545,85,44,116,TRUE,0,2000,70,100,250,2000\n"
+        "2026-11-14,2040,104.4,81.6,185.8,FALSE,0,,,,,\n"
     )
 
 
@@ -137,7 +166,7 @@ def test_meals_csv_in_time_order_with_their_day():
 
 def test_csv_rounds_float_noise():
     days = [nc.DayTotal(day=dt.date(2026, 11, 13), kcal=0.1 + 0.2, fat=1.25, protein=0, carbs=2.04, full=False)]
-    assert nc.to_csv(days).splitlines()[1] == "2026-11-13,0.3,1.2,0,2,FALSE,0"
+    assert nc.to_csv(days).splitlines()[1] == "2026-11-13,0.3,1.2,0,2,FALSE,0,,,,,"
 
 
 def test_plan_new_meal_created():
@@ -203,9 +232,12 @@ def test_water_is_summed_per_day_and_written_to_csv():
     meals, skipped = nc.parse_meals(pages, TZ)
     assert skipped == 0
     assert [m.water for m in meals] == [250.0, 500.0, 0.0]
-    days = nc.daily_totals(meals, {}, TZ)
+    days = nc.daily_totals(meals, {}, LATER, TZ)
     assert days[0].water == 750
-    assert nc.to_csv(days).splitlines() == ["date,calories,fats,proteins,carbohydrates,full?,water", "2026-11-14,70,3.2,3.6,4.8,TRUE,750"]
+    assert nc.to_csv(days).splitlines() == [
+        "date,calories,fats,proteins,carbohydrates,full?,water,goal_kcal,goal_fats,goal_proteins,goal_carbohydrates,goal_water",
+        "2026-11-14,70,3.2,3.6,4.8,TRUE,750,,,,,",
+    ]
     assert nc.meals_csv(meals, TZ).splitlines()[0] == "time,calories,fats,proteins,carbohydrates,day,water"
     assert nc.meals_csv(meals, TZ).splitlines()[2] == "2026-11-14T10:00:00+01:00,0,0,0,0,2026-11-14,500"
 

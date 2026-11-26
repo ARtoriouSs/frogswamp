@@ -1,0 +1,25 @@
+# nutrition-sync keeps the goals each day had, so a new goal doesn't change how old days look (see
+# modules/services/nutrition). Sent on a change, after a start, and every hour in case nutrition-sync was down
+- id: repo_nutrition_goals_to_sync
+  alias: "Nutrition: goals to nutrition-sync"
+  mode: queued
+  triggers:
+    - trigger: state
+      entity_id:
+        - input_number.nutrition_goal_kcal
+        - input_number.nutrition_goal_fats
+        - input_number.nutrition_goal_proteins
+        - input_number.nutrition_goal_carbohydrates
+        - input_number.nutrition_goal_water
+    - trigger: homeassistant
+      event: start
+    - trigger: time_pattern
+      minutes: 7
+  conditions:
+    - condition: template
+      value_template: >-
+        {{ ['kcal', 'fats', 'proteins', 'carbohydrates', 'water']
+           | map('regex_replace', '^', 'input_number.nutrition_goal_') | map('states') | select('is_number') | list | count == 5 }}
+  actions:
+    - action: rest_command.nutrition_goals
+      continue_on_error: true

@@ -114,7 +114,6 @@
           [
             "nutrition/notion_token"
             "nutrition/notion_meals_source"
-            "nutrition/notion_days_source"
             "nutrition/google_client_id"
             "nutrition/google_client_secret"
             "nutrition/google_refresh_token"
@@ -190,7 +189,6 @@
     nutrition = {
       notionTokenFile = lib.mkDefault config.sops.secrets."nutrition/notion_token".path;
       notionMealsSourceFile = lib.mkDefault config.sops.secrets."nutrition/notion_meals_source".path;
-      notionDaysSourceFile = lib.mkDefault config.sops.secrets."nutrition/notion_days_source".path;
       googleClientIdFile = lib.mkDefault config.sops.secrets."nutrition/google_client_id".path;
       googleClientSecretFile = lib.mkDefault config.sops.secrets."nutrition/google_client_secret".path;
       googleRefreshTokenFile = lib.mkDefault config.sops.secrets."nutrition/google_refresh_token".path;

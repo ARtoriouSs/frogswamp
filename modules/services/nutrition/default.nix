@@ -41,7 +41,6 @@ in
     };
     notionTokenFile = secretOption "Notion internal integration token, read-only";
     notionMealsSourceFile = secretOption "Data source id of the Nutrition log database";
-    notionDaysSourceFile = secretOption "Data source id of the Nutrition days database";
     googleClientIdFile = secretOption "Google OAuth Desktop client id";
     googleClientSecretFile = secretOption "Google OAuth Desktop client secret";
     googleRefreshTokenFile = secretOption "Refresh token from just nutrition-google-auth";
@@ -107,7 +106,6 @@ in
         LoadCredential = [
           "notion_token:${cfg.notionTokenFile}"
           "notion_meals_source:${cfg.notionMealsSourceFile}"
-          "notion_days_source:${cfg.notionDaysSourceFile}"
         ]
         ++ lib.optionals cfg.google.enable [
           "google_client_id:${cfg.googleClientIdFile}"

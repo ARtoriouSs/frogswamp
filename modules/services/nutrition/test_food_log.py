@@ -197,3 +197,29 @@ def test_read_that_started_before_a_write_does_not_undo_it(api, service, cfg):  
     ns.sync_once(cfg.__class__(**{**cfg._asdict(), "google": None}), state, now=NOW)
     ids = [entry["id"] for entry in call("GET", "/log/recent")[1]["entries"]]
     assert new_id in ids and "phone-row" not in ids
+
+
+GOALS = {"kcal": 2000, "fats": 70, "proteins": 100, "carbohydrates": 250, "water": 2000}
+
+
+def test_goals_are_kept_per_day(api, cfg, service):  # noqa: F811
+    state, call, clock = service
+    assert call("POST", "/goals", {**GOALS, "kcal": "bad"})[0] == 400
+    assert call("POST", "/goals", GOALS) == (200, {"ok": True})
+    assert state.wake.is_set()
+    saved = json.loads((cfg.state_dir / "goals.json").read_text())
+    assert saved["days"]["2026-11-14"]["kcal"] == 2000
+    # The next day a new goal doesn't change the day before, which had 300 of 2000 kcal: not full
+    later = NOW + dt.timedelta(days=1)
+    plain = cfg.__class__(**{**cfg._asdict(), "google": None})
+    clock["now"] = later
+    ns.sync_once(plain, state, now=later)
+    assert call("POST", "/goals", {**GOALS, "kcal": 400})[0] == 200
+    ns.sync_once(plain, state, now=later)
+    assert state.goals["days"]["2026-11-14"]["kcal"] == 2000
+    assert state.eaten["2026-11-14"]["full"] is False
+    assert state.eaten["2026-11-14"]["goal_kcal"] == 2000
+    rows = (cfg.state_dir / "www" / "daily.csv").read_text().splitlines()
+    assert rows[1] == "2026-11-14,300,1.6,1.8,2.4,FALSE,0,2000,70,100,250,2000"
+    # Kept over a restart
+    assert ns.State.load(cfg.state_dir).goals == state.goals

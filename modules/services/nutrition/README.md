@@ -3,8 +3,8 @@
 You send Claude a photo or a description of what you ate or drank. Claude estimates the calories and macros and writes one Notion row per food item (water too, as ml in `Water`). The `nutrition-sync` service on the NUC reads Notion every 5 minutes and sends the meals on. In the same run it reads sleep, workouts, heart rate and the burned calories from Google Health for the Wellness tab and the voice assistant:
 
 ```
-phone → Claude project → Notion "Nutrition log" ─┐
-                         Notion "Nutrition days" ─┤ read-only, every 5 min
+phone → Claude project → Notion "Nutrition log" ─┐ read-only, every 5 min
+           HA daily goals → POST /goals (hourly) ─┤
                                                   ▼
                                     nutrition-sync (NUC, outbound only)
                                      ├─ /local/nutrition/daily.csv → Wellness charts
@@ -32,12 +32,11 @@ Files:
 
 ### 1. Notion
 
-1. Make two databases on one page (now Personal → Health → Nutrition Log):
+1. Make the database on a page (now Personal → Health → Nutrition Log):
    - **Nutrition log**: `Product` (title), `Eaten` (date with time), `Meal` (select: `Завтрак`, `Обед`, `Ужин`, `Перекус`), `Amount` (text), `Kcal`, `Protein`, `Fat`, `Carbs` (numbers), `Comment` (text), `Water` (number, ml drunk; plain water rows have Kcal 0)
-   - **Nutrition days**: `Date` (title, `YYYY-MM-DD`), `Full` (checkbox). Every day is drawn on the charts, today too; a row with `Full` unchecked keeps an incomplete day off them
 2. Notion → Settings → Connections → Develop or manage integrations → **New integration**: name `frogswamp-nutrition`, type Internal, capabilities **Read content**, **Update content** and **Insert content** (the last two for logging by voice; nutrition-sync writes only to Nutrition log). Copy the token.
-3. On the page with both databases: ••• → Connections → add `frogswamp-nutrition`.
-4. Find each database's data source id: open the database → ••• → Manage data sources → ••• → Copy data source ID, or ask Claude with the Notion connector for the `collection://…` id (the part after `collection://`).
+3. On the page with the database: ••• → Connections → add `frogswamp-nutrition`.
+4. Find the database's data source id: open the database → ••• → Manage data sources → ••• → Copy data source ID, or ask Claude with the Notion connector for the `collection://…` id (the part after `collection://`).
 
 ### 2. Google Cloud and the Google Health login
 
@@ -58,7 +57,6 @@ Files:
 |---|---|
 | `notion_token` | the Notion integration token |
 | `notion_meals_source` | data source id of Nutrition log |
-| `notion_days_source` | data source id of Nutrition days |
 | `google_client_id` | Desktop client id |
 | `google_client_secret` | Desktop client secret |
 | `google_refresh_token` | last line of `just nutrition-google-auth` |
@@ -69,13 +67,12 @@ Then `just deploy`. Check on the server: `curl -s 127.0.0.1:8131/status` shows a
 
 1. claude.ai → Projects → new project, e.g. "Calories".
 2. Turn on the **Notion** connector for it (Settings → Connectors, then allow it in the project).
-3. Paste `claude-project-instructions.md` as the project instructions. It names the two data sources, the exact property values, and how to correct, remove and mark a day incomplete.
+3. Paste `claude-project-instructions.md` as the project instructions. It names the data source, the exact property values, and how to correct and remove rows.
 4. Use it from the phone app. Example prompts:
    - *(photo)* "Обед"
    - "Кофе с молоком, 250 мл, в 9:30"
    - "Пицца была 3 куска, не 2" (Claude updates the same row, never adds a second one)
    - "Удали булочку"
-   - "Вчера я не всё записал" (marks yesterday incomplete, so it stays off the charts)
 
 A day runs from 04:00 to 04:00, so a snack at 01:00 counts for the evening before. Today shows on the charts as you log it; there is no "day done" message.
 
@@ -91,7 +88,9 @@ Rows can also be fixed by hand in the Notion app; the NUC picks them up within 5
 
 ## Daily goals and alerts
 
-Google Health has no API for its nutrition goals, so the goals live in HA: the "Daily goals" card on the Wellness tab (`input_number.nutrition_goal_*`, 0 = no goal). The cards above it show today against each goal with a bar. Over 115 % HA sends "over the goal"; over 150 % it says something is most likely logged wrong. Each fires once when the value crosses the line, and the day starts at 04:00.
+Google Health has no API for its nutrition goals, so the goals live in HA: the "Daily goals" card on the Wellness tab (`input_number.nutrition_goal_*`, 0 = no goal). HA sends them to `POST /goals` on a change, after a start and every hour (`automations/nutrition_goals.yaml`). nutrition-sync keeps the goals each day had in `goals.json`: today follows the current goals, a day seen for the first time gets them, older days never change, so a new goal doesn't change how old days look. `daily.csv` has each day's goals in its `goal_*` columns.
+
+A finished day is **full** when its calories are 75–150 % of that day's calories goal; otherwise it is most likely not all logged, or logged wrong, and stays off the charts and the period totals. Today is always full, it isn't over yet. Without a calories goal every day is full. The cards above it show today against each goal with a bar. Over 115 % HA sends "over the goal"; over 150 % it says something is most likely logged wrong. Each fires once when the value crosses the line, and the day starts at 04:00.
 
 ## When something breaks
 

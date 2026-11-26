@@ -392,3 +392,16 @@ input_number:
     step: 50
     mode: box
     unit_of_measurement: ml
+
+# The goals for nutrition-sync, see automations/nutrition_goals.yaml
+rest_command:
+  nutrition_goals:
+    url: http://127.0.0.1:8131/goals
+    method: post
+    content_type: application/json
+    payload: >-
+      {{ {'kcal': states('input_number.nutrition_goal_kcal') | float, 'fats': states('input_number.nutrition_goal_fats') | float,
+          'proteins': states('input_number.nutrition_goal_proteins') | float,
+          'carbohydrates': states('input_number.nutrition_goal_carbohydrates') | float,
+          'water': states('input_number.nutrition_goal_water') | float} | to_json }}
+    timeout: 10

@@ -141,31 +141,31 @@ test("hover box shows workout details", () => {
 });
 
 const rows = [
-  ["date", "calories", "fats", "proteins", "carbohydrates", "full?", "water"],
-  ["2026-11-16", "2000", "80", "100", "200", "TRUE", "0"],
-  ["2026-11-17", "2500", "90", "120", "250", "TRUE", "1500"],
-  ["2026-11-18", "900", "30", "40", "90", "FALSE", "500"],
-  ["2026-11-19", "1800", "70", "90", "180", "TRUE", "2000"],
-  ["2026-11-20", "600", "20", "30", "60", "TRUE", "250"],
+  ["date", "calories", "fats", "proteins", "carbohydrates", "full?", "water", "goal_kcal"],
+  ["2026-11-16", "2000", "80", "100", "200", "TRUE", "0", "2000"],
+  ["2026-11-17", "2500", "90", "120", "250", "TRUE", "1500", "2500"],
+  ["2026-11-18", "900", "30", "40", "90", "FALSE", "500", "2500"],
+  ["2026-11-19", "1800", "70", "90", "180", "TRUE", "2000", ""],
+  ["2026-11-20", "600", "20", "30", "60", "TRUE", "250", "2500"],
 ];
 const day = (d) => new Date(2026, 10, d).getTime();
 const week = { start: day(16), end: day(23), isDay: false };
 
-test("week total counts logged complete days before today", () => {
-  const total = t.nutritionTotal(rows, week, { column: 1, keepColumn: 5, today: day(20) });
-  assert.deepEqual(plain(total), { value: 6300, days: 3 });
+test("week total counts full days before today, each against its own goal", () => {
+  const total = t.nutritionTotal(rows, week, { column: 1, goalColumn: 7, fallbackGoal: 2200, keepColumn: 5, today: day(20) });
+  assert.deepEqual(plain(total), { value: 6300, days: 3, goal: 6700 });
 });
 
 test("water counts only days with water logged", () => {
-  const total = t.nutritionTotal(rows, week, { column: 6, keepColumn: 5, skipZero: true, today: day(20) });
-  assert.deepEqual(plain(total), { value: 3500, days: 2 });
+  const total = t.nutritionTotal(rows, week, { column: 6, keepColumn: 5, skipZero: true, fallbackGoal: 2000, today: day(20) });
+  assert.deepEqual(plain(total), { value: 3500, days: 2, goal: 4000 });
 });
 
-test("a day shows its own row, incomplete or not", () => {
+test("a day shows its own row and goal, full or not", () => {
   const p = { start: day(18), end: day(19), isDay: true };
-  assert.deepEqual(plain(t.nutritionTotal(rows, p, { column: 1, keepColumn: 5, today: day(20) })), { value: 900, days: 1, incomplete: true });
+  assert.deepEqual(plain(t.nutritionTotal(rows, p, { column: 1, goalColumn: 7, keepColumn: 5, today: day(20) })), { value: 900, days: 1, goal: 2500, incomplete: true });
   const empty = { start: day(10), end: day(11), isDay: true };
-  assert.deepEqual(plain(t.nutritionTotal(rows, empty, { column: 1, keepColumn: 5, today: day(20) })), { value: null, days: 0 });
+  assert.deepEqual(plain(t.nutritionTotal(rows, empty, { column: 1, keepColumn: 5, today: day(20) })), { value: null, days: 0, goal: 0 });
 });
 
 test("bar colour is the highest step reached", () => {
