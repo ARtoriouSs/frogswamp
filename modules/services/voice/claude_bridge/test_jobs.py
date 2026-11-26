@@ -172,7 +172,7 @@ def test_condition_entity_must_exist():
 from jobs import EntityState, advance, check, entities_of  # noqa: E402
 
 OWNER = "person.aleksander_cieslowski"
-WIFE = "person.natallia_radziuk"
+PARTNER = "person.natallia_radziuk"
 
 
 def st(state, minutes_ago=60, attributes=None):
@@ -235,8 +235,25 @@ def test_unknown_is_never_true():
     assert not ok
 
 
+def test_partner_role():
+    parsed = parse(job(run_when=[{"type": "person", "who": "partner", "state": "home"}]))
+    assert parsed.run_when[0]["who"] == "partner"
+
+
+def test_old_wife_role_still_parses():
+    parsed = parse(job(run_when=[{"type": "person", "who": "wife", "state": "home"}]))
+    assert parsed.run_when[0]["who"] == "partner"
+
+
+def test_old_wife_role_in_stored_job_loads():
+    stored = json.loads(json.dumps(dump([parse(job())], [])))
+    stored["jobs"][0]["run_when"] = [{"type": "person", "who": "wife", "state": "home", "for_min": 0}]
+    jobs, _ = load(stored)
+    assert jobs[0].run_when[0]["who"] == "partner"
+
+
 def test_everyone_and_anyone():
-    states = lookup({OWNER: st("home"), WIFE: st("not_home")})
+    states = lookup({OWNER: st("home"), PARTNER: st("not_home")})
     parsed = parse(job())
 
     def person(who, state):
@@ -244,7 +261,7 @@ def test_everyone_and_anyone():
 
     assert person("anyone", "home")
     assert not person("everyone", "home")
-    assert person("wife", "away")
+    assert person("partner", "away")
     assert not person("everyone", "away")
 
 
@@ -354,7 +371,7 @@ def test_step_labels():
     assert step_label(parsed) == "ждёт, пока ты уйдёшь"
     advance(parsed, NOW, lookup({OWNER: st("not_home", 10)}))
     assert step_label(parsed) == "ждёт, пока вернёшься"
-    wife = parse(dict(BACK_HOME, arm_when=[], run_when=[{"type": "person", "who": "wife", "state": "home"}]))
+    wife = parse(dict(BACK_HOME, arm_when=[], run_when=[{"type": "person", "who": "partner", "state": "home"}]))
     assert step_label(wife) == "ждёт, пока вернётся жена"
     timer = parse(job(run_when=[{"type": "time", "in_min": 40}]))
     assert step_label(timer) == "сработает в 08:40"

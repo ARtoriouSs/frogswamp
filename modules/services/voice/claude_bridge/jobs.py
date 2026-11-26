@@ -10,8 +10,10 @@ from dataclasses import asdict, dataclass
 from datetime import datetime, time, timedelta
 from typing import Callable, Protocol
 
-PEOPLE = {"owner": "person.aleksander_cieslowski", "wife": "person.natallia_radziuk"}
-WHO = ("owner", "wife", "anyone", "everyone")
+PEOPLE = {"owner": "person.aleksander_cieslowski", "partner": "person.natallia_radziuk"}
+WHO = ("owner", "partner", "anyone", "everyone")
+# jobs saved before the rename have "wife"
+OLD_WHO = {"wife": "partner"}
 HEAT_DEVICES = ("towel_master", "towel_guest", "floor_master", "floor_guest")
 # the lease devices; runs of these go through script.heat_lease only
 HEATER_ENTITIES = frozenset(
@@ -124,6 +126,7 @@ def next_at(hhmm: str, now: datetime) -> datetime:
 
 
 def _parse_person(spec, now, home):
+    spec = dict(spec, who=OLD_WHO.get(spec.get("who"), spec.get("who")))
     out = {"type": "person", "who": _choice(spec, "who", WHO), "state": _choice(spec, "state", ("home", "away"))}
     out["for_min"] = _number(spec, "for_min", 0, MAX_EXPIRY_MIN, required=False) or 0
     return out
@@ -538,8 +541,16 @@ def dump(jobs: list[Job], leases: list[Lease]) -> dict:
     }
 
 
+def _rename_old_who(job: Job) -> Job:
+    for conditions in (job.arm_when, job.run_when):
+        for cond in conditions:
+            if cond.get("type") == "person":
+                cond["who"] = OLD_WHO.get(cond["who"], cond["who"])
+    return job
+
+
 def load(data: dict) -> tuple[list[Job], list[Lease]]:
-    jobs = [Job(**_times_from_text(item, JOB_TIMES)) for item in data.get("jobs", [])]
+    jobs = [_rename_old_who(Job(**_times_from_text(item, JOB_TIMES))) for item in data.get("jobs", [])]
     leases = [Lease(**_times_from_text(item, ("ends",))) for item in data.get("leases", [])]
     return jobs, leases
 
@@ -564,13 +575,13 @@ DEVICE_NAMES = {
 FINISHED_LABELS = {"done": "выполнено", "expired": "истекло", "cancelled": "отменено"}
 LEAVE_LABELS = {
     "owner": "ждёт, пока ты уйдёшь",
-    "wife": "ждёт, пока уйдёт жена",
+    "partner": "ждёт, пока уйдёт жена",
     "anyone": "ждёт, пока кто-нибудь уйдёт",
     "everyone": "ждёт, пока все уйдут",
 }
 BACK_LABELS = {
     "owner": "ждёт, пока вернёшься",
-    "wife": "ждёт, пока вернётся жена",
+    "partner": "ждёт, пока вернётся жена",
     "anyone": "ждёт, пока кто-нибудь вернётся",
     "everyone": "ждёт, пока все вернутся",
 }
