@@ -6,8 +6,10 @@ hook must not mark units as failed.
 """
 
 import argparse
+import http.client
 import json
 import logging
+import re
 import subprocess
 import sys
 import time
@@ -24,6 +26,7 @@ REPEAT_SECONDS = 6 * 3600
 DOWN_SECONDS = 600
 QUIET_AFTER_BOOT = 600
 JOURNAL_CHARS = 3000
+UNIT_NAME = re.compile(r"[A-Za-z0-9@._:][A-Za-z0-9@._:\-]*")
 RESTARTING = {"activating", "deactivating", "reloading"}
 
 
@@ -75,6 +78,11 @@ def cmd_ok(tg, owner, state_dir, unit):
 
 
 def watchdog_step(state_dir, ha_up, now, uptime, unit_state):
+    """Decide the text to send, or None
+
+    Keeps ha.down_since itself but never writes ha.alerted, the caller does
+    that after a successful send so a failed send is retried
+    """
     down_since = state_dir / "ha.down_since"
     alerted = state_dir / "ha.alerted"
     if uptime < QUIET_AFTER_BOOT or unit_state in RESTARTING:
@@ -90,7 +98,11 @@ def watchdog_step(state_dir, ha_up, now, uptime, unit_state):
         return None
     if alerted.exists():
         return None
-    since = float(down_since.read_text())
+    try:
+        since = float(down_since.read_text())
+    except ValueError:
+        _touch(down_since, now)
+        return None
     if now - since >= DOWN_SECONDS:
         return f"🔴 Home Assistant не отвечает с {datetime.fromtimestamp(since):%H:%M}"
     return None
@@ -113,8 +125,12 @@ def ha_is_up(ha_url, opener=urllib.request.urlopen):
             return response.status in (200, 401)
     except urllib.error.HTTPError as error:
         return error.code == 401
-    except (urllib.error.URLError, OSError):
+    except (urllib.error.URLError, http.client.HTTPException, OSError, ValueError):
         return False
+
+
+def valid_unit(unit):
+    return bool(unit) and UNIT_NAME.fullmatch(unit) is not None and ".." not in unit
 
 
 def journal_tail(unit):
@@ -123,6 +139,7 @@ def journal_tail(unit):
             ["journalctl", "-u", unit, "-n", "15", "-o", "cat", "--no-pager"],
             capture_output=True,
             text=True,
+            errors="replace",
             timeout=15,
         )
     except (OSError, subprocess.SubprocessError):
@@ -136,6 +153,7 @@ def unit_state():
             ["systemctl", "is-active", "podman-home-assistant"],
             capture_output=True,
             text=True,
+            errors="replace",
             timeout=15,
         )
     except (OSError, subprocess.SubprocessError):
@@ -155,7 +173,10 @@ def main(argv=None):
     parser.add_argument("--config", required=True)
     parser.add_argument("command", choices=["failed", "ok", "watchdog"])
     parser.add_argument("unit", nargs="?")
-    args = parser.parse_args(argv)
+    try:
+        args = parser.parse_args(argv)
+    except SystemExit:
+        return 0
     logging.basicConfig(level=logging.INFO, format="%(name)s: %(message)s")
     try:
         config = json.loads(Path(args.config).read_text())
@@ -171,8 +192,8 @@ def main(argv=None):
         if args.command == "watchdog":
             ha_url = config.get("ha_url", "http://127.0.0.1:8123")
             cmd_watchdog(tg, owner, state_dir, ha_is_up(ha_url), now, uptime_seconds(), unit_state())
-        elif not args.unit:
-            log.error("%s needs a unit name", args.command)
+        elif not valid_unit(args.unit):
+            log.warning("%s needs a valid unit name", args.command)
         elif args.command == "failed":
             cmd_failed(tg, owner, state_dir, args.unit, now, journal_tail(args.unit))
         else:

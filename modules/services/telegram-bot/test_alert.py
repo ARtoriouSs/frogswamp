@@ -1,4 +1,7 @@
+import http.client
 import json
+import subprocess
+import urllib.error
 from datetime import datetime
 
 import pytest
@@ -147,16 +150,12 @@ def test_ha_up_statuses():
     assert alert.ha_is_up("http://x", opener=lambda req, timeout: Resp(200))
 
     def unauthorized(req, timeout):
-        import urllib.error
-
         raise urllib.error.HTTPError("http://x", 401, "no", {}, None)
 
     def broken(req, timeout):
         raise OSError("down")
 
     def server_error(req, timeout):
-        import urllib.error
-
         raise urllib.error.HTTPError("http://x", 502, "bad", {}, None)
 
     assert alert.ha_is_up("http://x", opener=unauthorized)
@@ -174,3 +173,60 @@ def test_main_without_owner_exits_zero(tmp_path):
         )
     )
     assert alert.main(["--config", str(config), "ok", "a.service"]) == 0
+
+
+def make_config(tmp_path):
+    token = tmp_path / "token"
+    token.write_text("t")
+    owner = tmp_path / "owner"
+    owner.write_text("7")
+    config = tmp_path / "c.json"
+    config.write_text(
+        json.dumps(
+            {
+                "token_file": str(token),
+                "owner_id_file": str(owner),
+                "state_dir": str(tmp_path / "s"),
+                "api_base": "http://127.0.0.1:1",
+            }
+        )
+    )
+    return str(config)
+
+
+def test_main_bad_invocation_exits_zero(tmp_path):
+    config = make_config(tmp_path)
+    assert alert.main(["--config", config, "bogus"]) == 0
+    assert alert.main(["failed", "x.service"]) == 0
+    assert alert.main(["--config", config, "failed", "--oops"]) == 0
+
+
+@pytest.mark.parametrize("unit", ["-x", "a/b", "a..b", "a b", ""])
+def test_main_invalid_unit_sends_nothing(tmp_path, unit):
+    config = make_config(tmp_path)
+    assert alert.main(["--config", config, "failed", unit]) == 0
+    assert not list((tmp_path / "s").glob("*.alerted"))
+
+
+def test_journal_tail_survives_invalid_utf8(monkeypatch):
+    real_run = subprocess.run
+
+    def fake_run(cmd, **kwargs):
+        assert kwargs["errors"] == "replace"
+        return real_run(["printf", "ok \\377 bytes"], **kwargs)
+
+    monkeypatch.setattr(subprocess, "run", fake_run)
+    assert "bytes" in alert.journal_tail("a.service")
+
+
+def test_corrupt_down_since_is_rewritten(tmp_path):
+    (tmp_path / "ha.down_since").write_text("garbage")
+    assert step(tmp_path, False, 1000.0) is None
+    assert (tmp_path / "ha.down_since").read_text() == "1000"
+
+
+def test_ha_is_up_http_exception_is_down():
+    def broken(req, timeout):
+        raise http.client.RemoteDisconnected("gone")
+
+    assert not alert.ha_is_up("http://x", opener=broken)
