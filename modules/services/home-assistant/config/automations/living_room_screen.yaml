@@ -1,0 +1,30 @@
+# The living room screen (Sonoff Airguard TH) shows the balcony as its external sensor. It shows it only while
+# its "Temperature sensor select" is set to external. Its own temperature and humidity stay its own readings.
+# The screen sleeps and takes a write only when it wakes up, so the values are sent again every 30 min
+- id: repo_living_room_screen_balcony
+  alias: "Living room screen: show the balcony"
+  mode: queued
+  triggers:
+    - trigger: state
+      entity_id:
+        - sensor.balcony_temperature_sensor_temperature
+        - sensor.balcony_temperature_sensor_humidity
+    - trigger: time_pattern
+      minutes: /30
+    - trigger: homeassistant
+      event: start
+  actions:
+    - if: "{{ states('sensor.balcony_temperature_sensor_temperature') | is_number }}"
+      then:
+        - action: number.set_value
+          target:
+            entity_id: number.living_room_temperature_screen_external_temperature
+          data:
+            value: "{{ states('sensor.balcony_temperature_sensor_temperature') | float }}"
+    - if: "{{ states('sensor.balcony_temperature_sensor_humidity') | is_number }}"
+      then:
+        - action: number.set_value
+          target:
+            entity_id: number.living_room_temperature_screen_external_humidity
+          data:
+            value: "{{ states('sensor.balcony_temperature_sensor_humidity') | float }}"
