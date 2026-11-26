@@ -122,6 +122,17 @@
             restartUnits = [ "nutrition-sync.service" ];
           })
       ))
+      (lib.mkIf config.frogswamp.telegram.enable (
+        # voice/ha_token too: the bot reads it even when the voice module is off
+        lib.genAttrs [
+          "telegram/bot_token"
+          "telegram/owner_id"
+          "telegram/partner_id"
+          "voice/ha_token"
+        ] (_: {
+          restartUnits = [ "telegram-bot.service" ];
+        })
+      ))
       # Later tasks append blocks here, one per module:
       # (lib.mkIf config.frogswamp.<module>.enable { ... })
     ];
@@ -192,6 +203,13 @@
       googleClientIdFile = lib.mkDefault config.sops.secrets."nutrition/google_client_id".path;
       googleClientSecretFile = lib.mkDefault config.sops.secrets."nutrition/google_client_secret".path;
       googleRefreshTokenFile = lib.mkDefault config.sops.secrets."nutrition/google_refresh_token".path;
+    };
+    telegram = {
+      tokenFile = lib.mkDefault config.sops.secrets."telegram/bot_token".path;
+      ownerIdFile = lib.mkDefault config.sops.secrets."telegram/owner_id".path;
+      partnerIdFile = lib.mkDefault config.sops.secrets."telegram/partner_id".path;
+      # the bot uses the same non-admin HA user as the voice bridge
+      haTokenFile = lib.mkDefault config.sops.secrets."voice/ha_token".path;
     };
     # Later tasks add their secret file options here.
   };

@@ -68,6 +68,8 @@
     matterServer.enable = true;
     # Voice assistant: local STT/TTS for HA Assist, free-form requests to Claude Code
     voice.enable = true;
+    # Private Telegram bot: the assistant in a chat, files to the inbox, failure alerts
+    telegram.enable = true;
     # Spotify on the Voice PE; the Spotify login is made in its web UI (:8095)
     musicAssistant.enable = true;
     # Wake and rest mode of the PS5 in HA; paired once in its web UI, see modules/README.md

@@ -551,7 +551,7 @@ def test_unix_socket_server(tmp_path):
     srv = bridge.make_server(f"unix:{path}", bridge.make_handler(cfg, FakeBackend(), "Be short."))
     threading.Thread(target=srv.serve_forever, daemon=True).start()
     try:
-        assert stat.S_IMODE(os.stat(path).st_mode) == 0o600
+        assert stat.S_IMODE(os.stat(path).st_mode) == 0o660
         body = json.dumps(request("hi")).encode()
         with socket.socket(socket.AF_UNIX) as s:
             s.connect(str(path))
@@ -562,6 +562,56 @@ def test_unix_socket_server(tmp_path):
     finally:
         srv.shutdown()
         srv.server_close()
+
+
+def test_unix_socket_group(tmp_path, monkeypatch):
+    import os
+    import types
+
+    chowned = []
+    monkeypatch.setattr(bridge.grp, "getgrnam", lambda name: types.SimpleNamespace(gr_gid={"voice-bridge": 4242}[name]))
+    monkeypatch.setattr(bridge.os, "chown", lambda path, uid, gid: chowned.append((path, uid, gid)))
+    path = tmp_path / "bridge.sock"
+    cfg = {"session_ttl": 300, "timeout": 20, "debug_log": False}
+    srv = bridge.make_server(f"unix:{path}", bridge.make_handler(cfg, FakeBackend(), "Be short."), "voice-bridge")
+    srv.server_close()
+    assert chowned == [(str(path), -1, 4242)]
+    assert os.path.exists(path)
+
+
+def test_unix_socket_without_group_keeps_owner(tmp_path, monkeypatch):
+    chowned = []
+    monkeypatch.setattr(bridge.os, "chown", lambda *args: chowned.append(args))
+    cfg = {"session_ttl": 300, "timeout": 20, "debug_log": False}
+    srv = bridge.make_server(f"unix:{tmp_path / 'bridge.sock'}", bridge.make_handler(cfg, FakeBackend(), "Be short."))
+    srv.server_close()
+    assert chowned == []
+
+
+def raw_post(port, headers, body=b""):
+    import socket
+
+    with socket.create_connection(("127.0.0.1", port), timeout=5) as s:
+        s.sendall(b"POST /converse HTTP/1.0\r\n" + headers + b"\r\n" + body)
+        return b"".join(iter(lambda: s.recv(4096), b""))
+
+
+def test_body_over_limit_rejected_before_reading():
+    backend = FakeBackend()
+    cfg = {"session_ttl": 300, "timeout": 20, "debug_log": False}
+    srv = ThreadingHTTPServer(("127.0.0.1", 0), bridge.make_handler(cfg, backend, "Be short."))
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    try:
+        # no body follows: the handler must answer from the header alone
+        raw = raw_post(srv.server_port, b"Content-Length: %d\r\n" % (bridge.MAX_BODY + 1))
+        assert raw.startswith(b"HTTP/1.0 413"), raw
+        assert raw_post(srv.server_port, b"Content-Length: -1\r\n").startswith(b"HTTP/1.0 400")
+        body = json.dumps(request("hi")).encode()
+        assert raw_post(srv.server_port, b"Content-Length: %d\r\n" % len(body), body).startswith(b"HTTP/1.0 200")
+    finally:
+        srv.shutdown()
+        srv.server_close()
+    assert bridge.MAX_BODY >= bridge.MAX_ATTACHMENT_BASE64 + 1024 * 1024
 
 
 # ---------- system prompt ----------

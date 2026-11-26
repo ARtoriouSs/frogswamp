@@ -12,6 +12,7 @@ subscription). Text and tokens never reach the log or the command line.
 """
 
 import argparse
+import grp
 import json
 import logging
 import os
@@ -31,6 +32,8 @@ LANGUAGES = ("ru", "en")
 ATTACHMENT_TYPES = ("image/jpeg", "image/png", "image/webp", "application/pdf")
 MAX_ATTACHMENTS = 1
 MAX_ATTACHMENT_BASE64 = 14 * 1024 * 1024
+# one attachment plus the JSON around it
+MAX_BODY = 16 * 1024 * 1024
 ERROR_SPEECH = {
     "ru": "Claude сейчас недоступен",
     "en": "Claude is not available right now",
@@ -372,7 +375,12 @@ def make_handler(cfg, backend, system_prompt, home=None):
             if self.path != "/converse":
                 return self.reply(404)
             try:
-                req = json.loads(self.rfile.read(int(self.headers.get("Content-Length", 0))))
+                length = int(self.headers.get("Content-Length", 0))
+                if length < 0:
+                    return self.reply(400)
+                if length > MAX_BODY:
+                    return self.reply(413)
+                req = json.loads(self.rfile.read(length))
             except ValueError:
                 return self.reply(400)
             if not valid_request(req):
@@ -400,16 +408,19 @@ class UnixHTTPServer(ThreadingMixIn, UnixStreamServer):
         return conn, ("unix", 0)
 
 
-def make_server(listen, handler):
+def make_server(listen, handler, group=None):
     if listen.startswith("unix:"):
         path = listen[len("unix:"):]
         if os.path.exists(path):
             os.unlink(path)
-        old_umask = os.umask(0o177)
+        old_umask = os.umask(0o117)
         try:
-            return UnixHTTPServer(path, handler)
+            server = UnixHTTPServer(path, handler)
         finally:
             os.umask(old_umask)
+        if group:
+            os.chown(path, -1, grp.getgrnam(group).gr_gid)
+        return server
     host, port = listen.rsplit(":", 1)
     return ThreadingHTTPServer((host, int(port)), handler)
 
@@ -494,7 +505,9 @@ def main():
         if cfg.get("ha_config_url")
         else None
     )
-    server = make_server(cfg["listen"], make_handler(cfg, make_backend(cfg), system_prompt, home))
+    server = make_server(
+        cfg["listen"], make_handler(cfg, make_backend(cfg), system_prompt, home), cfg.get("socket_group")
+    )
     log.info("listening on %s, backend %s", cfg["listen"], cfg["backend"])
     server.serve_forever()
 

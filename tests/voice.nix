@@ -46,17 +46,17 @@ pkgs.testers.runNixOSTest {
 
     assert ask("привет") == {"speech": "Готово.", "ok": True}
 
-    calls = server.succeed("cat /var/lib/private/voice-agent/claude-calls")
+    calls = server.succeed("cat /var/lib/voice-agent/claude-calls")
     assert "--strict-mcp-config" in calls and "--model haiku" in calls, calls
     assert "--resume" not in calls, calls
     assert "TOKENS_SET yes" in calls, calls
-    assert "STDIN [language: ru]\nпривет" in calls, calls
+    assert "STDIN [language: ru]\nSpeaking: unknown person, via assist\nпривет" in calls, calls
     assert "voice-agent/work\n" in calls, calls
     assert "skills ->" in calls, calls
 
     # a follow-up resumes the session, even from another HA conversation
     ask("и ещё", conv="c2")
-    assert "--resume s1" in server.succeed("tail -n 20 /var/lib/private/voice-agent/claude-calls")
+    assert "--resume s1" in server.succeed("tail -n 20 /var/lib/voice-agent/claude-calls")
 
     # the MCP config keeps the token as a placeholder, the store has no token
     mcp = json.loads(server.succeed("cat $(grep -o '/nix/store/[^\"]*mcp.json' $(systemctl cat voice-bridge | grep -o '/nix/store/[^ ]*voice-bridge.json'))"))
@@ -87,8 +87,9 @@ pkgs.testers.runNixOSTest {
     # no TCP port, only root and the service reach the socket; no text or tokens in the journal
     server.fail("ss -ltn | grep -q 8099")
     server.fail(f"runuser -u nobody -- curl -sf --unix-socket {sock} http://localhost/converse -d '{{}}'")
-    # DynamicUser keeps the folder in /run/private (root only) behind a symlink
-    assert server.succeed("stat -L -c %a /run/voice-bridge").strip() == "700"
+    # the folder is open to the voice-bridge group (the Telegram bot), not to everyone
+    assert server.succeed("stat -L -c %a:%G /run/voice-bridge").strip() == "750:voice-bridge"
+    assert server.succeed(f"stat -c %a:%G {sock}").strip() == "660:voice-bridge"
     # the socket folder survives a restart, HA's container keeps it mounted
     inode = server.succeed("stat -L -c %i /run/voice-bridge")
     server.succeed("systemctl restart voice-bridge")

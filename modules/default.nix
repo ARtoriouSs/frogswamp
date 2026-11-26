@@ -17,6 +17,7 @@
     ./services/football
     ./services/matter-server
     ./services/voice
+    ./services/telegram-bot
     ./services/music-assistant
     ./services/ps5-mqtt
     ./services/work-calendar

@@ -8,7 +8,8 @@ let
   cfg = config.frogswamp.voice;
   stateDir = "/var/lib/voice-agent";
   credentials = "/run/credentials/voice-bridge.service";
-  # the bridge's Unix socket; only its own user and root (HA's container) can open it
+  # the bridge's Unix socket; only its own user, the voice-bridge group (the Telegram bot) and root
+  # (HA's container) can open it
   socketDir = "/run/voice-bridge";
   sileroPort = 10202;
 
@@ -70,6 +71,7 @@ let
   bridgeConfig = pkgs.writeText "voice-bridge.json" (
     builtins.toJSON {
       listen = "unix:${socketDir}/bridge.sock";
+      socket_group = "voice-bridge";
       backend = "claude-code";
       # web search plus reading a page takes 10-15 s; HA waits 30 s
       timeout = 25;
@@ -178,6 +180,15 @@ in
   };
 
   config = lib.mkIf cfg.enable {
+    users = {
+      groups.voice-bridge = { };
+      # a static user: with DynamicUser the socket folder hides in /run/private and gets no group
+      users.voice-agent = {
+        isSystemUser = true;
+        group = "voice-bridge";
+      };
+    };
+
     services.wyoming.faster-whisper.servers.ru = {
       enable = true;
       language = "ru";
@@ -262,8 +273,7 @@ in
         };
       };
 
-      # with DynamicUser the socket folder is /run/private/voice-bridge behind a symlink, made when the
-      # bridge starts; HA's container must mount it after that
+      # the socket folder is made when the bridge starts; HA's container must mount it after that
       podman-home-assistant = lib.mkIf config.frogswamp.homeAssistant.enable {
         after = [ "voice-bridge.service" ];
         wants = [ "voice-bridge.service" ];
@@ -281,16 +291,22 @@ in
         serviceConfig = {
           ExecStart = "${pkgs.python3}/bin/python3 ${./bridge.py} --config ${bridgeConfig}";
           Restart = "on-failure";
-          DynamicUser = true;
+          User = "voice-agent";
+          # the group makes the socket folder reachable for the Telegram bot
+          Group = "voice-bridge";
           StateDirectory = "voice-agent";
           RuntimeDirectory = "voice-bridge";
-          RuntimeDirectoryMode = "0700";
+          RuntimeDirectoryMode = "0750";
+          SupplementaryGroups = [ "voice-bridge" ];
           # HA's container keeps the folder mounted, it must stay the same folder across restarts
           RuntimeDirectoryPreserve = true;
           LoadCredential = [
             "claude_token:${cfg.claudeTokenFile}"
             "ha_token:${cfg.haTokenFile}"
           ];
+          # what DynamicUser used to give
+          RemoveIPC = true;
+          RestrictSUIDSGID = true;
           ProtectSystem = "strict";
           ProtectHome = true;
           PrivateTmp = true;
