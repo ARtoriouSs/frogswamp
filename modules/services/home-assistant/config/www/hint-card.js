@@ -5,6 +5,10 @@
 //   items:                 (optional, a row of labels)
 //     - label: Per kWh
 //       hint: Text of the hint
+// Or any other card with a "?" in its top right corner:
+//   type: custom:frog-hint-card
+//   hint: Text of the hint
+//   card: (the card config)
 const GAP = 8;
 const WIDTH = 320;
 
@@ -15,12 +19,17 @@ class FrogHintCard extends HTMLElement {
     this.render();
   }
 
+  set hass(hass) {
+    this._hass = hass;
+    if (this.card) this.card.hass = hass;
+  }
+
   getCardSize() {
     return 1;
   }
 
   getGridOptions() {
-    return { columns: "full", rows: "auto" };
+    return this.config.card ? this.config.card.grid_options || { columns: 12, rows: "auto" } : { columns: "full", rows: "auto" };
   }
 
   render() {
@@ -36,6 +45,8 @@ class FrogHintCard extends HTMLElement {
         cursor: help; color: var(--text-primary-color, #fff); background: var(--primary-color);
       }
       button:focus-visible { outline: 2px solid var(--primary-text-color); }
+      :host(.wrap) { display: block; position: relative; height: 100%; }
+      .corner { position: absolute; top: 6px; right: 6px; z-index: 1; }
       .tip {
         display: none; position: fixed; z-index: 1000; box-sizing: border-box; padding: 10px 12px; border-radius: 8px;
         max-width: min(${WIDTH}px, calc(100vw - ${2 * GAP}px)); white-space: pre-line; font-size: 13px; line-height: 1.4;
@@ -43,9 +54,32 @@ class FrogHintCard extends HTMLElement {
         border: 1px solid var(--divider-color); box-shadow: 0 4px 16px rgba(0, 0, 0, 0.4);
       }
     </style><div class="row"></div><div class="tip" role="tooltip"></div>`;
+    this.classList.toggle("wrap", !!this.config.card);
+    if (this.config.card) return this.renderCard();
     const row = root.querySelector(".row");
     if (heading) row.append(this.entry(heading, hint, icon, "heading"));
     for (const item of items) row.append(this.entry(item.label, item.hint));
+  }
+
+  async renderCard() {
+    const config = this.config;
+    const helpers = await window.loadCardHelpers();
+    if (this.config !== config) return;
+    const card = helpers.createCardElement(config.card);
+    card.style.display = "block";
+    card.style.height = "100%";
+    // A custom card that wasn't loaded yet comes as an error card, and asks to be built again once it is
+    card.addEventListener("ll-rebuild", (event) => {
+      event.stopPropagation();
+      this.render();
+    });
+    if (this._hass) card.hass = this._hass;
+    this.card = card;
+    const row = this.shadowRoot.querySelector(".row");
+    row.replaceWith(card);
+    const button = this.button(this.config.card.primary || "this card", config.hint);
+    button.classList.add("corner");
+    card.after(button);
   }
 
   entry(label, hint, icon, className = "") {

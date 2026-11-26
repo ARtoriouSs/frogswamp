@@ -49,16 +49,17 @@ template:
         state: "{{ (state_attr('climate.guest_bathroom_towel_heat_guest', 'current_temperature') - 10) | round(1) }}"
         availability: "{{ state_attr('climate.guest_bathroom_towel_heat_guest', 'current_temperature') is number }}"
 
-      # Average of the rooms above, a room that is offline is left out. Add new room sensors to the list
+      # Average of the rooms, a room that is offline is left out. Bathrooms and the balcony aren't rooms here.
+      # Add new room sensors to the list
       - name: Home temperature
         unique_id: repo_home_temperature
         device_class: temperature
         state_class: measurement
         unit_of_measurement: "°C"
         state: >-
-          {% set values = ['sensor.bedroom_temperature', 'sensor.hall_temperature']
+          {% set values = ['sensor.bedroom_temperature', 'sensor.hall_temperature', 'sensor.living_room_temperature_screen_temperature']
              | map('states') | map('float', none) | reject('none') | list %}
           {{ (values | sum / values | count) | round(1) }}
         availability: >-
-          {{ ['sensor.bedroom_temperature', 'sensor.hall_temperature']
+          {{ ['sensor.bedroom_temperature', 'sensor.hall_temperature', 'sensor.living_room_temperature_screen_temperature']
              | map('states') | map('float', none) | reject('none') | list | count > 0 }}
