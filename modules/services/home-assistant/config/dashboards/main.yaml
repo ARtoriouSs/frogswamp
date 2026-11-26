@@ -4472,9 +4472,9 @@ views:
           - <<: &daily_chart
               type: custom:frog-daily-chart
               range: input_select.wellness_range
-            title: Calories in vs out
+            title: Calories
             info: >-
-              Only full days are drawn: a day whose eaten calories are 75–150 % of that day's calories goal. Others are most
+              The dashed line is each day's own calories goal, on every day. Only full days are drawn: a day whose eaten calories are 75–150 % of that day's calories goal. Others are most
               likely not all logged, or logged wrong. Today is always drawn. Burned is what each source shows at the end of
               the day. Health Connect gets it from Fitbit, which counts the whole day's resting burn from midnight, so its
               line starts the day at about 1,800 kcal. Google is Google Health's own daily total, on Day added up hour by
@@ -4492,6 +4492,16 @@ views:
                 unit: kcal
                 color: "#f59e0b"
                 bar: true
+              # nutrition-sync keeps the goal each day had
+              - column: 7
+                all_days: true
+                dashed: true
+                day:
+                  daily: true
+                  fallback: input_number.nutrition_goal_kcal
+                name: Goal
+                unit: kcal
+                color: "#a3a3a3"
               # Two sources while we compare them; the watch's own count was left out, it misses the time off the wrist
               - entity: sensor.pixel_7_total_calories_burned
                 stat: state

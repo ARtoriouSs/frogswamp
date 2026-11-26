@@ -223,3 +223,18 @@ test("day timeline: blocks while in the state, cut to the day", () => {
     { from: at(17), to: at(18) },
   ]);
 });
+
+test("goal line: every day in a period, flat across a day", () => {
+  const card = new t.FrogDailyChart();
+  const goal = { column: 7, all_days: true, dashed: true, day: { daily: true, fallback: "input_number.goal" }, name: "Goal" };
+  card.setConfig({ sheet: { source: "sensor.sheet", keep_column: 5 }, series: [{ column: 1, name: "Eaten" }, goal] });
+  card._hass = { states: { "input_number.goal": { state: "2550.0" } } };
+  card.data = { rows };
+  const [eaten, goals] = plain(card.dailyLines(week));
+  assert.equal(eaten.length, 4);
+  assert.deepEqual(goals.map((point) => point.value), [2000, 2500, 2500, 2500]);
+  const p = { start: day(17), end: day(18), isDay: true };
+  assert.deepEqual(plain(card.flatLine(goal, p)), [{ time: day(17), value: 2500 }, { time: day(18), value: 2500 }]);
+  const today = t.startOfDay(Date.now());
+  assert.deepEqual(plain(card.flatLine(goal, { start: today, end: today + 86400000, isDay: true }))[0].value, 2550);
+});

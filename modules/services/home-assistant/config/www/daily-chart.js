@@ -57,6 +57,12 @@
 //       unit: kcal
 //       color: "#f59e0b"
 //       bar: true                         (optional, bars instead of a line, not in Day)
+//     - column: 7                         (e.g. the day's own kcal goal)
+//       all_days: true                    (optional, also on days that keep_column leaves out)
+//       dashed: true                      (optional, a dashed line)
+//       day:
+//         daily: true                     (Day draws a flat line at that day's value of the daily CSV)
+//         fallback: input_number.goal     (optional, today's value when the CSV has no row for it yet)
 //     - entity: sensor.pixel_7_total_calories_burned
 //       stat: change                      (change for daily totals, or mean / min / max)
 //       axis: right                       (optional, a second scale on the right)
@@ -651,9 +657,10 @@ class FrogDailyChart extends WellnessCard {
     const historyIds = [...new Set([this.config.day_timeline?.entity, ...series.flatMap((line) => [line.day?.history, line.day?.time_in])].filter(Boolean))];
     const fine = p.start >= addDays(startOfDay(Date.now()), -(FIVE_MINUTE_DAYS - 1));
     const mealsUrl =
-      sheet && series.some((line) => line.column !== undefined && line.day !== false)
+      sheet && series.some((line) => line.column !== undefined && line.day !== false && !line.day?.daily)
         ? this._hass.states[sheet.source]?.attributes.meals_url
         : null;
+    const rowsUrl = sheet && series.some((line) => line.day?.daily) ? this._hass.states[sheet.source]?.attributes.url : null;
     const stats = statLines.length
       ? this._hass.callWS({
           type: "recorder/statistics_during_period",
@@ -678,10 +685,12 @@ class FrogDailyChart extends WellnessCard {
     // Today's meals change all the time, older ones come from the shared cache
     const meals = mealsUrl ? fetchCsv(mealsUrl, view.offset === 0 ? 0 : CACHE_MS) : Promise.resolve(null);
     const detail = series.some((line) => line.day?.health) ? loadHealthDay(p.start) : Promise.resolve(null);
-    return Promise.all([stats, history, meals, this.loadSleep(p), detail]).then(([stats, history, meals, activity, detail]) => ({
+    const rows = rowsUrl ? fetchCsv(rowsUrl, view.offset === 0 ? LIVE_RELOAD_MS : CACHE_MS) : Promise.resolve([]);
+    return Promise.all([stats, history, meals, this.loadSleep(p), detail, rows]).then(([stats, history, meals, activity, detail, rows]) => ({
       stats,
       history,
       meals,
+      rows,
       activity,
       detail,
       step: fine ? FIVE_MINUTES_MS : HOUR_MS,
@@ -692,6 +701,7 @@ class FrogDailyChart extends WellnessCard {
     const until = Math.min(Date.now(), p.end);
     return this.config.series.map((line) => {
       if (line.day === false) return [];
+      if (line.day?.daily) return this.flatLine(line, p);
       if (line.column !== undefined) return this.mealLine(line, p, until);
       if (line.sleep) return this.sleepLine(p.start, until);
       if (line.day?.health === "heart_rate") return heartLine(this.data.detail);
@@ -702,6 +712,16 @@ class FrogDailyChart extends WellnessCard {
       if (line.day?.time_in) return this.timeInLine(line, p.start, until);
       return this.statLine(line);
     });
+  }
+
+  // The day's value of the daily CSV across the whole day, e.g. its goal
+  flatLine(line, p) {
+    const row = (this.data.rows || []).find((r) => r[this.config.sheet.date_column ?? 0] === isoDate(p.start));
+    let value = row ? parseNumber(row[line.column]) : null;
+    if (value === null && line.day.fallback && p.start === startOfDay(Date.now())) value = parseNumber(this._hass.states[line.day.fallback]?.state);
+    if (value === null) return [];
+    value *= line.scale ?? 1;
+    return [{ time: p.start, value }, { time: p.end, value }];
   }
 
   // The running total of the day's meals (by the 04:00 rule), a step at each meal
@@ -787,7 +807,7 @@ class FrogDailyChart extends WellnessCard {
         for (const row of this.data.rows) {
           const date = parseDate(row[sheet.date_column ?? 0]);
           if (!date) continue;
-          if (sheet.keep_column !== undefined && (row[sheet.keep_column] || "").trim().toUpperCase() !== "TRUE") continue;
+          if (sheet.keep_column !== undefined && !line.all_days && (row[sheet.keep_column] || "").trim().toUpperCase() !== "TRUE") continue;
           add(date.getTime(), parseNumber(row[line.column]));
         }
       } else if (line.health) {
@@ -959,10 +979,10 @@ class FrogDailyChart extends WellnessCard {
     // Lines join every point, also over days without a value. Dots for daily lines with few points, on Day where a value came in
     lines.forEach((line, index) => {
       if (this.isBar(index) || !line.length) return;
-      const { color, axis = "left" } = series[index];
+      const { color, axis = "left", dashed } = series[index];
       const path = line.map((point, i) => `${i ? "L" : "M"}${at(point.time)},${y(point.value, axis)}`).join("");
-      svg += `<path d="${path}" fill="none" stroke="${color}" stroke-width="2" stroke-linejoin="round"/>`;
-      const dots = p.isDay ? line.filter((point) => point.mark) : line.length > 60 ? [] : line;
+      svg += `<path d="${path}" fill="none" stroke="${color}" stroke-width="2" stroke-linejoin="round"${dashed ? ' stroke-dasharray="6 4"' : ""}/>`;
+      const dots = dashed ? [] : p.isDay ? line.filter((point) => point.mark) : line.length > 60 ? [] : line;
       for (const point of dots) svg += `<circle cx="${at(point.time)}" cy="${y(point.value, axis)}" r="3" fill="${color}"/>`;
     });
     svg += `<line class="cursor" style="display:none"/>`;
