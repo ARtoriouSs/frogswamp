@@ -63,6 +63,8 @@ Every exposed entity has Russian aliases, often also English ones (*Settings →
 | закрой / опусти жалюзи [полностью] | close / lower the blinds [all the way] | script *Blinds: full close* |
 | открой дверь / проход на балкон | open the balcony door | script *Blinds: open door* |
 | закрой дверь / проход на балкон | close the balcony door | script *Blinds: close door, slats open* |
+| балкон / дверь | balcony / door | script *Blinds: toggle balcony*, like the button |
+| жалюзи | blinds | script *Blinds: full close at night, Reset by day*: Full close from 2 h after sunset to this morning's wakeup (`sensor.wakeup`), Reset (full close + open) the rest of the day |
 | открой / закрой шторы | open / close the curtains | scenes *Curtains - open / close* |
 | включи / выключи тёплый пол в гостевом санузле … | turn on / off the floor heating in the guest bathroom … | the guest or master thermostat |
 | включи / выключи полотенцесушитель в … | turn on / off the towel heater in the … | guest towel heat or master relay |

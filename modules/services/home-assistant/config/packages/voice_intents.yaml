@@ -22,6 +22,23 @@ intent_script:
       - action: script.blinds_close_door
     speech:
       text: "{{ 'Closing the balcony door' if lang == 'en' else 'Закрываю дверь на балкон' }}"
+  # "Балкон" / "дверь" alone, like the Toggle balcony button
+  FrogBalconyToggle:
+    action:
+      - action: script.blinds_balcony_toggle
+    speech:
+      text: "{{ 'Toggling the balcony door' if lang == 'en' else 'Переключаю дверь на балкон' }}"
+  # "Жалюзи" alone: Full close at night, Reset during the day
+  FrogBlindsByTime:
+    action:
+      - action: script.blinds_by_time
+        response_variable: result
+      - stop: Done
+        response_variable: result
+    speech:
+      text: >-
+        {% if action_response.night %}{{ 'Closing the blinds' if lang == 'en' else 'Закрываю жалюзи' }}
+        {%- else %}{{ 'Resetting the blinds' if lang == 'en' else 'Сбрасываю жалюзи' }}{% endif %}
   FrogCurtainsOpen:
     action:
       - action: script.curtains_open

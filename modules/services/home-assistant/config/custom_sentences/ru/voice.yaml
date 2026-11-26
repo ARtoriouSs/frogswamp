@@ -27,6 +27,18 @@ intents:
           - "закрой (дверь|проход|выход) на балкон"
         slots:
           lang: ru
+  FrogBalconyToggle:
+    data:
+      - sentences:
+          - "(балкон|дверь)"
+        slots:
+          lang: ru
+  FrogBlindsByTime:
+    data:
+      - sentences:
+          - "жалюзи"
+        slots:
+          lang: ru
   FrogCurtainsOpen:
     data:
       - sentences:

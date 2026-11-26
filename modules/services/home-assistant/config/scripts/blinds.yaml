@@ -200,6 +200,37 @@ blinds_open_door:
         variables:
           move: open_door
 
+# "Жалюзи" by voice: Full close from 2 h after sunset to this morning's wakeup, Reset the rest of the day.
+# sensor.wakeup shows this morning's wakeup until 13:00, the next one after that
+blinds_by_time:
+  alias: "Blinds: full close at night, Reset by day"
+  icon: mdi:blinds
+  sequence:
+    - if:
+        - condition: or
+          conditions:
+            - condition: sun
+              after: sunset
+              after_offset: "02:00:00"
+            - condition: template
+              value_template: >-
+                {% set wakeup = as_datetime(states('sensor.wakeup'), none) %}
+                {{ wakeup is not none and as_local(wakeup).date() == now().date() and now() < wakeup }}
+      then:
+        - action: script.blinds_full_close
+        - variables:
+            result:
+              night: true
+        - stop: Full close
+          response_variable: result
+      else:
+        - action: script.blinds_full_close_open
+        - variables:
+            result:
+              night: false
+        - stop: Reset
+          response_variable: result
+
 blinds_stop:
   alias: "Blinds: stop"
   icon: mdi:stop

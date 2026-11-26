@@ -25,6 +25,9 @@ let
         "закрой жалюзи в гостиной полностью": ("FrogBlindsClose", {"lang": "ru"}),
         "открой дверь на балкон": ("FrogBalconyDoorOpen", {"lang": "ru"}),
         "закрой дверь на балкон": ("FrogBalconyDoorClose", {"lang": "ru"}),
+        "балкон": ("FrogBalconyToggle", {"lang": "ru"}),
+        "дверь": ("FrogBalconyToggle", {"lang": "ru"}),
+        "жалюзи": ("FrogBlindsByTime", {"lang": "ru"}),
         "открой шторы": ("FrogCurtainsOpen", {"lang": "ru"}),
         "закрой шторы в спальне": ("FrogCurtainsClose", {"lang": "ru"}),
         "включи тёплый пол в гостевом санузле": ("FrogFloorHeatingOn", {"lang": "ru", "bathroom": "guest"}),
@@ -48,6 +51,9 @@ let
         "lower the blinds all the way": ("FrogBlindsClose", {}),
         "open the balcony door": ("FrogBalconyDoorOpen", {}),
         "close the balcony door": ("FrogBalconyDoorClose", {}),
+        "balcony": ("FrogBalconyToggle", {}),
+        "the door": ("FrogBalconyToggle", {}),
+        "blinds": ("FrogBlindsByTime", {}),
         "open the curtains in the bedroom": ("FrogCurtainsOpen", {}),
         "close the curtains": ("FrogCurtainsClose", {}),
         "turn on the floor heating in the guest bathroom": ("FrogFloorHeatingOn", {"bathroom": "guest"}),
@@ -79,8 +85,16 @@ let
         if name in ("FrogRoomTemperature", "FrogTimer"):
             continue
         tpl = jinja2.Environment().from_string(script["speech"]["text"])
-        ru, en = tpl.render(lang="ru"), tpl.render(lang="en")
-        assert ru != en and en.isascii() and not ru.isascii(), (name, ru, en)
+        for night in (True, False):
+            ru = tpl.render(lang="ru", action_response={"night": night})
+            en = tpl.render(lang="en", action_response={"night": night})
+            assert ru != en and en.isascii() and not ru.isascii(), (name, ru, en)
+
+    # "жалюзи" says what it does
+    blinds = jinja2.Environment().from_string(scripts["FrogBlindsByTime"]["speech"]["text"])
+    assert blinds.render(lang="ru", action_response={"night": True}) == "Закрываю жалюзи"
+    assert blinds.render(lang="ru", action_response={"night": False}) == "Сбрасываю жалюзи"
+    assert blinds.render(lang="en", action_response={"night": False}) == "Resetting the blinds"
 
     # the temperature answer, with HA's template functions faked
     def say(value, room="bedroom", lang="ru"):

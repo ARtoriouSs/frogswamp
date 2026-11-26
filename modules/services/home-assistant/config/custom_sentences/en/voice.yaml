@@ -25,6 +25,18 @@ intents:
           - "close [the] (balcony door|door to the balcony|way to the balcony)"
         slots:
           lang: en
+  FrogBalconyToggle:
+    data:
+      - sentences:
+          - "[the] (balcony|door)"
+        slots:
+          lang: en
+  FrogBlindsByTime:
+    data:
+      - sentences:
+          - "[the] blinds"
+        slots:
+          lang: en
   FrogCurtainsOpen:
     data:
       - sentences:
