@@ -4734,6 +4734,40 @@ views:
                 color: "#0ea5e9"
                 axis: right
 
+      # Standing at the desk, from HA's own desk commands (packages/standing.yaml): the desk can't report its height
+      - type: grid
+        column_span: 2
+        cards:
+          - type: heading
+            heading: Standing
+            icon: mdi:human-handsup
+          - type: custom:frog-standing-total
+            range: input_select.wellness_range
+            entity: sensor.desk_standing_today
+            goal: sensor.desk_standing_goal
+            hours: 8
+            grid_options:
+              columns: full
+              rows: 1
+          - <<: *daily_chart
+            title: Standing, h
+            info: >-
+              Time with the desk up, from HA's own up and down commands: the desk reports only its child lock, not its
+              height. Up counts only while the desk is online; it lasts until the next down, online or not. Moves with
+              the desk's buttons or the Tuya app are not seen. Day shows when the desk was up
+            day_timeline:
+              entity: binary_sensor.desk_standing
+              state: "on"
+              name: Desk up
+              color: "#10b981"
+            series:
+              - entity: sensor.desk_standing_today
+                stat: max
+                name: Standing
+                unit: h
+                color: "#10b981"
+                bar: true
+
   # Guests see only this view (custom-sidebar-config.yaml hides the rest of the sidebar for them).
   # It hides things, it doesn't block them: a guest can still reach any entity through the API
   - title: Guest

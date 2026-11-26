@@ -20,6 +20,12 @@
 //   steps: {0: green, 100: amber, 115: red}
 //   skip_zero: true                       (optional, a day with 0 is not logged, e.g. water before it was tracked)
 //
+//   type: custom:frog-standing-total      standing hours against 8 h per working day: the day, or the period up to
+//   range: input_select.wellness_range    today (today included)
+//   entity: sensor.desk_standing_today    (hours today; its daily max is a past day's value)
+//   goal: sensor.desk_standing_goal       (8 on a working day, else 0; a day counts when its daily mean is 4 or more)
+//   hours: 8
+//
 //   type: custom:frog-daily-chart         one value per day, or a live line for Day
 //   title: Calories
 //   info: text                            (optional, an ⓘ next to the title shows it)
@@ -38,6 +44,11 @@
 //     watch: sensor.watch_activity        (its asleep and exercise states)
 //     sleep: sensor.pixel_7_sleep_segment (Health Connect segments, start and end attributes in ms)
 //     health: true                        (optional, Google sleep stages first and Google workouts as exercise)
+//   day_timeline:                         (optional, Day shows when an entity was in a state instead of the chart)
+//     entity: binary_sensor.desk_standing
+//     state: "on"
+//     name: Desk up
+//     color: "#10b981"
 //   series:
 //     - column: 1                         (a sheet column)
 //       name: Eaten
@@ -382,6 +393,17 @@ const activityIntervals = (history, activity, google = {}) => {
 
 const asleep = (intervals) => intervals.filter((interval) => interval.stage !== "awake");
 
+// Time blocks in which a history (entries {s, lu}) was in a state, cut to start..until
+const stateIntervals = (entries, state, start, until) => {
+  const blocks = [];
+  entries.forEach((entry, i) => {
+    const from = Math.max(historyTime(entry), start);
+    const to = Math.min(i + 1 < entries.length ? historyTime(entries[i + 1]) : until, until);
+    if (entry.s === state && to > from) blocks.push({ from, to });
+  });
+  return blocks;
+};
+
 const xAxis = (p, left, width) => (time) => left + ((time - p.start) / (p.end - p.start)) * width;
 
 // Labels under the plot: hours for Day, months for the long ranges, days otherwise
@@ -586,7 +608,7 @@ class FrogDailyChart extends WellnessCard {
     if (!p.isDay) return [];
     const { sheet = {}, series, activity = {} } = this.config;
     const sleep = this.hasSleep ? [activity.watch, activity.sleep] : [];
-    return [sheet.updated, this.config.updated, ...sleep, ...series.flatMap((line) => [line.day?.history, line.day?.time_in])].filter(Boolean);
+    return [sheet.updated, this.config.updated, this.config.day_timeline?.entity, ...sleep, ...series.flatMap((line) => [line.day?.history, line.day?.time_in])].filter(Boolean);
   }
 
   loadSleep(p) {
@@ -624,7 +646,7 @@ class FrogDailyChart extends WellnessCard {
   fetchDay(p) {
     const { sheet, series } = this.config;
     const statLines = series.filter((line) => line.entity && !line.day && !line.sleep && !line.health);
-    const historyIds = [...new Set(series.flatMap((line) => [line.day?.history, line.day?.time_in]).filter(Boolean))];
+    const historyIds = [...new Set([this.config.day_timeline?.entity, ...series.flatMap((line) => [line.day?.history, line.day?.time_in])].filter(Boolean))];
     const fine = p.start >= addDays(startOfDay(Date.now()), -(FIVE_MINUTE_DAYS - 1));
     const mealsUrl =
       sheet && series.some((line) => line.column !== undefined && line.day !== false)
@@ -817,8 +839,11 @@ class FrogDailyChart extends WellnessCard {
     const p = this.period;
     const width = Math.max(this.clientWidth - 32, 200);
     this.plot = null;
+    this.blocks = null;
+    const timeline = p.isDay && this.config.day_timeline;
     let body;
     if (p.isDay && this.config.day_note) body = `<div class="note">${this.config.day_note}</div>`;
+    else if (timeline && this.data && !this.error) body = this.timeline(width, p);
     else if (this.error) body = `<div class="note">${this.error}</div>`;
     else if (!this.data) body = `<div class="note">Loading…</div>`;
     // Only when Google is all the chart has, a chart with other sources draws those
@@ -830,15 +855,34 @@ class FrogDailyChart extends WellnessCard {
         ? this.chart(width, p, this.lines)
         : `<div class="note">No data for this period</div>`;
     }
-    const shown = p.isDay && this.config.day_note ? [] : this.shown(p);
+    const shown = timeline ? [{ name: timeline.name || "On", color: timeline.color || EXERCISE_COLOR }] : p.isDay && this.config.day_note ? [] : this.shown(p);
     const legend =
-      shown.length > 1
+      shown.length > 1 || timeline
         ? `<div class="legend">${shown
             .map((line) => `<span><i style="background:${line.color}"></i>${line.name}${line.unit ? `, ${line.unit}` : ""}</span>`)
             .join("")}</div>`
         : "";
     root.innerHTML = `<style>${STYLE}</style><ha-card>${this.header()}${legend}${body}</ha-card>`;
     this.wire();
+  }
+
+  // Day as blocks on one line, from the day_timeline entity's history
+  timeline(width, p) {
+    const { entity, state = "on", color = EXERCISE_COLOR } = this.config.day_timeline;
+    const height = 28;
+    const until = Math.min(Date.now(), p.end);
+    const blocks = stateIntervals(this.data.history[entity] || [], state, p.start, until);
+    const plotWidth = width - PAD.left - PAD.right;
+    const x = xAxis(p, PAD.left, plotWidth);
+    this.blocks = blocks;
+    this.plot = { p, left: PAD.left, width: plotWidth, top: 0, bottom: height, svgWidth: width, x, at: x };
+    let svg = `<rect class="track" x="${PAD.left}" y="0" width="${plotWidth}" height="${height}" rx="3"/>`;
+    for (const block of blocks) svg += `<rect x="${x(block.from)}" y="0" width="${Math.max(x(block.to) - x(block.from), 1)}" height="${height}" fill="${color}"/>`;
+    for (const tick of ticks(p, plotWidth)) svg += `<text x="${x(tick.time)}" y="${height + 16}" text-anchor="middle">${tick.label}</text>`;
+    svg += `<line class="cursor" style="display:none"/>`;
+    const total = blocks.reduce((sum, block) => sum + (block.to - block.from), 0) / HOUR_MS;
+    return `<div class="hint">${total ? `In total ${formatHours(total)}` : "Not up on this day"}</div>
+      <div class="plot"><svg class="chart" width="${width}" height="${height + 20}" viewBox="0 0 ${width} ${height + 20}">${svg}</svg><div class="tip"></div></div>`;
   }
 
   scale(lines, axis) {
@@ -926,6 +970,12 @@ class FrogDailyChart extends WellnessCard {
   // The day under the pointer in the daily ranges, the exact time on Day
   hoverAt(time) {
     const { p, at } = this.plot;
+    if (this.blocks) {
+      const block = this.blocks.find((b) => b.from <= time && time < b.to);
+      const { name = "On", color = EXERCISE_COLOR } = this.config.day_timeline;
+      const row = block ? `<div><i style="background:${color}"></i>${name} ${formatTime(block.from)}–${formatTime(block.to)}, ${formatHours((block.to - block.from) / HOUR_MS)}</div>` : "<div>Down</div>";
+      return { x: at(time), html: `<b>${formatTime(time)}</b>${row}` };
+    }
     const day = startOfDay(time);
     const rows = this.config.series
       .map((line, index) => {
@@ -1156,6 +1206,107 @@ class FrogNutritionTotal extends WellnessCard {
   }
 }
 
+// Standing hours of a day, or of the period's days up to today, and the goal: hours × working days
+const standingTotal = (standing, goals, p, { hours, today = startOfDay(Date.now()), live, liveGoal }) => {
+  const byStart = (stats, key) => new Map((stats || []).map((stat) => [startOfDay(statTime(stat)), stat[key]]));
+  const done = byStart(standing, "max");
+  const working = byStart(goals, "mean");
+  let value = 0;
+  let workingDays = 0;
+  for (const time of days(p)) {
+    if (time > today) break;
+    const isToday = time === today;
+    value += isToday && live !== undefined ? live : done.get(time) ?? 0;
+    if (isToday && liveGoal !== undefined ? liveGoal > 0 : (working.get(time) ?? 0) >= hours / 2) workingDays += 1;
+  }
+  return { value, goal: workingDays * hours, days: workingDays };
+};
+
+// Per 8 h working day: red under 30 min, amber under 2 h, green from 2 h
+const standingColor = (percent) => (percent < 6.25 ? "red" : percent < 25 ? "amber" : "green");
+
+const formatHours = (value) => {
+  let whole = Math.floor(value);
+  let minutes = Math.round((value - whole) * 60);
+  if (minutes === 60) (whole += 1), (minutes = 0);
+  return [whole ? `${whole} h` : "", minutes || !whole ? `${minutes} min` : ""].filter(Boolean).join(" ");
+};
+
+class FrogStandingTotal extends WellnessCard {
+  setConfig(config) {
+    if (!config.entity || !config.goal) throw new Error("entity and goal are required");
+    super.setConfig(config);
+  }
+
+  getCardSize() {
+    return 1;
+  }
+
+  getGridOptions() {
+    return { columns: 12, rows: 1 };
+  }
+
+  watched() {
+    return [];
+  }
+
+  fetch(p) {
+    return this._hass.callWS({
+      type: "recorder/statistics_during_period",
+      start_time: new Date(p.start).toISOString(),
+      end_time: new Date(p.end).toISOString(),
+      statistic_ids: [this.config.entity, this.config.goal],
+      period: "day",
+      types: ["max", "mean"],
+    });
+  }
+
+  set hass(hass) {
+    super.hass = hass;
+    const key = [this.config.entity, this.config.goal].map((id) => hass.states[id]?.state).join();
+    if (key !== this.liveKey) (this.liveKey = key), this.render();
+  }
+
+  render() {
+    const root = this.shadowRoot;
+    if (!root || !this.config || !this.period || !this._hass) return;
+    const { entity, goal: goalId, hours = 8, title = "Standing" } = this.config;
+    const p = this.period;
+    const today = startOfDay(Date.now());
+    const number = (id) => {
+      const value = parseFloat(this._hass.states[id]?.state);
+      return Number.isFinite(value) ? value : undefined;
+    };
+    const where = p.isDay ? (view.offset === 0 ? "today" : formatDay(p.start)) : view.range;
+    let text;
+    let percent = null;
+    if (this.error) text = this.error;
+    else if (!this.data) text = "Loading…";
+    else {
+      const total = standingTotal(this.data[entity], this.data[goalId], p, { hours, today, live: number(entity), liveGoal: number(goalId) });
+      percent = total.goal > 0 ? (total.value / total.goal) * 100 : null;
+      text = total.goal > 0 ? `${formatHours(total.value)} / ${formatHours(total.goal)} · ${Math.round(percent)} %` : `${formatHours(total.value)} · no working day`;
+      if (!p.isDay && total.days) text += ` · ${total.days} working d`;
+    }
+    const color = cssColor(percent === null ? null : standingColor(percent));
+    root.innerHTML = `<style>
+      :host { display: block; height: 100%; }
+      ha-card { height: 100%; box-sizing: border-box; padding: 8px 12px; display: flex; align-items: center; gap: 10px; }
+      .icon { flex: none; width: 36px; height: 36px; border-radius: 50%; display: flex; align-items: center; justify-content: center;
+              --mdc-icon-size: 20px; color: ${color}; background: color-mix(in srgb, ${color} 20%, transparent); }
+      .info { flex: 1; min-width: 0; }
+      .primary { font-size: 14px; font-weight: 500; line-height: 18px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+      .secondary { font-size: 12px; line-height: 16px; color: var(--secondary-text-color); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+      .bar { height: 6px; margin-top: 4px; border-radius: 3px; background: var(--divider-color); overflow: hidden; }
+      .fill { height: 100%; border-radius: 3px; background: ${color}; }
+    </style><ha-card title="Against ${hours} h per working day: weekends, holidays, Day off and Vacation don't count. Today counts in full">
+      <div class="icon"><ha-icon icon="mdi:human-handsup"></ha-icon></div>
+      <div class="info"><div class="primary">${title} · ${where}</div><div class="secondary">${text}</div>
+        <div class="bar"><div class="fill" style="width:${Math.min(percent ?? 0, 100)}%"></div></div></div>
+    </ha-card>`;
+  }
+}
+
 const RANGES = [
   ["Day", "Day"],
   ["Week", "Week"],
@@ -1304,3 +1455,4 @@ defineWhenReady("frog-daily-chart", FrogDailyChart);
 defineWhenReady("frog-activity-timeline", FrogActivityTimeline);
 defineWhenReady("frog-wellness-nav", FrogWellnessNav);
 defineWhenReady("frog-nutrition-total", FrogNutritionTotal);
+defineWhenReady("frog-standing-total", FrogStandingTotal);

@@ -45,7 +45,7 @@ const load = () => {
   context.window = { ...context, addEventListener() {}, removeEventListener() {}, dispatchEvent() {} };
   vm.createContext(context);
   vm.runInContext(
-    `${source}\nglobalThis.t = { activityIntervals, healthValue, heartLine, burnedLine, exerciseLine, period, startOfDay, addDays, FrogDailyChart, FrogActivityTimeline, isoDate, nutritionTotal, stepColor };`,
+    `${source}\nglobalThis.t = { activityIntervals, healthValue, heartLine, burnedLine, exerciseLine, period, startOfDay, addDays, FrogDailyChart, FrogActivityTimeline, isoDate, nutritionTotal, stepColor, standingTotal, standingColor, formatHours, stateIntervals };`,
     context
   );
   return context.t;
@@ -173,4 +173,53 @@ test("bar colour is the highest step reached", () => {
   assert.equal(t.stepColor(steps, 50), "green");
   assert.equal(t.stepColor(steps, 100), "amber");
   assert.equal(t.stepColor(steps, 130), "red");
+});
+
+const stat = (d, value, key) => ({ start: day(d), [key]: value });
+
+test("standing week: hours over 8 h per working day, today included", () => {
+  const standing = [stat(16, 1.5, "max"), stat(17, 2, "max"), stat(18, 0, "max")];
+  const goal = [stat(16, 8, "mean"), stat(17, 8, "mean"), stat(18, 7.99, "mean"), stat(19, 0.01, "mean"), stat(20, 8, "mean")];
+  const total = t.standingTotal(standing, goal, week, { hours: 8, today: day(20), live: 0.5 });
+  assert.deepEqual(plain(total), { value: 4, goal: 32, days: 4 });
+});
+
+test("standing day: a past day, a day off and today live", () => {
+  const p = (d) => ({ start: day(d), end: day(d + 1), isDay: true });
+  const standing = [stat(17, 2, "max")];
+  const goal = [stat(17, 8, "mean"), stat(19, 0, "mean")];
+  assert.deepEqual(plain(t.standingTotal(standing, goal, p(17), { hours: 8, today: day(20) })), { value: 2, goal: 8, days: 1 });
+  assert.deepEqual(plain(t.standingTotal(standing, goal, p(19), { hours: 8, today: day(20) })), { value: 0, goal: 0, days: 0 });
+  assert.deepEqual(plain(t.standingTotal([], [], p(20), { hours: 8, today: day(20), live: 1.25, liveGoal: 8 })), { value: 1.25, goal: 8, days: 1 });
+});
+
+test("standing colours: red under 30 min, amber under 2 h, green from 2 h per 8 h", () => {
+  assert.equal(t.standingColor(0), "red");
+  assert.equal(t.standingColor(6.2), "red");
+  assert.equal(t.standingColor(6.25), "amber");
+  assert.equal(t.standingColor(24.9), "amber");
+  assert.equal(t.standingColor(25), "green");
+});
+
+test("hours read as hours and minutes", () => {
+  assert.equal(t.formatHours(2.25), "2 h 15 min");
+  assert.equal(t.formatHours(0.5), "30 min");
+  assert.equal(t.formatHours(40), "40 h");
+});
+
+test("day timeline: blocks while in the state, cut to the day", () => {
+  const at = (h, m = 0) => new Date(2026, 10, 20, h, m).getTime();
+  const entries = [
+    { s: "on", lu: at(7) / 1000 },
+    { s: "off", lu: at(9, 30) / 1000 },
+    { s: "on", lu: at(14) / 1000 },
+    { s: "off", lu: at(14, 30) / 1000 },
+    { s: "on", lu: at(17) / 1000 },
+  ];
+  const blocks = t.stateIntervals(entries, "on", at(8), at(18));
+  assert.deepEqual(plain(blocks), [
+    { from: at(8), to: at(9, 30) },
+    { from: at(14), to: at(14, 30) },
+    { from: at(17), to: at(18) },
+  ]);
 });
