@@ -60,6 +60,7 @@
 //     - column: 7                         (e.g. the day's own kcal goal)
 //       all_days: true                    (optional, also on days that keep_column leaves out)
 //       dashed: true                      (optional, a dashed line)
+//       width: 1                          (optional, the line width, 2 by default)
 //       day:
 //         daily: true                     (Day draws a flat line at that day's value of the daily CSV)
 //         fallback: input_number.goal     (optional, today's value when the CSV has no row for it yet)
@@ -993,9 +994,9 @@ class FrogDailyChart extends WellnessCard {
     // Lines join every point, also over days without a value. Dots for daily lines with few points, on Day where a value came in
     lines.forEach((line, index) => {
       if (this.isBar(index) || !line.length) return;
-      const { color, axis = "left", dashed } = series[index];
+      const { color, axis = "left", dashed, width: lineWidth = 2 } = series[index];
       const path = line.map((point, i) => `${i ? "L" : "M"}${at(point.time)},${y(point.value, axis)}`).join("");
-      svg += `<path d="${path}" fill="none" stroke="${color}" stroke-width="2" stroke-linejoin="round"${dashed ? ' stroke-dasharray="6 4"' : ""}/>`;
+      svg += `<path d="${path}" fill="none" stroke="${color}" stroke-width="${lineWidth}" stroke-linejoin="round"${dashed ? ' stroke-dasharray="6 4"' : ""}/>`;
       const dots = dashed ? [] : p.isDay ? line.filter((point) => point.mark) : line.length > 60 ? [] : line;
       for (const point of dots) svg += `<circle cx="${at(point.time)}" cy="${y(point.value, axis)}" r="3" fill="${color}"/>`;
     });

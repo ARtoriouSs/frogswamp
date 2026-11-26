@@ -4522,7 +4522,7 @@ views:
             title: Macros
             info: >-
               Only full days are drawn: a day whose eaten calories are 75–150 % of that day's calories goal. Others are most
-              likely not all logged, or logged wrong. Today is always drawn
+              likely not all logged, or logged wrong. Today is always drawn. The dashed lines are each day's own goals
             sheet: *calories_sheet
             stack: true
             series:
@@ -4540,6 +4540,32 @@ views:
                 bar: true
                 name: Carbohydrates
                 unit: g
+                color: "#3b82f6"
+              # Each day's own goals, the same colours
+              - &macro_goal
+                column: 8
+                all_days: true
+                dashed: true
+                width: 1
+                day:
+                  daily: true
+                  fallback: input_number.nutrition_goal_fats
+                name: Fats goal
+                unit: g
+                color: "#eab308"
+              - <<: *macro_goal
+                column: 9
+                day:
+                  daily: true
+                  fallback: input_number.nutrition_goal_proteins
+                name: Proteins goal
+                color: "#ef4444"
+              - <<: *macro_goal
+                column: 10
+                day:
+                  daily: true
+                  fallback: input_number.nutrition_goal_carbohydrates
+                name: Carbohydrates goal
                 color: "#3b82f6"
 
           # Daily graphs from www/daily-chart.js. Body values come from Health Connect through the Pixel 7 app, sleep stages,
