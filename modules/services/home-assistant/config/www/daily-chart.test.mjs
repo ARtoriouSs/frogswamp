@@ -45,7 +45,7 @@ const load = () => {
   context.window = { ...context, addEventListener() {}, removeEventListener() {}, dispatchEvent() {} };
   vm.createContext(context);
   vm.runInContext(
-    `${source}\nglobalThis.t = { activityIntervals, healthValue, heartLine, burnedLine, exerciseLine, period, startOfDay, addDays, FrogDailyChart, FrogActivityTimeline, isoDate, nutritionTotal, stepColor, standingTotal, standingColor, formatHours, stateIntervals };`,
+    `${source}\nglobalThis.t = { dropJumps, activityIntervals, healthValue, heartLine, burnedLine, exerciseLine, period, startOfDay, addDays, FrogDailyChart, FrogActivityTimeline, isoDate, nutritionTotal, stepColor, standingTotal, standingColor, formatHours, stateIntervals };`,
     context
   );
   return context.t;
@@ -237,4 +237,13 @@ test("goal line: every day in a period, flat across a day", () => {
   assert.deepEqual(plain(card.flatLine(goal, p)), [{ time: day(17), value: 2500 }, { time: day(18), value: 2500 }]);
   const today = t.startOfDay(Date.now());
   assert.deepEqual(plain(card.flatLine(goal, { start: today, end: today + 86400000, isDay: true }))[0].value, 2550);
+});
+
+test("a value more than 10 % off the last kept one is dropped", () => {
+  const points = [80, 80.5, 45, 81, 95, 81.2].map((value, i) => ({ time: i, value }));
+  assert.deepEqual(plain(t.dropJumps(points, 0.1)).map((point) => point.value), [80, 80.5, 81, 81.2]);
+  // A wrong first value is checked against the median, not kept as the start
+  const first = [40, 80, 80.4].map((value, i) => ({ time: i, value }));
+  assert.deepEqual(plain(t.dropJumps(first, 0.1)).map((point) => point.value), [80, 80.4]);
+  assert.equal(t.dropJumps(points, undefined), points);
 });

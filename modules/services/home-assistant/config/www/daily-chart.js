@@ -73,6 +73,7 @@
 //       measured:                         (optional, a day is the average of the measurements taken on it: the day's
 //         sum: sensor.weight_sum          change of sum / the day's change of count. Days from before these sensors
 //         count: sensor.weight_count      use stat)
+//       max_jump: 0.1                     (optional, a value more than 10 % off the last kept one is dropped)
 //       day:                              (optional, how Day draws it. By default 5-minute statistics, hourly for days
 //                                         more than 10 days ago, and change series add up through the day)
 //         history: sensor.health_weight   (the raw states, each held until the next one)
@@ -300,6 +301,19 @@ const parseNumber = (value) => {
   if (!text) return null;
   const number = Number(text);
   return Number.isFinite(number) ? number : null;
+};
+
+// Points in time order without the ones more than maxJump (a share) off the last kept value, e.g. a wrong weighing.
+// The first one is compared with the median, so a wrong first value doesn't throw out the right ones
+const dropJumps = (points, maxJump) => {
+  if (!maxJump || points.length < 2) return points;
+  const sorted = points.map((point) => point.value).sort((a, b) => a - b);
+  let last = sorted[Math.floor(sorted.length / 2)];
+  return points.filter((point) => {
+    if (last && Math.abs(point.value - last) > Math.abs(last) * maxJump) return false;
+    last = point.value;
+    return true;
+  });
 };
 
 const statTime = (stat) => (typeof stat.start === "number" ? stat.start : Date.parse(stat.start));
@@ -708,7 +722,7 @@ class FrogDailyChart extends WellnessCard {
       if (line.day?.health === "burned") return burnedLine(this.data.detail, p.start, until);
       if (line.day?.health === "exercise") return exerciseLine(this.data.detail, p.start, until);
       if (line.health) return [];
-      if (line.day?.history) return this.historyLine(line, p.start, until);
+      if (line.day?.history) return dropJumps(this.historyLine(line, p.start, until), line.max_jump);
       if (line.day?.time_in) return this.timeInLine(line, p.start, until);
       return this.statLine(line);
     });
@@ -842,7 +856,7 @@ class FrogDailyChart extends WellnessCard {
         }
         highest.forEach((value, time) => add(time, value));
       }
-      return points.sort((a, b) => a.time - b.time);
+      return dropJumps(points.sort((a, b) => a.time - b.time), line.max_jump);
     });
   }
 

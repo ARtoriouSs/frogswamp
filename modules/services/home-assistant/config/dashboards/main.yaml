@@ -4577,10 +4577,12 @@ views:
             color: amber
           - <<: *daily_chart
             title: Body composition
+            info: A measurement more than 10 % off the previous one is skipped, most likely a wrong weighing
             # A day is the average of that day's measurements, Day steps at each new value
             series:
               - entity: sensor.health_weight
                 stat: mean
+                max_jump: 0.1
                 measured:
                   sum: sensor.health_weight_measured_sum
                   count: sensor.health_weight_measured_count
@@ -4591,6 +4593,7 @@ views:
                 color: "#14b8a6"
               - entity: sensor.health_body_water_mass
                 stat: mean
+                max_jump: 0.1
                 measured:
                   sum: sensor.health_body_water_measured_sum
                   count: sensor.health_body_water_measured_count
@@ -4601,6 +4604,7 @@ views:
                 color: "#3b82f6"
               - entity: sensor.health_bone_mass
                 stat: mean
+                max_jump: 0.1
                 measured:
                   sum: sensor.health_bone_mass_measured_sum
                   count: sensor.health_bone_mass_measured_count
@@ -4611,6 +4615,7 @@ views:
                 color: "#a3a3a3"
               - entity: sensor.health_body_fat
                 stat: mean
+                max_jump: 0.1
                 measured:
                   sum: sensor.health_body_fat_measured_sum
                   count: sensor.health_body_fat_measured_count
