@@ -36,6 +36,7 @@ class FakeBackend:
         self.text = text
         self.calls = []
         self.system_prompts = []
+        self.timeouts = []
         self.active = 0
         self.max_active = 0
         self.lock = threading.Lock()
@@ -44,6 +45,7 @@ class FakeBackend:
         with self.lock:
             self.calls.append((prompt, session_id))
             self.system_prompts.append(system_prompt)
+            self.timeouts.append(timeout)
             self.active += 1
             self.max_active = max(self.max_active, self.active)
         try:
@@ -80,6 +82,15 @@ def claude_cfg(tmp_path):
     }
 
 
+PEOPLE = {
+    "owner": {"name": "Aleksander", "person": "person.aleksander_cieslowski"},
+    "partner": {"name": "Natallia", "person": "person.natallia_radziuk"},
+}
+OWNER = {"role": "owner", "id": "1", "name": "x"}
+PARTNER = {"role": "partner", "id": "2", "name": "y"}
+UNKNOWN = {"role": "unknown", "name": "", "key": "home"}
+
+
 def request(text="hi", language="en", conversation_id="c1", earlier=()):
     return {"text": text, "language": language, "conversation_id": conversation_id, "earlier": list(earlier)}
 
@@ -100,7 +111,7 @@ def test_prompt_has_language_and_earlier_turns():
     p = bridge.build_prompt("и правую тоже", "ru", [
         {"role": "user", "text": "открой левую штору"},
         {"role": "assistant", "text": "Открыла"},
-    ])
+    ], UNKNOWN, "assist")
     assert "[language: ru]" in p
     assert "User: открой левую штору" in p
     assert "Home: Открыла" in p
@@ -108,7 +119,9 @@ def test_prompt_has_language_and_earlier_turns():
 
 
 def test_prompt_without_earlier_turns():
-    assert bridge.build_prompt("hi", "en", []) == "[language: en]\nhi"
+    assert bridge.build_prompt("hi", "en", [], UNKNOWN, "assist") == (
+        "[language: en]\nSpeaking: unknown person, via assist\nhi"
+    )
 
 
 def test_speech_sanitized():
@@ -224,7 +237,7 @@ def test_make_backend_unknown():
 # ---------- converse ----------
 
 def converse(backend, req, store=None, timeout=20):
-    return bridge.converse(backend, store or bridge.SessionStore(300), req, "Be short.", timeout)
+    return bridge.converse(backend, store or bridge.SessionStore(300), req, "Be short.", timeout, people=PEOPLE)
 
 
 def test_converse_ok_and_resume():
@@ -236,18 +249,10 @@ def test_converse_ok_and_resume():
     assert backend.calls[1][0].endswith("again")
 
 
-def test_converse_without_conversation_id_starts_fresh():
-    backend = FakeBackend()
-    store = bridge.SessionStore(300)
-    converse(backend, request(conversation_id=None), store)
-    converse(backend, request(conversation_id=None), store)
-    assert [c[1] for c in backend.calls] == [None, None]
-
-
 def test_resume_failure_starts_fresh():
     backend = FakeBackend(fail_on_resume=True)
     store = bridge.SessionStore(300)
-    store.put("c1", "expired")
+    store.put("home", "expired")
     assert converse(backend, request(), store) == {"speech": "Hello.", "ok": True}
     assert [c[1] for c in backend.calls] == ["expired", None]
 
@@ -256,7 +261,7 @@ def test_timeout_or_error_is_not_run_again():
     for error in (bridge.BackendError("timeout"), bridge.BackendError("error_max_turns")):
         backend = FakeBackend(fail_with=error)
         store = bridge.SessionStore(300)
-        store.put("c1", "s1")
+        store.put("home", "s1")
         assert converse(backend, request(), store)["ok"] is False
         assert len(backend.calls) == 1
 
@@ -264,7 +269,7 @@ def test_timeout_or_error_is_not_run_again():
 def test_busy_session_waits_only_within_budget():
     backend = FakeBackend()
     store = bridge.SessionStore(300)
-    lock = store.lock("c1")
+    lock = store.lock("home")
     lock.acquire()
     try:
         started = time.monotonic()
@@ -284,7 +289,7 @@ def test_wait_for_lock_shortens_backend_timeout():
             return super().ask(prompt, system_prompt, session_id, timeout)
 
     store = bridge.SessionStore(300)
-    lock = store.lock("c1")
+    lock = store.lock("home")
     lock.acquire()
     threading.Timer(0.3, lock.release).start()
     assert bridge.converse(Recorder(), store, request(), "Be short.", 20)["ok"]
@@ -294,7 +299,7 @@ def test_wait_for_lock_shortens_backend_timeout():
 def test_timeout_kills_and_speaks_error(claude_cfg):
     run = FakeRun([subprocess.TimeoutExpired("claude", 20)])
     backend = bridge.ClaudeCodeBackend(claude_cfg, run=run)
-    r = converse(backend, request("x", language="ru-RU", conversation_id=None))
+    r = converse(backend, request("x", language="ru-RU"))
     assert r == {"speech": "Claude сейчас недоступен", "ok": False}
     assert 19 < run.calls[0]["timeout"] <= 20
 
@@ -314,7 +319,10 @@ def test_same_conversation_serialized():
         t.join()
     assert backend.max_active == 1
 
-    other = [threading.Thread(target=converse, args=(backend, request(conversation_id=c), store)) for c in ("a", "b")]
+    other = [
+        threading.Thread(target=converse, args=(backend, dict(request(), speaker=who), store))
+        for who in ({"person": "person.aleksander_cieslowski"}, {"person": "person.natallia_radziuk"})
+    ]
     for t in other:
         t.start()
     for t in other:
@@ -322,12 +330,80 @@ def test_same_conversation_serialized():
     assert backend.max_active == 2
 
 
-def test_shared_session_spans_conversations():
+def test_resolve_speaker_from_person():
+    assert bridge.resolve_speaker({"person": "person.natallia_radziuk"}, PEOPLE) == {
+        "role": "partner", "name": "Natallia", "key": "person:partner",
+    }
+
+
+def test_resolve_speaker_guest():
+    speaker = bridge.resolve_speaker({"role": "guest", "id": "42", "name": "Bob"}, PEOPLE)
+    assert speaker["key"] == "guest:42" and speaker["role"] == "guest" and speaker["name"] == "Bob"
+
+
+def test_resolve_speaker_unknown():
+    for raw in (None, {}, {"person": "person.stranger"}, {"role": "guest"}, {"role": "admin", "id": "1"}):
+        assert bridge.resolve_speaker(raw, PEOPLE) == UNKNOWN
+    assert bridge.resolve_speaker({"role": "owner"}, {}) == UNKNOWN
+
+
+def test_resolve_speaker_role_from_bot():
+    assert bridge.resolve_speaker(OWNER, PEOPLE) == {"role": "owner", "name": "Aleksander", "key": "person:owner"}
+
+
+def test_session_key_is_speaker_key():
+    assert bridge.session_key({"role": "owner", "name": "A", "key": "person:owner"}) == "person:owner"
+
+
+def test_sessions_are_per_person():
     backend = FakeBackend()
     store = bridge.SessionStore(300)
-    for conv in ("a", "b", None):
-        bridge.converse(backend, store, request(conversation_id=conv), "Be short.", 20, shared=True)
-    assert [c[1] for c in backend.calls] == [None, "sess-1", "sess-2"]
+    converse(backend, dict(request(), speaker=OWNER), store)
+    converse(backend, dict(request(), speaker=PARTNER), store)
+    converse(backend, dict(request(), speaker=OWNER), store)
+    assert [c[1] for c in backend.calls] == [None, None, "sess-1"]
+
+
+def test_prompt_names_speaker_and_channel():
+    backend = FakeBackend()
+    converse(backend, dict(request(), speaker={"person": "person.natallia_radziuk"}, channel="telegram"))
+    assert "Speaking: Natallia (partner), via telegram" in backend.calls[0][0]
+    converse(backend, dict(request(), channel="satellite1"))
+    assert "Speaking: unknown person, via satellite1" in backend.calls[1][0]
+
+
+def test_text_reply_keeps_links_and_length():
+    answer = "See [docs](https://a.b/c) now. " + "Word. " * 250 + "\nSources: https://x.y"
+    backend = FakeBackend(text=answer)
+    text = converse(backend, dict(request(), reply="text"))["speech"]
+    assert text == answer.split("\nSources:")[0].strip()
+    assert "[docs](https://a.b/c)" in text and len(text) > 1400
+    assert "[reply: text]" in backend.calls[0][0]
+    speech = converse(FakeBackend(text=answer), request())["speech"]
+    assert len(speech) <= 600 and "https" not in speech
+
+
+def test_format_text_cuts_at_sentence_end():
+    assert bridge.format_text("One. Two. Three.", limit=10) == "One. Two."
+
+
+def test_request_timeout_capped():
+    backend = FakeBackend()
+    cfg = {"session_ttl": 300, "timeout": 20, "max_timeout": 90, "debug_log": False}
+    srv = ThreadingHTTPServer(("127.0.0.1", 0), bridge.make_handler(cfg, backend, "Be short."))
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    try:
+        for value in (80, 500):
+            post("http://127.0.0.1:%d/converse" % srv.server_port, json.dumps(dict(request(), timeout=value)).encode())
+    finally:
+        srv.shutdown()
+    assert 79 < backend.timeouts[0] <= 80
+    assert 19 < backend.timeouts[1] <= 20
+
+
+def test_invalid_speaker_or_reply_rejected(server):
+    for extra in ({"speaker": "x"}, {"reply": "loud"}):
+        assert post(server + "/converse", json.dumps(dict(request(), **extra)).encode())[0] == 400
 
 
 # ---------- HTTP ----------

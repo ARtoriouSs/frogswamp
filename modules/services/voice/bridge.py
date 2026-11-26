@@ -1,6 +1,8 @@
 """Voice bridge: text from Home Assistant's voice pipeline in, a short spoken answer out.
 
-POST /converse {"text", "language", "conversation_id", "earlier"} -> {"speech", "ok"}
+POST /converse {"text", "language", "earlier", "speaker", "channel", "reply", "timeout"} -> {"speech", "ok"}
+Only "text" is required. "speaker" is {"person"} from HA or {"role", "id", "name"} from the bot,
+"reply" is "speech" (default) or "text". Memory is kept per person, not per HA conversation.
 
 Listens on `host:port` or on `unix:/path`. The socket is only for the service user (and root,
 so HA's container), no other local program can talk to Claude through it.
@@ -36,7 +38,8 @@ SOURCES_RE = re.compile(r"^\s*(?:Sources|Источники)\s*:.*", re.MULTILIN
 MD_LINK_RE = re.compile(r"\[([^\]]*)\]\([^)]*\)?")
 LIST_MARK_RE = re.compile(r"^\s*(?:[-•]|\d+\.)\s+", re.MULTILINE)
 MARKDOWN_RE = re.compile(r"[*_#`>]")
-SHARED_SESSION = "shared"
+REPLY_KINDS = ("speech", "text")
+UNKNOWN_SPEAKER = {"role": "unknown", "name": "", "key": "home"}
 # don't start Claude with less time than this, HA would give up before the answer
 MIN_RUN_SECONDS = 3
 SESSION_LOST = "No conversation found"
@@ -64,13 +67,34 @@ def error_speech(language):
     return ERROR_SPEECH[normalize_language(language)]
 
 
-def build_prompt(text, language, earlier):
+def resolve_speaker(raw, people):
+    if not isinstance(raw, dict):
+        return dict(UNKNOWN_SPEAKER)
+    role = raw.get("role")
+    if "person" in raw:
+        role = next((r for r, p in people.items() if p.get("person") == raw["person"]), None)
+    if role == "guest" and raw.get("id"):
+        return {"role": "guest", "name": str(raw.get("name") or ""), "key": f"guest:{raw['id']}"}
+    if role in people:
+        return {"role": role, "name": people[role]["name"], "key": f"person:{role}"}
+    return dict(UNKNOWN_SPEAKER)
+
+
+def session_key(speaker):
+    return speaker["key"]
+
+
+def build_prompt(text, language, earlier, speaker, channel, reply="speech"):
     lines = [f"[language: {language}]"]
+    who = f"{speaker['name']} ({speaker['role']})" if speaker["name"] else "unknown person"
+    lines.append(f"Speaking: {who}, via {channel}")
+    if reply == "text":
+        lines.append("[reply: text]")
     if earlier:
         lines.append("Earlier in this conversation (handled by the home without you):")
         for turn in earlier:
-            who = "User" if turn["role"] == "user" else "Home"
-            lines.append(f"{who}: {turn['text']}")
+            side = "User" if turn["role"] == "user" else "Home"
+            lines.append(f"{side}: {turn['text']}")
         lines.append("")
         lines.append(f"Now the user says: {text}")
     else:
@@ -85,6 +109,15 @@ def sanitize_speech(text, limit=600):
     text = LIST_MARK_RE.sub("", text)
     text = MARKDOWN_RE.sub("", text)
     text = " ".join(text.split())
+    if len(text) <= limit:
+        return text
+    cut = text[:limit]
+    end = max(cut.rfind(c) for c in ".!?")
+    return cut[: end + 1] if end > 0 else cut
+
+
+def format_text(text, limit=4000):
+    text = SOURCES_RE.sub("", text).strip()
     if len(text) <= limit:
         return text
     cut = text[:limit]
@@ -201,12 +234,15 @@ def make_backend(cfg):
     return BACKENDS[name](cfg[name])
 
 
-def converse(backend, store, req, system_prompt, timeout, debug_log=False, shared=False):
+def converse(backend, store, req, system_prompt, timeout, debug_log=False, people=None):
     """`timeout` is the whole budget: waiting for a busy session counts too, so HA gets an answer in time"""
     language = normalize_language(req.get("language"))
-    # shared: one backend session for the whole home, whatever HA conversation the request is in
-    conv_id = SHARED_SESSION if shared else req.get("conversation_id")
-    prompt = build_prompt(req["text"], language, req.get("earlier") or [])
+    speaker = resolve_speaker(req.get("speaker"), people or {})
+    conv_id = session_key(speaker)
+    as_text = req.get("reply") == "text"
+    prompt = build_prompt(
+        req["text"], language, req.get("earlier") or [], speaker, req.get("channel") or "assist", req.get("reply", "speech")
+    )
     started = time.monotonic()
 
     def left():
@@ -234,7 +270,7 @@ def converse(backend, store, req, system_prompt, timeout, debug_log=False, share
         store.put(conv_id, reply.session_id)
     finally:
         lock.release()
-    speech = sanitize_speech(reply.text)
+    speech = format_text(reply.text) if as_text else sanitize_speech(reply.text)
     if not speech:
         return fail("empty answer")
     log.info("lang=%s ok=True %.1fs", language, time.monotonic() - started)
@@ -249,11 +285,15 @@ def valid_request(req):
         and isinstance(req.get("text"), str)
         and req["text"].strip() != ""
         and isinstance(req.get("earlier", []), list)
+        and isinstance(req.get("speaker", {}), dict)
+        and req.get("reply", "speech") in REPLY_KINDS
     )
 
 
 def make_handler(cfg, backend, system_prompt, home=None):
     store = SessionStore(cfg["session_ttl"])
+    people = cfg.get("people", {})
+    max_timeout = cfg.get("max_timeout", cfg["timeout"])
 
     class Handler(BaseHTTPRequestHandler):
         def reply(self, code, body=None):
@@ -277,8 +317,11 @@ def make_handler(cfg, backend, system_prompt, home=None):
             if not valid_request(req):
                 return self.reply(400)
             prompt = system_prompt + (home.get() if home else "")
+            timeout = req.get("timeout")
+            if not isinstance(timeout, (int, float)) or isinstance(timeout, bool) or not 0 < timeout <= max_timeout:
+                timeout = cfg["timeout"]
             self.reply(200, converse(
-                backend, store, req, prompt, cfg["timeout"], cfg["debug_log"], cfg.get("shared_session", False)
+                backend, store, req, prompt, timeout, cfg["debug_log"], people
             ))
 
         def log_message(self, *args):

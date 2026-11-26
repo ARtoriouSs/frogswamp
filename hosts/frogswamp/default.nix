@@ -41,6 +41,16 @@
     adminUser = "pupsich";
     adminSshKeys = [ (lib.fileContents ../../keys/admin.pub) ];
     disk = "/dev/nvme0n1";
+    people = {
+      owner = {
+        name = "Aleksander";
+        person = "person.aleksander_cieslowski";
+      };
+      partner = {
+        name = "Natallia";
+        person = "person.natallia_radziuk";
+      };
+    };
     lan = {
       address = "192.168.101.10";
       prefixLength = 24;

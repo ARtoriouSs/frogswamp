@@ -73,8 +73,10 @@ let
       backend = "claude-code";
       # web search plus reading a page takes 10-15 s; HA waits 30 s
       timeout = 25;
-      # one Claude session for the whole home, forgotten after 6 hours of silence
-      shared_session = true;
+      # the bot may ask for a longer wait than HA's voice pipeline allows
+      max_timeout = 90;
+      people = config.frogswamp.people;
+      # one Claude session per person, forgotten after 6 hours of silence
       session_ttl = 6 * 3600;
       debug_log = cfg.debugLog;
       system_prompt_file = "${./system-prompt.md}";
