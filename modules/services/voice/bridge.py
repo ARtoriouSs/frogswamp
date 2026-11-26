@@ -67,14 +67,21 @@ def error_speech(language):
     return ERROR_SPEECH[normalize_language(language)]
 
 
+def clean_label(value, limit):
+    # one line only, so a caller can't fake another "Speaking:" line in the prompt
+    return " ".join(value.split())[:limit].strip()
+
+
 def resolve_speaker(raw, people):
     if not isinstance(raw, dict):
         return dict(UNKNOWN_SPEAKER)
     role = raw.get("role")
+    if not isinstance(role, str):
+        role = None
     if "person" in raw:
         role = next((r for r, p in people.items() if p.get("person") == raw["person"]), None)
     if role == "guest" and raw.get("id"):
-        return {"role": "guest", "name": str(raw.get("name") or ""), "key": f"guest:{raw['id']}"}
+        return {"role": "guest", "name": clean_label(str(raw.get("name") or ""), 40), "key": f"guest:{clean_label(str(raw['id']), 40)}"}
     if role in people:
         return {"role": role, "name": people[role]["name"], "key": f"person:{role}"}
     return dict(UNKNOWN_SPEAKER)
@@ -87,7 +94,8 @@ def session_key(speaker):
 def build_prompt(text, language, earlier, speaker, channel, reply="speech"):
     lines = [f"[language: {language}]"]
     who = f"{speaker['name']} ({speaker['role']})" if speaker["name"] else "unknown person"
-    lines.append(f"Speaking: {who}, via {channel}")
+    channel = clean_label(channel, 32) if isinstance(channel, str) else ""
+    lines.append(f"Speaking: {who}, via {channel or 'assist'}")
     if reply == "text":
         lines.append("[reply: text]")
     if earlier:
@@ -126,7 +134,7 @@ def format_text(text, limit=4000):
 
 
 class SessionStore:
-    """Backend session per HA conversation, forgotten after `ttl` seconds idle"""
+    """Backend session per speaker key, forgotten after `ttl` seconds idle"""
 
     def __init__(self, ttl, clock=time.monotonic):
         self.ttl = ttl
@@ -241,7 +249,7 @@ def converse(backend, store, req, system_prompt, timeout, debug_log=False, peopl
     conv_id = session_key(speaker)
     as_text = req.get("reply") == "text"
     prompt = build_prompt(
-        req["text"], language, req.get("earlier") or [], speaker, req.get("channel") or "assist", req.get("reply", "speech")
+        req["text"], language, req.get("earlier") or [], speaker, req.get("channel"), req.get("reply", "speech")
     )
     started = time.monotonic()
 
