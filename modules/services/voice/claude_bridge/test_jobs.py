@@ -245,6 +245,11 @@ def test_old_wife_role_still_parses():
     assert parsed.run_when[0]["who"] == "partner"
 
 
+def test_non_string_who_is_job_error():
+    with pytest.raises(JobError):
+        parse(job(run_when=[{"type": "person", "who": ["owner"], "state": "home"}]))
+
+
 def test_old_wife_role_in_stored_job_loads():
     stored = json.loads(json.dumps(dump([parse(job())], [])))
     stored["jobs"][0]["run_when"] = [{"type": "person", "who": "wife", "state": "home", "for_min": 0}]

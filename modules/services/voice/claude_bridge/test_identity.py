@@ -13,11 +13,10 @@ def test_person_for_user_none():
 
 
 def test_channel_for_app():
-    assert channel_for(None, None) == "assist"
+    assert channel_for(None) == "assist"
+    assert channel_for("") == "assist"
 
 
 def test_channel_for_satellite():
-    assert channel_for("assist_satellite.satellite1", "Satellite 1") == "satellite1"
-    assert channel_for("satellite1", None) == "satellite1"
-    assert channel_for("", "Living Room Mic") == "living_room_mic"
-    assert channel_for(None, "!!!") == "assist"
+    assert channel_for("assist_satellite.satellite1") == "satellite1"
+    assert channel_for("satellite1") == "satellite1"

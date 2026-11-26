@@ -126,7 +126,8 @@ def next_at(hhmm: str, now: datetime) -> datetime:
 
 
 def _parse_person(spec, now, home):
-    spec = dict(spec, who=OLD_WHO.get(spec.get("who"), spec.get("who")))
+    who = spec.get("who")
+    spec = dict(spec, who=OLD_WHO.get(who, who) if isinstance(who, str) else who)
     out = {"type": "person", "who": _choice(spec, "who", WHO), "state": _choice(spec, "state", ("home", "away"))}
     out["for_min"] = _number(spec, "for_min", 0, MAX_EXPIRY_MIN, required=False) or 0
     return out
@@ -545,7 +546,7 @@ def _rename_old_who(job: Job) -> Job:
     for conditions in (job.arm_when, job.run_when):
         for cond in conditions:
             if cond.get("type") == "person":
-                cond["who"] = OLD_WHO.get(cond["who"], cond["who"])
+                cond["who"] = OLD_WHO.get(cond.get("who"), cond.get("who"))
     return job
 
 

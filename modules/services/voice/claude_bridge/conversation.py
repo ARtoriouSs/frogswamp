@@ -7,7 +7,6 @@ from homeassistant.components import conversation
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import CONF_URL, MATCH_ALL
 from homeassistant.core import HomeAssistant
-from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
@@ -79,10 +78,7 @@ class ClaudeBridgeEntity(conversation.ConversationEntity, conversation.AbstractC
 
     def _channel(self, user_input: conversation.ConversationInput) -> str:
         # older HA versions have no satellite_id on the input
-        device_id = getattr(user_input, "device_id", None)
-        device = dr.async_get(self.hass).async_get(device_id) if device_id else None
-        device_name = (device.name_by_user or device.name) if device else None
-        return channel_for(getattr(user_input, "satellite_id", None), device_name)
+        return channel_for(getattr(user_input, "satellite_id", None))
 
     async def _ask(self, payload: dict) -> str:
         socket_path, base_url = endpoint(self.entry.data[CONF_URL])
