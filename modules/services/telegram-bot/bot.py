@@ -1,0 +1,424 @@
+"""Telegram bot: assistant chat, files, /file, /status, /guests and alerts from HA"""
+
+import argparse
+import base64
+import http.client
+import json
+import logging
+import os
+import socket
+import threading
+import time
+import urllib.request
+from datetime import date, datetime
+from http.server import BaseHTTPRequestHandler, HTTPServer
+from pathlib import Path
+
+import status
+from access import Access
+from tg import Telegram, TelegramError, TooBig
+
+log = logging.getLogger("telegram-bot")
+
+MB = 1024 * 1024
+ASSISTANT_MAX = 10 * MB
+FILE_MAX = 20 * MB
+MEDIA_TYPES = {"image/jpeg", "image/png", "image/webp", "application/pdf"}
+MAX_NAME = 120
+MAX_NOTIFY_BODY = 64 * 1024
+
+TEXT_ASK_OWNER = "Доступ нужно одобрить, я спросил владельца"
+TEXT_APPROVED = "Доступ открыт на 3 дня"
+TEXT_REFUSED = "Эта команда недоступна"
+TEXT_ASSISTANT_DOWN = "Ассистент сейчас недоступен"
+TEXT_CANT_READ = "Такой файл я не прочитаю"
+TEXT_DEFAULT_QUESTION = "Что на этом файле?"
+TEXT_HELP_HOME = (
+    "Пишите вопрос или команду для дома, можно прислать фото или PDF.\n"
+    "/status — состояние сервера\n"
+    "/file — подпись к файлу, чтобы сохранить его в inbox"
+)
+TEXT_HELP_OWNER = TEXT_HELP_HOME + "\n/guests — гости и баны"
+TEXT_HELP_GUEST = "Пишите вопрос, я отвечу. Можно прислать фото или PDF, вопрос — в подписи."
+
+CALLBACK_ANSWERS = {"ok": "Одобрено", "no": "Отклонено", "rv": "Доступ закрыт", "ub": "Разблокирован"}
+
+COMMANDS = [
+    {"command": "start", "description": "Что умеет бот"},
+    {"command": "status", "description": "Состояние сервера"},
+    {"command": "guests", "description": "Гости и баны"},
+    {"command": "file", "description": "Сохранить файл (подпись к файлу)"},
+]
+
+
+class HomeAssistant:
+    def __init__(self, url, token, opener=urllib.request.urlopen):
+        self.url = url.rstrip("/")
+        self.token = token
+        self.opener = opener
+
+    def local(self, text, language):
+        body = {"text": text, "language": language, "agent_id": "conversation.home_assistant"}
+        request = urllib.request.Request(
+            f"{self.url}/api/conversation/process",
+            data=json.dumps(body).encode(),
+            headers={"Authorization": f"Bearer {self.token}", "Content-Type": "application/json"},
+            method="POST",
+        )
+        try:
+            with self.opener(request, timeout=15) as response:
+                answer = json.loads(response.read())["response"]
+            if answer.get("response_type") == "error":
+                return None
+            return answer["speech"]["plain"]["speech"] or None
+        except Exception as error:
+            log.warning("HA conversation failed: %s", type(error).__name__)
+            return None
+
+
+class _UnixConnection(http.client.HTTPConnection):
+    def __init__(self, path, timeout):
+        super().__init__("localhost", timeout=timeout)
+        self.path = path
+
+    def connect(self):
+        self.sock = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+        self.sock.settimeout(self.timeout)
+        self.sock.connect(self.path)
+
+
+class Bridge:
+    def __init__(self, path="/run/voice-bridge/bridge.sock"):
+        self.path = path
+
+    def converse(self, payload, timeout=90):
+        connection = _UnixConnection(self.path, timeout)
+        try:
+            connection.request(
+                "POST", "/converse", body=json.dumps(payload).encode(), headers={"Content-Type": "application/json"}
+            )
+            return json.loads(connection.getresponse().read())
+        finally:
+            connection.close()
+
+
+def inbox_path(inbox, name, today, suffix=""):
+    name = (name or "").replace("\0", "").replace("\\", "/").split("/")[-1].strip().lstrip(".")
+    if not name:
+        name = f"file-{datetime.now():%H%M%S}{suffix}"
+    stem, extension = os.path.splitext(name)
+    extension = extension[:20]
+    stem = stem[: MAX_NAME - len(extension) - 4]
+    folder = Path(inbox) / today.isoformat()
+    candidate, number = folder / f"{stem}{extension}", 2
+    while candidate.exists():
+        candidate, number = folder / f"{stem}-{number}{extension}", number + 1
+    return candidate
+
+
+def read_id(path):
+    try:
+        return int(Path(path).read_text().strip())
+    except (OSError, TypeError, ValueError):
+        log.warning("person ID file missing or not a number, that person stays unset")
+        return None
+
+
+def _command(text):
+    first = (text or "").split(maxsplit=1)
+    return first[0].split("@")[0].lower() if first and first[0].startswith("/") else None
+
+
+class Bot:
+    def __init__(self, tg, access, ha, bridge, inbox, debug_log=False, clock=time.time, status_options=None):
+        self.tg = tg
+        self.access = access
+        self.ha = ha
+        self.bridge = bridge
+        self.inbox = Path(inbox)
+        self.debug_log = debug_log
+        self.clock = clock
+        self.status_options = status_options or {}
+        self.lock = threading.Lock()
+
+    def _access(self, method, *args):
+        with self.lock:
+            return getattr(self.access, method)(*args)
+
+    def handle(self, update):
+        if "callback_query" in update:
+            self._callback(update["callback_query"])
+        elif "message" in update:
+            self._message(update["message"])
+
+    def _message(self, msg):
+        if msg.get("chat", {}).get("type") != "private" or "from" not in msg:
+            return
+        user = msg["from"]
+        user_id, chat_id = user.get("id"), msg["chat"]["id"]
+        role = self._access("role", user_id)
+        log.info("message from %s", role)
+        if self.debug_log:
+            log.info("text: %s", msg.get("text") or msg.get("caption"))
+        if role == "banned":
+            return
+        if role == "stranger":
+            self._join(user, chat_id, msg.get("text") or msg.get("caption") or "")
+            return
+        text = msg.get("text")
+        command = _command(text if text is not None else msg.get("caption"))
+        if text is not None and command in ("/start", "/status", "/guests"):
+            self._command(command, user_id, chat_id, role)
+        elif "photo" in msg or "document" in msg:
+            if command == "/file":
+                self._save_file(msg, user_id, chat_id)
+            else:
+                self._ask_about_file(msg, user, chat_id, role)
+        elif text is not None and command == "/file":
+            self.tg.send(chat_id, "Пришлите файл с подписью /file")
+        elif text:
+            self._chat(text, user, chat_id, role)
+        else:
+            self.tg.send(chat_id, TEXT_CANT_READ)
+
+    def _join(self, user, chat_id, text):
+        owners = self._access("audience", "system")
+        if not owners:
+            log.warning("join request dropped: owner ID is not set")
+            return
+        name = " ".join(part for part in (user.get("first_name"), user.get("last_name")) if part)
+        person = {"id": user.get("id"), "name": name, "username": user.get("username")}
+        if not self._access("request", person, text):
+            return
+        self.tg.send(chat_id, TEXT_ASK_OWNER)
+        handle = f" @{person['username']}" if person["username"] else ""
+        note = f"Гость просит доступ: {name}{handle} (id {person['id']})\n«{text[:500]}»"
+        buttons = [[("Одобрить", f"ok:{person['id']}"), ("Отклонить", f"no:{person['id']}")]]
+        for owner in owners:
+            self.tg.send(owner, note, buttons)
+
+    def _command(self, command, user_id, chat_id, role):
+        if command == "/start":
+            help_text = {"owner": TEXT_HELP_OWNER, "partner": TEXT_HELP_HOME}.get(role, TEXT_HELP_GUEST)
+            self.tg.send(chat_id, help_text)
+        elif not self._access("can", user_id, command[1:]):
+            self.tg.send(chat_id, TEXT_REFUSED)
+        elif command == "/status":
+            self._typing(chat_id)
+            self.tg.send(chat_id, status.render(status.collect(**self.status_options)))
+        else:
+            self._guests(chat_id)
+
+    def _guests(self, chat_id):
+        listing = self._access("listing")
+        if not listing["guests"] and not listing["banned"]:
+            self.tg.send(chat_id, "Гостей и банов нет")
+        for guest in listing["guests"]:
+            hours = max(0, int((guest["until"] - self.clock()) // 3600))
+            text = f"Гость: {guest.get('name') or '?'} (id {guest['id']}), осталось {hours} ч"
+            self.tg.send(chat_id, text, [[("Закрыть доступ", f"rv:{guest['id']}")]])
+        for banned in listing["banned"]:
+            text = f"Бан: {banned.get('name') or '?'} (id {banned['id']})"
+            self.tg.send(chat_id, text, [[("Разблокировать", f"ub:{banned['id']}")]])
+
+    def _callback(self, query):
+        actor = query.get("from", {}).get("id")
+        action, _, raw_id = str(query.get("data") or "").partition(":")
+        try:
+            user_id = int(raw_id)
+        except ValueError:
+            user_id = None
+        if user_id is None or action not in CALLBACK_ANSWERS:
+            self.tg.answer_callback(query["id"])
+            return
+        if action in ("ok", "no"):
+            result = self._access("decide", actor, user_id, action == "ok")
+        else:
+            result = self._access("revoke" if action == "rv" else "unban", actor, user_id)
+        if not result:
+            self.tg.answer_callback(query["id"])
+            return
+        log.info("callback %s done by the owner", action)
+        self.tg.answer_callback(query["id"], CALLBACK_ANSWERS[action])
+        message = query.get("message") or {}
+        if "chat" in message:
+            self.tg.edit_buttons(message["chat"]["id"], message["message_id"], [])
+        if result == "approved":
+            self.tg.send(user_id, TEXT_APPROVED)
+
+    def _typing(self, chat_id):
+        try:
+            self.tg.typing(chat_id)
+        except TelegramError as error:
+            log.warning("typing failed: %s", error.code)
+
+    def _chat(self, text, user, chat_id, role, attachments=None):
+        self._typing(chat_id)
+        language = "en" if str(user.get("language_code") or "").startswith("en") else "ru"
+        if not attachments:
+            answer = self.ha.local(text, language)
+            if answer:
+                self.tg.send(chat_id, answer)
+                return
+        payload = {
+            "text": text,
+            "language": language,
+            "conversation_id": f"tg:{user['id']}",
+            "speaker": {"role": role, "id": str(user["id"]), "name": user.get("first_name") or ""},
+            "channel": "telegram",
+            "reply": "text",
+            "timeout": 85,
+        }
+        if attachments:
+            payload["attachments"] = attachments
+        try:
+            response = self.bridge.converse(payload, timeout=90)
+        except Exception as error:
+            log.warning("bridge failed: %s", type(error).__name__)
+            response = {}
+        if response.get("ok") and response.get("speech"):
+            self.tg.send(chat_id, response["speech"])
+        else:
+            self.tg.send(chat_id, TEXT_ASSISTANT_DOWN)
+
+    def _file_of(self, msg):
+        if "photo" in msg:
+            biggest = max(msg["photo"], key=lambda size: size.get("width", 0) * size.get("height", 0))
+            return biggest["file_id"], None, "image/jpeg"
+        document = msg["document"]
+        return document["file_id"], document.get("file_name"), document.get("mime_type")
+
+    def _save_file(self, msg, user_id, chat_id):
+        if not self._access("can", user_id, "file"):
+            self.tg.send(chat_id, TEXT_REFUSED)
+            return
+        file_id, name, _ = self._file_of(msg)
+        try:
+            data, remote_path = self.tg.download(file_id, FILE_MAX)
+        except TooBig:
+            self.tg.send(chat_id, "Файл больше 20 МБ")
+            return
+        except TelegramError as error:
+            log.warning("file download failed: %s", error.code)
+            self.tg.send(chat_id, "Не получилось скачать файл")
+            return
+        today = date.fromtimestamp(self.clock())
+        path = inbox_path(self.inbox, name, today, os.path.splitext(remote_path)[1][:20])
+        path.parent.mkdir(parents=True, exist_ok=True)
+        # "x" never overwrites and never follows a planted symlink
+        with open(path, "xb") as file:
+            file.write(data)
+        self.tg.send(chat_id, f"Сохранено: inbox/{path.parent.name}/{path.name}")
+
+    def _ask_about_file(self, msg, user, chat_id, role):
+        file_id, _, media_type = self._file_of(msg)
+        if media_type not in MEDIA_TYPES:
+            self.tg.send(chat_id, TEXT_CANT_READ)
+            return
+        try:
+            data, _ = self.tg.download(file_id, ASSISTANT_MAX)
+        except TooBig:
+            self.tg.send(chat_id, "Файл больше 10 МБ")
+            return
+        except TelegramError as error:
+            log.warning("file download failed: %s", error.code)
+            self.tg.send(chat_id, TEXT_ASSISTANT_DOWN)
+            return
+        attachment = {"media_type": media_type, "data": base64.b64encode(data).decode()}
+        question = (msg.get("caption") or "").strip() or TEXT_DEFAULT_QUESTION
+        self._chat(question, user, chat_id, role, [attachment])
+
+    def poll_forever(self, sleep=time.sleep):
+        offset, delay = 0, 1
+        while True:
+            try:
+                updates = self.tg.get_updates(offset)
+            except Exception as error:
+                log.warning("getUpdates failed: %s, retry in %s s", type(error).__name__, delay)
+                sleep(delay)
+                delay = min(delay * 2, 60)
+                continue
+            delay = 1
+            for update in updates:
+                offset = max(offset, update.get("update_id", 0) + 1)
+                try:
+                    self.handle(update)
+                except Exception as error:
+                    log.error("update skipped: %s", type(error).__name__)
+
+    def notify(self, audience, text):
+        for chat_id in self._access("audience", audience):
+            try:
+                self.tg.send(chat_id, text)
+            except Exception as error:
+                log.warning("alert not sent: %s", type(error).__name__)
+
+
+def notify_handler(bot):
+    class NotifyHandler(BaseHTTPRequestHandler):
+        def do_POST(self):
+            if self.path != "/notify":
+                self.send_response(404)
+                self.end_headers()
+                return
+            try:
+                length = int(self.headers.get("Content-Length", 0))
+                if not 0 < length <= MAX_NOTIFY_BODY:
+                    raise ValueError("bad length")
+                body = json.loads(self.rfile.read(length))
+                audience, title, message = body["audience"], body["title"], body["message"]
+                if audience not in ("home", "system") or not isinstance(title, str) or not isinstance(message, str):
+                    raise ValueError("bad fields")
+            except (ValueError, TypeError, KeyError):
+                self.send_response(400)
+                self.end_headers()
+                return
+            bot.notify(audience, f"{title}\n{message}" if title else message)
+            self.send_response(200)
+            self.end_headers()
+
+        def log_message(self, format, *args):
+            pass
+
+    return NotifyHandler
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--config", required=True)
+    config = json.loads(Path(parser.parse_args().config).read_text())
+    debug_log = bool(config.get("debug_log"))
+    logging.basicConfig(level=logging.INFO, format="%(levelname)s %(name)s: %(message)s")
+
+    tg = Telegram(
+        Path(config["token_file"]).read_text().strip(),
+        base=config.get("api_base", "https://api.telegram.org"),
+    )
+    people = {"owner": read_id(config.get("owner_id_file")), "partner": read_id(config.get("partner_id_file"))}
+    access = Access(people, config["state_file"])
+    ha_url = config.get("ha_url", "http://127.0.0.1:8123")
+    ha = HomeAssistant(ha_url, Path(config["ha_token_file"]).read_text().strip())
+    bot = Bot(
+        tg,
+        access,
+        ha,
+        Bridge(config.get("bridge_socket", "/run/voice-bridge/bridge.sock")),
+        config["inbox"],
+        debug_log=debug_log,
+        status_options={"ha_url": ha_url},
+    )
+
+    try:
+        tg.call("setMyCommands", commands=COMMANDS)
+    except Exception as error:
+        log.warning("setMyCommands failed: %s", type(error).__name__)
+
+    host, _, port = config.get("notify_listen", "127.0.0.1:8132").rpartition(":")
+    server = HTTPServer((host, int(port)), notify_handler(bot))
+    threading.Thread(target=server.serve_forever, name="notify", daemon=True).start()
+    log.info("started, notify on %s:%s", host, port)
+    bot.poll_forever()
+
+
+if __name__ == "__main__":
+    main()

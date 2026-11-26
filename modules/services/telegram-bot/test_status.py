@@ -1,0 +1,116 @@
+import io
+import os
+import subprocess
+import urllib.error
+
+import status
+
+NOW = 1_800_000_000
+
+FILES = {
+    "/proc/uptime": "273900.50 1000.00\n",
+    "/proc/loadavg": "0.52 0.40 0.31 1/300 4242\n",
+    "/proc/meminfo": "MemTotal:       16000000 kB\nMemFree:  1000000 kB\nMemAvailable:    6000000 kB\n",
+    "/sys/class/thermal/thermal_zone0/temp": "45000\n",
+    "/sys/class/thermal/thermal_zone1/temp": "61500\n",
+}
+
+SHOW = {
+    "restic-backups-local.service": f"ExecMainExitTimestamp=@{NOW - 3 * 3600}\nResult=success\n",
+    "restic-backups-b2.service": f"ExecMainExitTimestamp=@{NOW - 3600}\nResult=exit-code\n",
+}
+
+
+def fake_read(path):
+    try:
+        return FILES[str(path)]
+    except KeyError:
+        raise FileNotFoundError(str(path)) from None
+
+
+def fake_run(args, **kwargs):
+    if "list-units" in args:
+        out = "nutrition-sync.service loaded failed failed Nutrition\nfoo.timer loaded failed failed Foo\n"
+    else:
+        out = SHOW[next(arg for arg in args if arg.startswith("restic-"))]
+    return subprocess.CompletedProcess(args, 0, stdout=out, stderr="")
+
+
+def fake_statvfs(path):
+    return os.statvfs_result((4096, 4096, 1000, 250, 250, 0, 0, 0, 0, 255))
+
+
+def fake_glob(pattern):
+    return sorted(key for key in FILES if key.startswith("/sys/class/thermal/"))
+
+
+def http_401(request, timeout=None):
+    raise urllib.error.HTTPError(request.full_url, 401, "Unauthorized", {}, io.BytesIO(b""))
+
+
+def http_down(request, timeout=None):
+    raise urllib.error.URLError(ConnectionRefusedError())
+
+
+def collect(http):
+    return status.collect(
+        run=fake_run, read=fake_read, http=http, clock=lambda: NOW, statvfs=fake_statvfs, glob=fake_glob
+    )
+
+
+def test_collect_reads_fakes():
+    info = collect(http_401)
+    assert info["ha"] is True
+    assert info["uptime"] == 273900.5
+    assert info["load"] == [0.52, 0.40, 0.31]
+    assert info["cpu_temp"] == 61.5
+    assert info["memory"] == {"total": 16000000 * 1024, "available": 6000000 * 1024}
+    assert info["disks"]["/"] == {"free": 250 * 4096, "total": 1000 * 4096}
+    assert set(info["disks"]) == {"/", "/srv/media"}
+    assert info["backups"]["local"] == {"result": "success", "at": NOW - 3 * 3600}
+    assert info["backups"]["b2"] == {"result": "exit-code", "at": NOW - 3600}
+    assert info["failed"] == ["nutrition-sync.service", "foo.timer"]
+    assert info["now"] == NOW
+    assert collect(http_down)["ha"] is False
+
+
+def test_collect_survives_missing_sources():
+    def broken_run(args, **kwargs):
+        raise FileNotFoundError("systemctl")
+
+    def broken_statvfs(path):
+        raise OSError("gone")
+
+    info = status.collect(
+        run=broken_run,
+        read=lambda path: (_ for _ in ()).throw(OSError("no proc")),
+        http=http_down,
+        clock=lambda: NOW,
+        statvfs=broken_statvfs,
+        glob=lambda pattern: [],
+    )
+    assert info["uptime"] is None and info["cpu_temp"] is None and info["failed"] is None
+    assert info["backups"]["local"] is None
+    assert status.render(info)
+
+
+def test_render_with_ha_down():
+    info = collect(http_down)
+    text = status.render(info)
+    lines = text.split("\n")
+    assert lines[0] == "Home Assistant: не отвечает"
+    assert "Аптайм: 3 д 4 ч 5 мин" in lines
+    assert "Нагрузка: 0.52 0.40 0.31" in lines
+    assert "Температура CPU: 62 °C" in lines
+    assert "Диск /: свободно 1.0 из 3.9 МБ" in lines
+    assert "Бэкап local: 3 ч назад" in lines
+    assert "Бэкап b2: ошибка 1 ч назад" in lines
+    assert "Сбойные юниты: nutrition-sync.service, foo.timer" in lines
+
+
+def test_render_with_ha_up_and_no_failures():
+    info = collect(http_401)
+    info["failed"] = []
+    text = status.render(info)
+    assert text.startswith("Home Assistant: работает")
+    assert "Сбойные юниты: нет" in text

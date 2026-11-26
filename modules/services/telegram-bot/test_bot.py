@@ -1,0 +1,507 @@
+import base64
+import http.client
+import json
+import re
+import threading
+from datetime import date
+from http.server import HTTPServer
+
+import pytest
+
+import bot
+from access import Access
+from tg import TelegramError, TooBig
+
+OWNER, PARTNER, GUEST, STRANGER = 111, 222, 333, 444
+NOW = 1_800_000_000.0
+
+
+class FakeTg:
+    def __init__(self):
+        self.sent = []
+        self.typed = []
+        self.answered = []
+        self.edited = []
+        self.files = {}
+        self.downloads = []
+        self.updates = []
+        self.offsets = []
+
+    def send(self, chat_id, text, buttons=None):
+        self.sent.append((chat_id, text, buttons))
+        return {}
+
+    def typing(self, chat_id):
+        self.typed.append(chat_id)
+
+    def answer_callback(self, callback_id, text=""):
+        self.answered.append((callback_id, text))
+
+    def edit_buttons(self, chat_id, message_id, buttons):
+        self.edited.append((chat_id, message_id, buttons))
+
+    def download(self, file_id, max_bytes):
+        self.downloads.append((file_id, max_bytes))
+        result = self.files[file_id]
+        if isinstance(result, Exception):
+            raise result
+        return result
+
+    def get_updates(self, offset, timeout=50):
+        self.offsets.append(offset)
+        result = self.updates.pop(0)
+        if isinstance(result, BaseException):
+            raise result
+        return result
+
+    def texts_to(self, chat_id):
+        return [text for target, text, _ in self.sent if target == chat_id]
+
+
+class FakeHa:
+    def __init__(self, answer=None):
+        self.answer = answer
+        self.asked = []
+
+    def local(self, text, language):
+        self.asked.append((text, language))
+        return self.answer
+
+
+class FakeBridge:
+    def __init__(self, response=None, error=None):
+        self.response = response or {"ok": True, "speech": "Ответ ассистента"}
+        self.error = error
+        self.calls = []
+
+    def converse(self, payload, timeout):
+        self.calls.append((payload, timeout))
+        if self.error:
+            raise self.error
+        return self.response
+
+
+@pytest.fixture
+def access(tmp_path):
+    people = {"owner": OWNER, "partner": PARTNER}
+    result = Access(people, str(tmp_path / "access.json"), clock=lambda: NOW)
+    result.request({"id": GUEST, "name": "Guest"}, "hi")
+    result.decide(OWNER, GUEST, True)
+    return result
+
+
+@pytest.fixture
+def parts(tmp_path, access):
+    inbox = tmp_path / "inbox"
+    inbox.mkdir()
+    telegram, ha, bridge = FakeTg(), FakeHa(), FakeBridge()
+    return bot.Bot(telegram, access, ha, bridge, inbox, clock=lambda: NOW), telegram, ha, bridge, inbox
+
+
+def message(user_id, text=None, chat_type="private", language="ru", **extra):
+    body = {
+        "message_id": 5,
+        "from": {"id": user_id, "first_name": f"Name{user_id}", "language_code": language},
+        "chat": {"id": user_id, "type": chat_type},
+        **extra,
+    }
+    if text is not None:
+        body["text"] = text
+    return {"update_id": 1, "message": body}
+
+
+def callback(user_id, data):
+    return {
+        "update_id": 2,
+        "callback_query": {
+            "id": "cb1",
+            "from": {"id": user_id},
+            "data": data,
+            "message": {"message_id": 77, "chat": {"id": user_id, "type": "private"}},
+        },
+    }
+
+
+def photo_message(user_id, caption=None):
+    sizes = [
+        {"file_id": "small", "width": 90, "height": 90},
+        {"file_id": "big", "width": 1280, "height": 1280},
+    ]
+    extra = {"photo": sizes}
+    if caption is not None:
+        extra["caption"] = caption
+    return message(user_id, **extra)
+
+
+def document_message(user_id, name, mime, caption=None):
+    extra = {"document": {"file_id": "doc", "file_name": name, "mime_type": mime}}
+    if caption is not None:
+        extra["caption"] = caption
+    return message(user_id, **extra)
+
+
+def test_group_chat_ignored(parts):
+    the_bot, telegram, ha, bridge, _ = parts
+    the_bot.handle(message(OWNER, "включи свет", chat_type="group"))
+    assert telegram.sent == [] and ha.asked == [] and bridge.calls == []
+
+
+def test_banned_gets_no_reply(parts, access):
+    the_bot, telegram, _, bridge, _ = parts
+    access.request({"id": STRANGER, "name": "Bad"}, "hi")
+    access.decide(OWNER, STRANGER, False)
+    the_bot.handle(message(STRANGER, "привет"))
+    assert telegram.sent == [] and bridge.calls == []
+
+
+def test_stranger_asks_owner_once(parts):
+    the_bot, telegram, _, bridge, _ = parts
+    update = message(STRANGER, "привет")
+    update["message"]["from"]["username"] = "someone"
+    the_bot.handle(update)
+    the_bot.handle(message(STRANGER, "ещё раз"))
+    assert telegram.texts_to(STRANGER) == ["Доступ нужно одобрить, я спросил владельца"]
+    to_owner = [(text, buttons) for target, text, buttons in telegram.sent if target == OWNER]
+    assert to_owner == [
+        (
+            f"Гость просит доступ: Name{STRANGER} @someone (id {STRANGER})\n«привет»",
+            [[("Одобрить", f"ok:{STRANGER}"), ("Отклонить", f"no:{STRANGER}")]],
+        )
+    ]
+    assert bridge.calls == []
+
+
+def test_stranger_without_owner_gets_nothing(tmp_path):
+    lonely = Access({"owner": None, "partner": None}, str(tmp_path / "a.json"), clock=lambda: NOW)
+    telegram = FakeTg()
+    the_bot = bot.Bot(telegram, lonely, FakeHa(), FakeBridge(), tmp_path)
+    the_bot.handle(message(STRANGER, "привет"))
+    assert telegram.sent == [] and lonely.pending == {}
+
+
+def test_owner_approves_guest(parts, access):
+    the_bot, telegram, _, _, _ = parts
+    the_bot.handle(message(STRANGER, "привет"))
+    telegram.sent.clear()
+    the_bot.handle(callback(OWNER, f"ok:{STRANGER}"))
+    assert access.role(STRANGER) == "guest"
+    assert telegram.texts_to(STRANGER) == ["Доступ открыт на 3 дня"]
+    assert telegram.edited == [(OWNER, 77, [])]
+    assert [callback_id for callback_id, _ in telegram.answered] == ["cb1"]
+
+
+def test_owner_declines_guest_silently(parts, access):
+    the_bot, telegram, _, _, _ = parts
+    the_bot.handle(message(STRANGER, "привет"))
+    telegram.sent.clear()
+    the_bot.handle(callback(OWNER, f"no:{STRANGER}"))
+    assert access.role(STRANGER) == "banned"
+    assert telegram.sent == []
+    assert telegram.edited == [(OWNER, 77, [])]
+
+
+def test_callback_from_non_owner_is_ignored(parts, access):
+    the_bot, telegram, _, _, _ = parts
+    the_bot.handle(message(STRANGER, "привет"))
+    telegram.sent.clear()
+    the_bot.handle(callback(PARTNER, f"ok:{STRANGER}"))
+    assert access.role(STRANGER) == "stranger"
+    assert telegram.sent == [] and telegram.edited == []
+    assert telegram.answered == [("cb1", "")]
+
+
+@pytest.mark.parametrize("data", ["ok:", "ok:abc", "zz:1", "nonsense", ""])
+def test_malformed_callback_only_answers(parts, data):
+    the_bot, telegram, _, _, _ = parts
+    the_bot.handle(callback(OWNER, data))
+    assert telegram.answered == [("cb1", "")]
+    assert telegram.sent == [] and telegram.edited == []
+
+
+def test_revoke_and_unban_buttons(parts, access):
+    the_bot, telegram, _, _, _ = parts
+    the_bot.handle(callback(OWNER, f"rv:{GUEST}"))
+    assert access.role(GUEST) == "stranger"
+    access.request({"id": STRANGER, "name": "Bad"}, "hi")
+    access.decide(OWNER, STRANGER, False)
+    the_bot.handle(callback(OWNER, f"ub:{STRANGER}"))
+    assert access.role(STRANGER) == "stranger"
+    assert len(telegram.edited) == 2
+
+
+def test_start_help_differs(parts):
+    the_bot, telegram, _, bridge, _ = parts
+    for user_id in (OWNER, PARTNER, GUEST):
+        the_bot.handle(message(user_id, "/start"))
+    owner, partner, guest = (telegram.texts_to(user_id)[0] for user_id in (OWNER, PARTNER, GUEST))
+    assert "/guests" in owner and "/status" in owner
+    assert "/status" in partner and "/guests" not in partner
+    assert "/status" not in guest
+    assert bridge.calls == []
+
+
+def test_local_phrase_answers_without_bridge(parts):
+    the_bot, telegram, ha, bridge, _ = parts
+    ha.answer = "Свет включён"
+    the_bot.handle(message(OWNER, "включи свет"))
+    assert ha.asked == [("включи свет", "ru")]
+    assert telegram.typed == [OWNER]
+    assert telegram.texts_to(OWNER) == ["Свет включён"]
+    assert bridge.calls == []
+
+
+@pytest.mark.parametrize("user_id,role", [(OWNER, "owner"), (PARTNER, "partner"), (GUEST, "guest")])
+def test_bridge_gets_speaker_and_text_reply(parts, user_id, role):
+    the_bot, telegram, _, bridge, _ = parts
+    the_bot.handle(message(user_id, "what is the weather", language="en-GB"))
+    payload, timeout = bridge.calls[0]
+    assert payload == {
+        "text": "what is the weather",
+        "language": "en",
+        "conversation_id": f"tg:{user_id}",
+        "speaker": {"role": role, "id": str(user_id), "name": f"Name{user_id}"},
+        "channel": "telegram",
+        "reply": "text",
+        "timeout": 85,
+    }
+    assert timeout == 90
+    assert telegram.texts_to(user_id) == ["Ответ ассистента"]
+
+
+@pytest.mark.parametrize(
+    "bridge_fake",
+    [FakeBridge(response={"ok": False, "speech": "oops"}), FakeBridge(error=OSError("no socket"))],
+)
+def test_bridge_failure_replies_error(tmp_path, access, bridge_fake):
+    telegram = FakeTg()
+    the_bot = bot.Bot(telegram, access, FakeHa(), bridge_fake, tmp_path)
+    the_bot.handle(message(OWNER, "вопрос"))
+    assert telegram.texts_to(OWNER) == ["Ассистент сейчас недоступен"]
+
+
+def test_file_command_saves_to_inbox(parts):
+    the_bot, telegram, _, bridge, inbox = parts
+    telegram.files["doc"] = (b"%PDF-1", "documents/file_1.pdf")
+    the_bot.handle(document_message(PARTNER, "счёт.pdf", "application/pdf", caption="/file"))
+    today = date.fromtimestamp(NOW).isoformat()
+    assert (inbox / today / "счёт.pdf").read_bytes() == b"%PDF-1"
+    assert telegram.downloads == [("doc", 20 * 1024 * 1024)]
+    assert telegram.texts_to(PARTNER) == [f"Сохранено: inbox/{today}/счёт.pdf"]
+    assert bridge.calls == []
+
+
+def test_file_command_photo_gets_a_name(parts):
+    the_bot, telegram, _, _, inbox = parts
+    telegram.files["big"] = (b"jpeg", "photos/file_2.jpg")
+    the_bot.handle(photo_message(OWNER, caption="/file"))
+    saved = list((inbox / date.fromtimestamp(NOW).isoformat()).iterdir())
+    assert len(saved) == 1 and re.fullmatch(r"file-\d{6}\.jpg", saved[0].name)
+
+
+def test_file_command_too_big(parts):
+    the_bot, telegram, _, _, _ = parts
+    telegram.files["doc"] = TooBig("big")
+    the_bot.handle(document_message(OWNER, "film.mkv", "video/x-matroska", caption="/file"))
+    assert telegram.texts_to(OWNER) == ["Файл больше 20 МБ"]
+
+
+def test_file_command_refused_for_guest(parts):
+    the_bot, telegram, _, bridge, inbox = parts
+    telegram.files["doc"] = (b"x", "documents/a.pdf")
+    the_bot.handle(document_message(GUEST, "a.pdf", "application/pdf", caption="/file"))
+    assert telegram.texts_to(GUEST) == ["Эта команда недоступна"]
+    assert telegram.downloads == [] and bridge.calls == []
+    assert list(inbox.iterdir()) == []
+
+
+@pytest.mark.parametrize(
+    "name,expected",
+    [
+        ("../../etc/passwd", "passwd"),
+        ("a/b\\c.txt", "c.txt"),
+        ("..", None),
+        (".", None),
+        (".bashrc", "bashrc"),
+        ("bad\0name.txt", "badname.txt"),
+    ],
+)
+def test_inbox_name_is_safe(tmp_path, name, expected):
+    today = date(2026, 11, 26)
+    path = bot.inbox_path(tmp_path, name, today)
+    assert path.parent == tmp_path / "2026-11-26"
+    if expected:
+        assert path.name == expected
+    else:
+        assert re.fullmatch(r"file-\d{6}", path.name)
+
+
+def test_inbox_name_empty_and_taken(tmp_path):
+    today = date(2026, 11, 26)
+    assert re.fullmatch(r"file-\d{6}", bot.inbox_path(tmp_path, "", today).name)
+    assert re.fullmatch(r"file-\d{6}", bot.inbox_path(tmp_path, None, today).name)
+    folder = tmp_path / "2026-11-26"
+    folder.mkdir()
+    (folder / "name.ext").write_text("a")
+    assert bot.inbox_path(tmp_path, "name.ext", today).name == "name-2.ext"
+    (folder / "name-2.ext").write_text("b")
+    assert bot.inbox_path(tmp_path, "name.ext", today).name == "name-3.ext"
+
+
+def test_inbox_name_is_capped(tmp_path):
+    path = bot.inbox_path(tmp_path, "x" * 300 + ".pdf", date(2026, 11, 26))
+    assert len(path.name) <= 120 and path.name.endswith(".pdf")
+
+
+def test_photo_goes_to_assistant(parts):
+    the_bot, telegram, _, bridge, _ = parts
+    telegram.files["big"] = (b"\xff\xd8jpeg", "photos/file_3.jpg")
+    the_bot.handle(photo_message(GUEST))
+    assert telegram.downloads == [("big", 10 * 1024 * 1024)]
+    payload, _ = bridge.calls[0]
+    assert payload["text"] == "Что на этом файле?"
+    assert payload["attachments"] == [
+        {"media_type": "image/jpeg", "data": base64.b64encode(b"\xff\xd8jpeg").decode()}
+    ]
+    assert telegram.texts_to(GUEST) == ["Ответ ассистента"]
+
+
+def test_document_caption_is_the_question(parts):
+    the_bot, telegram, _, bridge, _ = parts
+    telegram.files["doc"] = (b"%PDF", "documents/a.pdf")
+    the_bot.handle(document_message(OWNER, "a.pdf", "application/pdf", caption="Что в счёте?"))
+    payload, _ = bridge.calls[0]
+    assert payload["text"] == "Что в счёте?"
+    assert payload["attachments"][0]["media_type"] == "application/pdf"
+
+
+def test_unsupported_type_refused(parts):
+    the_bot, telegram, _, bridge, _ = parts
+    the_bot.handle(document_message(OWNER, "a.zip", "application/zip"))
+    assert telegram.texts_to(OWNER) == ["Такой файл я не прочитаю"]
+    assert telegram.downloads == [] and bridge.calls == []
+
+
+def test_status_owner_partner_only(parts, monkeypatch):
+    the_bot, telegram, _, _, _ = parts
+    monkeypatch.setattr(bot.status, "collect", lambda **options: {"fake": True})
+    monkeypatch.setattr(bot.status, "render", lambda info: "STATUS")
+    for user_id in (OWNER, PARTNER, GUEST):
+        the_bot.handle(message(user_id, "/status"))
+    assert telegram.texts_to(OWNER) == ["STATUS"]
+    assert telegram.texts_to(PARTNER) == ["STATUS"]
+    assert telegram.texts_to(GUEST) == ["Эта команда недоступна"]
+
+
+def test_guests_owner_only_with_buttons(parts):
+    the_bot, telegram, _, _, _ = parts
+    the_bot.handle(message(PARTNER, "/guests"))
+    assert telegram.texts_to(PARTNER) == ["Эта команда недоступна"]
+    the_bot.handle(message(OWNER, "/guests"))
+    buttons = [buttons for target, _, buttons in telegram.sent if target == OWNER]
+    assert buttons == [[[("Закрыть доступ", f"rv:{GUEST}")]]]
+
+
+@pytest.fixture
+def notify_server(parts):
+    the_bot, telegram, _, _, _ = parts
+    server = HTTPServer(("127.0.0.1", 0), bot.notify_handler(the_bot))
+    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+    yield server.server_address[1], telegram
+    server.shutdown()
+    server.server_close()
+
+
+def post(port, body, path="/notify"):
+    connection = http.client.HTTPConnection("127.0.0.1", port, timeout=5)
+    data = body if isinstance(body, bytes) else json.dumps(body).encode()
+    connection.request("POST", path, body=data, headers={"Content-Type": "application/json"})
+    status = connection.getresponse().status
+    connection.close()
+    return status
+
+
+def test_notify_home_goes_to_both(notify_server):
+    port, telegram = notify_server
+    assert post(port, {"audience": "home", "title": "Протечка", "message": "Ванная"}) == 200
+    assert sorted(target for target, _, _ in telegram.sent) == [OWNER, PARTNER]
+    assert telegram.texts_to(OWNER) == ["Протечка\nВанная"]
+
+
+def test_notify_system_goes_to_owner_only(notify_server):
+    port, telegram = notify_server
+    assert post(port, {"audience": "system", "title": "Диск", "message": "Мало места"}) == 200
+    assert [target for target, _, _ in telegram.sent] == [OWNER]
+
+
+@pytest.mark.parametrize(
+    "body",
+    [
+        b"not json",
+        b"[]",
+        {"audience": "everyone", "title": "a", "message": "b"},
+        {"audience": "home", "title": 1, "message": "b"},
+        {"audience": "home", "title": "a"},
+    ],
+)
+def test_notify_bad_body_400(notify_server, body):
+    port, telegram = notify_server
+    assert post(port, body) == 400
+    assert telegram.sent == []
+
+
+def test_notify_wrong_path_404(notify_server):
+    port, _ = notify_server
+    assert post(port, {"audience": "home", "title": "a", "message": "b"}, path="/other") == 404
+
+
+class Stop(BaseException):
+    pass
+
+
+def test_poll_backs_off_on_api_error(parts):
+    the_bot, telegram, ha, _, _ = parts
+    ha.answer = "ok"
+    telegram.updates = [
+        TelegramError("getUpdates", 502),
+        KeyError("result"),
+        [message(OWNER, "привет") | {"update_id": 10}],
+        TelegramError("getUpdates", 502),
+        Stop(),
+    ]
+    sleeps = []
+    with pytest.raises(Stop):
+        the_bot.poll_forever(sleep=sleeps.append)
+    assert sleeps == [1, 2, 1]
+    assert telegram.offsets == [0, 0, 0, 11, 11]
+
+
+def test_poll_skips_a_broken_update(parts, monkeypatch):
+    the_bot, telegram, _, _, _ = parts
+    telegram.updates = [[{"update_id": 3}, {"update_id": 4}], Stop()]
+    handled = []
+
+    def handle(update):
+        handled.append(update["update_id"])
+        if update["update_id"] == 3:
+            raise ValueError("bad update")
+
+    monkeypatch.setattr(the_bot, "handle", handle)
+    with pytest.raises(Stop):
+        the_bot.poll_forever(sleep=lambda seconds: None)
+    assert handled == [3, 4]
+    assert telegram.offsets == [0, 5]
+
+
+def test_read_id_file(tmp_path, caplog):
+    good = tmp_path / "good"
+    good.write_text(" 12345\n")
+    bad = tmp_path / "bad"
+    bad.write_text("not-a-number")
+    empty = tmp_path / "empty"
+    empty.write_text("")
+    assert bot.read_id(str(good)) == 12345
+    assert bot.read_id(str(bad)) is None
+    assert bot.read_id(str(empty)) is None
+    assert bot.read_id(str(tmp_path / "missing")) is None
+    assert bot.read_id(None) is None
