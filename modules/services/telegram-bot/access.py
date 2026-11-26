@@ -167,6 +167,10 @@ class Access:
         self._save()
         return True
 
+    def forget_pending(self, user_id):
+        if self.pending.pop(_to_id(user_id), None) is not None:
+            self._save()
+
     def decide(self, actor_id, user_id, approve):
         self._prune()
         actor_id, user_id = _to_id(actor_id), _to_id(user_id)

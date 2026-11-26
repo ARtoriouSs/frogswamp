@@ -262,3 +262,11 @@ def test_string_ids_are_normalised(access):
     assert access.role("junk") == "stranger"
     assert access.role(None) == "stranger"
     assert access.revoke(str(OWNER), "10") is True
+
+
+def test_forget_pending_allows_a_new_request(access):
+    assert access.request({"id": 10, "name": "A"}, "hi") is True
+    access.forget_pending(10)
+    access.forget_pending(99)
+    assert 10 not in access.pending
+    assert access.request({"id": 10, "name": "A"}, "again") is True

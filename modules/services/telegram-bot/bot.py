@@ -190,12 +190,18 @@ class Bot:
         person = {"id": user.get("id"), "name": name, "username": user.get("username")}
         if not self._access("request", person, text):
             return
-        self.tg.send(chat_id, TEXT_ASK_OWNER)
         handle = f" @{person['username']}" if person["username"] else ""
         note = f"Гость просит доступ: {name}{handle} (id {person['id']})\n«{text[:500]}»"
         buttons = [[("Одобрить", f"ok:{person['id']}"), ("Отклонить", f"no:{person['id']}")]]
-        for owner in owners:
-            self.tg.send(owner, note, buttons)
+        try:
+            for owner in owners:
+                self.tg.send(owner, note, buttons)
+        except Exception as error:
+            # the owner never saw it, so the stranger may ask again later
+            log.warning("join request not sent to the owner: %s", type(error).__name__)
+            self._access("forget_pending", person["id"])
+            return
+        self.tg.send(chat_id, TEXT_ASK_OWNER)
 
     def _command(self, command, user_id, chat_id, role):
         if command == "/start":
@@ -228,7 +234,8 @@ class Bot:
             user_id = int(raw_id)
         except ValueError:
             user_id = None
-        if user_id is None or action not in CALLBACK_ANSWERS:
+        message = query.get("message") or {}
+        if user_id is None or action not in CALLBACK_ANSWERS or message.get("chat", {}).get("type") != "private":
             self.tg.answer_callback(query["id"])
             return
         if action in ("ok", "no"):
@@ -240,11 +247,12 @@ class Bot:
             return
         log.info("callback %s done by the owner", action)
         self.tg.answer_callback(query["id"], CALLBACK_ANSWERS[action])
-        message = query.get("message") or {}
-        if "chat" in message:
-            self.tg.edit_buttons(message["chat"]["id"], message["message_id"], [])
         if result == "approved":
             self.tg.send(user_id, TEXT_APPROVED)
+        try:
+            self.tg.edit_buttons(message["chat"]["id"], message["message_id"], [])
+        except Exception as error:
+            log.warning("buttons not removed: %s", type(error).__name__)
 
     def _typing(self, chat_id):
         try:
@@ -276,6 +284,9 @@ class Bot:
         except Exception as error:
             log.warning("bridge failed: %s", type(error).__name__)
             response = {}
+        if not isinstance(response, dict):
+            log.warning("bridge answer is not an object")
+            response = {}
         if response.get("ok") and response.get("speech"):
             self.tg.send(chat_id, response["speech"])
         else:
@@ -284,47 +295,56 @@ class Bot:
     def _file_of(self, msg):
         if "photo" in msg:
             biggest = max(msg["photo"], key=lambda size: size.get("width", 0) * size.get("height", 0))
-            return biggest["file_id"], None, "image/jpeg"
+            return biggest, None, "image/jpeg"
         document = msg["document"]
-        return document["file_id"], document.get("file_name"), document.get("mime_type")
+        return document, document.get("file_name"), document.get("mime_type")
+
+    def _fetch(self, chat_id, item, max_bytes, failed_text):
+        # getFile itself fails above 20 MB, so check the size from the message first
+        too_big = f"Файл больше {max_bytes // MB} МБ"
+        if (item.get("file_size") or 0) > max_bytes:
+            self.tg.send(chat_id, too_big)
+            return None
+        try:
+            return self.tg.download(item["file_id"], max_bytes)
+        except TooBig:
+            self.tg.send(chat_id, too_big)
+        except (TelegramError, http.client.HTTPException, OSError) as error:
+            log.warning("file download failed: %s", type(error).__name__)
+            self.tg.send(chat_id, failed_text)
+        return None
 
     def _save_file(self, msg, user_id, chat_id):
         if not self._access("can", user_id, "file"):
             self.tg.send(chat_id, TEXT_REFUSED)
             return
-        file_id, name, _ = self._file_of(msg)
-        try:
-            data, remote_path = self.tg.download(file_id, FILE_MAX)
-        except TooBig:
-            self.tg.send(chat_id, "Файл больше 20 МБ")
+        item, name, _ = self._file_of(msg)
+        fetched = self._fetch(chat_id, item, FILE_MAX, "Не получилось скачать файл")
+        if fetched is None:
             return
-        except TelegramError as error:
-            log.warning("file download failed: %s", error.code)
-            self.tg.send(chat_id, "Не получилось скачать файл")
-            return
+        data, remote_path = fetched
         today = date.fromtimestamp(self.clock())
-        path = inbox_path(self.inbox, name, today, os.path.splitext(remote_path)[1][:20])
-        path.parent.mkdir(parents=True, exist_ok=True)
-        # "x" never overwrites and never follows a planted symlink
-        with open(path, "xb") as file:
-            file.write(data)
+        try:
+            path = inbox_path(self.inbox, name, today, os.path.splitext(remote_path)[1][:20])
+            path.parent.mkdir(parents=True, exist_ok=True)
+            # "x" never overwrites and never follows a planted symlink
+            with open(path, "xb") as file:
+                file.write(data)
+        except OSError as error:
+            log.warning("file not saved: %s", type(error).__name__)
+            self.tg.send(chat_id, "Не получилось сохранить файл")
+            return
         self.tg.send(chat_id, f"Сохранено: inbox/{path.parent.name}/{path.name}")
 
     def _ask_about_file(self, msg, user, chat_id, role):
-        file_id, _, media_type = self._file_of(msg)
+        item, _, media_type = self._file_of(msg)
         if media_type not in MEDIA_TYPES:
             self.tg.send(chat_id, TEXT_CANT_READ)
             return
-        try:
-            data, _ = self.tg.download(file_id, ASSISTANT_MAX)
-        except TooBig:
-            self.tg.send(chat_id, "Файл больше 10 МБ")
+        fetched = self._fetch(chat_id, item, ASSISTANT_MAX, TEXT_ASSISTANT_DOWN)
+        if fetched is None:
             return
-        except TelegramError as error:
-            log.warning("file download failed: %s", error.code)
-            self.tg.send(chat_id, TEXT_ASSISTANT_DOWN)
-            return
-        attachment = {"media_type": media_type, "data": base64.b64encode(data).decode()}
+        attachment = {"media_type": media_type, "data": base64.b64encode(fetched[0]).decode()}
         question = (msg.get("caption") or "").strip() or TEXT_DEFAULT_QUESTION
         self._chat(question, user, chat_id, role, [attachment])
 
@@ -356,6 +376,9 @@ class Bot:
 
 def notify_handler(bot):
     class NotifyHandler(BaseHTTPRequestHandler):
+        # a slow client must not hold up later alerts
+        timeout = 5
+
         def do_POST(self):
             if self.path != "/notify":
                 self.send_response(404)

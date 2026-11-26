@@ -26,8 +26,12 @@ class FakeTg:
         self.downloads = []
         self.updates = []
         self.offsets = []
+        self.fail_to = set()
+        self.edit_error = None
 
     def send(self, chat_id, text, buttons=None):
+        if chat_id in self.fail_to:
+            raise TelegramError("sendMessage", 403)
         self.sent.append((chat_id, text, buttons))
         return {}
 
@@ -38,6 +42,8 @@ class FakeTg:
         self.answered.append((callback_id, text))
 
     def edit_buttons(self, chat_id, message_id, buttons):
+        if self.edit_error:
+            raise self.edit_error
         self.edited.append((chat_id, message_id, buttons))
 
     def download(self, file_id, max_bytes):
@@ -110,14 +116,14 @@ def message(user_id, text=None, chat_type="private", language="ru", **extra):
     return {"update_id": 1, "message": body}
 
 
-def callback(user_id, data):
+def callback(user_id, data, chat_type="private"):
     return {
         "update_id": 2,
         "callback_query": {
             "id": "cb1",
             "from": {"id": user_id},
             "data": data,
-            "message": {"message_id": 77, "chat": {"id": user_id, "type": "private"}},
+            "message": {"message_id": 77, "chat": {"id": user_id, "type": chat_type}},
         },
     }
 
@@ -133,8 +139,10 @@ def photo_message(user_id, caption=None):
     return message(user_id, **extra)
 
 
-def document_message(user_id, name, mime, caption=None):
+def document_message(user_id, name, mime, caption=None, size=None):
     extra = {"document": {"file_id": "doc", "file_name": name, "mime_type": mime}}
+    if size is not None:
+        extra["document"]["file_size"] = size
     if caption is not None:
         extra["caption"] = caption
     return message(user_id, **extra)
@@ -505,3 +513,83 @@ def test_read_id_file(tmp_path, caplog):
     assert bot.read_id(str(empty)) is None
     assert bot.read_id(str(tmp_path / "missing")) is None
     assert bot.read_id(None) is None
+
+
+def test_join_request_not_delivered_is_forgotten(parts, access):
+    the_bot, telegram, _, _, _ = parts
+    telegram.fail_to.add(OWNER)
+    the_bot.handle(message(STRANGER, "привет"))
+    assert STRANGER not in access.pending
+    assert telegram.texts_to(STRANGER) == []
+    telegram.fail_to.clear()
+    the_bot.handle(message(STRANGER, "ещё раз"))
+    assert STRANGER in access.pending
+    assert telegram.texts_to(STRANGER) == ["Доступ нужно одобрить, я спросил владельца"]
+
+
+def test_callback_from_group_chat_is_ignored(parts, access):
+    the_bot, telegram, _, _, _ = parts
+    the_bot.handle(message(STRANGER, "привет"))
+    the_bot.handle(callback(OWNER, f"ok:{STRANGER}", chat_type="group"))
+    assert access.role(STRANGER) == "stranger"
+    assert telegram.answered == [("cb1", "")]
+
+
+def test_approval_survives_edit_failure(parts, access):
+    the_bot, telegram, _, _, _ = parts
+    the_bot.handle(message(STRANGER, "привет"))
+    telegram.edit_error = TelegramError("editMessageReplyMarkup", 400)
+    the_bot.handle(callback(OWNER, f"ok:{STRANGER}"))
+    assert access.role(STRANGER) == "guest"
+    assert telegram.texts_to(STRANGER)[-1] == "Доступ открыт на 3 дня"
+
+
+def test_file_size_checked_before_get_file(parts):
+    the_bot, telegram, _, bridge, _ = parts
+    # real getFile fails above 20 MB instead of giving a size
+    telegram.files["doc"] = TelegramError("getFile", 400, "Bad Request: file is too big")
+    the_bot.handle(document_message(OWNER, "big.mkv", "video/x-matroska", caption="/file", size=25 * 1024 * 1024))
+    the_bot.handle(document_message(OWNER, "big.pdf", "application/pdf", size=11 * 1024 * 1024))
+    assert telegram.texts_to(OWNER) == ["Файл больше 20 МБ", "Файл больше 10 МБ"]
+    assert telegram.downloads == [] and bridge.calls == []
+
+
+def test_photo_size_checked_before_get_file(parts):
+    the_bot, telegram, _, _, _ = parts
+    update = photo_message(OWNER)
+    update["message"]["photo"][-1]["file_size"] = 11 * 1024 * 1024
+    the_bot.handle(update)
+    assert telegram.texts_to(OWNER) == ["Файл больше 10 МБ"]
+    assert telegram.downloads == []
+
+
+def test_download_broken_connection_replies(parts):
+    the_bot, telegram, _, _, _ = parts
+    telegram.files["doc"] = http.client.IncompleteRead(b"")
+    the_bot.handle(document_message(OWNER, "a.pdf", "application/pdf", caption="/file"))
+    the_bot.handle(document_message(OWNER, "a.pdf", "application/pdf"))
+    assert telegram.texts_to(OWNER) == ["Не получилось скачать файл", "Ассистент сейчас недоступен"]
+
+
+def test_inbox_write_failure_replies(tmp_path, access):
+    blocked = tmp_path / "not-a-folder"
+    blocked.write_text("x")
+    telegram = FakeTg()
+    telegram.files["doc"] = (b"x", "documents/a.pdf")
+    the_bot = bot.Bot(telegram, access, FakeHa(), FakeBridge(), blocked, clock=lambda: NOW)
+    the_bot.handle(document_message(OWNER, "a.pdf", "application/pdf", caption="/file"))
+    assert telegram.texts_to(OWNER) == ["Не получилось сохранить файл"]
+
+
+@pytest.mark.parametrize("answer", [["ok"], "text", None])
+def test_bridge_non_object_replies_error(tmp_path, access, answer):
+    telegram = FakeTg()
+    bridge_fake = FakeBridge()
+    bridge_fake.response = answer
+    the_bot = bot.Bot(telegram, access, FakeHa(), bridge_fake, tmp_path)
+    the_bot.handle(message(OWNER, "вопрос"))
+    assert telegram.texts_to(OWNER) == ["Ассистент сейчас недоступен"]
+
+
+def test_notify_handler_has_timeout(parts):
+    assert bot.notify_handler(parts[0]).timeout == 5
