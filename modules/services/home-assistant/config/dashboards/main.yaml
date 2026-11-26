@@ -3797,51 +3797,6 @@ views:
               action: toggle
               confirmation:
                 text: "Switch Guests mode?"
-          # The same cards as on the Light & media tab
-          - type: heading
-            heading: TV
-            heading_style: subtitle
-          - *player
-          - *tv_cast
-          - *movie_mode
-          - type: heading
-            heading: PS5
-            heading_style: subtitle
-          - *ps5_power
-          - *ps5_game
-          - *game_mode
-
-          - type: heading
-            heading: Fridge
-            heading_style: subtitle
-          # Tap opens the target, so it can be changed
-          - *fridge
-          - <<: *fridge
-            entity: number.living_room_refrigerator_freezer_temperature
-            primary: >-
-              Freezer
-              {{- ' · door open' if is_state('binary_sensor.living_room_refrigerator_freezer_door', 'on')
-                  else (' · door closed' if is_state('binary_sensor.living_room_refrigerator_freezer_door', 'off')) }}
-            secondary: "{{ states('sensor.living_room_refrigerator_freezer_temperature') }} °C · target {{ states(entity) }} °C"
-            icon: mdi:fridge-top
-            color: "{{ 'red' if is_state('binary_sensor.living_room_refrigerator_freezer_door', 'on') else 'blue' }}"
-          - <<: *toggle
-            entity: switch.living_room_refrigerator_cubed_ice
-            primary: Ice cubes
-            icon: mdi:cube-outline
-            vertical: false
-            grid_options:
-              columns: 12
-              rows: 1
-            tap_action:
-              action: toggle
-              confirmation:
-                text: "Switch ice cubes?"
-          - <<: *leak
-            primary: Water leak
-
-      - type: grid
-        cards:
           - type: heading
             heading: Blinds
             heading_style: subtitle
@@ -3943,6 +3898,51 @@ views:
             primary: Open
             secondary: sunrise + 2 h
             icon: mdi:weather-sunset-up
+
+      - type: grid
+        cards:
+          # The same cards as on the Light & media tab
+          - type: heading
+            heading: TV
+            heading_style: subtitle
+          - *player
+          - *tv_cast
+          - *movie_mode
+          - type: heading
+            heading: PS5
+            heading_style: subtitle
+          - *ps5_power
+          - *ps5_game
+          - *game_mode
+
+          - type: heading
+            heading: Fridge
+            heading_style: subtitle
+          # Tap opens the target, so it can be changed
+          - *fridge
+          - <<: *fridge
+            entity: number.living_room_refrigerator_freezer_temperature
+            primary: >-
+              Freezer
+              {{- ' · door open' if is_state('binary_sensor.living_room_refrigerator_freezer_door', 'on')
+                  else (' · door closed' if is_state('binary_sensor.living_room_refrigerator_freezer_door', 'off')) }}
+            secondary: "{{ states('sensor.living_room_refrigerator_freezer_temperature') }} °C · target {{ states(entity) }} °C"
+            icon: mdi:fridge-top
+            color: "{{ 'red' if is_state('binary_sensor.living_room_refrigerator_freezer_door', 'on') else 'blue' }}"
+          - <<: *toggle
+            entity: switch.living_room_refrigerator_cubed_ice
+            primary: Ice cubes
+            icon: mdi:cube-outline
+            vertical: false
+            grid_options:
+              columns: 12
+              rows: 1
+            tap_action:
+              action: toggle
+              confirmation:
+                text: "Switch ice cubes?"
+          - <<: *leak
+            primary: Water leak
 
   - title: Bedroom
     path: bedroom
@@ -4323,8 +4323,8 @@ views:
     type: sections
     max_columns: 2
     sections:
+      # Two columns: the range, nutrition and body on the left, activity, standing, sleep and heart on the right
       - type: grid
-        column_span: 2
         cards:
           - type: heading
             heading: Range
@@ -4334,94 +4334,7 @@ views:
           - type: custom:frog-wellness-nav
             range: input_select.wellness_range
 
-      # Daily graphs from www/daily-chart.js. Body values come from Health Connect through the Pixel 7 app, sleep stages,
-      # workouts and the heart values from Google Health through nutrition-sync
-      - type: grid
-        column_span: 2
-        cards:
-          - type: heading
-            heading: Body
-            icon: mdi:human
-          # Last value of each measure and the day it was taken, from the Health Connect sensor's date
-          - &body_measure
-            <<: *info
-            entity: sensor.health_weight
-            primary: Weight
-            secondary: >-
-              {% set date = state_attr('sensor.pixel_7_' ~ entity.split('health_')[1], 'date') %}
-              {% if has_value(entity) %}{{ states(entity) }} {{ state_attr(entity, 'unit_of_measurement') }}{{ ' · ' ~ as_local(as_datetime(date)).strftime('%d.%m') if date }}{% else %}No data{% endif %}
-            icon: mdi:scale-bathroom
-            color: teal
-            grid_options:
-              columns: 6
-              rows: 1
-          - <<: *body_measure
-            entity: sensor.health_body_water_mass
-            primary: Body water
-            icon: mdi:water
-            color: blue
-          - <<: *body_measure
-            entity: sensor.health_bone_mass
-            primary: Bone mass
-            icon: mdi:bone
-            color: grey
-          - <<: *body_measure
-            entity: sensor.health_body_fat
-            primary: Body fat
-            icon: mdi:water-percent
-            color: amber
-          - &daily_chart
-            type: custom:frog-daily-chart
-            range: input_select.wellness_range
-            title: Body composition
-            # A day is the average of that day's measurements, Day steps at each new value
-            series:
-              - entity: sensor.health_weight
-                stat: mean
-                measured:
-                  sum: sensor.health_weight_measured_sum
-                  count: sensor.health_weight_measured_count
-                day:
-                  history: sensor.health_weight
-                name: Weight
-                unit: kg
-                color: "#14b8a6"
-              - entity: sensor.health_body_water_mass
-                stat: mean
-                measured:
-                  sum: sensor.health_body_water_measured_sum
-                  count: sensor.health_body_water_measured_count
-                day:
-                  history: sensor.health_body_water_mass
-                name: Body water
-                unit: kg
-                color: "#3b82f6"
-              - entity: sensor.health_bone_mass
-                stat: mean
-                measured:
-                  sum: sensor.health_bone_mass_measured_sum
-                  count: sensor.health_bone_mass_measured_count
-                day:
-                  history: sensor.health_bone_mass
-                name: Bone mass
-                unit: kg
-                color: "#a3a3a3"
-              - entity: sensor.health_body_fat
-                stat: mean
-                measured:
-                  sum: sensor.health_body_fat_measured_sum
-                  count: sensor.health_body_fat_measured_count
-                day:
-                  history: sensor.health_body_fat
-                name: Body fat
-                unit: "%"
-                color: "#f59e0b"
-                axis: right
-
-      # Eaten calories and macros from the Notion log (nutrition-sync). Every day is drawn, today too, unless it is marked incomplete in Notion
-      - type: grid
-        column_span: 2
-        cards:
+          # Eaten calories and macros from the Notion log (nutrition-sync). Every day is drawn, today too, unless it is marked incomplete in Notion
           - type: heading
             heading: Nutrition
             icon: mdi:food-apple
@@ -4514,7 +4427,9 @@ views:
           - <<: *nutrition_goal_small
             entity: input_number.nutrition_goal_water
             primary: Water goal
-          - <<: *daily_chart
+          - <<: &daily_chart
+              type: custom:frog-daily-chart
+              range: input_select.wellness_range
             title: Calories in vs out
             info: >-
               Burned is what each source shows at the end of the day. Health Connect gets it from Fitbit, which counts the
@@ -4570,8 +4485,86 @@ views:
                 unit: g
                 color: "#3b82f6"
 
+          # Daily graphs from www/daily-chart.js. Body values come from Health Connect through the Pixel 7 app, sleep stages,
+          # workouts and the heart values from Google Health through nutrition-sync
+          - type: heading
+            heading: Body
+            icon: mdi:human
+          # Last value of each measure and the day it was taken, from the Health Connect sensor's date
+          - &body_measure
+            <<: *info
+            entity: sensor.health_weight
+            primary: Weight
+            secondary: >-
+              {% set date = state_attr('sensor.pixel_7_' ~ entity.split('health_')[1], 'date') %}
+              {% if has_value(entity) %}{{ states(entity) }} {{ state_attr(entity, 'unit_of_measurement') }}{{ ' · ' ~ as_local(as_datetime(date)).strftime('%d.%m') if date }}{% else %}No data{% endif %}
+            icon: mdi:scale-bathroom
+            color: teal
+            grid_options:
+              columns: 6
+              rows: 1
+          - <<: *body_measure
+            entity: sensor.health_body_water_mass
+            primary: Body water
+            icon: mdi:water
+            color: blue
+          - <<: *body_measure
+            entity: sensor.health_bone_mass
+            primary: Bone mass
+            icon: mdi:bone
+            color: grey
+          - <<: *body_measure
+            entity: sensor.health_body_fat
+            primary: Body fat
+            icon: mdi:water-percent
+            color: amber
+          - <<: *daily_chart
+            title: Body composition
+            # A day is the average of that day's measurements, Day steps at each new value
+            series:
+              - entity: sensor.health_weight
+                stat: mean
+                measured:
+                  sum: sensor.health_weight_measured_sum
+                  count: sensor.health_weight_measured_count
+                day:
+                  history: sensor.health_weight
+                name: Weight
+                unit: kg
+                color: "#14b8a6"
+              - entity: sensor.health_body_water_mass
+                stat: mean
+                measured:
+                  sum: sensor.health_body_water_measured_sum
+                  count: sensor.health_body_water_measured_count
+                day:
+                  history: sensor.health_body_water_mass
+                name: Body water
+                unit: kg
+                color: "#3b82f6"
+              - entity: sensor.health_bone_mass
+                stat: mean
+                measured:
+                  sum: sensor.health_bone_mass_measured_sum
+                  count: sensor.health_bone_mass_measured_count
+                day:
+                  history: sensor.health_bone_mass
+                name: Bone mass
+                unit: kg
+                color: "#a3a3a3"
+              - entity: sensor.health_body_fat
+                stat: mean
+                measured:
+                  sum: sensor.health_body_fat_measured_sum
+                  count: sensor.health_body_fat_measured_count
+                day:
+                  history: sensor.health_body_fat
+                name: Body fat
+                unit: "%"
+                color: "#f59e0b"
+                axis: right
+
       - type: grid
-        column_span: 2
         cards:
           - type: heading
             heading: Activity
@@ -4645,9 +4638,37 @@ views:
               sleep: sensor.pixel_7_sleep_segment
               health: true
 
-      - type: grid
-        column_span: 2
-        cards:
+          # Standing at the desk, from HA's own desk commands (packages/standing.yaml): the desk can't report its height
+          - type: heading
+            heading: Standing
+            icon: mdi:human-handsup
+          - type: custom:frog-standing-total
+            range: input_select.wellness_range
+            entity: sensor.desk_standing_today
+            goal: sensor.desk_standing_goal
+            hours: 8
+            grid_options:
+              columns: full
+              rows: 1
+          - <<: *daily_chart
+            title: Standing, h
+            info: >-
+              Time with the desk up, from HA's own up and down commands: the desk reports only its child lock, not its
+              height. Up counts only while the desk is online; it lasts until the next down, online or not. Moves with
+              the desk's buttons or the Tuya app are not seen. Day shows when the desk was up
+            day_timeline:
+              entity: binary_sensor.desk_standing
+              state: "on"
+              name: Desk up
+              color: "#10b981"
+            series:
+              - entity: sensor.desk_standing_today
+                stat: max
+                name: Standing
+                unit: h
+                color: "#10b981"
+                bar: true
+
           - type: heading
             heading: Sleep
             icon: mdi:sleep
@@ -4686,9 +4707,6 @@ views:
                 color: "#8b5cf6"
                 bar: true
 
-      - type: grid
-        column_span: 2
-        cards:
           - type: heading
             heading: Heart
             icon: mdi:heart-pulse
@@ -4733,40 +4751,6 @@ views:
                 unit: ms
                 color: "#0ea5e9"
                 axis: right
-
-      # Standing at the desk, from HA's own desk commands (packages/standing.yaml): the desk can't report its height
-      - type: grid
-        column_span: 2
-        cards:
-          - type: heading
-            heading: Standing
-            icon: mdi:human-handsup
-          - type: custom:frog-standing-total
-            range: input_select.wellness_range
-            entity: sensor.desk_standing_today
-            goal: sensor.desk_standing_goal
-            hours: 8
-            grid_options:
-              columns: full
-              rows: 1
-          - <<: *daily_chart
-            title: Standing, h
-            info: >-
-              Time with the desk up, from HA's own up and down commands: the desk reports only its child lock, not its
-              height. Up counts only while the desk is online; it lasts until the next down, online or not. Moves with
-              the desk's buttons or the Tuya app are not seen. Day shows when the desk was up
-            day_timeline:
-              entity: binary_sensor.desk_standing
-              state: "on"
-              name: Desk up
-              color: "#10b981"
-            series:
-              - entity: sensor.desk_standing_today
-                stat: max
-                name: Standing
-                unit: h
-                color: "#10b981"
-                bar: true
 
   # Guests see only this view (custom-sidebar-config.yaml hides the rest of the sidebar for them).
   # It hides things, it doesn't block them: a guest can still reach any entity through the API
