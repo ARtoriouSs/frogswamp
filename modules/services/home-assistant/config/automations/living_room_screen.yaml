@@ -1,13 +1,15 @@
 # The living room screen (Sonoff Airguard TH, firmware 1.0.5+) shows up to two remote sources next to its own
 # reading. Source 1 is the balcony. Its own temperature and humidity entities stay its own readings.
-# The screen sleeps and takes a write only on its next check-in, and it redraws the sources every 30 min,
-# so the values go every 30 min in one write: separate writes would replace each other while it sleeps
+# The screen sleeps and takes a write only on its next check-in, and it redraws the sources every 30 min.
+# The values go every 10 min, so at a redraw they are about 10 min old at most, plus the wait for the check-in.
+# One write for all of them:
+# separate writes would replace each other while it sleeps
 - id: repo_living_room_screen_balcony
   alias: "Living room screen: show the balcony"
   mode: single
   triggers:
     - trigger: time_pattern
-      minutes: /30
+      minutes: /10
     - trigger: homeassistant
       event: start
   variables:
