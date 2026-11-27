@@ -1,7 +1,9 @@
+import http.client
 import io
 import os
 import subprocess
 import urllib.error
+from datetime import datetime
 
 import status
 
@@ -114,3 +116,54 @@ def test_render_with_ha_up_and_no_failures():
     text = status.render(info)
     assert text.startswith("Home Assistant: работает")
     assert "Сбойные юниты: нет" in text
+
+
+def collect_with_down_since(content, http=http_down):
+    files = dict(FILES)
+    if content is not None:
+        files["/run/test/ha.down_since"] = content
+
+    def read(path):
+        try:
+            return files[str(path)]
+        except KeyError:
+            raise FileNotFoundError(str(path)) from None
+
+    return status.collect(
+        run=fake_run,
+        read=read,
+        http=http,
+        clock=lambda: NOW,
+        statvfs=fake_statvfs,
+        glob=fake_glob,
+        ha_down_since="/run/test/ha.down_since",
+    )
+
+
+def test_ha_down_shows_since_when():
+    since = NOW - 1800
+    text = status.render(collect_with_down_since(f"{since}\n"))
+    assert text.split("\n")[0] == f"Home Assistant: не отвечает с {datetime.fromtimestamp(since):%H:%M}"
+
+
+def test_ha_down_without_readable_stamp():
+    for content in (None, "garbage", "", "inf"):
+        text = status.render(collect_with_down_since(content))
+        assert text.split("\n")[0] == "Home Assistant: не отвечает"
+
+
+def test_ha_up_ignores_stale_down_stamp():
+    info = collect_with_down_since(str(NOW - 1800), http=http_401)
+    assert info["ha_down_since"] is None
+    assert status.render(info).startswith("Home Assistant: работает\n")
+
+
+def test_ha_http_exception_is_down():
+    def broken(request, timeout=None):
+        raise http.client.RemoteDisconnected("gone")
+
+    assert collect(broken)["ha"] is False
+
+
+def test_safe_catches_type_error():
+    assert status._safe(lambda: None + 1) is None

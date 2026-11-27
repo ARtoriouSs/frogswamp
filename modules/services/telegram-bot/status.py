@@ -6,17 +6,21 @@ import subprocess
 import time
 import urllib.error
 import urllib.request
+from datetime import datetime
+from http.client import HTTPException
 from pathlib import Path
 
 DISKS = ["/", "/srv/media"]
 BACKUPS = {"local": "restic-backups-local.service", "b2": "restic-backups-b2.service"}
 THERMAL = "/sys/class/thermal/thermal_zone*/temp"
+# written by ha-watchdog while HA does not answer
+HA_DOWN_SINCE = "/var/lib/telegram-alert/ha.down_since"
 
 
 def _safe(function):
     try:
         return function()
-    except (OSError, ValueError, IndexError, KeyError, subprocess.SubprocessError):
+    except (OSError, ValueError, TypeError, IndexError, KeyError, subprocess.SubprocessError):
         return None
 
 
@@ -27,7 +31,7 @@ def _ha_up(http, url):
     except urllib.error.HTTPError as error:
         # no token on purpose: 401 still proves HA answers
         return error.code == 401
-    except (urllib.error.URLError, OSError, ValueError):
+    except (urllib.error.URLError, HTTPException, OSError, ValueError):
         return False
 
 
@@ -78,10 +82,13 @@ def collect(
     statvfs=os.statvfs,
     glob=globbing.glob,
     ha_url="http://127.0.0.1:8123",
+    ha_down_since=HA_DOWN_SINCE,
 ):
+    ha = _ha_up(http, ha_url)
     return {
         "now": clock(),
-        "ha": _ha_up(http, ha_url),
+        "ha": ha,
+        "ha_down_since": None if ha else _safe(lambda: float(read(Path(ha_down_since)))),
         "uptime": _safe(lambda: float(read(Path("/proc/uptime")).split()[0])),
         "load": _safe(lambda: [float(value) for value in read(Path("/proc/loadavg")).split()[:3]]),
         "cpu_temp": _safe(lambda: _cpu_temp(read, glob(THERMAL))),
@@ -118,9 +125,21 @@ def _backup_line(name, backup, now):
     return f"Бэкап {name}: {ago}"
 
 
+def _ha_line(info):
+    if info.get("ha"):
+        return "Home Assistant: работает"
+    since = info.get("ha_down_since")
+    if since is None:
+        return "Home Assistant: не отвечает"
+    try:
+        return f"Home Assistant: не отвечает с {datetime.fromtimestamp(since):%H:%M}"
+    except (OverflowError, OSError, ValueError):
+        return "Home Assistant: не отвечает"
+
+
 def render(info):
     unknown = "нет данных"
-    lines = ["Home Assistant: работает" if info.get("ha") else "Home Assistant: не отвечает"]
+    lines = [_ha_line(info)]
     uptime = info.get("uptime")
     lines.append(f"Аптайм: {_duration(uptime) if uptime is not None else unknown}")
     load = info.get("load")
