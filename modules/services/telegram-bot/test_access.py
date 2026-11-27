@@ -212,6 +212,28 @@ def test_corrupt_state_starts_empty(state_file, clock, caplog):
     assert "state" in caplog.text.lower()
 
 
+def test_broken_state_is_moved_aside(state_file, clock, caplog):
+    with open(f"{state_file}.bad", "w") as file:
+        file.write("older")
+    with open(state_file, "w") as file:
+        file.write("{not json")
+    access = Access({"owner": OWNER, "partner": PARTNER}, state_file, clock)
+    with open(f"{state_file}.bad") as file:
+        assert file.read() == "{not json"
+    assert "state.json.bad" in caplog.text
+    make_guest(access, 10)
+    with open(f"{state_file}.bad") as file:
+        assert file.read() == "{not json"
+
+
+def test_wrong_shape_state_is_moved_aside(state_file, clock):
+    with open(state_file, "w") as file:
+        json.dump([1, 2], file)
+    Access({"owner": OWNER, "partner": PARTNER}, state_file, clock)
+    with open(f"{state_file}.bad") as file:
+        assert json.load(file) == [1, 2]
+
+
 def test_missing_state_starts_empty(access):
     assert access.listing() == {"guests": [], "banned": []}
 

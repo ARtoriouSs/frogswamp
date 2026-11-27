@@ -29,6 +29,7 @@ MAX_NOTIFY_BODY = 64 * 1024
 
 TEXT_ASK_OWNER = "Доступ нужно одобрить, я спросил владельца"
 TEXT_APPROVED = "Доступ открыт на 3 дня"
+TEXT_GUEST_RIGHTS = "Гость получит те же права в доме, что и вы"
 TEXT_REFUSED = "Эта команда недоступна"
 TEXT_ASSISTANT_DOWN = "Ассистент сейчас недоступен"
 TEXT_CANT_READ = "Такой файл я не прочитаю"
@@ -191,7 +192,7 @@ class Bot:
         if not self._access("request", person, text):
             return
         handle = f" @{person['username']}" if person["username"] else ""
-        note = f"Гость просит доступ: {name}{handle} (id {person['id']})\n«{text[:500]}»"
+        note = f"Гость просит доступ: {name}{handle} (id {person['id']})\n«{text[:500]}»\n{TEXT_GUEST_RIGHTS}"
         buttons = [[("Одобрить", f"ok:{person['id']}"), ("Отклонить", f"no:{person['id']}")]]
         try:
             for owner in owners:
@@ -248,7 +249,10 @@ class Bot:
         log.info("callback %s done by the owner", action)
         self.tg.answer_callback(query["id"], CALLBACK_ANSWERS[action])
         if result == "approved":
-            self.tg.send(user_id, TEXT_APPROVED)
+            try:
+                self.tg.send(user_id, TEXT_APPROVED)
+            except Exception as error:
+                log.warning("guest not told about the approval: %s", type(error).__name__)
         try:
             self.tg.edit_buttons(message["chat"]["id"], message["message_id"], [])
         except Exception as error:
@@ -257,8 +261,8 @@ class Bot:
     def _typing(self, chat_id):
         try:
             self.tg.typing(chat_id)
-        except TelegramError as error:
-            log.warning("typing failed: %s", error.code)
+        except Exception as error:
+            log.warning("typing failed: %s", type(error).__name__)
 
     def _chat(self, text, user, chat_id, role, attachments=None):
         self._typing(chat_id)

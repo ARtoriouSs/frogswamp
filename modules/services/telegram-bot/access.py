@@ -74,10 +74,27 @@ class Access:
             self.requests = [float(stamp) for stamp in requests]
         except FileNotFoundError:
             pass
-        except (OSError, ValueError, TypeError, AttributeError) as error:
+        except OSError as error:
             log.warning("access state unreadable, starting empty: %s", type(error).__name__)
             self.guests, self.banned, self.pending, self.requests = {}, {}, {}, []
+        except (ValueError, TypeError, AttributeError) as error:
+            self._set_aside(error)
+            self.guests, self.banned, self.pending, self.requests = {}, {}, {}, []
         self._prune()
+
+    def _set_aside(self, error):
+        # keep the broken file for a look later, the next save would overwrite it
+        bad = f"{self.state_file}.bad"
+        try:
+            os.replace(self.state_file, bad)
+        except OSError as rename_error:
+            log.warning(
+                "access state broken (%s), starting empty, not moved: %s",
+                type(error).__name__,
+                type(rename_error).__name__,
+            )
+            return
+        log.warning("access state broken (%s), starting empty, old file moved to %s", type(error).__name__, bad)
 
     def _save(self):
         raw = {

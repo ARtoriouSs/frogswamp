@@ -172,7 +172,8 @@ def test_stranger_asks_owner_once(parts):
     to_owner = [(text, buttons) for target, text, buttons in telegram.sent if target == OWNER]
     assert to_owner == [
         (
-            f"Гость просит доступ: Name{STRANGER} @someone (id {STRANGER})\n«привет»",
+            f"Гость просит доступ: Name{STRANGER} @someone (id {STRANGER})\n«привет»\n"
+            "Гость получит те же права в доме, что и вы",
             [[("Одобрить", f"ok:{STRANGER}"), ("Отклонить", f"no:{STRANGER}")]],
         )
     ]
@@ -196,6 +197,26 @@ def test_owner_approves_guest(parts, access):
     assert telegram.texts_to(STRANGER) == ["Доступ открыт на 3 дня"]
     assert telegram.edited == [(OWNER, 77, [])]
     assert [callback_id for callback_id, _ in telegram.answered] == ["cb1"]
+
+
+def test_approval_survives_guest_send_failure(parts, access):
+    the_bot, telegram, _, _, _ = parts
+    the_bot.handle(message(STRANGER, "привет"))
+    telegram.fail_to.add(STRANGER)
+    the_bot.handle(callback(OWNER, f"ok:{STRANGER}"))
+    assert access.role(STRANGER) == "guest"
+    assert telegram.edited == [(OWNER, 77, [])]
+
+
+def test_typing_error_does_not_stop_the_chat(parts):
+    the_bot, telegram, _, bridge, _ = parts
+
+    def broken_typing(chat_id):
+        raise ConnectionResetError("reset")
+
+    telegram.typing = broken_typing
+    the_bot.handle(message(OWNER, "как дела"))
+    assert telegram.texts_to(OWNER) == ["Ответ ассистента"]
 
 
 def test_owner_declines_guest_silently(parts, access):
