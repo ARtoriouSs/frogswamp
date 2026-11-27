@@ -47,10 +47,13 @@ def test_should_alert_without_stamp(tmp_path):
 
 def test_ok_after_alert_sends_recovered(tmp_path):
     tg = FakeTelegram()
+    (tmp_path / "a.service.open").write_text("1")
     (tmp_path / "a.service.alerted").write_text("1")
     alert.cmd_ok(tg, 7, tmp_path, "a.service")
     assert tg.sent == [(7, "✅ a.service снова работает")]
-    assert not (tmp_path / "a.service.alerted").exists()
+    assert not (tmp_path / "a.service.open").exists()
+    # the repeat guard stays, so a quick new crash does not alert again
+    assert (tmp_path / "a.service.alerted").exists()
 
 
 def test_ok_without_alert_is_silent(tmp_path):
@@ -63,13 +66,14 @@ def test_send_failure_keeps_no_stamp(tmp_path):
     tg = FakeTelegram(fail=True)
     alert.cmd_failed(tg, 7, tmp_path, "a.service", now=1.0, journal="j")
     assert not (tmp_path / "a.service.alerted").exists()
+    assert not (tmp_path / "a.service.open").exists()
     tg.fail = False
     alert.cmd_failed(tg, 7, tmp_path, "a.service", now=2.0, journal="j")
     assert len(tg.sent) == 1
 
 
 def test_ok_during_failed_send_says_recovered(tmp_path):
-    stamp = tmp_path / "a.service.alerted"
+    owed = tmp_path / "a.service.open"
     ok_tg = FakeTelegram()
 
     class RacingTelegram(FakeTelegram):
@@ -82,8 +86,9 @@ def test_ok_during_failed_send_says_recovered(tmp_path):
     alert.cmd_failed(tg, 7, tmp_path, "a.service", now=1.0, journal="j")
     assert len(tg.sent) == 1
     assert ok_tg.sent == [(7, "✅ a.service снова работает")]
-    # the ok run removed the stamp, so the late send must not bring it back
-    assert not stamp.exists()
+    # the ok run paid the recovered message, so the late send must not owe it again
+    assert not owed.exists()
+    assert (tmp_path / "a.service.alerted").exists()
 
 
 def test_failed_send_drops_the_pending_stamp(tmp_path):
@@ -97,10 +102,38 @@ def test_failed_send_drops_the_pending_stamp(tmp_path):
 
 def test_ok_send_failure_keeps_stamp(tmp_path):
     tg = FakeTelegram(fail=True)
-    (tmp_path / "a.service.alerted").write_text("1")
+    (tmp_path / "a.service.open").write_text("1")
     alert.cmd_ok(tg, 7, tmp_path, "a.service")
-    assert (tmp_path / "a.service.alerted").exists()
+    assert (tmp_path / "a.service.open").exists()
 
+
+def test_flapping_unit_alerts_once_per_6h(tmp_path):
+    tg = FakeTelegram()
+    args = (tg, 7, tmp_path, "voice-bridge.service")
+    alert.cmd_failed(*args, now=1000.0, journal="crash")
+    alert.cmd_ok(tg, 7, tmp_path, "voice-bridge.service")
+    alert.cmd_failed(*args, now=1000.0 + HOUR, journal="crash")
+    alert.cmd_ok(tg, 7, tmp_path, "voice-bridge.service")
+    alert.cmd_failed(*args, now=1000.0 + 2 * HOUR, journal="crash")
+    assert [text.split("\n")[0] for _, text in tg.sent] == [
+        "⚠️ voice-bridge.service упал",
+        "✅ voice-bridge.service снова работает",
+    ]
+    alert.cmd_failed(*args, now=1000.0 + 6 * HOUR + 1, journal="crash")
+    alert.cmd_ok(tg, 7, tmp_path, "voice-bridge.service")
+    assert len(tg.sent) == 4
+    assert tg.sent[2][1].startswith("⚠️ voice-bridge.service упал")
+    assert tg.sent[3][1] == "✅ voice-bridge.service снова работает"
+
+
+def test_any_send_error_drops_the_owed_stamp(tmp_path):
+    class BrokenTelegram(FakeTelegram):
+        def send(self, chat_id, text):
+            raise ConnectionResetError("reset")
+
+    alert.cmd_failed(BrokenTelegram(), 7, tmp_path, "a.service", now=1.0, journal="j")
+    assert not (tmp_path / "a.service.open").exists()
+    assert not (tmp_path / "a.service.alerted").exists()
 
 def step(tmp_path, up, now, uptime=5000.0, unit_state="active"):
     return alert.watchdog_step(tmp_path, up, now, uptime, unit_state)
@@ -233,6 +266,7 @@ def test_main_invalid_unit_sends_nothing(tmp_path, unit):
     config = make_config(tmp_path)
     assert alert.main(["--config", config, "failed", unit]) == 0
     assert not list((tmp_path / "s").glob("*.alerted"))
+    assert not list((tmp_path / "s").glob("*.open"))
 
 
 def test_journal_tail_survives_invalid_utf8(monkeypatch):

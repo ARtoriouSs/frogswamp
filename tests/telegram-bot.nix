@@ -161,16 +161,42 @@ pkgs.testers.runNixOSTest {
         )
         assert len(calls()) == before, calls()
 
+    def run_janitor(fail):
+        alert_unit = "telegram-alert@media-janitor.service.service" if fail else "telegram-alert-ok@media-janitor.service.service"
+        done = finished(alert_unit)
+        if fail:
+            server.succeed("touch /run/janitor-fail")
+            server.fail("systemctl start media-janitor.service")
+            server.succeed("rm /run/janitor-fail")
+        else:
+            server.succeed("systemctl start media-janitor.service")
+        server.wait_until_succeeds(
+            f"test $(journalctl -b -u {alert_unit} -o cat | grep -c '^Finished') -gt {done}", timeout=120
+        )
+
     with subtest("a real failure alerts, the next good run says recovered"):
+        server.succeed("rm -f /var/lib/telegram-alert/media-janitor.service.*")
         before = len(calls())
-        server.succeed("touch /run/janitor-fail")
-        server.fail("systemctl start media-janitor.service")
+        run_janitor(fail=True)
         sent = wait_messages(before + 1)
-        assert "media-janitor.service" in sent[-1]["text"], sent
-        server.succeed("rm /run/janitor-fail")
-        server.succeed("systemctl start media-janitor.service")
+        assert "media-janitor.service" in sent[-1]["text"] and "упал" in sent[-1]["text"], sent
+        run_janitor(fail=False)
         sent = wait_messages(before + 2)
         assert "media-janitor.service" in sent[-1]["text"] and "снова работает" in sent[-1]["text"], sent
+
+    with subtest("a unit that keeps failing and recovering alerts once per 6 h"):
+        before = len(calls())
+        for _ in range(2):
+            run_janitor(fail=True)
+            run_janitor(fail=False)
+        assert len(calls()) == before, calls()[before:]
+
+    with subtest("/status says since when HA is down"):
+        server.succeed("mkdir -p /var/lib/telegram-alert && echo 1800000000 > /var/lib/telegram-alert/ha.down_since")
+        before = len(calls())
+        push({"message": {"chat": {"id": ${owner}, "type": "private"}, "from": {"id": ${owner}}, "text": "/status"}})
+        sent = wait_messages(before + 1)
+        assert sent[-1]["text"].startswith("Home Assistant: не отвечает с "), sent
 
     with subtest("the bridge socket is open to the bot's group only"):
         found = server.succeed("stat -L -c %a:%G /run/voice-agent/bridge.sock /run/voice-agent").split()

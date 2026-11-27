@@ -54,6 +54,7 @@ let
     media-provision = fs.mediaProvision.enable;
     podman-home-assistant = fs.homeAssistant.enable;
     voice-bridge = fs.voice.enable;
+    voice-agent-state = fs.voice.enable;
     zigbee2mqtt = fs.mqtt.enable && fs.mqtt.zigbee2mqtt.enable;
     mosquitto = fs.mqtt.enable;
     telegram-bot = true;
@@ -66,7 +67,13 @@ let
   hooked = lib.filter (unit: unitExists.${unit} or true) cfg.alertUnits;
   # these run and exit, so a good run is a clean exit; the others are fine once started again.
   # media-provision stays active after its run and retries on failure, so it is in the second group
-  isOneshot = unit: unit == "media-janitor" || lib.hasPrefix "restic-backups-" unit;
+  isOneshot =
+    unit:
+    lib.elem unit [
+      "media-janitor"
+      "voice-agent-state"
+    ]
+    || lib.hasPrefix "restic-backups-" unit;
 
   alertUnit = command: {
     description = "Telegram alert: %i ${command}";
@@ -132,6 +139,8 @@ in
         "media-provision"
         "podman-home-assistant"
         "voice-bridge"
+        # when it fails, voice-bridge only fails as a dependency, and that does not run OnFailure
+        "voice-agent-state"
         "zigbee2mqtt"
         "mosquitto"
         "telegram-bot"
@@ -247,9 +256,15 @@ in
       ))
 
       # its first runs fail while the apps migrate their databases; "direct" restarts skip OnFailure,
-      # so only giving up alerts
+      # so only giving up alerts. With RestartSec=30 the default start limit is never hit, this one is
       (lib.mkIf (lib.elem "media-provision" hooked) {
-        media-provision.serviceConfig.RestartMode = "direct";
+        media-provision = {
+          serviceConfig.RestartMode = "direct";
+          unitConfig = {
+            StartLimitIntervalSec = 600;
+            StartLimitBurst = 5;
+          };
+        };
       })
 
       (lib.mkIf fs.homeAssistant.enable {

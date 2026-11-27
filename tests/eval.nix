@@ -234,6 +234,12 @@ let
       && lib.any (lib.hasInfix "telegram-alert-ok@%n.service") (
         lib.toList cfg.systemd.services.media-provision.serviceConfig.ExecStartPost
       );
+    "media-provision gives up after 5 tries in 10 min, so it alerts" =
+      cfg.systemd.services.media-provision.unitConfig.StartLimitIntervalSec == 600
+      && cfg.systemd.services.media-provision.unitConfig.StartLimitBurst == 5;
+    "voice-agent-state failure alerts, a good run checks for recovered" =
+      cfg.systemd.services.voice-agent-state.onFailure == [ "telegram-alert@%n.service" ]
+      && cfg.systemd.services.voice-agent-state.onSuccess == [ "telegram-alert-ok@%n.service" ];
     "mosquitto localhost only" = lib.all (l: l.address == "127.0.0.1") cfg.services.mosquitto.listeners;
   };
   failed = lib.attrNames (lib.filterAttrs (_: ok: !ok) checks);

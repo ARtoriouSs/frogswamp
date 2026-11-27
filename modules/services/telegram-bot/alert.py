@@ -18,7 +18,7 @@ import urllib.request
 from datetime import datetime
 from pathlib import Path
 
-from tg import Telegram, TelegramError
+from tg import Telegram
 
 log = logging.getLogger("telegram-alert")
 
@@ -48,7 +48,7 @@ def should_alert(stamp, now):
 def _send(tg, owner, text):
     try:
         tg.send(owner, text)
-    except TelegramError as error:
+    except Exception as error:
         log.error("alert not sent: %s", type(error).__name__)
         return False
     return True
@@ -63,22 +63,25 @@ def _remove(path):
 
 
 def cmd_failed(tg, owner, state_dir, unit, now, journal):
-    stamp = state_dir / f"{unit}.alerted"
-    if not should_alert(stamp, now):
+    # .alerted keeps the time of the last alert for the repeat guard, .open means a recovered
+    # message is owed. A flapping unit fails and recovers many times, but alerts once per 6 h
+    alerted = state_dir / f"{unit}.alerted"
+    owed = state_dir / f"{unit}.open"
+    if not should_alert(alerted, now):
         return
     text = f"⚠️ {unit} упал\n\n{journal.strip()[-JOURNAL_CHARS:]}".rstrip()
-    # the stamp comes before the send, so an ok run that starts during the send still says recovered
-    stamp.write_text("sending")
-    if not _send(tg, owner, text):
-        _remove(stamp)
-    elif stamp.exists():
-        _touch(stamp, now)
+    # .open comes before the send, so an ok run that starts during the send still says recovered
+    _touch(owed, now)
+    if _send(tg, owner, text):
+        _touch(alerted, now)
+    else:
+        _remove(owed)
 
 
 def cmd_ok(tg, owner, state_dir, unit):
-    stamp = state_dir / f"{unit}.alerted"
-    if stamp.exists() and _send(tg, owner, f"✅ {unit} снова работает"):
-        _remove(stamp)
+    owed = state_dir / f"{unit}.open"
+    if owed.exists() and _send(tg, owner, f"✅ {unit} снова работает"):
+        _remove(owed)
 
 
 def watchdog_step(state_dir, ha_up, now, uptime, unit_state):
