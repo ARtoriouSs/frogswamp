@@ -50,7 +50,9 @@ pkgs.testers.runNixOSTest {
     assert "--strict-mcp-config" in calls and "--model haiku" in calls, calls
     assert "--resume" not in calls, calls
     assert "TOKENS_SET yes" in calls, calls
-    assert "STDIN [language: ru]\nSpeaking: unknown person, via assist\nпривет" in calls, calls
+    assert "STDIN [language: ru]\nпривет" in calls, calls
+    # the speaker line is part of the system prompt, not of the user's text
+    assert "\n\nSpeaking: unknown person, via assist" in calls.split("STDIN")[0], calls
     assert "voice-agent/work\n" in calls, calls
     assert "skills ->" in calls, calls
 

@@ -4,8 +4,9 @@ POST /converse {"text", "language", "earlier", "speaker", "channel", "reply", "a
 Only "text" is required. "speaker" is {"person"} from HA or {"role", "id", "name"} from the bot,
 "reply" is "speech" (default) or "text". Memory is kept per person, not per HA conversation.
 
-Listens on `host:port` or on `unix:/path`. The socket is only for the service user (and root,
-so HA's container), no other local program can talk to Claude through it.
+Listens on `host:port` or on `unix:/path`. The socket is only for the service user, its group
+voice-bridge (the Telegram bot) and root (so HA's container), no other local program can talk to
+Claude through it.
 
 The answer comes from a backend (now only Claude Code run headless on the owner's
 subscription). Text and tokens never reach the log or the command line.
@@ -74,7 +75,7 @@ def error_speech(language):
 
 
 def clean_label(value, limit):
-    # one line only, so a caller can't fake another "Speaking:" line in the prompt
+    # one line only, so a caller can't add more lines to the system prompt
     return " ".join(value.split())[:limit].strip()
 
 
@@ -97,11 +98,14 @@ def session_key(speaker):
     return speaker["key"]
 
 
-def build_prompt(text, language, earlier, speaker, channel, reply="speech"):
-    lines = [f"[language: {language}]"]
+def speaking_line(speaker, channel):
     who = f"{speaker['name']} ({speaker['role']})" if speaker["name"] else "unknown person"
     channel = clean_label(channel, 32) if isinstance(channel, str) else ""
-    lines.append(f"Speaking: {who}, via {channel or 'assist'}")
+    return f"Speaking: {who}, via {channel or 'assist'}"
+
+
+def build_prompt(text, language, earlier, reply="speech"):
+    lines = [f"[language: {language}]"]
     if reply == "text":
         lines.append("[reply: text]")
     if earlier:
@@ -289,9 +293,9 @@ def converse(backend, store, req, system_prompt, timeout, debug_log=False, peopl
     conv_id = session_key(speaker)
     as_text = req.get("reply") == "text"
     attachments = req.get("attachments") or ()
-    prompt = build_prompt(
-        req["text"], language, req.get("earlier") or [], speaker, req.get("channel"), req.get("reply", "speech")
-    )
+    prompt = build_prompt(req["text"], language, req.get("earlier") or [], req.get("reply", "speech"))
+    # in the system prompt, so the user's own text can't pretend to be someone else
+    system_prompt = f"{system_prompt}\n\n{speaking_line(speaker, req.get('channel'))}"
     started = time.monotonic()
 
     def left():
