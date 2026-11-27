@@ -1,0 +1,18 @@
+# The chance of rain in the next 3 hours from Open-Meteo (no key), shown on the living room screen.
+# Met.no has no rain chance outside the Nordic countries.
+# Each hour's value is for the hour before it, so the hours after the current one cover the next 3 hours.
+# The highest of them is the state
+rest:
+  - resource_template: >-
+      https://api.open-meteo.com/v1/forecast?latitude={{ state_attr('zone.home', 'latitude') }}&longitude={{ state_attr('zone.home', 'longitude') }}&hourly=precipitation_probability&forecast_hours=4&timezone=UTC
+    scan_interval: 600
+    sensor:
+      - name: Rain chance next 3 hours
+        unique_id: repo_rain_chance_next_3_hours
+        icon: mdi:weather-rainy
+        unit_of_measurement: "%"
+        state_class: measurement
+        availability: >-
+          {{ (((value_json | default({})).get('hourly') or {}).get('precipitation_probability') or [])
+             | select('number') | list | length > 1 }}
+        value_template: "{{ (value_json.hourly.precipitation_probability | select('number') | list)[1:] | max }}"
