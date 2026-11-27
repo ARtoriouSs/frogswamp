@@ -634,6 +634,20 @@ views:
             show_current: false
             grid_options:
               columns: full
+          # Grey up to 20 %, light blue below 50 %, blue from 50 %
+          - type: custom:mushroom-template-card
+            entity: sensor.rain_chance_next_3_hours
+            primary: Rain chance
+            secondary: "{{ 'Unavailable' if states(entity) in ['unavailable', 'unknown'] else states(entity) ~ ' % · next 3 hours' }}"
+            icon: mdi:weather-rainy
+            color: >-
+              {% set value = states(entity) | float(none) %}
+              {{ 'disabled' if value is none else ('grey' if value <= 20 else ('light-blue' if value < 50 else 'blue')) }}
+            grid_options:
+              columns: 12
+              rows: 1
+            tap_action:
+              action: more-info
           - type: custom:weather-radar-card
             show_zoom: true
             height: 450px
