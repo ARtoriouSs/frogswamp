@@ -1,30 +1,26 @@
-# The living room screen (Sonoff Airguard TH) shows the balcony as its external sensor. It shows it only while
-# its "Temperature sensor select" is set to external. Its own temperature and humidity stay its own readings.
-# The screen sleeps and takes a write only when it wakes up, so the values are sent again every 30 min
+# The living room screen (Sonoff Airguard TH, firmware 1.0.5+) shows up to two remote sources next to its own
+# reading. Source 1 is the balcony. Its own temperature and humidity entities stay its own readings.
+# The screen sleeps and takes a write only on its next check-in, and it redraws the sources every 30 min,
+# so the values go every 30 min in one write: separate writes would replace each other while it sleeps
 - id: repo_living_room_screen_balcony
   alias: "Living room screen: show the balcony"
-  mode: queued
+  mode: single
   triggers:
-    - trigger: state
-      entity_id:
-        - sensor.balcony_temperature_sensor_temperature
-        - sensor.balcony_temperature_sensor_humidity
     - trigger: time_pattern
       minutes: /30
     - trigger: homeassistant
       event: start
+  variables:
+    temperature: "{{ states('sensor.balcony_temperature_sensor_temperature') }}"
+    humidity: "{{ states('sensor.balcony_temperature_sensor_humidity') }}"
+  conditions:
+    - "{{ temperature | is_number and humidity | is_number }}"
   actions:
-    - if: "{{ states('sensor.balcony_temperature_sensor_temperature') | is_number }}"
-      then:
-        - action: number.set_value
-          target:
-            entity_id: number.living_room_temperature_screen_external_temperature
-          data:
-            value: "{{ states('sensor.balcony_temperature_sensor_temperature') | float }}"
-    - if: "{{ states('sensor.balcony_temperature_sensor_humidity') | is_number }}"
-      then:
-        - action: number.set_value
-          target:
-            entity_id: number.living_room_temperature_screen_external_humidity
-          data:
-            value: "{{ states('sensor.balcony_temperature_sensor_humidity') | float }}"
+    # The screen takes -20 to 60 °C and 0 to 99.9 %
+    - action: mqtt.publish
+      data:
+        topic: zigbee2mqtt/living_room_temperature_screen/set
+        payload: >-
+          {{ {'remote_source_status': 'using',
+              'source_1_temperature': [[temperature | float, -20] | max, 60] | min,
+              'source_1_humidity': [[humidity | float, 0] | max, 99.9] | min} | to_json }}
