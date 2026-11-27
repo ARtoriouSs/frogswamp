@@ -142,6 +142,7 @@
         - sensor.living_room_temperature_screen_temperature
         - sensor.master_bathroom_temperature_sensor_temperature
         - sensor.balcony_temperature_sensor_temperature
+        - sensor.office_switch_battery
         - binary_sensor.workday_sensor_pl
       to: unavailable
       for: "01:00:00"
