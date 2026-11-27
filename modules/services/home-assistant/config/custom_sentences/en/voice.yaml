@@ -90,6 +90,19 @@ intents:
         slots:
           lang: en
           room: balcony
+  FrogRoomHumidity:
+    data:
+      - sentences:
+          - "(what is|what's) the humidity in the {room}"
+          - "how humid is it in the {room}"
+        slots:
+          lang: en
+      - sentences:
+          - "(what is|what's) the humidity on the balcony"
+          - "how humid is it on the balcony"
+        slots:
+          lang: en
+          room: balcony
   FrogTimer:
     data:
       - sentences:

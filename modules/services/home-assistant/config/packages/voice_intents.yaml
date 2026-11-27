@@ -107,6 +107,28 @@ intent_script:
         {%- else %}{{ where | capitalize }} {{ n | string | replace('.', ',') }} градуса{% endif %}
         {%- endif %}
         {%- endif %}
+  FrogRoomHumidity:
+    speech:
+      # the bedroom and the hall have only the thermostats' air sensors, no humidity
+      text: >-
+        {% set sensor = {'living_room': 'sensor.living_room_temperature_screen_humidity',
+            'master_bathroom': 'sensor.master_bathroom_temperature_sensor_humidity',
+            'balcony': 'sensor.balcony_temperature_sensor_humidity'}.get(room) %}
+        {% set h = states(sensor) if sensor else none %}
+        {% if lang == 'en' %}
+        {%- set name = {'bedroom': 'bedroom', 'hall': 'hall', 'living_room': 'living room',
+            'master_bathroom': 'master bathroom', 'balcony': 'balcony'}[room] %}
+        {%- set where = ('on the ' if room == 'balcony' else 'in the ') ~ name %}
+        {%- if not sensor %}There is no humidity sensor {{ where }}
+        {%- elif not is_number(h) %}I don't know, the {{ name }} sensor is unavailable right now
+        {%- else %}The humidity {{ where }} is {{ h | float | round(0) | int }}%{% endif %}
+        {%- else %}
+        {%- set where = {'bedroom': 'в спальне', 'hall': 'в прихожей', 'living_room': 'в гостиной',
+            'master_bathroom': 'в большой ванной', 'balcony': 'на балконе'}[room] %}
+        {%- if not sensor %}{{ where | capitalize }} нет датчика влажности
+        {%- elif not is_number(h) %}Не знаю, датчик {{ where }} сейчас недоступен
+        {%- else %}{{ where | capitalize }} влажность {{ h | float | round(0) | int }}%{% endif %}
+        {%- endif %}
   # Timers go to Claude, which makes a voice job with a phone push (packages/voice_jobs.yaml). Remove this
   # once a voice satellite rings HA's own timers
   FrogTimer:

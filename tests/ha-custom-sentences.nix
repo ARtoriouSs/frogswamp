@@ -45,6 +45,10 @@ let
         "какая температура в мастер ванной": ("FrogRoomTemperature", {"lang": "ru", "room": "master_bathroom"}),
         "сколько сейчас градусов на балконе": ("FrogRoomTemperature", {"lang": "ru", "room": "balcony"}),
         "какая температура на балконе": ("FrogRoomTemperature", {"lang": "ru", "room": "balcony"}),
+        "какая влажность в гостиной": ("FrogRoomHumidity", {"lang": "ru", "room": "living_room"}),
+        "какая сейчас влажность в большой ванной": ("FrogRoomHumidity", {"lang": "ru", "room": "master_bathroom"}),
+        "сколько влажности в спальне": ("FrogRoomHumidity", {"lang": "ru", "room": "bedroom"}),
+        "какая влажность на балконе": ("FrogRoomHumidity", {"lang": "ru", "room": "balcony"}),
         "поставь таймер на две минуты": ("FrogTimer", {"lang": "ru", "timer_text": "на две минуты"}),
         "заведи мне таймер на 10 минут": ("FrogTimer", {"lang": "ru", "timer_text": "на 10 минут"}),
         "засеки пять минут": ("FrogTimer", {"lang": "ru", "timer_text": "пять минут"}),
@@ -72,6 +76,10 @@ let
         "what is the temperature in the master bathroom": ("FrogRoomTemperature", {"room": "master_bathroom"}),
         "what's the temperature on the balcony": ("FrogRoomTemperature", {"room": "balcony"}),
         "how cold is it on the balcony": ("FrogRoomTemperature", {"room": "balcony"}),
+        "what's the humidity in the living room": ("FrogRoomHumidity", {"room": "living_room"}),
+        "how humid is it in the master bathroom": ("FrogRoomHumidity", {"room": "master_bathroom"}),
+        "what is the humidity on the balcony": ("FrogRoomHumidity", {"room": "balcony"}),
+        "how humid is it on the balcony": ("FrogRoomHumidity", {"room": "balcony"}),
         "set a timer for 5 minutes": ("FrogTimer", {"timer_text": "for 5 minutes"}),
     }
     cases = [("ru", t, i, sl) for t, (i, sl) in expected.items()]
@@ -92,7 +100,7 @@ let
     import jinja2
     for name, script in scripts.items():
         # FrogTimer says Claude's answer
-        if name in ("FrogRoomTemperature", "FrogTimer"):
+        if name in ("FrogRoomTemperature", "FrogRoomHumidity", "FrogTimer"):
             continue
         tpl = jinja2.Environment().from_string(script["speech"]["text"])
         for night in (True, False):
@@ -128,6 +136,21 @@ let
     assert say("22.0", "living_room", "en") == "It's 22 degrees in the living room"
     assert say("22.0", "master_bathroom", "en") == "It's 22 degrees in the master bathroom"
     assert say("unavailable", "balcony", "en") == "I don't know, the balcony sensor is unavailable right now"
+
+    def humidity(value, room="living_room", lang="ru"):
+        env = jinja2.Environment()
+        env.globals.update(states=lambda e: value, is_number=lambda v: v.replace(".", "", 1).isdigit())
+        return env.from_string(scripts["FrogRoomHumidity"]["speech"]["text"]).render(room=room, lang=lang).strip()
+    assert humidity("45.4") == "В гостиной влажность 45%", humidity("45.4")
+    assert humidity("61.0", "master_bathroom") == "В большой ванной влажность 61%"
+    assert humidity("80", "balcony") == "На балконе влажность 80%"
+    assert humidity("unavailable", "balcony") == "Не знаю, датчик на балконе сейчас недоступен"
+    assert humidity("50", "bedroom") == "В спальне нет датчика влажности", humidity("50", "bedroom")
+    assert humidity("50", "hall") == "В прихожей нет датчика влажности"
+    assert humidity("45.6", lang="en") == "The humidity in the living room is 46%", humidity("45.6", lang="en")
+    assert humidity("80", "balcony", "en") == "The humidity on the balcony is 80%"
+    assert humidity("unavailable", "balcony", "en") == "I don't know, the balcony sensor is unavailable right now"
+    assert humidity("50", "bedroom", "en") == "There is no humidity sensor in the bedroom"
 
     # play_music refuses links; HA's `search` test is re.search
     import re
