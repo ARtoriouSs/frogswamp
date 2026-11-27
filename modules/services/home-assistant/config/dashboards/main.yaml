@@ -519,6 +519,108 @@ views:
               columns: full
 
           - type: heading
+            heading: Humidity
+            icon: mdi:water-percent
+          # Orange when dry under 30 %, green up to 60 %, blue above
+          - &humidity
+            <<: *temperature
+            entity: sensor.home_humidity
+            primary: Home
+            secondary: "{{ 'Unavailable' if states(entity) in ['unavailable', 'unknown'] else states(entity) ~ ' % · average of the rooms' }}"
+            icon: mdi:home-percent
+            color: >-
+              {% set value = states(entity) | float(none) %}
+              {{ 'disabled' if value is none else ('orange' if value < 30 else ('green' if value <= 60 else 'blue')) }}
+          - &room_humidity
+            <<: *humidity
+            entity: sensor.living_room_temperature_screen_humidity
+            primary: Living room
+            secondary: "{{ 'Unavailable' if states(entity) in ['unavailable', 'unknown'] else states(entity) ~ ' %' }}"
+            icon: mdi:sofa
+            vertical: true
+            grid_options:
+              columns: 3
+              rows: 2
+          - <<: *room_humidity
+            entity: sensor.master_bathroom_temperature_sensor_humidity
+            primary: Master bath
+            icon: mdi:shower-head
+          - <<: *room_humidity
+            entity: sensor.balcony_temperature_sensor_humidity
+            primary: Balcony
+            icon: mdi:balcony
+          - <<: *room_humidity
+            entity: sensor.outside_humidity
+            primary: Outside
+            icon: mdi:weather-partly-cloudy
+          - type: conditional
+            conditions:
+              - condition: state
+                entity: input_select.climate_range
+                state: Day
+            card: &climate_humidity_graph
+              type: history-graph
+              hours_to_show: 24
+              entities:
+                - entity: sensor.home_humidity
+                  name: Home
+                - entity: sensor.living_room_temperature_screen_humidity
+                  name: Living room
+                - entity: sensor.master_bathroom_temperature_sensor_humidity
+                  name: Master bath
+                - entity: sensor.balcony_temperature_sensor_humidity
+                  name: Balcony
+                - entity: sensor.outside_humidity
+                  name: Outside
+            grid_options:
+              columns: full
+          - type: conditional
+            conditions:
+              - condition: state
+                entity: input_select.climate_range
+                state: Week
+            card:
+              <<: *climate_humidity_graph
+              hours_to_show: 168
+            grid_options:
+              columns: full
+          - type: conditional
+            conditions:
+              - condition: state
+                entity: input_select.climate_range
+                state: Month
+            card:
+              <<: *climate_humidity_graph
+              hours_to_show: 744
+            grid_options:
+              columns: full
+          - type: conditional
+            conditions:
+              - condition: state
+                entity: input_select.climate_range
+                state: Year
+            card:
+              type: statistics-graph
+              period: day
+              days_to_show: 365
+              chart_type: line
+              stat_types:
+                - mean
+              entities:
+                - entity: sensor.home_humidity
+                  name: Home
+                - entity: sensor.living_room_temperature_screen_humidity
+                  name: Living room
+                - entity: sensor.master_bathroom_temperature_sensor_humidity
+                  name: Master bath
+                - entity: sensor.balcony_temperature_sensor_humidity
+                  name: Balcony
+                - entity: sensor.outside_humidity
+                  name: Outside
+            grid_options:
+              columns: full
+
+          - type: heading
             heading: Weather
             heading_style: subtitle
           - type: weather-forecast
@@ -621,103 +723,11 @@ views:
           - type: heading
             heading: Master bathroom
             icon: mdi:shower-head
-          - &room_now_temperature
-            <<: *temperature
-            entity: sensor.master_bathroom_temperature_sensor_temperature
-            primary: Temperature
-            secondary: "{{ 'Unavailable' if states(entity) in ['unavailable', 'unknown'] else states(entity) ~ ' °C' }}"
-            icon: mdi:thermometer
-            grid_options:
-              columns: 6
-              rows: 1
-          # Orange when dry under 30 %, green up to 60 %, blue above
-          - &room_now_humidity
-            type: custom:mushroom-template-card
-            entity: sensor.master_bathroom_temperature_sensor_humidity
-            primary: Humidity
-            secondary: "{{ 'Unavailable' if states(entity) in ['unavailable', 'unknown'] else states(entity) ~ ' %' }}"
-            icon: mdi:water-percent
-            color: >-
-              {% set value = states(entity) | float(none) %}
-              {{ 'disabled' if value is none else ('orange' if value < 30 else ('green' if value <= 60 else 'blue')) }}
-            grid_options:
-              columns: 6
-              rows: 1
-            tap_action:
-              action: more-info
-          - type: conditional
-            conditions:
-              - condition: state
-                entity: input_select.climate_range
-                state: Day
-            card: &climate_master_bathroom_graph
-              type: history-graph
-              hours_to_show: 24
-              entities:
-                - entity: sensor.master_bathroom_temperature_sensor_temperature
-                  name: Temperature
-                - entity: sensor.master_bathroom_temperature_sensor_humidity
-                  name: Humidity
-            grid_options:
-              columns: full
-          - type: conditional
-            conditions:
-              - condition: state
-                entity: input_select.climate_range
-                state: Week
-            card:
-              <<: *climate_master_bathroom_graph
-              hours_to_show: 168
-            grid_options:
-              columns: full
-          - type: conditional
-            conditions:
-              - condition: state
-                entity: input_select.climate_range
-                state: Month
-            card:
-              <<: *climate_master_bathroom_graph
-              hours_to_show: 744
-            grid_options:
-              columns: full
-          # Temperature and humidity have different units, so one graph each
-          - type: conditional
-            conditions:
-              - condition: state
-                entity: input_select.climate_range
-                state: Year
-            card:
-              type: vertical-stack
-              cards:
-                - type: statistics-graph
-                  period: day
-                  days_to_show: 365
-                  chart_type: line
-                  stat_types:
-                    - mean
-                    - min
-                    - max
-                  entities:
-                    - entity: sensor.master_bathroom_temperature_sensor_temperature
-                      name: Temperature
-                - type: statistics-graph
-                  period: day
-                  days_to_show: 365
-                  chart_type: line
-                  stat_types:
-                    - mean
-                    - min
-                    - max
-                  entities:
-                    - entity: sensor.master_bathroom_temperature_sensor_humidity
-                      name: Humidity
-            grid_options:
-              columns: full
           - &thermostat_master_hinted
             type: custom:frog-hint-card
             hint: |-
               Its sensor hangs outside, by the bathroom door, so it measures the air in the bedroom, not in the bathroom.
-              The bathroom's own temperature and humidity are on the cards above
+              The bathroom itself has its own sensor, shown as Master bath
             grid_options:
               columns: 12
               rows: 2
@@ -814,77 +824,6 @@ views:
           - type: heading
             heading: Living room
             icon: mdi:sofa
-          - <<: *room_now_temperature
-            entity: sensor.living_room_temperature_screen_temperature
-          - <<: *room_now_humidity
-            entity: sensor.living_room_temperature_screen_humidity
-          - type: conditional
-            conditions:
-              - condition: state
-                entity: input_select.climate_range
-                state: Day
-            card: &climate_living_room_graph
-              type: history-graph
-              hours_to_show: 24
-              entities:
-                - entity: sensor.living_room_temperature_screen_temperature
-                  name: Temperature
-                - entity: sensor.living_room_temperature_screen_humidity
-                  name: Humidity
-            grid_options:
-              columns: full
-          - type: conditional
-            conditions:
-              - condition: state
-                entity: input_select.climate_range
-                state: Week
-            card:
-              <<: *climate_living_room_graph
-              hours_to_show: 168
-            grid_options:
-              columns: full
-          - type: conditional
-            conditions:
-              - condition: state
-                entity: input_select.climate_range
-                state: Month
-            card:
-              <<: *climate_living_room_graph
-              hours_to_show: 744
-            grid_options:
-              columns: full
-          - type: conditional
-            conditions:
-              - condition: state
-                entity: input_select.climate_range
-                state: Year
-            card:
-              type: vertical-stack
-              cards:
-                - type: statistics-graph
-                  period: day
-                  days_to_show: 365
-                  chart_type: line
-                  stat_types:
-                    - mean
-                    - min
-                    - max
-                  entities:
-                    - entity: sensor.living_room_temperature_screen_temperature
-                      name: Temperature
-                - type: statistics-graph
-                  period: day
-                  days_to_show: 365
-                  chart_type: line
-                  stat_types:
-                    - mean
-                    - min
-                    - max
-                  entities:
-                    - entity: sensor.living_room_temperature_screen_humidity
-                      name: Humidity
-            grid_options:
-              columns: full
           - *fridge
           - <<: *fridge
             entity: number.living_room_refrigerator_freezer_temperature
@@ -1089,94 +1028,8 @@ views:
       - type: grid
         cards:
           - type: heading
-            heading: Balcony
-            icon: mdi:balcony
-          - <<: *room_now_temperature
-            entity: sensor.balcony_temperature_sensor_temperature
-          - <<: *room_now_humidity
-            entity: sensor.balcony_temperature_sensor_humidity
-          - type: conditional
-            conditions:
-              - condition: state
-                entity: input_select.climate_range
-                state: Day
-            card: &climate_balcony_graph
-              type: history-graph
-              hours_to_show: 24
-              entities:
-                - entity: sensor.balcony_temperature_sensor_temperature
-                  name: Temperature
-                - entity: sensor.balcony_temperature_sensor_humidity
-                  name: Humidity
-            grid_options:
-              columns: full
-          - type: conditional
-            conditions:
-              - condition: state
-                entity: input_select.climate_range
-                state: Week
-            card:
-              <<: *climate_balcony_graph
-              hours_to_show: 168
-            grid_options:
-              columns: full
-          - type: conditional
-            conditions:
-              - condition: state
-                entity: input_select.climate_range
-                state: Month
-            card:
-              <<: *climate_balcony_graph
-              hours_to_show: 744
-            grid_options:
-              columns: full
-          - type: conditional
-            conditions:
-              - condition: state
-                entity: input_select.climate_range
-                state: Year
-            card:
-              type: vertical-stack
-              cards:
-                - type: statistics-graph
-                  period: day
-                  days_to_show: 365
-                  chart_type: line
-                  stat_types:
-                    - mean
-                    - min
-                    - max
-                  entities:
-                    - entity: sensor.balcony_temperature_sensor_temperature
-                      name: Temperature
-                - type: statistics-graph
-                  period: day
-                  days_to_show: 365
-                  chart_type: line
-                  stat_types:
-                    - mean
-                    - min
-                    - max
-                  entities:
-                    - entity: sensor.balcony_temperature_sensor_humidity
-                      name: Humidity
-            grid_options:
-              columns: full
-
-          # empty heading: a gap before the next room
-          - type: heading
-            heading: ""
-          - type: heading
             heading: Garage
             icon: mdi:car
-          - <<: *room_temperature
-            entity: sensor.garage_audi_a5_sportback_outside_temperature
-            primary: Garage / Car
-            icon: mdi:car
-            color: light-blue
-            grid_options:
-              columns: 6
-              rows: 2
           - &climate_car_window
             <<: *info
             entity: binary_sensor.garage_audi_a5_sportback_window_front_left
@@ -1184,10 +1037,9 @@ views:
             secondary: "{{ 'Open' if is_state(entity, 'on') else ('Closed' if is_state(entity, 'off') else 'Unavailable') }}"
             icon: "{{ 'mdi:window-open-variant' if is_state(entity, 'on') else 'mdi:window-closed-variant' }}"
             color: "{{ 'red' if is_state(entity, 'on') else ('green' if is_state(entity, 'off') else 'disabled') }}"
-            vertical: true
             grid_options:
               columns: 6
-              rows: 2
+              rows: 1
           - <<: *climate_car_window
             entity: binary_sensor.garage_audi_a5_sportback_window_front_right
             primary: Front right
@@ -1203,7 +1055,7 @@ views:
             icon: mdi:car-select
             grid_options:
               columns: 12
-              rows: 2
+              rows: 1
 
   # Lights and players. The Cube Matrix is the only smart light for now
   - title: Light & media
@@ -4086,10 +3938,30 @@ views:
           - type: heading
             heading: Living room
             icon: mdi:sofa
-          - <<: *room_now_temperature
+          - &room_now_temperature
+            <<: *temperature
             entity: sensor.living_room_temperature_screen_temperature
-          - <<: *room_now_humidity
+            primary: Temperature
+            secondary: "{{ 'Unavailable' if states(entity) in ['unavailable', 'unknown'] else states(entity) ~ ' °C' }}"
+            icon: mdi:thermometer
+            grid_options:
+              columns: 6
+              rows: 1
+          # Orange when dry under 30 %, green up to 60 %, blue above
+          - &room_now_humidity
+            type: custom:mushroom-template-card
             entity: sensor.living_room_temperature_screen_humidity
+            primary: Humidity
+            secondary: "{{ 'Unavailable' if states(entity) in ['unavailable', 'unknown'] else states(entity) ~ ' %' }}"
+            icon: mdi:water-percent
+            color: >-
+              {% set value = states(entity) | float(none) %}
+              {{ 'disabled' if value is none else ('orange' if value < 30 else ('green' if value <= 60 else 'blue')) }}
+            grid_options:
+              columns: 6
+              rows: 1
+            tap_action:
+              action: more-info
           - <<: *toggle
             entity: input_boolean.guests_in_living_room
             primary: Guests
