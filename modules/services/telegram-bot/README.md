@@ -25,6 +25,8 @@ Only the numeric Telegram ID counts. Handles and names are never used to decide 
 - The assistant gets the speaker's role, so each person has own memory: `person:owner`, `person:partner`, `guest:<id>`. See [voice](../voice/README.md#who-is-speaking).
 - A message that HA can handle with a local phrase is answered by HA, without Claude.
 - Files for the assistant: jpg, png, webp, pdf, up to 10 MB. Files for `/file`: up to 20 MB. They go to `/srv/media/inbox/<date>/` (group `media`, so the Samba share shows them).
+- Voice messages (and audio files) go to the assistant as text, like a typed message. They use the same Whisper as HA's Russian pipeline (`frogswamp.voice.stt.port`), so Russian only. Up to 2 minutes. The bot doesn't show the transcript and answers in text.
+- To save a voice message, reply `/file` to it: the Telegram app can't add a caption to a recorded voice. A reply `/file` works for any file message of your own.
 - Bot texts are in Russian.
 
 ## Guests
@@ -57,7 +59,7 @@ Do the steps in this order. The deploy needs the secrets, and the bot can't writ
      partner_id: "<number>"
    ```
 4. `just deploy`.
-5. Both people open the bot and send `/start`. The owner then tries `/status`, a chat message, a photo, `/file` and a test alert from HA (*Developer tools → Actions → `script.telegram_alert`*).
+5. Both people open the bot and send `/start`. The owner then tries `/status`, a chat message, a voice message, a photo, `/file` and a test alert from HA (*Developer tools → Actions → `script.telegram_alert`*).
 
 The bot's HA token is the existing `voice/ha_token`, so there is no new token. A new token or ID needs `just deploy`: the service restarts when its secrets change.
 

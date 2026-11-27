@@ -2,6 +2,32 @@
 let
   token = "123:fake-token";
   owner = "111";
+  voiceOgg = pkgs.runCommand "voice.oga" { nativeBuildInputs = [ pkgs.ffmpeg-headless ]; } ''
+    ffmpeg -loglevel error -f lavfi -i sine=duration=1 -c:a libopus -f ogg $out
+  '';
+  # stands in for Whisper: counts the audio bytes it got and always hears the same phrase
+  fakeWyoming = pkgs.writeText "fake-wyoming.py" ''
+    import json
+    import socketserver
+
+    class Handler(socketserver.StreamRequestHandler):
+        def handle(self):
+            total = 0
+            while True:
+                line = self.rfile.readline()
+                if not line:
+                    return
+                event = json.loads(line)
+                total += len(self.rfile.read(event.get("payload_length", 0)))
+                if event["type"] == "audio-stop":
+                    break
+            with open("/var/lib/fake-wyoming/bytes", "w") as out:
+                out.write(str(total))
+            self.wfile.write(json.dumps({"type": "transcript", "data": {"text": "привет"}}).encode() + b"\n")
+
+    socketserver.TCPServer.allow_reuse_address = True
+    socketserver.TCPServer(("127.0.0.1", 10399), Handler).serve_forever()
+  '';
   # stands in for api.telegram.org: records every call, hands out updates the test queues
   fakeApi = pkgs.writeText "fake-telegram.py" ''
     import json
@@ -23,6 +49,9 @@ let
         def do_GET(self):
             if self.path == "/file/bot${token}/docs/note.txt":
                 return self.answer(None, b"hello")
+            if self.path == "/file/bot${token}/voice/v.oga":
+                with open("${voiceOgg}", "rb") as voice:
+                    return self.answer(None, voice.read())
             self.send_response(404)
             self.end_headers()
 
@@ -41,6 +70,8 @@ let
                 if not ready:
                     time.sleep(1)
                 return self.answer(ready)
+            if method == "getFile" and body["file_id"] == "v":
+                return self.answer({"file_id": "v", "file_path": "voice/v.oga"})
             if method == "getFile":
                 return self.answer({"file_id": body["file_id"], "file_path": "docs/note.txt", "file_size": 5})
             if method == "sendMessage":
@@ -72,6 +103,7 @@ pkgs.testers.runNixOSTest {
           partnerIdFile = toString (pkgs.writeText "tg-partner" "222");
           haTokenFile = toString (pkgs.writeText "ha-token" "ha-secret");
           apiBase = "http://127.0.0.1:8081";
+          sttUri = "tcp://127.0.0.1:10399";
         };
         voice = {
           enable = true;
@@ -91,16 +123,27 @@ pkgs.testers.runNixOSTest {
         };
       };
       services.wyoming.faster-whisper.servers = lib.mkForce { };
-      # the janitor fails while this flag file exists; no timer, the test starts it by hand
-      systemd.services.media-janitor.serviceConfig.ExecStart =
-        lib.mkForce "${pkgs.bash}/bin/bash -c '! test -e /run/janitor-fail'";
-      systemd.timers.media-janitor.enable = false;
-      systemd.services.fake-telegram = {
-        wantedBy = [ "multi-user.target" ];
-        before = [ "telegram-bot.service" ];
-        serviceConfig = {
-          ExecStart = "${pkgs.python3}/bin/python3 ${fakeApi}";
-          StateDirectory = "fake-telegram";
+      systemd = {
+        # the janitor fails while this flag file exists; no timer, the test starts it by hand
+        timers.media-janitor.enable = false;
+        services = {
+          media-janitor.serviceConfig.ExecStart = lib.mkForce "${pkgs.bash}/bin/bash -c '! test -e /run/janitor-fail'";
+          fake-wyoming = {
+            wantedBy = [ "multi-user.target" ];
+            before = [ "telegram-bot.service" ];
+            serviceConfig = {
+              ExecStart = "${pkgs.python3}/bin/python3 ${fakeWyoming}";
+              StateDirectory = "fake-wyoming";
+            };
+          };
+          fake-telegram = {
+            wantedBy = [ "multi-user.target" ];
+            before = [ "telegram-bot.service" ];
+            serviceConfig = {
+              ExecStart = "${pkgs.python3}/bin/python3 ${fakeApi}";
+              StateDirectory = "fake-telegram";
+            };
+          };
         };
       };
     };
@@ -219,6 +262,25 @@ pkgs.testers.runNixOSTest {
         saved = server.succeed("ls /srv/media/inbox/*/note.txt").strip()
         assert server.succeed(f"cat {saved}") == "hello"
         assert server.succeed(f"stat -c %a:%G {saved}").strip() == "664:media"
+
+    with subtest("a voice message is heard and answered, /file as a reply saves it"):
+        voice = {"chat": {"id": ${owner}, "type": "private"}, "from": {"id": ${owner}, "first_name": "O"},
+                 "voice": {"file_id": "v", "duration": 1, "mime_type": "audio/ogg"}}
+        before = len(calls())
+        push({"message": voice})
+        sent = wait_messages(before + 1)
+        assert sent[-1]["chat_id"] == ${owner} and "Готово" in sent[-1]["text"], sent
+        assert "Распознано" not in sent[-1]["text"]
+        # ffmpeg ran inside the bot's sandbox: one second of 16 kHz mono s16le
+        heard = int(server.succeed("cat /var/lib/fake-wyoming/bytes"))
+        assert 30000 <= heard <= 34000, heard
+        before = len(calls())
+        push({"message": {"chat": {"id": ${owner}, "type": "private"}, "from": {"id": ${owner}}, "text": "/file",
+              "reply_to_message": voice}})
+        sent = wait_messages(before + 1)
+        assert sent[-1]["text"].startswith("Сохранено: inbox/"), sent
+        saved = server.succeed("ls /srv/media/inbox/*/file-*.oga").strip()
+        assert server.succeed(f"stat -c %G {saved}").strip() == "media"
 
     with subtest("no open port, no token in the journal"):
         server.fail("iptables -S nixos-fw | grep -q 8132")

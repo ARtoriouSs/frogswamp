@@ -9,6 +9,7 @@ from http.server import HTTPServer
 import pytest
 
 import bot
+import stt
 from access import Access
 from tg import TelegramError, TooBig
 
@@ -74,6 +75,19 @@ class FakeHa:
         return self.answer
 
 
+class FakeStt:
+    def __init__(self, text="включи свет", error=None):
+        self.result = text
+        self.error = error
+        self.heard = []
+
+    def text(self, data):
+        self.heard.append(data)
+        if self.error:
+            raise self.error
+        return self.result
+
+
 class FakeBridge:
     def __init__(self, response=None, error=None):
         self.response = response or {"ok": True, "speech": "Ответ ассистента"}
@@ -101,7 +115,8 @@ def parts(tmp_path, access):
     inbox = tmp_path / "inbox"
     inbox.mkdir()
     telegram, ha, bridge = FakeTg(), FakeHa(), FakeBridge()
-    return bot.Bot(telegram, access, ha, bridge, inbox, clock=lambda: NOW), telegram, ha, bridge, inbox
+    the_bot = bot.Bot(telegram, access, ha, bridge, inbox, clock=lambda: NOW, stt=FakeStt())
+    return the_bot, telegram, ha, bridge, inbox
 
 
 def message(user_id, text=None, chat_type="private", language="ru", **extra):
@@ -614,3 +629,173 @@ def test_bridge_non_object_replies_error(tmp_path, access, answer):
 
 def test_notify_handler_has_timeout(parts):
     assert bot.notify_handler(parts[0]).timeout == 5
+
+
+def voice_message(user_id, duration=3, caption=None, file_id="voice"):
+    extra = {"voice": {"file_id": file_id, "duration": duration, "mime_type": "audio/ogg"}}
+    if caption is not None:
+        extra["caption"] = caption
+    return message(user_id, **extra)
+
+
+def file_reply(user_id, replied):
+    update = message(user_id, "/file")
+    update["message"]["reply_to_message"] = replied["message"]
+    return update
+
+
+def test_voice_goes_to_ha_first(parts):
+    the_bot, telegram, ha, bridge, _ = parts
+    ha.answer = "Свет включён"
+    telegram.files["voice"] = (b"ogg", "voice/file_1.oga")
+    the_bot.handle(voice_message(OWNER))
+    assert the_bot.stt.heard == [b"ogg"]
+    assert ha.asked == [("включи свет", "ru")]
+    assert telegram.texts_to(OWNER) == ["Свет включён"]
+    assert bridge.calls == []
+
+
+def test_voice_falls_through_to_claude(parts):
+    the_bot, telegram, _, bridge, _ = parts
+    telegram.files["voice"] = (b"ogg", "voice/file_1.oga")
+    the_bot.handle(voice_message(PARTNER))
+    payload = bridge.calls[0][0]
+    assert payload["text"] == "включи свет" and payload["channel"] == "telegram"
+    assert "attachments" not in payload
+    assert telegram.texts_to(PARTNER) == ["Ответ ассистента"]
+
+
+def test_voice_from_guest_allowed(parts):
+    the_bot, telegram, _, bridge, _ = parts
+    telegram.files["voice"] = (b"ogg", "voice/file_1.oga")
+    the_bot.handle(voice_message(GUEST))
+    assert bridge.calls[0][0]["speaker"]["role"] == "guest"
+
+
+def test_voice_too_long_not_downloaded(parts):
+    the_bot, telegram, ha, bridge, _ = parts
+    the_bot.handle(voice_message(OWNER, duration=121))
+    assert telegram.texts_to(OWNER) == [bot.TEXT_VOICE_TOO_LONG]
+    assert telegram.downloads == [] and ha.asked == [] and bridge.calls == []
+
+
+def test_voice_of_two_minutes_accepted(parts):
+    the_bot, telegram, _, bridge, _ = parts
+    telegram.files["voice"] = (b"ogg", "voice/file_1.oga")
+    the_bot.handle(voice_message(OWNER, duration=120))
+    assert len(bridge.calls) == 1
+
+
+def test_voice_empty_transcript(parts):
+    the_bot, telegram, ha, bridge, _ = parts
+    the_bot.stt.result = "  "
+    telegram.files["voice"] = (b"ogg", "voice/file_1.oga")
+    the_bot.handle(voice_message(OWNER))
+    assert telegram.texts_to(OWNER) == [bot.TEXT_VOICE_EMPTY]
+    assert ha.asked == [] and bridge.calls == []
+
+
+def test_voice_stt_down(parts):
+    the_bot, telegram, ha, bridge, _ = parts
+    the_bot.stt.error = stt.SttError("refused")
+    telegram.files["voice"] = (b"ogg", "voice/file_1.oga")
+    the_bot.handle(voice_message(OWNER))
+    assert telegram.texts_to(OWNER) == [bot.TEXT_STT_DOWN]
+    assert ha.asked == [] and bridge.calls == []
+
+
+def test_voice_without_stt_configured(tmp_path, access):
+    telegram, ha, bridge = FakeTg(), FakeHa(), FakeBridge()
+    the_bot = bot.Bot(telegram, access, ha, bridge, tmp_path, clock=lambda: NOW)
+    the_bot.handle(voice_message(OWNER))
+    assert telegram.texts_to(OWNER) == [bot.TEXT_STT_DOWN]
+    assert telegram.downloads == []
+
+
+def test_voice_download_failure(parts):
+    the_bot, telegram, _, bridge, _ = parts
+    telegram.files["voice"] = TelegramError("getFile", 400)
+    the_bot.handle(voice_message(OWNER))
+    assert telegram.texts_to(OWNER) == [bot.TEXT_STT_DOWN]
+    assert the_bot.stt.heard == [] and bridge.calls == []
+
+
+def test_audio_file_goes_to_assistant(parts):
+    the_bot, telegram, _, bridge, _ = parts
+    telegram.files["song"] = (b"mp3", "music/file_2.mp3")
+    the_bot.handle(message(OWNER, audio={"file_id": "song", "duration": 10, "file_name": "a.mp3", "mime_type": "audio/mpeg"}))
+    assert the_bot.stt.heard == [b"mp3"]
+    assert bridge.calls[0][0]["text"] == "включи свет"
+
+
+def test_voice_with_file_caption_saved(parts):
+    the_bot, telegram, _, bridge, inbox = parts
+    telegram.files["voice"] = (b"ogg", "voice/file_1.oga")
+    the_bot.handle(voice_message(OWNER, caption="/file"))
+    today = date.fromtimestamp(NOW).isoformat()
+    saved = list((inbox / today).glob("file-*.oga"))
+    assert len(saved) == 1 and saved[0].read_bytes() == b"ogg"
+    assert the_bot.stt.heard == [] and bridge.calls == []
+
+
+def test_file_reply_saves_replied_voice(parts):
+    the_bot, telegram, _, bridge, inbox = parts
+    telegram.files["voice"] = (b"ogg", "voice/file_1.oga")
+    the_bot.handle(file_reply(OWNER, voice_message(OWNER)))
+    today = date.fromtimestamp(NOW).isoformat()
+    saved = list((inbox / today).glob("file-*.oga"))
+    assert len(saved) == 1 and saved[0].read_bytes() == b"ogg"
+    assert telegram.texts_to(OWNER) == [f"Сохранено: inbox/{today}/{saved[0].name}"]
+    assert the_bot.stt.heard == [] and bridge.calls == []
+
+
+def test_file_reply_saves_replied_document(parts):
+    the_bot, telegram, _, _, inbox = parts
+    telegram.files["doc"] = (b"%PDF-1", "documents/file_1.pdf")
+    the_bot.handle(file_reply(PARTNER, document_message(PARTNER, "счёт.pdf", "application/pdf")))
+    today = date.fromtimestamp(NOW).isoformat()
+    assert (inbox / today / "счёт.pdf").read_bytes() == b"%PDF-1"
+
+
+def test_file_reply_refused_for_guest(parts):
+    the_bot, telegram, _, _, inbox = parts
+    telegram.files["voice"] = (b"ogg", "voice/file_1.oga")
+    the_bot.handle(file_reply(GUEST, voice_message(GUEST)))
+    assert telegram.texts_to(GUEST) == [bot.TEXT_REFUSED]
+    assert telegram.downloads == [] and list(inbox.iterdir()) == []
+
+
+def test_file_reply_to_bot_message(parts):
+    the_bot, telegram, _, _, inbox = parts
+    from_bot = document_message(999, "x.pdf", "application/pdf")
+    the_bot.handle(file_reply(OWNER, from_bot))
+    assert telegram.texts_to(OWNER) == [bot.TEXT_FILE_HINT]
+    assert telegram.downloads == [] and list(inbox.iterdir()) == []
+
+
+def test_file_reply_without_file(parts):
+    the_bot, telegram, _, _, _ = parts
+    the_bot.handle(file_reply(OWNER, message(OWNER, "просто текст")))
+    assert telegram.texts_to(OWNER) == [bot.TEXT_FILE_HINT]
+
+
+def test_bare_file_hint_mentions_reply(parts):
+    the_bot, telegram, _, _, _ = parts
+    the_bot.handle(message(OWNER, "/file"))
+    assert telegram.texts_to(OWNER) == ["Пришлите файл с подписью /file или ответьте /file на сообщение с файлом"]
+
+
+def test_stranger_voice_goes_to_join(parts):
+    the_bot, telegram, _, _, _ = parts
+    the_bot.handle(voice_message(STRANGER))
+    assert telegram.texts_to(STRANGER) == ["Доступ нужно одобрить, я спросил владельца"]
+    assert "«»" in telegram.texts_to(OWNER)[0]
+    assert the_bot.stt.heard == [] and telegram.downloads == []
+
+
+def test_help_mentions_voice(parts):
+    the_bot, telegram, _, _, _ = parts
+    for user_id in (OWNER, GUEST):
+        the_bot.handle(message(user_id, "/start"))
+        assert "Можно прислать голосовое." in telegram.texts_to(user_id)[0]
+    assert "ответ на сообщение с файлом" in telegram.texts_to(OWNER)[0]

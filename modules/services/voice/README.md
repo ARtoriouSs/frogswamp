@@ -4,7 +4,7 @@ Talk to the home in Russian (English names inside Russian speech work too). Spee
 
 | Part | Where | What it does |
 |---|---|---|
-| Whisper (STT) | `127.0.0.1:10300` | Speech → text. `auto` model: GigaAM for Russian |
+| Whisper (STT) | `127.0.0.1:10300` | Speech → text. `auto` model: GigaAM for Russian. The Telegram bot uses it too, for voice messages |
 | Silero (TTS) | `127.0.0.1:10202`, `wyoming-silero` | Text → speech, voice aidar. Model `v5_6_ru` (CC BY-NC, home use only) |
 | Local phrases | `home-assistant/config/custom_sentences/{ru,en}/voice.yaml` | Blinds, curtains, heating, room temperature without Claude (English ones only for typed Assist) |
 | `claude_bridge` | HA custom integration (conversation entity *Claude*) | Hands the text and the turns HA handled itself to the bridge |

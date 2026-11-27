@@ -3,6 +3,7 @@ pkgs.runCommand "test-telegram-bot-unit"
   {
     nativeBuildInputs = [
       (pkgs.python3.withPackages (ps: [ ps.pytest ]))
+      pkgs.ffmpeg-headless
     ];
   }
   ''

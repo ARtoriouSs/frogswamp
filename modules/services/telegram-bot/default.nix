@@ -10,12 +10,14 @@ let
   credentials = "/run/credentials/telegram-bot.service";
   inbox = "/srv/media/inbox";
   haUrl = "http://127.0.0.1:8123";
+  voiceUnits = [
+    "voice-bridge.service"
+    "wyoming-faster-whisper-ru.service"
+  ];
 
   source = lib.fileset.toSource {
     root = ./.;
-    fileset = lib.fileset.fileFilter (
-      file: file.hasExt "py" && !lib.hasPrefix "test_" file.name
-    ) ./.;
+    fileset = lib.fileset.fileFilter (file: file.hasExt "py" && !lib.hasPrefix "test_" file.name) ./.;
   };
   python = "${pkgs.python3}/bin/python3";
 
@@ -32,6 +34,8 @@ let
       notify_listen = "127.0.0.1:${toString cfg.notifyPort}";
       debug_log = cfg.debugLog;
       api_base = cfg.apiBase;
+      stt_uri = cfg.sttUri;
+      ffmpeg = "${pkgs.ffmpeg-headless}/bin/ffmpeg";
     }
   );
   # relative paths: the alert units run in their own credentials folder (WorkingDirectory = %d),
@@ -132,6 +136,12 @@ in
       default = false;
       description = "Also log message text";
     };
+    sttUri = lib.mkOption {
+      type = lib.types.nullOr lib.types.str;
+      default = if fs.voice.enable then "tcp://127.0.0.1:${toString fs.voice.stt.port}" else null;
+      defaultText = lib.literalMD "the local Whisper of `frogswamp.voice` when it is on, else `null`";
+      description = "Wyoming Whisper server for voice messages; null answers that speech recognition is down";
+    };
     alertUnits = lib.mkOption {
       type = lib.types.listOf lib.types.str;
       default = [
@@ -170,119 +180,122 @@ in
       media = { };
     };
 
-    systemd.tmpfiles.settings."10-telegram-inbox".${inbox}.d = {
-      # setgid, so files the bot saves stay in the media group
-      mode = "2775";
-      user = "root";
-      group = "media";
-    };
-
-    systemd.services = lib.mkMerge [
-      {
-        telegram-bot = {
-          description = "Private Telegram bot: chat with the assistant, files, alerts";
-          wantedBy = [ "multi-user.target" ];
-          after = [ "network-online.target" ] ++ lib.optional fs.voice.enable "voice-bridge.service";
-          wants = [ "network-online.target" ] ++ lib.optional fs.voice.enable "voice-bridge.service";
-          serviceConfig = {
-            ExecStart = "${python} ${source}/bot.py --config ${botConfig}";
-            Restart = "on-failure";
-            DynamicUser = true;
-            StateDirectory = "telegram-bot";
-            LoadCredential = [
-              "token:${cfg.tokenFile}"
-              "owner_id:${cfg.ownerIdFile}"
-              "partner_id:${cfg.partnerIdFile}"
-              "ha_token:${cfg.haTokenFile}"
-            ];
-            SupplementaryGroups = [
-              "voice-bridge"
-              "media"
-            ];
-            ReadWritePaths = [ inbox ];
-            # saved files are group-writable, so the admin can manage them over Samba
-            UMask = "0002";
-            ProtectSystem = "strict";
-            ProtectHome = true;
-            PrivateTmp = true;
-            NoNewPrivileges = true;
-            ProtectProc = "invisible";
-            ProtectKernelTunables = true;
-            ProtectKernelModules = true;
-            ProtectKernelLogs = true;
-            ProtectControlGroups = true;
-            ProtectClock = true;
-            ProtectHostname = true;
-            PrivateDevices = true;
-            RestrictNamespaces = true;
-            RestrictRealtime = true;
-            LockPersonality = true;
-            SystemCallArchitectures = "native";
-            CapabilityBoundingSet = "";
-            InaccessiblePaths = [
-              "-/var/lib/home-assistant"
-              "-/run/secrets"
-              "-/etc/nixos"
-            ];
-            RestrictAddressFamilies = [
-              "AF_INET"
-              "AF_INET6"
-              "AF_UNIX"
-            ];
-          };
-        };
-
-        # never hooked themselves, so a failing alert can't start another one
-        "telegram-alert@" = alertUnit "failed";
-        "telegram-alert-ok@" = alertUnit "ok";
-      }
-
-      (lib.genAttrs hooked (
-        unit:
-        {
-          onFailure = [ "telegram-alert@%n.service" ];
-        }
-        // (
-          if isOneshot unit then
-            { onSuccess = [ "telegram-alert-ok@%n.service" ]; }
-          else
-            {
-              # "+": run as root outside the sandbox, the service's own user can't start units
-              serviceConfig.ExecStartPost = [
-                "-+${pkgs.systemd}/bin/systemctl start --no-block telegram-alert-ok@%n.service"
-              ];
-            }
-        )
-      ))
-
-      # its first runs fail while the apps migrate their databases; "direct" restarts skip OnFailure,
-      # so only giving up alerts. With RestartSec=30 the default start limit is never hit, this one is
-      (lib.mkIf (lib.elem "media-provision" hooked) {
-        media-provision = {
-          serviceConfig.RestartMode = "direct";
-          unitConfig = {
-            StartLimitIntervalSec = 600;
-            StartLimitBurst = 5;
-          };
-        };
-      })
-
-      (lib.mkIf fs.homeAssistant.enable {
-        ha-watchdog = {
-          description = "Telegram alert when Home Assistant is down";
-          serviceConfig = (alertUnit "watchdog").serviceConfig // {
-            ExecStart = alert "watchdog";
-          };
-        };
-      })
-    ];
-
-    systemd.timers.ha-watchdog = lib.mkIf fs.homeAssistant.enable {
-      wantedBy = [ "timers.target" ];
-      timerConfig = {
-        OnBootSec = "1min";
-        OnUnitActiveSec = "1min";
+    systemd = {
+      tmpfiles.settings."10-telegram-inbox".${inbox}.d = {
+        # setgid, so files the bot saves stay in the media group
+        mode = "2775";
+        user = "root";
+        group = "media";
       };
+
+      timers.ha-watchdog = lib.mkIf fs.homeAssistant.enable {
+        wantedBy = [ "timers.target" ];
+        timerConfig = {
+          OnBootSec = "1min";
+          OnUnitActiveSec = "1min";
+        };
+      };
+
+      services = lib.mkMerge [
+        {
+          telegram-bot = {
+            description = "Private Telegram bot: chat with the assistant, files, alerts";
+            wantedBy = [ "multi-user.target" ];
+            # soft: while Whisper is down the bot only says speech recognition is unavailable
+            after = [ "network-online.target" ] ++ lib.optionals fs.voice.enable voiceUnits;
+            wants = [ "network-online.target" ] ++ lib.optionals fs.voice.enable voiceUnits;
+            serviceConfig = {
+              ExecStart = "${python} ${source}/bot.py --config ${botConfig}";
+              Restart = "on-failure";
+              DynamicUser = true;
+              StateDirectory = "telegram-bot";
+              LoadCredential = [
+                "token:${cfg.tokenFile}"
+                "owner_id:${cfg.ownerIdFile}"
+                "partner_id:${cfg.partnerIdFile}"
+                "ha_token:${cfg.haTokenFile}"
+              ];
+              SupplementaryGroups = [
+                "voice-bridge"
+                "media"
+              ];
+              ReadWritePaths = [ inbox ];
+              # saved files are group-writable, so the admin can manage them over Samba
+              UMask = "0002";
+              ProtectSystem = "strict";
+              ProtectHome = true;
+              PrivateTmp = true;
+              NoNewPrivileges = true;
+              ProtectProc = "invisible";
+              ProtectKernelTunables = true;
+              ProtectKernelModules = true;
+              ProtectKernelLogs = true;
+              ProtectControlGroups = true;
+              ProtectClock = true;
+              ProtectHostname = true;
+              PrivateDevices = true;
+              RestrictNamespaces = true;
+              RestrictRealtime = true;
+              LockPersonality = true;
+              SystemCallArchitectures = "native";
+              CapabilityBoundingSet = "";
+              InaccessiblePaths = [
+                "-/var/lib/home-assistant"
+                "-/run/secrets"
+                "-/etc/nixos"
+              ];
+              RestrictAddressFamilies = [
+                "AF_INET"
+                "AF_INET6"
+                "AF_UNIX"
+              ];
+            };
+          };
+
+          # never hooked themselves, so a failing alert can't start another one
+          "telegram-alert@" = alertUnit "failed";
+          "telegram-alert-ok@" = alertUnit "ok";
+        }
+
+        (lib.genAttrs hooked (
+          unit:
+          {
+            onFailure = [ "telegram-alert@%n.service" ];
+          }
+          // (
+            if isOneshot unit then
+              { onSuccess = [ "telegram-alert-ok@%n.service" ]; }
+            else
+              {
+                # "+": run as root outside the sandbox, the service's own user can't start units
+                serviceConfig.ExecStartPost = [
+                  "-+${pkgs.systemd}/bin/systemctl start --no-block telegram-alert-ok@%n.service"
+                ];
+              }
+          )
+        ))
+
+        # its first runs fail while the apps migrate their databases; "direct" restarts skip OnFailure,
+        # so only giving up alerts. With RestartSec=30 the default start limit is never hit, this one is
+        (lib.mkIf (lib.elem "media-provision" hooked) {
+          media-provision = {
+            serviceConfig.RestartMode = "direct";
+            unitConfig = {
+              StartLimitIntervalSec = 600;
+              StartLimitBurst = 5;
+            };
+          };
+        })
+
+        (lib.mkIf fs.homeAssistant.enable {
+          ha-watchdog = {
+            description = "Telegram alert when Home Assistant is down";
+            serviceConfig = (alertUnit "watchdog").serviceConfig // {
+              ExecStart = alert "watchdog";
+            };
+          };
+        })
+      ];
     };
   };
 }

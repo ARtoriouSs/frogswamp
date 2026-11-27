@@ -121,8 +121,6 @@ let
     ps.wyoming
     ps.num2words
   ]);
-  # Russian only: English names inside Russian speech come in Cyrillic and Claude turns them back
-  sttPort = 10300;
 in
 {
   options.frogswamp.voice = {
@@ -176,6 +174,11 @@ in
         type = lib.types.str;
         default = "auto";
       };
+      port = lib.mkOption {
+        type = lib.types.port;
+        default = 10300;
+        description = "Port on 127.0.0.1 of the Russian Whisper server (HA and the Telegram bot use it)";
+      };
     };
   };
 
@@ -189,12 +192,13 @@ in
       };
     };
 
+    # Russian only: English names inside Russian speech come in Cyrillic and Claude turns them back
     services.wyoming.faster-whisper.servers.ru = {
       enable = true;
       language = "ru";
       sttLibrary = cfg.stt.library;
       inherit (cfg.stt) model;
-      uri = "tcp://127.0.0.1:${toString sttPort}";
+      uri = "tcp://127.0.0.1:${toString cfg.stt.port}";
       zeroconf.enable = false;
     };
 

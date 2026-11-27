@@ -16,6 +16,7 @@ from pathlib import Path
 
 import status
 from access import Access
+from stt import Stt, SttError
 from tg import Telegram, TelegramError, TooBig
 
 log = logging.getLogger("telegram-bot")
@@ -26,6 +27,8 @@ FILE_MAX = 20 * MB
 MEDIA_TYPES = {"image/jpeg", "image/png", "image/webp", "application/pdf"}
 MAX_NAME = 120
 MAX_NOTIFY_BODY = 64 * 1024
+VOICE_MAX_SECONDS = 120
+FILE_KINDS = ("photo", "document", "voice", "audio")
 
 TEXT_ASK_OWNER = "Доступ нужно одобрить, я спросил владельца"
 TEXT_APPROVED = "Доступ открыт на 3 дня"
@@ -34,13 +37,17 @@ TEXT_REFUSED = "Эта команда недоступна"
 TEXT_ASSISTANT_DOWN = "Ассистент сейчас недоступен"
 TEXT_CANT_READ = "Такой файл я не прочитаю"
 TEXT_DEFAULT_QUESTION = "Что на этом файле?"
+TEXT_VOICE_TOO_LONG = "Голосовое длиннее 2 минут"
+TEXT_VOICE_EMPTY = "Не разобрал, повторите"
+TEXT_STT_DOWN = "Распознавание речи сейчас недоступно"
+TEXT_FILE_HINT = "Пришлите файл с подписью /file или ответьте /file на сообщение с файлом"
 TEXT_HELP_HOME = (
-    "Пишите вопрос или команду для дома, можно прислать фото или PDF.\n"
+    "Пишите вопрос или команду для дома, можно прислать фото или PDF. Можно прислать голосовое.\n"
     "/status — состояние сервера\n"
-    "/file — подпись к файлу, чтобы сохранить его в inbox"
+    "/file — подпись к файлу или ответ на сообщение с файлом, чтобы сохранить его в inbox"
 )
 TEXT_HELP_OWNER = TEXT_HELP_HOME + "\n/guests — гости и баны"
-TEXT_HELP_GUEST = "Пишите вопрос, я отвечу. Можно прислать фото или PDF, вопрос — в подписи."
+TEXT_HELP_GUEST = "Пишите вопрос, я отвечу. Можно прислать фото или PDF, вопрос — в подписи. Можно прислать голосовое."
 
 CALLBACK_ANSWERS = {"ok": "Одобрено", "no": "Отклонено", "rv": "Доступ закрыт", "ub": "Разблокирован"}
 
@@ -125,13 +132,17 @@ def read_id(path):
         return None
 
 
+def _has_file(msg):
+    return any(kind in msg for kind in FILE_KINDS)
+
+
 def _command(text):
     first = (text or "").split(maxsplit=1)
     return first[0].split("@")[0].lower() if first and first[0].startswith("/") else None
 
 
 class Bot:
-    def __init__(self, tg, access, ha, bridge, inbox, debug_log=False, clock=time.time, status_options=None):
+    def __init__(self, tg, access, ha, bridge, inbox, debug_log=False, clock=time.time, status_options=None, stt=None):
         self.tg = tg
         self.access = access
         self.ha = ha
@@ -140,6 +151,7 @@ class Bot:
         self.debug_log = debug_log
         self.clock = clock
         self.status_options = status_options or {}
+        self.stt = stt
         self.lock = threading.Lock()
 
     def _access(self, method, *args):
@@ -170,13 +182,20 @@ class Bot:
         command = _command(text if text is not None else msg.get("caption"))
         if text is not None and command in ("/start", "/status", "/guests"):
             self._command(command, user_id, chat_id, role)
-        elif "photo" in msg or "document" in msg:
+        elif text is not None and command == "/file":
+            replied = msg.get("reply_to_message") or {}
+            # in a private chat the replied message can be the bot's own
+            if _has_file(replied) and replied.get("from", {}).get("id") == user_id:
+                self._save_file(replied, user_id, chat_id)
+            else:
+                self.tg.send(chat_id, TEXT_FILE_HINT)
+        elif _has_file(msg):
             if command == "/file":
                 self._save_file(msg, user_id, chat_id)
+            elif "voice" in msg or "audio" in msg:
+                self._voice(msg, user, chat_id, role)
             else:
                 self._ask_about_file(msg, user, chat_id, role)
-        elif text is not None and command == "/file":
-            self.tg.send(chat_id, "Пришлите файл с подписью /file")
         elif text:
             self._chat(text, user, chat_id, role)
         else:
@@ -300,8 +319,10 @@ class Bot:
         if "photo" in msg:
             biggest = max(msg["photo"], key=lambda size: size.get("width", 0) * size.get("height", 0))
             return biggest, None, "image/jpeg"
-        document = msg["document"]
-        return document, document.get("file_name"), document.get("mime_type")
+        if "voice" in msg:
+            return msg["voice"], None, msg["voice"].get("mime_type", "audio/ogg")
+        item = msg["audio"] if "audio" in msg else msg["document"]
+        return item, item.get("file_name"), item.get("mime_type")
 
     def _fetch(self, chat_id, item, max_bytes, failed_text):
         # getFile itself fails above 20 MB, so check the size from the message first
@@ -351,6 +372,31 @@ class Bot:
         attachment = {"media_type": media_type, "data": base64.b64encode(fetched[0]).decode()}
         question = (msg.get("caption") or "").strip() or TEXT_DEFAULT_QUESTION
         self._chat(question, user, chat_id, role, [attachment])
+
+    def _voice(self, msg, user, chat_id, role):
+        item, _, _ = self._file_of(msg)
+        if (item.get("duration") or 0) > VOICE_MAX_SECONDS:
+            self.tg.send(chat_id, TEXT_VOICE_TOO_LONG)
+            return
+        if self.stt is None:
+            self.tg.send(chat_id, TEXT_STT_DOWN)
+            return
+        self._typing(chat_id)
+        fetched = self._fetch(chat_id, item, ASSISTANT_MAX, TEXT_STT_DOWN)
+        if fetched is None:
+            return
+        try:
+            text = self.stt.text(fetched[0]).strip()
+        except SttError as error:
+            log.warning("speech to text failed: %s", error)
+            self.tg.send(chat_id, TEXT_STT_DOWN)
+            return
+        if self.debug_log:
+            log.info("voice: %s", text)
+        if not text:
+            self.tg.send(chat_id, TEXT_VOICE_EMPTY)
+            return
+        self._chat(text, user, chat_id, role)
 
     def poll_forever(self, sleep=time.sleep):
         offset, delay = 0, 1
@@ -433,6 +479,7 @@ def main():
         config["inbox"],
         debug_log=debug_log,
         status_options={"ha_url": ha_url},
+        stt=Stt(config["stt_uri"], config.get("ffmpeg", "ffmpeg")) if config.get("stt_uri") else None,
     )
 
     try:
