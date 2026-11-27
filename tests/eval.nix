@@ -227,6 +227,13 @@ let
     "janitor deletes for real" = !cfg.frogswamp.mediaJanitor.dryRun;
     "janitor waits 48h" = cfg.frogswamp.mediaJanitor.watchedAfterHours == 48;
     "backups off in vm" = !(cfg.virtualisation.vmVariant.services.restic.backups ? local);
+    "media-provision retries don't alert, a good run says recovered" =
+      cfg.systemd.services.media-provision.serviceConfig.RestartMode == "direct"
+      && cfg.systemd.services.media-provision.onSuccess == [ ]
+      && cfg.systemd.services.media-provision.onFailure == [ "telegram-alert@%n.service" ]
+      && lib.any (lib.hasInfix "telegram-alert-ok@%n.service") (
+        lib.toList cfg.systemd.services.media-provision.serviceConfig.ExecStartPost
+      );
     "mosquitto localhost only" = lib.all (l: l.address == "127.0.0.1") cfg.services.mosquitto.listeners;
   };
   failed = lib.attrNames (lib.filterAttrs (_: ok: !ok) checks);

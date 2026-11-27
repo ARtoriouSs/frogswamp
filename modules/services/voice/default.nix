@@ -295,9 +295,11 @@ in
           # the group makes the socket folder reachable for the Telegram bot
           Group = "voice-bridge";
           StateDirectory = "voice-agent";
+          # Claude's transcripts are in there; the socket mode is set by the bridge itself
+          StateDirectoryMode = "0700";
+          UMask = "0077";
           RuntimeDirectory = "voice-bridge";
           RuntimeDirectoryMode = "0750";
-          SupplementaryGroups = [ "voice-bridge" ];
           # HA's container keeps the folder mounted, it must stay the same folder across restarts
           RuntimeDirectoryPreserve = true;
           LoadCredential = [

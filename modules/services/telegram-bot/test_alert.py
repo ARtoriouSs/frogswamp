@@ -68,6 +68,33 @@ def test_send_failure_keeps_no_stamp(tmp_path):
     assert len(tg.sent) == 1
 
 
+def test_ok_during_failed_send_says_recovered(tmp_path):
+    stamp = tmp_path / "a.service.alerted"
+    ok_tg = FakeTelegram()
+
+    class RacingTelegram(FakeTelegram):
+        def send(self, chat_id, text):
+            # the unit is restarted and healthy before this send returns
+            alert.cmd_ok(ok_tg, 7, tmp_path, "a.service")
+            super().send(chat_id, text)
+
+    tg = RacingTelegram()
+    alert.cmd_failed(tg, 7, tmp_path, "a.service", now=1.0, journal="j")
+    assert len(tg.sent) == 1
+    assert ok_tg.sent == [(7, "✅ a.service снова работает")]
+    # the ok run removed the stamp, so the late send must not bring it back
+    assert not stamp.exists()
+
+
+def test_failed_send_drops_the_pending_stamp(tmp_path):
+    tg = FakeTelegram(fail=True)
+    alert.cmd_failed(tg, 7, tmp_path, "a.service", now=1.0, journal="j")
+    tg.fail = False
+    # nothing reached the owner, so a later good run stays silent
+    alert.cmd_ok(tg, 7, tmp_path, "a.service")
+    assert tg.sent == []
+
+
 def test_ok_send_failure_keeps_stamp(tmp_path):
     tg = FakeTelegram(fail=True)
     (tmp_path / "a.service.alerted").write_text("1")

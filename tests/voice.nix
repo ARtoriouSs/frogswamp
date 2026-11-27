@@ -88,6 +88,7 @@ pkgs.testers.runNixOSTest {
     server.fail("ss -ltn | grep -q 8099")
     server.fail(f"runuser -u nobody -- curl -sf --unix-socket {sock} http://localhost/converse -d '{{}}'")
     # the folder is open to the voice-bridge group (the Telegram bot), not to everyone
+    assert server.succeed("stat -c %a /var/lib/voice-agent").strip() == "700"
     assert server.succeed("stat -L -c %a:%G /run/voice-bridge").strip() == "750:voice-bridge"
     assert server.succeed(f"stat -c %a:%G {sock}").strip() == "660:voice-bridge"
     # the socket folder survives a restart, HA's container keeps it mounted

@@ -8,7 +8,7 @@ Talk to the home in Russian (English names inside Russian speech work too). Spee
 | Silero (TTS) | `127.0.0.1:10202`, `wyoming-silero` | Text → speech, voice aidar. Model `v5_6_ru` (CC BY-NC, home use only) |
 | Local phrases | `home-assistant/config/custom_sentences/{ru,en}/voice.yaml` | Blinds, curtains, heating, room temperature without Claude (English ones only for typed Assist) |
 | `claude_bridge` | HA custom integration (conversation entity *Claude*) | Hands the text and the turns HA handled itself to the bridge |
-| `voice-bridge` | Unix socket `/run/voice-bridge/bridge.sock`, systemd, `DynamicUser` | Runs `claude -p` with HA's MCP server, keeps the session |
+| `voice-bridge` | Unix socket `/run/voice-bridge/bridge.sock` (0660, group `voice-bridge`, so the Telegram bot can use it), systemd, static user `voice-agent` | Runs `claude -p` with HA's MCP server, keeps the session |
 | Music Assistant | http://192.168.101.10:8095 | Spotify (librespot) on `media_player.tv_music` |
 
 ```
@@ -116,7 +116,7 @@ Setup, once:
 - Maintenance and energy: two read-only scripts in `home-assistant/config/packages/voice_info.yaml`. *Maintenance status* gives km and days left for car parts and the fridge filter; *Energy history* gives cost or kWh per device per day, week, month or year. `recorder.get_statistics` is admin-only and Assist runs as `voice-agent`, so the trigger sensor `sensor.energy_history_data` reads the statistics every hour without a user and the script reads its attribute (the recorder skips it). The web guard counts both scripts as reads.
 
 - System prompt: `system-prompt.md` (home rules, scenes first, room temperatures, secrets, memory, web).
-- **Memory:** one session for the whole home, forgotten after 6 hours of silence or when `voice-bridge` restarts. Transcripts are kept by Claude Code for 30 days in `/var/lib/private/voice-agent/claude/projects/`.
+- **Memory:** one session for the whole home, forgotten after 6 hours of silence or when `voice-bridge` restarts. Transcripts are kept by Claude Code for 30 days in `/var/lib/voice-agent/claude/projects/` (0700, only `voice-agent` reads it).
 - Model: `frogswamp.voice.model` (default `haiku`). Bridge timeout 25 s, HA waits 30 s.
 
 ## Numbers (2026-11-01, N100)

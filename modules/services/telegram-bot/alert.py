@@ -67,7 +67,11 @@ def cmd_failed(tg, owner, state_dir, unit, now, journal):
     if not should_alert(stamp, now):
         return
     text = f"⚠️ {unit} упал\n\n{journal.strip()[-JOURNAL_CHARS:]}".rstrip()
-    if _send(tg, owner, text):
+    # the stamp comes before the send, so an ok run that starts during the send still says recovered
+    stamp.write_text("sending")
+    if not _send(tg, owner, text):
+        _remove(stamp)
+    elif stamp.exists():
         _touch(stamp, now)
 
 

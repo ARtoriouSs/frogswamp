@@ -64,14 +64,9 @@ let
     "b2"
   ];
   hooked = lib.filter (unit: unitExists.${unit} or true) cfg.alertUnits;
-  # these run and exit, so a good run is a clean exit; the others are fine once started again
-  isOneshot =
-    unit:
-    lib.elem unit [
-      "media-janitor"
-      "media-provision"
-    ]
-    || lib.hasPrefix "restic-backups-" unit;
+  # these run and exit, so a good run is a clean exit; the others are fine once started again.
+  # media-provision stays active after its run and retries on failure, so it is in the second group
+  isOneshot = unit: unit == "media-janitor" || lib.hasPrefix "restic-backups-" unit;
 
   alertUnit = command: {
     description = "Telegram alert: %i ${command}";
@@ -143,7 +138,7 @@ in
         "football"
       ]
       ++ map (job: "restic-backups-${job}") backupJobs;
-      description = "Services that send a Telegram alert when they fail; the default ones get it only when their module is on";
+      description = "Services that send a Telegram alert when they fail; the default ones get it only when their module is on. Every name must be a service some module defines";
     };
     apiBase = lib.mkOption {
       type = lib.types.str;
@@ -154,6 +149,12 @@ in
   };
 
   config = lib.mkIf cfg.enable {
+    # the hooks alone would make a stub unit for a name nothing defines
+    assertions = map (unit: {
+      assertion = config.systemd.services.${unit}.serviceConfig ? ExecStart;
+      message = "frogswamp.telegram.alertUnits: ${unit} is not a service any module defines";
+    }) hooked;
+
     users.groups = {
       voice-bridge = { };
       # the inbox is shared over Samba with the media group
@@ -244,6 +245,12 @@ in
             }
         )
       ))
+
+      # its first runs fail while the apps migrate their databases; "direct" restarts skip OnFailure,
+      # so only giving up alerts
+      (lib.mkIf (lib.elem "media-provision" hooked) {
+        media-provision.serviceConfig.RestartMode = "direct";
+      })
 
       (lib.mkIf fs.homeAssistant.enable {
         ha-watchdog = {
