@@ -39,7 +39,7 @@ phone / Voice PE ─ wake word ─▶ HA pipeline ─▶ Whisper ─▶ local ph
 | No home data or credentials on the web | `WebFetch` only for URLs from the session's own `WebSearch` results (hook `web_guard.py fetch`). No http/ftp/rtsp links in any HA tool call, so Music Assistant can't be made to fetch one (`play_music` checks it too). The prompt forbids home or owner data in search text. Both hooks block on any error |
 | Web pages can't steer the home | After Claude read the web in a request, HA control tools are blocked until the owner's next request; reading the home stays allowed. After *YouTube search* only *Play YouTube video* is allowed |
 | Tokens stay secret | sops → `LoadCredential`, passed to Claude by env only; no token in the Nix store, a command line or the log. HA's state and `/run/secrets` are hidden from the service |
-| Nothing else on the server can ask Claude | The bridge has no TCP port: its socket folder is `0700`, only the service and root (HA's container mounts it) can open it |
+| Nothing else on the server can ask Claude | The bridge has no TCP port: its socket folder is `0750` and the socket `0660`, so only the service user, group `voice-bridge` (the Telegram bot) and root (HA's container mounts it as `/run/voice-bridge`) can open it |
 | No local tools | `Bash`, `Edit`, `Write`, `NotebookEdit`, `Read`, `Glob`, `Grep`, `Task`, `Agent` are denied; the unit has the usual systemd hardening (`ProtectProc`, no capabilities, private devices) |
 | HA gets an answer in time | The bridge's 25 s budget includes waiting for a busy session; a failed or timed-out request is never run again, only a lost session is retried |
 
@@ -107,6 +107,24 @@ Setup, once:
 3. `just secrets`, add the line `youtube_api_key: <key>` inside the `home_assistant/secrets_yaml` block. **Do this before the deploy**: HA doesn't start its config with a missing `!secret`
 4. `just deploy`, then expose *YouTube search* and *Play YouTube video* to Assist (*Settings → Voice assistants → Expose*) with aliases (Поиск на ютубе, Включить видео на ютубе)
 
+## Who is speaking
+
+The bridge runs as the static user `voice-agent` (group `voice-bridge`). The socket is `/run/voice-agent/bridge.sock` on the host and `/run/voice-bridge/bridge.sock` inside HA's container. `voice-agent-state.service` fixes the owner of the state folder after the move off `DynamicUser`.
+
+The bridge knows who sent a request. The request (`POST /converse`) can carry:
+
+| Field | Meaning |
+|---|---|
+| `speaker` | `{"person": "person.x"}` from HA, or `{"role", "id", "name"}` from the Telegram bot. Missing or unknown means `home` |
+| `channel` | Where it came from: `telegram`, or the satellite's name. Default `assist` |
+| `reply` | `speech` (default, short, for TTS) or `text` (chat) |
+| `attachments` | One image or PDF (jpg, png, webp, pdf) as base64 |
+
+- Memory is per person, not per HA conversation: `person:owner`, `person:partner`, `guest:<id>`, and `home` for an unknown speaker. Each session is forgotten after 6 hours of silence.
+- The prompt starts with a line like `Speaking: <name> (<role>), via <channel>`. The role and the name are cleaned to one line.
+- HA sends the person who is speaking. Voice satellites send `channel` = the satellite's name and no known speaker, so they use the `home` session.
+- Known limit: the `Speaking:` line is in the user prompt, so the text of a user could imitate it. This is harmless while every person has the same rights. Move it to the system prompt before any role gets fewer or more rights.
+
 ## Claude's behaviour
 
 - Tone: casual everyday language; it may swear now and then, more if you do. It never insults you first, but may answer an insult in kind.
@@ -116,7 +134,7 @@ Setup, once:
 - Maintenance and energy: two read-only scripts in `home-assistant/config/packages/voice_info.yaml`. *Maintenance status* gives km and days left for car parts and the fridge filter; *Energy history* gives cost or kWh per device per day, week, month or year. `recorder.get_statistics` is admin-only and Assist runs as `voice-agent`, so the trigger sensor `sensor.energy_history_data` reads the statistics every hour without a user and the script reads its attribute (the recorder skips it). The web guard counts both scripts as reads.
 
 - System prompt: `system-prompt.md` (home rules, scenes first, room temperatures, secrets, memory, web).
-- **Memory:** one session for the whole home, forgotten after 6 hours of silence or when `voice-bridge` restarts. Transcripts are kept by Claude Code for 30 days in `/var/lib/voice-agent/claude/projects/` (0700, only `voice-agent` reads it).
+- **Memory:** one session per speaker (see *Who is speaking*), forgotten after 6 hours of silence or when `voice-bridge` restarts. The state folder moved off `DynamicUser` to the static user; `voice-agent-state.service` fixes its owner once. Transcripts are kept by Claude Code for 30 days in `/var/lib/voice-agent/claude/projects/` (0700, only `voice-agent` reads it).
 - Model: `frogswamp.voice.model` (default `haiku`). Bridge timeout 25 s, HA waits 30 s.
 
 ## Numbers (2026-11-01, N100)
@@ -135,7 +153,7 @@ Setup, once:
 
 - Phone: HA Companion app as the default digital assistant, *Russian* pipeline preferred.
 - From the PC: `just voice-ask "Сколько будет 2+2?"` (the same request HA sends; Claude only, no local phrases).
-- Logs: `journalctl -u voice-bridge`, HA *Settings → Voice assistants → pipeline → Debug*.
+- Logs: `just ssh journalctl -u voice-bridge`, HA *Settings → Voice assistants → pipeline → Debug*.
 
 ## One-time setup
 

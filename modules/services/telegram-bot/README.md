@@ -1,0 +1,77 @@
+# Telegram bot
+
+A private bot for the two people of the house, plus short guest access. It talks to the same Claude as the voice assistant, sends server and home alerts, and takes files into the media inbox. No inbound port: the bot asks Telegram for updates (long polling) and works in private chats only.
+
+| Part | What it does |
+|---|---|
+| `telegram-bot.service` | Chat, `/status`, `/file`, `/guests`, guest approval. Listens on `127.0.0.1:8132` (not in the firewall) so HA can post alerts |
+| `telegram-alert@<unit>` | Failure alert for a service, straight to Telegram. Works when HA and the bot are down |
+| `telegram-alert-ok@<unit>` | "Works again" message after a failure |
+| `ha-watchdog` (timer, every minute) | Alert when Home Assistant is down |
+| `script.telegram_alert` | HA side: critical HA alerts also go to Telegram (`home-assistant/config/packages/telegram.yaml`) |
+
+## Who can do what
+
+Only the numeric Telegram ID counts. Handles and names are never used to decide anything.
+
+| | owner | partner | guest | stranger |
+|---|---|---|---|---|
+| Chat with the assistant | yes | yes | yes | no |
+| Photo or PDF with a question | yes | yes | yes | no |
+| `/status` | yes | yes | no | no |
+| `/file` (save a file to the inbox) | yes | yes | no | no |
+| `/guests` (guests and bans) | yes | no | no | no |
+
+- The assistant gets the speaker's role, so each person has own memory: `person:owner`, `person:partner`, `guest:<id>`. See [voice](../voice/README.md#who-is-speaking).
+- A message that HA can handle with a local phrase is answered by HA, without Claude.
+- Files for the assistant: jpg, png, webp, pdf, up to 10 MB. Files for `/file`: up to 20 MB. They go to `/srv/media/inbox/<date>/` (group `media`, so the Samba share shows them).
+- Bot texts are in Russian.
+
+## Guests
+
+1. A stranger writes to the bot. The owner gets the name, the first text and two buttons, *Одобрить* and *Отклонить*.
+2. *Одобрить*: the guest can chat for 3 days. *Отклонить*: the person is banned, the bot ignores them.
+3. `/guests` lists guests and bans, with buttons to close access or unban.
+
+Limits: one open request per stranger, a request expires after 3 days, at most 5 new requests per hour in total. The state is in `/var/lib/telegram-bot/access.json`. The owner and the partner can't be guests or banned.
+
+## Alerts
+
+- **Services.** A failed unit in `frogswamp.telegram.alertUnits` sends the owner the last journal lines. One alert per unit per 6 hours. When the unit runs again, `telegram-alert-ok@` says so. Default list: media-janitor, media-provision, podman-home-assistant, voice-bridge, zigbee2mqtt, mosquitto, telegram-bot, football and the restic jobs that are on. A name that no module defines fails the build.
+- **Home Assistant down.** `ha-watchdog` alerts after 10 min of no answer. It stays quiet for 10 min after boot and while the container is starting or stopping.
+- **From HA.** `script.telegram_alert` with `audience: home` (owner and partner: arm mode, doors, water leaks) or `audience: system` (owner only: backups, disk, CPU, integrations, Zigbee, calendar, nutrition sync). A bot outage never fails the HA automation that called it.
+
+## Setup, once
+
+Do the steps in this order. The deploy needs the secrets, and the bot can't write to anyone first.
+
+1. Telegram, chat with `@BotFather`: `/newbot`, keep the token. Then `/setjoingroups` for this bot → **Disable**, so nobody can add it to a group.
+2. Each of the two people sends any message to `@userinfobot` and keeps the numeric ID.
+3. `just secrets`, add the block below. **Quote the IDs**: sops-nix rejects numbers (`the value of key 'telegram' is not a string`).
+   ```yaml
+   telegram:
+     bot_token: "<token>"
+     owner_id: "<number>"
+     partner_id: "<number>"
+   ```
+4. `just deploy`.
+5. Both people open the bot and send `/start`. The owner then tries `/status`, a chat message, a photo, `/file` and a test alert from HA (*Developer tools → Actions → `script.telegram_alert`*).
+
+The bot's HA token is the existing `voice/ha_token`, so there is no new token. A new token or ID needs `just deploy`: the service restarts when its secrets change.
+
+## Safety
+
+- Tokens and IDs are in sops only. The repo is public.
+- The API URL contains the token, so the logs have method names and error classes only. Message text is logged only with `frogswamp.telegram.debugLog = true`.
+- The service runs with `DynamicUser`, no capabilities, `ProtectSystem=strict`. HA's state, `/run/secrets` and `/etc/nixos` are hidden from it. It writes only to its state folder and the inbox.
+- It reaches the voice bridge as a member of group `voice-bridge`.
+
+## Logs
+
+- Bot: `just ssh journalctl -u telegram-bot`
+- Alerts: `just ssh journalctl -u 'telegram-alert*'`
+- Watchdog: `just ssh journalctl -u ha-watchdog`
+
+## Tests
+
+`modules/services/telegram-bot/test_*.py` are unit tests; the VM tests in `/tests` run the bot against a fake Telegram. Both run with `just check`.
