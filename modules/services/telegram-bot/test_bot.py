@@ -799,3 +799,21 @@ def test_help_mentions_voice(parts):
         the_bot.handle(message(user_id, "/start"))
         assert "Можно прислать голосовое." in telegram.texts_to(user_id)[0]
     assert "ответ на сообщение с файлом" in telegram.texts_to(OWNER)[0]
+
+
+@pytest.mark.parametrize(
+    "text,app_language,expected",
+    [
+        ("сколько градусов в гостиной", "en", "ru"),
+        ("what is the weather", "ru", "en"),
+        ("включи TV", "en", "ru"),
+        ("123?", "en-GB", "en"),
+        ("123?", "ru", "ru"),
+    ],
+)
+def test_language_follows_the_text(parts, text, app_language, expected):
+    the_bot, _, ha, bridge, _ = parts
+    the_bot.handle(message(OWNER, text, language=app_language))
+    assert ha.asked == [(text, expected)]
+    assert bridge.calls[0][0]["language"] == expected
+

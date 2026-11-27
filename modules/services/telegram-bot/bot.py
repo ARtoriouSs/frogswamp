@@ -132,6 +132,15 @@ def read_id(path):
         return None
 
 
+def _language(text, app_language):
+    # the text decides: the Telegram app language is often English for Russian speakers
+    if any("а" <= letter <= "я" or letter == "ё" for letter in text.lower()):
+        return "ru"
+    if any("a" <= letter <= "z" for letter in text.lower()):
+        return "en"
+    return "en" if str(app_language or "").startswith("en") else "ru"
+
+
 def _has_file(msg):
     return any(kind in msg for kind in FILE_KINDS)
 
@@ -285,7 +294,7 @@ class Bot:
 
     def _chat(self, text, user, chat_id, role, attachments=None):
         self._typing(chat_id)
-        language = "en" if str(user.get("language_code") or "").startswith("en") else "ru"
+        language = _language(text, user.get("language_code"))
         if not attachments:
             answer = self.ha.local(text, language)
             if answer:
