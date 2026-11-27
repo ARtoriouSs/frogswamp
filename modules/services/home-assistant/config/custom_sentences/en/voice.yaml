@@ -84,6 +84,12 @@ intents:
           - "how (warm|cold|hot) is [it in] the {room}"
         slots:
           lang: en
+      - sentences:
+          - "(what is|what's) the temperature on the balcony"
+          - "how (warm|cold|hot) is it on the balcony"
+        slots:
+          lang: en
+          room: balcony
   FrogTimer:
     data:
       - sentences:
@@ -105,6 +111,10 @@ lists:
         out: bedroom
       - in: "(hall|hallway|corridor)"
         out: hall
+      - in: "living room"
+        out: living_room
+      - in: "(master bathroom|main bathroom)"
+        out: master_bathroom
 expansion_rules:
   floor_heating: "(floor heating|heated floor|underfloor heating)"
   towel_heater: "(towel heater|towel warmer|towel rail|heated towel rail)"

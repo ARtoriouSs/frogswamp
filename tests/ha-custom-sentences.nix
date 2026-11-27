@@ -39,6 +39,12 @@ let
         "какая температура в спальне": ("FrogRoomTemperature", {"lang": "ru", "room": "bedroom"}),
         "сколько сейчас градусов в коридоре": ("FrogRoomTemperature", {"lang": "ru", "room": "hall"}),
         "какая сейчас температура в прихожей": ("FrogRoomTemperature", {"lang": "ru", "room": "hall"}),
+        "сколько градусов в гостиной": ("FrogRoomTemperature", {"lang": "ru", "room": "living_room"}),
+        "сколько градусов в гостинной": ("FrogRoomTemperature", {"lang": "ru", "room": "living_room"}),
+        "какая температура в большой ванной": ("FrogRoomTemperature", {"lang": "ru", "room": "master_bathroom"}),
+        "какая температура в мастер ванной": ("FrogRoomTemperature", {"lang": "ru", "room": "master_bathroom"}),
+        "сколько сейчас градусов на балконе": ("FrogRoomTemperature", {"lang": "ru", "room": "balcony"}),
+        "какая температура на балконе": ("FrogRoomTemperature", {"lang": "ru", "room": "balcony"}),
         "поставь таймер на две минуты": ("FrogTimer", {"lang": "ru", "timer_text": "на две минуты"}),
         "заведи мне таймер на 10 минут": ("FrogTimer", {"lang": "ru", "timer_text": "на 10 минут"}),
         "засеки пять минут": ("FrogTimer", {"lang": "ru", "timer_text": "пять минут"}),
@@ -62,6 +68,10 @@ let
         "turn the towel rail off in the guest toilet": ("FrogTowelHeatOff", {"bathroom": "guest"}),
         "what's the temperature in the bedroom": ("FrogRoomTemperature", {"room": "bedroom"}),
         "how warm is it in the hallway": ("FrogRoomTemperature", {"room": "hall"}),
+        "what's the temperature in the living room": ("FrogRoomTemperature", {"room": "living_room"}),
+        "what is the temperature in the master bathroom": ("FrogRoomTemperature", {"room": "master_bathroom"}),
+        "what's the temperature on the balcony": ("FrogRoomTemperature", {"room": "balcony"}),
+        "how cold is it on the balcony": ("FrogRoomTemperature", {"room": "balcony"}),
         "set a timer for 5 minutes": ("FrogTimer", {"timer_text": "for 5 minutes"}),
     }
     cases = [("ru", t, i, sl) for t, (i, sl) in expected.items()]
@@ -73,9 +83,9 @@ let
         assert (result.intent.name, got) == (intent, slots), (text, result.intent.name, got)
 
     # single devices stay with HA's built-in phrases
-    for text in ("открой левые жалюзи", "закрой правые жалюзи", "включи тёплый пол", "какая температура в гостиной"):
+    for text in ("открой левые жалюзи", "закрой правые жалюзи", "включи тёплый пол"):
         assert recognize(text, phrases["ru"]) is None, f"should not match: {text}"
-    for text in ("open the left blind", "turn on the floor heating", "what's the temperature in the living room"):
+    for text in ("open the left blind", "turn on the floor heating"):
         assert recognize(text, phrases["en"]) is None, f"should not match: {text}"
 
     # every reply has both languages
@@ -110,6 +120,14 @@ let
     assert say("23.54", lang="en") == "It's 23.5 degrees in the bedroom", say("23.54", lang="en")
     assert say("21.0", "hall", "en") == "It's 21 degrees in the hall", say("21.0", "hall", "en")
     assert say("unavailable", lang="en") == "I don't know, the bedroom sensor is unavailable right now"
+    assert say("23.54", "living_room") == "В гостиной 23,5 градуса", say("23.54", "living_room")
+    assert say("24.0", "master_bathroom") == "В большой ванной 24 градуса", say("24.0", "master_bathroom")
+    assert say("5.0", "balcony") == "На балконе 5 градусов", say("5.0", "balcony")
+    assert say("unavailable", "balcony") == "Не знаю, датчик на балконе сейчас недоступен", say("unavailable", "balcony")
+    assert say("5.0", "balcony", "en") == "It's 5 degrees on the balcony", say("5.0", "balcony", "en")
+    assert say("22.0", "living_room", "en") == "It's 22 degrees in the living room"
+    assert say("22.0", "master_bathroom", "en") == "It's 22 degrees in the master bathroom"
+    assert say("unavailable", "balcony", "en") == "I don't know, the balcony sensor is unavailable right now"
 
     # play_music refuses links; HA's `search` test is re.search
     import re

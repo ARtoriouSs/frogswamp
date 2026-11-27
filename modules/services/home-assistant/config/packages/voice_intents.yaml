@@ -84,21 +84,27 @@ intent_script:
     speech:
       # ru: 23.5 is said as "23,5 градуса"; whole numbers get the right form: 21 градус, 22 градуса, 25 градусов
       text: >-
-        {% set t = states({'bedroom': 'sensor.bedroom_temperature', 'hall': 'sensor.hall_temperature'}[room]) %}
+        {% set t = states({'bedroom': 'sensor.bedroom_temperature', 'hall': 'sensor.hall_temperature',
+            'living_room': 'sensor.living_room_temperature_screen_temperature',
+            'master_bathroom': 'sensor.master_bathroom_temperature_sensor_temperature',
+            'balcony': 'sensor.balcony_temperature_sensor_temperature'}[room]) %}
         {% if lang == 'en' %}
-        {%- set where = {'bedroom': 'bedroom', 'hall': 'hall'}[room] %}
-        {%- if not is_number(t) %}I don't know, the {{ where }} sensor is unavailable right now
-        {%- else %}It's {{ t | float | round(1) | string | replace('.0', '') }} degrees in the {{ where }}{% endif %}
+        {%- set name = {'bedroom': 'bedroom', 'hall': 'hall', 'living_room': 'living room',
+            'master_bathroom': 'master bathroom', 'balcony': 'balcony'}[room] %}
+        {%- set where = ('on the ' if room == 'balcony' else 'in the ') ~ name %}
+        {%- if not is_number(t) %}I don't know, the {{ name }} sensor is unavailable right now
+        {%- else %}It's {{ t | float | round(1) | string | replace('.0', '') }} degrees {{ where }}{% endif %}
         {%- else %}
-        {%- set where = {'bedroom': 'спальне', 'hall': 'прихожей'}[room] %}
-        {%- if not is_number(t) %}Не знаю, датчик в {{ where }} сейчас недоступен
+        {%- set where = {'bedroom': 'в спальне', 'hall': 'в прихожей', 'living_room': 'в гостиной',
+            'master_bathroom': 'в большой ванной', 'balcony': 'на балконе'}[room] %}
+        {%- if not is_number(t) %}Не знаю, датчик {{ where }} сейчас недоступен
         {%- else %}
         {%- set n = t | float | round(1) %}
         {%- if n == n | int %}
         {%- set i = n | int %}
         {%- set form = 'градусов' if i % 100 in [11, 12, 13, 14] else {1: 'градус', 2: 'градуса', 3: 'градуса', 4: 'градуса'}.get(i % 10, 'градусов') %}
-        В {{ where }} {{ i }} {{ form }}
-        {%- else %}В {{ where }} {{ n | string | replace('.', ',') }} градуса{% endif %}
+        {{ where | capitalize }} {{ i }} {{ form }}
+        {%- else %}{{ where | capitalize }} {{ n | string | replace('.', ',') }} градуса{% endif %}
         {%- endif %}
         {%- endif %}
   # Timers go to Claude, which makes a voice job with a phone push (packages/voice_jobs.yaml). Remove this
