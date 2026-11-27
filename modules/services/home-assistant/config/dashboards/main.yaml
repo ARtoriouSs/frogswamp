@@ -2236,6 +2236,8 @@ views:
                   name: "Fridge\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u200A\u200A\u200A"
                 - entity: binary_sensor.leak_sensor_kitchen_online
                   name: "Leak sensor\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u200A\u200A\u200A\u200A\u200A"
+                - entity: binary_sensor.living_room_screen_online
+                  name: "Temp. screen\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u200A\u200A\u200A\u200A"
             grid_options:
               columns: full
           - type: conditional
@@ -2263,6 +2265,8 @@ views:
                   name: "Fridge\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u200A\u200A\u200A"
                 - entity: binary_sensor.leak_sensor_kitchen_online
                   name: "Leak sensor\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u200A\u200A\u200A\u200A\u200A"
+                - entity: binary_sensor.living_room_screen_online
+                  name: "Temp. screen\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u200A\u200A\u200A\u200A"
             grid_options:
               columns: full
           - type: conditional
@@ -2290,6 +2294,8 @@ views:
                   name: "Fridge\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u200A\u200A\u200A"
                 - entity: binary_sensor.leak_sensor_kitchen_online
                   name: "Leak sensor\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u200A\u200A\u200A\u200A\u200A"
+                - entity: binary_sensor.living_room_screen_online
+                  name: "Temp. screen\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u200A\u200A\u200A\u200A"
             grid_options:
               columns: full
           - type: heading
@@ -2358,6 +2364,8 @@ views:
                   name: "Printer\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u200A"
                 - entity: binary_sensor.pc_online
                   name: "PC\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u200A\u200A\u200A\u200A\u200A\u200A"
+                - entity: binary_sensor.office_switch_online
+                  name: "Switch\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u200A\u200A\u200A"
             grid_options:
               columns: full
           - type: conditional
@@ -2377,6 +2385,8 @@ views:
                   name: "Printer\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u200A"
                 - entity: binary_sensor.pc_online
                   name: "PC\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u200A\u200A\u200A\u200A\u200A\u200A"
+                - entity: binary_sensor.office_switch_online
+                  name: "Switch\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u200A\u200A\u200A"
             grid_options:
               columns: full
           - type: conditional
@@ -2396,6 +2406,8 @@ views:
                   name: "Printer\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u200A"
                 - entity: binary_sensor.pc_online
                   name: "PC\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u200A\u200A\u200A\u200A\u200A\u200A"
+                - entity: binary_sensor.office_switch_online
+                  name: "Switch\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u200A\u200A\u200A"
             grid_options:
               columns: full
           - type: heading
@@ -2468,6 +2480,8 @@ views:
                   name: "Towel heat relay\u00A0\u200A"
                 - entity: binary_sensor.leak_sensor_master_bathroom_online
                   name: "Leak sensor\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u200A\u200A\u200A\u200A\u200A"
+                - entity: binary_sensor.master_bathroom_temp_sensor_online
+                  name: "Temp. sensor\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u200A\u200A\u200A"
             grid_options:
               columns: full
           - type: conditional
@@ -2485,6 +2499,8 @@ views:
                   name: "Towel heat relay\u00A0\u200A"
                 - entity: binary_sensor.leak_sensor_master_bathroom_online
                   name: "Leak sensor\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u200A\u200A\u200A\u200A\u200A"
+                - entity: binary_sensor.master_bathroom_temp_sensor_online
+                  name: "Temp. sensor\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u200A\u200A\u200A"
             grid_options:
               columns: full
           - type: conditional
@@ -2502,6 +2518,52 @@ views:
                   name: "Towel heat relay\u00A0\u200A"
                 - entity: binary_sensor.leak_sensor_master_bathroom_online
                   name: "Leak sensor\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u200A\u200A\u200A\u200A\u200A"
+                - entity: binary_sensor.master_bathroom_temp_sensor_online
+                  name: "Temp. sensor\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u200A\u200A\u200A"
+            grid_options:
+              columns: full
+          - type: heading
+            heading: ""
+          - type: heading
+            heading: Balcony
+            icon: mdi:balcony
+          - type: conditional
+            conditions:
+              - condition: state
+                entity: input_select.uptime_range
+                state: Day
+            card:
+              type: history-graph
+              hours_to_show: 24
+              entities:
+                - entity: binary_sensor.balcony_temp_sensor_online
+                  name: "Temp. sensor\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u200A\u200A\u200A"
+            grid_options:
+              columns: full
+          - type: conditional
+            conditions:
+              - condition: state
+                entity: input_select.uptime_range
+                state: Week
+            card:
+              type: history-graph
+              hours_to_show: 168
+              entities:
+                - entity: binary_sensor.balcony_temp_sensor_online
+                  name: "Temp. sensor\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u200A\u200A\u200A"
+            grid_options:
+              columns: full
+          - type: conditional
+            conditions:
+              - condition: state
+                entity: input_select.uptime_range
+                state: Month
+            card:
+              type: history-graph
+              hours_to_show: 744
+              entities:
+                - entity: binary_sensor.balcony_temp_sensor_online
+                  name: "Temp. sensor\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u200A\u200A\u200A"
             grid_options:
               columns: full
           - type: heading
@@ -2720,6 +2782,20 @@ views:
               rows: 1
             tap_action:
               action: more-info
+          - type: custom:frog-bar-card
+            bar:
+              attribute: uptime
+              steps: {0: red, 95: amber, 99: green}
+            entity: binary_sensor.living_room_screen_online
+            primary: Temp. screen
+            secondary: "{% set u = state_attr(entity, 'uptime') %}{{ (u ~ ' %') if u is not none else '—' }} · {{ 'online' if is_state(entity, 'on') else 'offline' }}"
+            icon: mdi:thermometer
+            color: "{% set u = state_attr(entity, 'uptime') %}{{ 'red' if is_state(entity, 'off') else ('disabled' if u is none else ('green' if u >= 99 else ('amber' if u >= 95 else 'red'))) }}"
+            grid_options:
+              columns: 6
+              rows: 1
+            tap_action:
+              action: more-info
           - type: heading
             heading: Bedroom
             heading_style: subtitle
@@ -2797,6 +2873,20 @@ views:
               rows: 1
             tap_action:
               action: more-info
+          - type: custom:frog-bar-card
+            bar:
+              attribute: uptime
+              steps: {0: red, 95: amber, 99: green}
+            entity: binary_sensor.office_switch_online
+            primary: Switch
+            secondary: "{% set u = state_attr(entity, 'uptime') %}{{ (u ~ ' %') if u is not none else '—' }} · {{ 'online' if is_state(entity, 'on') else 'offline' }}"
+            icon: mdi:remote
+            color: "{% set u = state_attr(entity, 'uptime') %}{{ 'red' if is_state(entity, 'off') else ('disabled' if u is none else ('green' if u >= 99 else ('amber' if u >= 95 else 'red'))) }}"
+            grid_options:
+              columns: 6
+              rows: 1
+            tap_action:
+              action: more-info
           - type: heading
             heading: Guest bathroom
             heading_style: subtitle
@@ -2867,6 +2957,37 @@ views:
             primary: Leak sensor
             secondary: "{% set u = state_attr(entity, 'uptime') %}{{ (u ~ ' %') if u is not none else '—' }} · {{ 'online' if is_state(entity, 'on') else 'offline' }}"
             icon: mdi:water-alert
+            color: "{% set u = state_attr(entity, 'uptime') %}{{ 'red' if is_state(entity, 'off') else ('disabled' if u is none else ('green' if u >= 99 else ('amber' if u >= 95 else 'red'))) }}"
+            grid_options:
+              columns: 6
+              rows: 1
+            tap_action:
+              action: more-info
+          - type: custom:frog-bar-card
+            bar:
+              attribute: uptime
+              steps: {0: red, 95: amber, 99: green}
+            entity: binary_sensor.master_bathroom_temp_sensor_online
+            primary: Temp. sensor
+            secondary: "{% set u = state_attr(entity, 'uptime') %}{{ (u ~ ' %') if u is not none else '—' }} · {{ 'online' if is_state(entity, 'on') else 'offline' }}"
+            icon: mdi:thermometer
+            color: "{% set u = state_attr(entity, 'uptime') %}{{ 'red' if is_state(entity, 'off') else ('disabled' if u is none else ('green' if u >= 99 else ('amber' if u >= 95 else 'red'))) }}"
+            grid_options:
+              columns: 6
+              rows: 1
+            tap_action:
+              action: more-info
+          - type: heading
+            heading: Balcony
+            heading_style: subtitle
+          - type: custom:frog-bar-card
+            bar:
+              attribute: uptime
+              steps: {0: red, 95: amber, 99: green}
+            entity: binary_sensor.balcony_temp_sensor_online
+            primary: Temp. sensor
+            secondary: "{% set u = state_attr(entity, 'uptime') %}{{ (u ~ ' %') if u is not none else '—' }} · {{ 'online' if is_state(entity, 'on') else 'offline' }}"
+            icon: mdi:thermometer
             color: "{% set u = state_attr(entity, 'uptime') %}{{ 'red' if is_state(entity, 'off') else ('disabled' if u is none else ('green' if u >= 99 else ('amber' if u >= 95 else 'red'))) }}"
             grid_options:
               columns: 6
@@ -3530,6 +3651,22 @@ views:
           - <<: *replaceable_battery
             entity: sensor.leak_sensor_master_bathroom_battery
             primary: Leak sensor master bathroom
+          - <<: *replaceable_battery
+            entity: sensor.living_room_temperature_screen_battery
+            primary: Temp. screen living room
+            icon: mdi:thermometer
+          - <<: *replaceable_battery
+            entity: sensor.master_bathroom_temperature_sensor_battery
+            primary: Temp. sensor master bathroom
+            icon: mdi:thermometer
+          - <<: *replaceable_battery
+            entity: sensor.balcony_temperature_sensor_battery
+            primary: Temp. sensor balcony
+            icon: mdi:thermometer
+          - <<: *replaceable_battery
+            entity: sensor.office_switch_battery
+            primary: Office switch
+            icon: mdi:remote
           # The same cards as on the Monitor tab
           - type: heading
             heading: Printer ink
