@@ -109,7 +109,7 @@ Setup, once:
 
 ## Who is speaking
 
-The bridge runs as the static user `voice-agent` (group `voice-bridge`). The socket is `/run/voice-agent/bridge.sock` on the host and `/run/voice-bridge/bridge.sock` inside HA's container. `voice-agent-state.service` fixes the owner of the state folder after the move off `DynamicUser`.
+The bridge runs as the static user `voice-agent` (group `voice-bridge`). The socket is `/run/voice-agent/bridge.sock` on the host and `/run/voice-bridge/bridge.sock` inside HA's container. `voice-agent-state.service` runs before every start of the bridge and gives the state folder to `voice-agent` (`chown -R`), so it still works after the move off `DynamicUser`.
 
 The bridge knows who sent a request. The request (`POST /converse`) can carry:
 
@@ -121,9 +121,9 @@ The bridge knows who sent a request. The request (`POST /converse`) can carry:
 | `attachments` | One image or PDF (jpg, png, webp, pdf) as base64 |
 
 - Memory is per person, not per HA conversation: `person:owner`, `person:partner`, `guest:<id>`, and `home` for an unknown speaker. Each session is forgotten after 6 hours of silence.
-- The prompt starts with a line like `Speaking: <name> (<role>), via <channel>`. The role and the name are cleaned to one line.
+- The last line of the system prompt is like `Speaking: <name> (<role>), via <channel>`. The role and the name are cleaned to one line.
 - HA sends the person who is speaking. Voice satellites send `channel` = the satellite's name and no known speaker, so they use the `home` session.
-- Known limit: the `Speaking:` line is in the user prompt, so the text of a user could imitate it. This is harmless while every person has the same rights. Move it to the system prompt before any role gets fewer or more rights.
+- The `Speaking:` line is in the system prompt, built for each request, so a user's own text can't fake it. The user prompt has only `[language: …]`, `[reply: text]` and the text.
 
 ## Claude's behaviour
 
@@ -134,7 +134,7 @@ The bridge knows who sent a request. The request (`POST /converse`) can carry:
 - Maintenance and energy: two read-only scripts in `home-assistant/config/packages/voice_info.yaml`. *Maintenance status* gives km and days left for car parts and the fridge filter; *Energy history* gives cost or kWh per device per day, week, month or year. `recorder.get_statistics` is admin-only and Assist runs as `voice-agent`, so the trigger sensor `sensor.energy_history_data` reads the statistics every hour without a user and the script reads its attribute (the recorder skips it). The web guard counts both scripts as reads.
 
 - System prompt: `system-prompt.md` (home rules, scenes first, room temperatures, secrets, memory, web).
-- **Memory:** one session per speaker (see *Who is speaking*), forgotten after 6 hours of silence or when `voice-bridge` restarts. The state folder moved off `DynamicUser` to the static user; `voice-agent-state.service` fixes its owner once. Transcripts are kept by Claude Code for 30 days in `/var/lib/voice-agent/claude/projects/` (0700, only `voice-agent` reads it).
+- **Memory:** one session per speaker (see *Who is speaking*), forgotten after 6 hours of silence or when `voice-bridge` restarts. The state folder moved off `DynamicUser` to the static user; `voice-agent-state.service` runs `chown -R` on it before every bridge start. Transcripts are kept by Claude Code for 30 days in `/var/lib/voice-agent/claude/projects/` (0700, only `voice-agent` reads it).
 - Model: `frogswamp.voice.model` (default `haiku`). Bridge timeout 25 s, HA waits 30 s.
 
 ## Numbers (2026-11-01, N100)

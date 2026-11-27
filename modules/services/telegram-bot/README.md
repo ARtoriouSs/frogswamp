@@ -33,12 +33,14 @@ Only the numeric Telegram ID counts. Handles and names are never used to decide 
 2. *Одобрить*: the guest can chat for 3 days. *Отклонить*: the person is banned, the bot ignores them.
 3. `/guests` lists guests and bans, with buttons to close access or unban.
 
-Limits: one open request per stranger, a request expires after 3 days, at most 5 new requests per hour in total. The state is in `/var/lib/telegram-bot/access.json`. The owner and the partner can't be guests or banned.
+Limits: one open request per stranger, a request expires after 3 days, at most 5 new requests per hour in total. The state is in `/var/lib/telegram-bot/access.json`; a broken file is moved to `access.json.bad` and the bot starts with no guests. The owner and the partner can't be guests or banned.
+
+**A guest has the owner's power in the home.** There are no scopes yet, so an approved guest gets the same home control and the same data as the owner: HA local phrases, every assistant tool, the owner's wellness data and food logging, reminders to the owner's phone and the home address in the prompt. Only `/status`, `/file` and `/guests` are closed to guests. Approve only people you would give your house keys. The approval request says this too.
 
 ## Alerts
 
-- **Services.** A failed unit in `frogswamp.telegram.alertUnits` sends the owner the last journal lines. One alert per unit per 6 hours. When the unit runs again, `telegram-alert-ok@` says so. Default list: media-janitor, media-provision, podman-home-assistant, voice-bridge, zigbee2mqtt, mosquitto, telegram-bot, football and the restic jobs that are on. A name that no module defines fails the build.
-- **Home Assistant down.** `ha-watchdog` alerts after 10 min of no answer. It stays quiet for 10 min after boot and while the container is starting or stopping.
+- **Services.** A failed unit in `frogswamp.telegram.alertUnits` sends the owner the last journal lines. At most one failure alert per unit per 6 hours, also when the unit keeps crashing and coming back. After an alert that was sent, `telegram-alert-ok@` says once that the unit runs again. State: `/var/lib/telegram-alert/<unit>.alerted` (time of the last alert) and `<unit>.open` (a "works again" message is owed). media-provision retries every 30 s and alerts only when it gives up, after 5 failed tries in 10 min. Default list: media-janitor, media-provision, podman-home-assistant, voice-bridge, voice-agent-state, zigbee2mqtt, mosquitto, telegram-bot, football and the restic jobs that are on. A name that no module defines fails the build.
+- **Home Assistant down.** `ha-watchdog` alerts after 10 min of no answer. `/status` then shows since when HA is down, from the watchdog's `ha.down_since`. It stays quiet for 10 min after boot and while the container is starting or stopping.
 - **From HA.** `script.telegram_alert` with `audience: home` (owner and partner: arm mode, doors, water leaks) or `audience: system` (owner only: backups, disk, CPU, integrations, Zigbee, calendar, nutrition sync). A bot outage never fails the HA automation that called it.
 
 ## Setup, once

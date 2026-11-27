@@ -1,4 +1,4 @@
-# Critical alerts also go to the Telegram bot (modules/services/telegram), next to the phone push.
+# Critical alerts also go to the Telegram bot (modules/services/telegram-bot), next to the phone push.
 # "home" reaches the owner and the partner, "system" only the owner
 rest_command:
   telegram_alert:
