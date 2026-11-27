@@ -1,0 +1,40 @@
+# Critical alerts also go to the Telegram bot (modules/services/telegram), next to the phone push.
+# "home" reaches the owner and the partner, "system" only the owner
+rest_command:
+  telegram_alert:
+    url: http://127.0.0.1:8132/notify
+    method: post
+    content_type: application/json
+    payload: '{{ {"audience": audience, "title": title, "message": message} | to_json }}'
+    timeout: 10
+
+script:
+  telegram_alert:
+    alias: Send an alert to Telegram
+    description: Sends one alert to the Telegram bot. A bot outage never fails the caller
+    icon: mdi:telegram
+    mode: parallel
+    fields:
+      audience:
+        description: home (owner and partner) or system (owner only)
+        required: true
+        selector:
+          select:
+            options:
+              - home
+              - system
+      title:
+        required: true
+        selector:
+          text:
+      message:
+        required: true
+        selector:
+          text:
+    sequence:
+      - action: rest_command.telegram_alert
+        continue_on_error: true
+        data:
+          audience: "{{ audience }}"
+          title: "{{ title }}"
+          message: "{{ message }}"

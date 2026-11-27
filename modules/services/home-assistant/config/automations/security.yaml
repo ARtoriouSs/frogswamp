@@ -95,6 +95,12 @@
           importance: high
           priority: high
           ttl: 0
+    - action: script.telegram_alert
+      continue_on_error: true
+      data:
+        audience: home
+        title: "🚨 ARM MODE: {{ trigger.to_state.name }}"
+        message: "{{ change | trim | capitalize }} at {{ now().strftime('%H:%M') }}"
 
 # Works with or without Arm mode, and fires once each time a door stays open
 - id: repo_security_fridge_door_open
@@ -122,6 +128,12 @@
         message: "It has been open for {{ minutes }}"
         data:
           tag: "door-open-{{ door | lower }}"
+    - action: script.telegram_alert
+      continue_on_error: true
+      data:
+        audience: home
+        title: "{{ door }} door is open"
+        message: "It has been open for {{ minutes }}"
 
 # Works with or without Arm mode. The alarm_stream channel rings like an alarm, even in Do Not Disturb.
 # No "from": a leak that comes right after the sensor or HA was offline must ring too
@@ -152,3 +164,9 @@
           importance: high
           priority: high
           ttl: 0
+    - action: script.telegram_alert
+      continue_on_error: true
+      data:
+        audience: home
+        title: "💧 Water leak - {{ place }}"
+        message: "The sensor {{ spot }} found water at {{ now().strftime('%H:%M') }}"

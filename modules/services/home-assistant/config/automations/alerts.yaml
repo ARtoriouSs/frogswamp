@@ -27,6 +27,12 @@
         message: "Last snapshot: {{ when }}. Check: just ssh systemctl status restic-backups-{{ trigger.id }}"
         data:
           tag: "backup-old-{{ trigger.id }}"
+    - action: script.telegram_alert
+      continue_on_error: true
+      data:
+        audience: system
+        title: "Backup ({{ trigger.id }}) is old"
+        message: "Last snapshot: {{ when }}. Check: just ssh systemctl status restic-backups-{{ trigger.id }}"
 
 - id: repo_alert_backup_disk
   alias: "Alert: backup disk missing"
@@ -43,6 +49,12 @@
         message: The A400 isn't mounted. Re-plug its cable; it mounts by itself
         data:
           tag: backup-disk
+    - action: script.telegram_alert
+      continue_on_error: true
+      data:
+        audience: system
+        title: Backup disk missing
+        message: The A400 isn't mounted. Re-plug its cable; it mounts by itself
 
 - id: repo_alert_server_disk
   alias: "Alert: server disk almost full"
@@ -59,6 +71,12 @@
         message: "The disk is {{ states('sensor.system_monitor_disk_usage_config') }}% full. Check: just ssh df -h /"
         data:
           tag: server-disk
+    - action: script.telegram_alert
+      continue_on_error: true
+      data:
+        audience: system
+        title: Server disk almost full
+        message: "The disk is {{ states('sensor.system_monitor_disk_usage_config') }}% full. Check: just ssh df -h /"
 
 - id: repo_alert_server_temperature
   alias: "Alert: server CPU is hot"
@@ -75,6 +93,12 @@
         message: "The CPU is at {{ states('sensor.system_monitor_processor_temperature') }} °C. Check the airflow around the NUC"
         data:
           tag: server-temperature
+    - action: script.telegram_alert
+      continue_on_error: true
+      data:
+        audience: system
+        title: Server CPU is hot
+        message: "The CPU is at {{ states('sensor.system_monitor_processor_temperature') }} °C. Check the airflow around the NUC"
 
 - id: repo_alert_battery_temperature
   alias: "Alert: phone or watch battery is hot"
@@ -190,6 +214,12 @@
             message: "Reloading didn't help. Settings → Devices & services → {{ still | join(', ') }} → ⋮ → Reload"
             data:
               tag: integration-down
+        - action: script.telegram_alert
+          continue_on_error: true
+          data:
+            audience: system
+            title: "Integration down: {{ still | join(', ') }}"
+            message: "Reloading didn't help. Settings → Devices & services → {{ still | join(', ') }} → ⋮ → Reload"
     - if: "{{ fixed | count > 0 }}"
       then:
         - action: notify.mobile_app_pixel_7
@@ -198,6 +228,12 @@
             message: "It failed for 10 min and was reloaded automatically"
             data:
               tag: integration-down
+        - action: script.telegram_alert
+          continue_on_error: true
+          data:
+            audience: system
+            title: "Integration recovered: {{ fixed | join(', ') }}"
+            message: "It failed for 10 min and was reloaded automatically"
 
 # The desk stops following new meetings without this, for example after the secret link was reset
 - id: repo_alert_work_calendar
@@ -216,6 +252,12 @@
         message: "New meetings don't reach the desk. Check: just ssh journalctl -u work-calendar"
         data:
           tag: work-calendar
+    - action: script.telegram_alert
+      continue_on_error: true
+      data:
+        audience: system
+        title: Work calendar is old
+        message: "New meetings don't reach the desk. Check: just ssh journalctl -u work-calendar"
 
 # Meals stop reaching the Wellness charts without this, for example after the Notion token was removed
 - id: repo_alert_nutrition_stale
@@ -234,6 +276,12 @@
         message: "Meals don't reach HA. Check: just ssh journalctl -u nutrition-sync"
         data:
           tag: nutrition
+    - action: script.telegram_alert
+      continue_on_error: true
+      data:
+        audience: system
+        title: Nutrition sync is old
+        message: "Meals don't reach HA. Check: just ssh journalctl -u nutrition-sync"
 
 # The Google login can expire, or Google can refuse a meal; meals still reach HA, only Google misses them
 - id: repo_alert_nutrition_google
@@ -336,6 +384,12 @@
         message: "Zigbee devices don't respond. Check the dongle, then: just ssh systemctl restart zigbee2mqtt"
         data:
           tag: zigbee-bridge
+    - action: script.telegram_alert
+      continue_on_error: true
+      data:
+        audience: system
+        title: Zigbee bridge down
+        message: "Zigbee devices don't respond. Check the dongle, then: just ssh systemctl restart zigbee2mqtt"
 
 # Fires when the internet is back, so the message can get out. Drops under 1 minute are ignored
 - id: repo_alert_internet_down
