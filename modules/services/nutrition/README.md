@@ -90,7 +90,7 @@ Rows can also be fixed by hand in the Notion app; the NUC picks them up within 5
 
 Google Health has no API for its nutrition goals, so the goals live in HA: the "Daily goals" card on the Wellness tab (`input_number.nutrition_goal_*`, 0 = no goal). HA sends them to `POST /goals` on a change, after a start and every hour (`automations/nutrition_goals.yaml`). nutrition-sync keeps the goals each day had in `goals.json`: today follows the current goals, a day seen for the first time gets them, older days never change, so a new goal doesn't change how old days look. `daily.csv` has each day's goals in its `goal_*` columns.
 
-A finished day is **full** when its calories are 75–150 % of that day's calories goal; otherwise it is most likely not all logged, or logged wrong, and stays off the charts and the period totals. Today is always full, it isn't over yet. Without a calories goal every day is full. The cards above it show today against each goal with a bar. Over 115 % HA sends "over the goal"; over 150 % it says something is most likely logged wrong. Each fires once when the value crosses the line, and the day starts at 04:00.
+A finished day is **full** when its calories are 75–150 % of that day's calories goal; otherwise it is most likely not all logged, or logged wrong, and stays off the charts and the period totals. Today is always full, it isn't over yet. Without a calories goal every day is full. The cards above it show today against each goal with a bar. Over 115 % HA sends "over the goal"; over 150 % it says something is most likely logged wrong. Each fires once when the value crosses the line, and the day starts at 04:00. At 22:00 HA reminds you to log food when today is still under 75 % of the calories goal.
 
 ## When something breaks
 
