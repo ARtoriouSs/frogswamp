@@ -100,22 +100,22 @@ def test_render_with_ha_down():
     info = collect(http_down)
     text = status.render(info)
     lines = text.split("\n")
-    assert lines[0] == "Home Assistant: не отвечает"
-    assert "Аптайм: 3 д 4 ч 5 мин" in lines
-    assert "Нагрузка: 0.52 0.40 0.31" in lines
-    assert "Температура CPU: 62 °C" in lines
-    assert "Диск /: свободно 1.0 из 3.9 МБ" in lines
-    assert "Бэкап local: 3 ч назад" in lines
-    assert "Бэкап b2: ошибка 1 ч назад" in lines
-    assert "Сбойные юниты: nutrition-sync.service, foo.timer" in lines
+    assert lines[0] == "Home Assistant: not responding"
+    assert "Uptime: 3 d 4 h 5 min" in lines
+    assert "Load: 0.52 0.40 0.31" in lines
+    assert "CPU temperature: 62 °C" in lines
+    assert "Disk /: 1.0 of 3.9 MB free" in lines
+    assert "Backup local: 3 h ago" in lines
+    assert "Backup b2: failed 1 h ago" in lines
+    assert "Failed units: nutrition-sync.service, foo.timer" in lines
 
 
 def test_render_with_ha_up_and_no_failures():
     info = collect(http_401)
     info["failed"] = []
     text = status.render(info)
-    assert text.startswith("Home Assistant: работает")
-    assert "Сбойные юниты: нет" in text
+    assert text.startswith("Home Assistant: up")
+    assert "Failed units: none" in text
 
 
 def collect_with_down_since(content, http=http_down):
@@ -143,19 +143,19 @@ def collect_with_down_since(content, http=http_down):
 def test_ha_down_shows_since_when():
     since = NOW - 1800
     text = status.render(collect_with_down_since(f"{since}\n"))
-    assert text.split("\n")[0] == f"Home Assistant: не отвечает с {datetime.fromtimestamp(since):%H:%M}"
+    assert text.split("\n")[0] == f"Home Assistant: not responding since {datetime.fromtimestamp(since):%H:%M}"
 
 
 def test_ha_down_without_readable_stamp():
     for content in (None, "garbage", "", "inf"):
         text = status.render(collect_with_down_since(content))
-        assert text.split("\n")[0] == "Home Assistant: не отвечает"
+        assert text.split("\n")[0] == "Home Assistant: not responding"
 
 
 def test_ha_up_ignores_stale_down_stamp():
     info = collect_with_down_since(str(NOW - 1800), http=http_401)
     assert info["ha_down_since"] is None
-    assert status.render(info).startswith("Home Assistant: работает\n")
+    assert status.render(info).startswith("Home Assistant: up\n")
 
 
 def test_ha_http_exception_is_down():

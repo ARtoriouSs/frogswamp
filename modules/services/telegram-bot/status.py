@@ -105,60 +105,60 @@ def _duration(seconds):
     hours, rest = divmod(rest, 3600)
     minutes = rest // 60
     if days:
-        return f"{days} д {hours} ч {minutes} мин"
+        return f"{days} d {hours} h {minutes} min"
     if hours:
-        return f"{hours} ч {minutes} мин" if minutes else f"{hours} ч"
-    return f"{minutes} мин"
+        return f"{hours} h {minutes} min" if minutes else f"{hours} h"
+    return f"{minutes} min"
 
 
 def _size_pair(used, total):
-    unit, divisor = ("ГБ", 1024**3) if total >= 1024**3 else ("МБ", 1024**2)
-    return f"{used / divisor:.1f} из {total / divisor:.1f} {unit}"
+    unit, divisor = ("GB", 1024**3) if total >= 1024**3 else ("MB", 1024**2)
+    return f"{used / divisor:.1f} of {total / divisor:.1f} {unit}"
 
 
 def _backup_line(name, backup, now):
     if not backup or not backup.get("at"):
-        return f"Бэкап {name}: нет данных"
-    ago = f"{_duration(max(0, now - backup['at']))} назад"
+        return f"Backup {name}: no data"
+    ago = f"{_duration(max(0, now - backup['at']))} ago"
     if backup.get("result") != "success":
-        return f"Бэкап {name}: ошибка {ago}"
-    return f"Бэкап {name}: {ago}"
+        return f"Backup {name}: failed {ago}"
+    return f"Backup {name}: {ago}"
 
 
 def _ha_line(info):
     if info.get("ha"):
-        return "Home Assistant: работает"
+        return "Home Assistant: up"
     since = info.get("ha_down_since")
     if since is None:
-        return "Home Assistant: не отвечает"
+        return "Home Assistant: not responding"
     try:
-        return f"Home Assistant: не отвечает с {datetime.fromtimestamp(since):%H:%M}"
+        return f"Home Assistant: not responding since {datetime.fromtimestamp(since):%H:%M}"
     except (OverflowError, OSError, ValueError):
-        return "Home Assistant: не отвечает"
+        return "Home Assistant: not responding"
 
 
 def render(info):
-    unknown = "нет данных"
+    unknown = "no data"
     lines = [_ha_line(info)]
     uptime = info.get("uptime")
-    lines.append(f"Аптайм: {_duration(uptime) if uptime is not None else unknown}")
+    lines.append(f"Uptime: {_duration(uptime) if uptime is not None else unknown}")
     load = info.get("load")
-    lines.append(f"Нагрузка: {' '.join(f'{value:.2f}' for value in load) if load else unknown}")
+    lines.append(f"Load: {' '.join(f'{value:.2f}' for value in load) if load else unknown}")
     temp = info.get("cpu_temp")
-    lines.append(f"Температура CPU: {f'{temp:.0f} °C' if temp is not None else unknown}")
+    lines.append(f"CPU temperature: {f'{temp:.0f} °C' if temp is not None else unknown}")
     memory = info.get("memory")
     if memory:
-        lines.append(f"Память: занято {_size_pair(memory['total'] - memory['available'], memory['total'])}")
+        lines.append(f"Memory: {_size_pair(memory['total'] - memory['available'], memory['total'])} used")
     else:
-        lines.append(f"Память: {unknown}")
+        lines.append(f"Memory: {unknown}")
     for path, disk in (info.get("disks") or {}).items():
-        lines.append(f"Диск {path}: свободно {_size_pair(disk['free'], disk['total'])}" if disk else f"Диск {path}: {unknown}")
+        lines.append(f"Disk {path}: {_size_pair(disk['free'], disk['total'])} free" if disk else f"Disk {path}: {unknown}")
     now = info.get("now") or time.time()
     for name, backup in (info.get("backups") or {}).items():
         lines.append(_backup_line(name, backup, now))
     failed = info.get("failed")
     if failed is None:
-        lines.append(f"Сбойные юниты: {unknown}")
+        lines.append(f"Failed units: {unknown}")
     else:
-        lines.append(f"Сбойные юниты: {', '.join(failed) if failed else 'нет'}")
+        lines.append(f"Failed units: {', '.join(failed) if failed else 'none'}")
     return "\n".join(lines)

@@ -239,7 +239,7 @@ pkgs.testers.runNixOSTest {
         before = len(calls())
         push({"message": {"chat": {"id": ${owner}, "type": "private"}, "from": {"id": ${owner}}, "text": "/status"}})
         sent = wait_messages(before + 1)
-        assert sent[-1]["text"].startswith("Home Assistant: не отвечает с "), sent
+        assert sent[-1]["text"].startswith("Home Assistant: not responding since "), sent
 
     with subtest("the bridge socket is open to the bot's group only"):
         found = server.succeed("stat -L -c %a:%G /run/voice-agent/bridge.sock /run/voice-agent").split()

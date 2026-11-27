@@ -27,7 +27,7 @@ Only the numeric Telegram ID counts. Handles and names are never used to decide 
 - Files for the assistant: jpg, png, webp, pdf, up to 10 MB. Files for `/file`: up to 20 MB. They go to `/srv/media/inbox/<date>/` (group `media`, so the Samba share shows them).
 - Voice messages (and audio files) go to the assistant as text, like a typed message. They use the same Whisper as HA's Russian pipeline (`frogswamp.voice.stt.port`), so Russian only. Up to 2 minutes. The bot doesn't show the transcript and answers in text.
 - To save a voice message, reply `/file` to it: the Telegram app can't add a caption to a recorded voice. A reply `/file` works for any file message of your own.
-- Bot texts are in Russian.
+- Bot texts are in Russian, except the `/status` report, which is in English.
 
 ## Guests
 
