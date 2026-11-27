@@ -37,7 +37,7 @@ pkgs.testers.runNixOSTest {
     import json
 
     server.wait_for_unit("voice-bridge.service")
-    sock = "/run/voice-bridge/bridge.sock"
+    sock = "/run/voice-agent/bridge.sock"
     server.wait_for_file(sock)
 
     def ask(text, conv="c1"):
@@ -89,14 +89,22 @@ pkgs.testers.runNixOSTest {
     server.fail(f"runuser -u nobody -- curl -sf --unix-socket {sock} http://localhost/converse -d '{{}}'")
     # the folder is open to the voice-bridge group (the Telegram bot), not to everyone
     assert server.succeed("stat -c %a /var/lib/voice-agent").strip() == "700"
-    assert server.succeed("stat -L -c %a:%G /run/voice-bridge").strip() == "750:voice-bridge"
+    assert server.succeed("stat -L -c %a:%G /run/voice-agent").strip() == "750:voice-bridge"
     assert server.succeed(f"stat -c %a:%G {sock}").strip() == "660:voice-bridge"
     # the socket folder survives a restart, HA's container keeps it mounted
-    inode = server.succeed("stat -L -c %i /run/voice-bridge")
+    inode = server.succeed("stat -L -c %i /run/voice-agent")
     server.succeed("systemctl restart voice-bridge")
     # the old socket file stays until the bridge replaces it, so wait for an answer
     server.wait_until_succeeds(f"curl -sf --unix-socket {sock} http://localhost/converse -d '{{\"text\": \"снова\"}}'")
-    assert server.succeed("stat -L -c %i /run/voice-bridge") == inode
+    assert server.succeed("stat -L -c %i /run/voice-agent") == inode
+    # state left by DynamicUser (owned by nobody) is given to the static user at start
+    server.succeed("systemctl stop voice-bridge")
+    server.succeed("chown -R 65534:65534 /var/lib/voice-agent && chmod 0755 /var/lib/voice-agent")
+    server.succeed("systemctl start voice-bridge")
+    owners = server.succeed("stat -c %U:%G /var/lib/voice-agent /var/lib/voice-agent/claude").split()
+    assert owners == ["voice-agent:voice-bridge"] * 2, owners
+    assert server.succeed("stat -c %a /var/lib/voice-agent").strip() == "700"
+    server.wait_until_succeeds(f"curl -sf --unix-socket {sock} http://localhost/converse -d '{{\"text\": \"снова\"}}'")
     server.fail("journalctl -u voice-bridge | grep -E 'claude-secret|ha-secret|привет|Готово'")
     server.fail("cat /proc/*/cmdline 2>/dev/null | tr '\\0' ' ' | grep -q 'claude-secre[t]'")
     server.fail("runuser -u nobody -- cat /run/credentials/voice-bridge.service/claude_token")

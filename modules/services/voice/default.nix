@@ -10,7 +10,7 @@ let
   credentials = "/run/credentials/voice-bridge.service";
   # the bridge's Unix socket; only its own user, the voice-bridge group (the Telegram bot) and root
   # (HA's container) can open it
-  socketDir = "/run/voice-bridge";
+  socketDir = "/run/voice-agent";
   sileroPort = 10202;
 
   claudeSettings = pkgs.writeText "claude-settings.json" (
@@ -182,7 +182,7 @@ in
   config = lib.mkIf cfg.enable {
     users = {
       groups.voice-bridge = { };
-      # a static user: with DynamicUser the socket folder hides in /run/private and gets no group
+      # a static user, so the socket folder can belong to the voice-bridge group
       users.voice-agent = {
         isSystemUser = true;
         group = "voice-bridge";
@@ -204,7 +204,8 @@ in
     virtualisation.oci-containers.containers = lib.mkIf config.frogswamp.homeAssistant.enable {
       home-assistant.volumes = [
         "${integration}:/config/custom_components/claude_bridge:ro"
-        "${socketDir}:${socketDir}"
+        # HA's config entry keeps the old path inside the container
+        "${socketDir}:/run/voice-bridge"
       ];
     };
 
@@ -279,11 +280,32 @@ in
         wants = [ "voice-bridge.service" ];
       };
 
+      # After DynamicUser the state folder is owned by nobody, and systemd then only maps it inside
+      # the unit, so even a "+" command there can't fix it. This runs outside the unit.
+      voice-agent-state = {
+        description = "Give the voice bridge's state folder to its static user";
+        serviceConfig.Type = "oneshot";
+        script = ''
+          if [ -L ${stateDir} ] && [ -d /var/lib/private/voice-agent ]; then
+            ${pkgs.coreutils}/bin/rm ${stateDir}
+            ${pkgs.coreutils}/bin/mv /var/lib/private/voice-agent ${stateDir}
+          fi
+          if [ -d ${stateDir} ]; then
+            ${pkgs.coreutils}/bin/chown -R voice-agent:voice-bridge ${stateDir}
+            ${pkgs.coreutils}/bin/chmod 0700 ${stateDir}
+          fi
+        '';
+      };
+
       voice-bridge = {
         description = "Voice bridge: HA voice requests to Claude Code";
         wantedBy = [ "multi-user.target" ];
-        after = [ "network-online.target" ];
+        after = [
+          "network-online.target"
+          "voice-agent-state.service"
+        ];
         wants = [ "network-online.target" ];
+        requires = [ "voice-agent-state.service" ];
         preStart = ''
           mkdir -p ${stateDir}/work/.claude ${stateDir}/claude
           ln -sfn ${./skills} ${stateDir}/work/.claude/skills
@@ -298,7 +320,7 @@ in
           # Claude's transcripts are in there; the socket mode is set by the bridge itself
           StateDirectoryMode = "0700";
           UMask = "0077";
-          RuntimeDirectory = "voice-bridge";
+          RuntimeDirectory = "voice-agent";
           RuntimeDirectoryMode = "0750";
           # HA's container keeps the folder mounted, it must stay the same folder across restarts
           RuntimeDirectoryPreserve = true;

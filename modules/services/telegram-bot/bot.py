@@ -88,7 +88,7 @@ class _UnixConnection(http.client.HTTPConnection):
 
 
 class Bridge:
-    def __init__(self, path="/run/voice-bridge/bridge.sock"):
+    def __init__(self, path="/run/voice-agent/bridge.sock"):
         self.path = path
 
     def converse(self, payload, timeout=90):
@@ -425,7 +425,7 @@ def main():
         tg,
         access,
         ha,
-        Bridge(config.get("bridge_socket", "/run/voice-bridge/bridge.sock")),
+        Bridge(config.get("bridge_socket", "/run/voice-agent/bridge.sock")),
         config["inbox"],
         debug_log=debug_log,
         status_options={"ha_url": ha_url},

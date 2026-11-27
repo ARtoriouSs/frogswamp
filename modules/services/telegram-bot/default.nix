@@ -26,7 +26,7 @@ let
       partner_id_file = "${credentials}/partner_id";
       ha_token_file = "${credentials}/ha_token";
       ha_url = haUrl;
-      bridge_socket = "/run/voice-bridge/bridge.sock";
+      bridge_socket = "/run/voice-agent/bridge.sock";
       inherit inbox;
       state_file = "/var/lib/telegram-bot/access.json";
       notify_listen = "127.0.0.1:${toString cfg.notifyPort}";

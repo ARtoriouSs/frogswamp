@@ -173,9 +173,9 @@ pkgs.testers.runNixOSTest {
         assert "media-janitor.service" in sent[-1]["text"] and "снова работает" in sent[-1]["text"], sent
 
     with subtest("the bridge socket is open to the bot's group only"):
-        found = server.succeed("stat -L -c %a:%G /run/voice-bridge/bridge.sock /run/voice-bridge").split()
-        assert found == ["660:voice-bridge", "750:voice-bridge"], (found, server.succeed("ls -la /run/voice-bridge/; journalctl -b -u voice-bridge | tail -n 20"))
-        server.fail("runuser -u nobody -- curl -sf --unix-socket /run/voice-bridge/bridge.sock http://localhost/converse -d '{}'")
+        found = server.succeed("stat -L -c %a:%G /run/voice-agent/bridge.sock /run/voice-agent").split()
+        assert found == ["660:voice-bridge", "750:voice-bridge"], (found, server.succeed("ls -la /run/voice-agent/; journalctl -b -u voice-bridge | tail -n 20"))
+        server.fail("runuser -u nobody -- curl -sf --unix-socket /run/voice-agent/bridge.sock http://localhost/converse -d '{}'")
 
     with subtest("the bot talks to the assistant through the bridge"):
         before = len(calls())

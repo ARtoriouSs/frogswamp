@@ -8,7 +8,7 @@ Talk to the home in Russian (English names inside Russian speech work too). Spee
 | Silero (TTS) | `127.0.0.1:10202`, `wyoming-silero` | Text → speech, voice aidar. Model `v5_6_ru` (CC BY-NC, home use only) |
 | Local phrases | `home-assistant/config/custom_sentences/{ru,en}/voice.yaml` | Blinds, curtains, heating, room temperature without Claude (English ones only for typed Assist) |
 | `claude_bridge` | HA custom integration (conversation entity *Claude*) | Hands the text and the turns HA handled itself to the bridge |
-| `voice-bridge` | Unix socket `/run/voice-bridge/bridge.sock` (0660, group `voice-bridge`, so the Telegram bot can use it), systemd, static user `voice-agent` | Runs `claude -p` with HA's MCP server, keeps the session |
+| `voice-bridge` | Unix socket `/run/voice-agent/bridge.sock` (0660, group `voice-bridge`, so the Telegram bot can use it), systemd, static user `voice-agent` | Runs `claude -p` with HA's MCP server, keeps the session |
 | Music Assistant | http://192.168.101.10:8095 | Spotify (librespot) on `media_player.tv_music` |
 
 ```
@@ -141,7 +141,7 @@ Setup, once:
 
 1. `claude setup-token` on the PC → sops `voice/claude_oauth_token`.
 2. HA user `voice-agent`: not an admin, local access only; its long-lived token → sops `voice/ha_token`. Then `just deploy`.
-3. HA integrations: *Model Context Protocol Server* (Assist API; "Require an administrator account" off), Wyoming ×4 on `localhost` with the ports above (renamed per language), *Claude bridge* (default URL `unix:/run/voice-bridge/bridge.sock`; older entries with `http://127.0.0.1:8099` are switched to it automatically).
+3. HA integrations: *Model Context Protocol Server* (Assist API; "Require an administrator account" off), Wyoming ×4 on `localhost` with the ports above (renamed per language), *Claude bridge* (default URL `unix:/run/voice-bridge/bridge.sock`, the container path of the host's `/run/voice-agent`; older entries with `http://127.0.0.1:8099` are switched to it automatically).
 4. Pipeline *Russian* (preferred): STT Whisper ru, agent *Claude* with "Prefer handling commands locally", TTS Silero aidar (Wyoming `127.0.0.1:10202`, entry *Silero ru*).
 5. Music Assistant: add Spotify (librespot engine), then HA's Music Assistant integration.
 
