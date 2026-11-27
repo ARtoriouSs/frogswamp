@@ -2,9 +2,9 @@
 # reading. Source 1 is the balcony. Source 2 is the Met.no forecast for 3 h ahead: its temperature, and the cloud
 # cover in the humidity field, so the % there means clouds. Its own temperature and humidity entities stay its own
 # readings.
-# The screen sleeps and takes a write only on its next check-in, and it redraws the sources every 30 min.
-# The values go every 10 min, so at a redraw they are about 10 min old at most, plus the wait for the check-in.
-# One write for all of them: separate writes would replace each other while it sleeps
+# It redraws the sources every 30 min, the values go every 10 min.
+# One value per write, as in SONOFF's blueprint: Z2M handles only one of these keys per message and skips the rest.
+# Unchanged values are skipped, and the writes go 10 s apart, so one doesn't replace the one before while it sleeps
 - id: repo_living_room_screen_balcony
   alias: "Living room screen: show the balcony and the forecast"
   mode: single
@@ -36,22 +36,30 @@
             {% endif %}
           {% endfor %}
           {{ best.hour }}
-    - condition: template
-      value_template: >-
-        {{ (temperature | is_number and humidity | is_number)
-           or (later and later.temperature is number and later.cloud_coverage is number) }}
-    # The screen takes -20 to 60 °C and 0 to 99.9 %. A source without values is left out, so it keeps its last one
-    - action: mqtt.publish
-      data:
-        topic: zigbee2mqtt/living_room_temperature_screen/set
-        payload: >-
-          {% set values = {'remote_source_status': 'using'} %}
-          {% if temperature | is_number and humidity | is_number %}
-            {% set values = dict(values, source_1_temperature=[[temperature | float, -20] | max, 60] | min,
-                                 source_1_humidity=[[humidity | float, 0] | max, 99.9] | min) %}
-          {% endif %}
-          {% if later and later.temperature is number and later.cloud_coverage is number %}
-            {% set values = dict(values, source_2_temperature=[[later.temperature, -20] | max, 60] | min,
-                                 source_2_humidity=[[later.cloud_coverage, 0] | max, 99.9] | min) %}
-          {% endif %}
-          {{ values | to_json }}
+        # The screen takes -20 to 60 °C and 0 to 99.9 %. A value that is missing is left out, so it keeps its last one
+        writes: >-
+          {% set screen = 'number.living_room_temperature_screen_source_' %}
+          {% set later = later or {} %}
+          {% set values = [
+               (screen ~ '1_temperature', temperature | float(none), -20, 60),
+               (screen ~ '1_humidity', humidity | float(none), 0, 99.9),
+               (screen ~ '2_temperature', later.temperature, -20, 60),
+               (screen ~ '2_humidity', later.cloud_coverage, 0, 99.9)] %}
+          {% set result = namespace(items=[]) %}
+          {% for entity, value, low, high in values if value is number %}
+            {% set value = ([[value, low] | max, high] | min) | round(1) %}
+            {% if states(entity) | float(none) != value %}
+              {% set result.items = result.items + [{'entity': entity, 'value': value}] %}
+            {% endif %}
+          {% endfor %}
+          {{ result.items }}
+    - repeat:
+        for_each: "{{ writes }}"
+        sequence:
+          - action: number.set_value
+            target:
+              entity_id: "{{ repeat.item.entity }}"
+            data:
+              value: "{{ repeat.item.value }}"
+          - delay:
+              seconds: 10
