@@ -1,28 +1,57 @@
 # The living room screen (Sonoff Airguard TH, firmware 1.0.5+) shows up to two remote sources next to its own
-# reading. Source 1 is the balcony. Its own temperature and humidity entities stay its own readings.
+# reading. Source 1 is the balcony. Source 2 is the Met.no forecast for 3 h ahead: its temperature, and the cloud
+# cover in the humidity field, so the % there means clouds. Its own temperature and humidity entities stay its own
+# readings.
 # The screen sleeps and takes a write only on its next check-in, and it redraws the sources every 30 min.
 # The values go every 10 min, so at a redraw they are about 10 min old at most, plus the wait for the check-in.
-# One write for all of them:
-# separate writes would replace each other while it sleeps
+# One write for all of them: separate writes would replace each other while it sleeps
 - id: repo_living_room_screen_balcony
-  alias: "Living room screen: show the balcony"
+  alias: "Living room screen: show the balcony and the forecast"
   mode: single
   triggers:
     - trigger: time_pattern
       minutes: /10
     - trigger: homeassistant
       event: start
-  variables:
-    temperature: "{{ states('sensor.balcony_temperature_sensor_temperature') }}"
-    humidity: "{{ states('sensor.balcony_temperature_sensor_humidity') }}"
-  conditions:
-    - "{{ temperature | is_number and humidity | is_number }}"
   actions:
-    # The screen takes -20 to 60 °C and 0 to 99.9 %
+    - action: weather.get_forecasts
+      target:
+        entity_id: weather.forecast_home_assistant
+      data:
+        type: hourly
+      response_variable: forecasts
+      continue_on_error: true
+    - variables:
+        temperature: "{{ states('sensor.balcony_temperature_sensor_temperature') }}"
+        humidity: "{{ states('sensor.balcony_temperature_sensor_humidity') }}"
+        # The forecast hour closest to 3 h from now, or none
+        later: >-
+          {% set hours = ((forecasts | default(none) or {}).get('weather.forecast_home_assistant') or {}).get('forecast', []) %}
+          {% set target = as_timestamp(now() + timedelta(hours=3)) %}
+          {% set best = namespace(hour=none, gap=none) %}
+          {% for hour in hours %}
+            {% set gap = (as_timestamp(hour.datetime) - target) | abs %}
+            {% if best.gap is none or gap < best.gap %}
+              {% set best.hour, best.gap = hour, gap %}
+            {% endif %}
+          {% endfor %}
+          {{ best.hour }}
+    - condition: template
+      value_template: >-
+        {{ (temperature | is_number and humidity | is_number)
+           or (later and later.temperature is number and later.cloud_coverage is number) }}
+    # The screen takes -20 to 60 °C and 0 to 99.9 %. A source without values is left out, so it keeps its last one
     - action: mqtt.publish
       data:
         topic: zigbee2mqtt/living_room_temperature_screen/set
         payload: >-
-          {{ {'remote_source_status': 'using',
-              'source_1_temperature': [[temperature | float, -20] | max, 60] | min,
-              'source_1_humidity': [[humidity | float, 0] | max, 99.9] | min} | to_json }}
+          {% set values = {'remote_source_status': 'using'} %}
+          {% if temperature | is_number and humidity | is_number %}
+            {% set values = dict(values, source_1_temperature=[[temperature | float, -20] | max, 60] | min,
+                                 source_1_humidity=[[humidity | float, 0] | max, 99.9] | min) %}
+          {% endif %}
+          {% if later and later.temperature is number and later.cloud_coverage is number %}
+            {% set values = dict(values, source_2_temperature=[[later.temperature, -20] | max, 60] | min,
+                                 source_2_humidity=[[later.cloud_coverage, 0] | max, 99.9] | min) %}
+          {% endif %}
+          {{ values | to_json }}
