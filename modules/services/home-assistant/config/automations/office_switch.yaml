@@ -1,0 +1,95 @@
+# The office remote (IKEA STYRBAR, office_switch). Z2M sends each press to this MQTT topic, so no device ID is needed.
+#   O: tap the previous frog, hold dims the cube      I: tap the next frog, hold brightens the cube
+#   ◀: tap desk down, hold blinds full close          ▶: tap desk up, hold blinds full close + open (reset)
+# A hold on O or I sends move, then stop on release. mode: restart, so the stop ends the brightness loop
+- id: repo_office_switch
+  alias: "Office switch: cube, desk and blinds"
+  mode: restart
+  triggers:
+    - &press
+      trigger: mqtt
+      topic: zigbee2mqtt/office_switch/action
+      payload: "off"
+      id: previous_frog
+    - <<: *press
+      payload: "on"
+      id: next_frog
+    - <<: *press
+      payload: brightness_move_down
+      id: dimmer
+    - <<: *press
+      payload: brightness_move_up
+      id: brighter
+    - <<: *press
+      payload: brightness_stop
+      id: stop
+    - <<: *press
+      payload: arrow_left_click
+      id: desk_down
+    - <<: *press
+      payload: arrow_right_click
+      id: desk_up
+    - <<: *press
+      payload: arrow_left_hold
+      id: blinds_full_close
+    - <<: *press
+      payload: arrow_right_hold
+      id: blinds_full_close_open
+  variables:
+    # The same frogs and order as automations/cube.yaml
+    frogs:
+      - frog_jump
+      - frog_sway
+      - frog_blink
+      - frog_croak
+    cube: light.cube_matrix_192_168_101_121
+  actions:
+    - choose:
+        # Like a tap on the lamp's button: no frogs in Vacation, at night or with nobody home
+        - conditions:
+            - "{{ trigger.id in ['previous_frog', 'next_frog'] }}"
+            - condition: state
+              entity_id:
+                - input_boolean.vacation
+                - input_boolean.cube_night
+                - input_boolean.nobody_home
+              state: "off"
+          sequence:
+            - action: cubematrix.set_background
+              target:
+                entity_id: "{{ cube }}"
+              data:
+                # Not a frog yet: start with the first one (next) or the last one (previous)
+                preset: >-
+                  {% set current = states('select.cube_matrix_192_168_101_121_background') %}
+                  {% set step = 1 if trigger.id == 'next_frog' else -1 %}
+                  {% set i = frogs.index(current) if current in frogs else (-1 if step == 1 else 0) %}
+                  {{ frogs[(i + step) % frogs | length] }}
+        # 10 % steps while held, 20 at most (the cube's lowest is 1 %, so it never turns off here)
+        - conditions: "{{ trigger.id in ['dimmer', 'brighter'] }}"
+          sequence:
+            - repeat:
+                count: 20
+                sequence:
+                  - variables:
+                      level: "{{ ((state_attr(cube, 'brightness') or 0) / 2.55) | round }}"
+                  - condition: template
+                    value_template: "{{ level < 100 if trigger.id == 'brighter' else level > 1 }}"
+                  - action: light.turn_on
+                    target:
+                      entity_id: "{{ cube }}"
+                    data:
+                      brightness_pct: >-
+                        {{ [level + 10, 100] | min if trigger.id == 'brighter' else [level - 10, 1] | max }}
+                  - delay:
+                      milliseconds: 400
+        - conditions: "{{ trigger.id in ['desk_down', 'desk_up'] }}"
+          sequence:
+            - action: script.turn_on
+              target:
+                entity_id: "script.{{ trigger.id }}"
+        - conditions: "{{ trigger.id in ['blinds_full_close', 'blinds_full_close_open'] }}"
+          sequence:
+            - action: script.turn_on
+              target:
+                entity_id: "script.{{ trigger.id }}"
