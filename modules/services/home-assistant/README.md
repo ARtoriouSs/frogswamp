@@ -59,7 +59,7 @@ Scripts → `config/scripts/<name>.yaml` (mapping). Helpers/template sensors →
 | Server disk almost full | The server's disk is above 85% for 10 min |
 | Server CPU is hot | The CPU is above 85 °C for 10 min |
 | Device offline | A listed device is `unavailable` for 1 h. **Add new devices to its list**. Skipped while its whole integration is down. Zigbee devices on battery count as unavailable only after 25 h without a message, so the leak sensors alert after about 26 h |
-| Integration down | An integration with entities failed (`sensor.failed_integrations`) for 10 min. It's reloaded once by itself; the message says whether that helped. UPnP and Android TV Remote are skipped, because they often drop and come back |
+| Integration down | An integration with entities failed (`sensor.failed_integrations`) for 10 min. It's reloaded once by itself; the message says whether that helped. UPnP, Android TV Remote, GIOŚ and Met.no are skipped, because they often drop and come back |
 | Zigbee bridge down | Z2M disconnected for 10 min |
 | Work calendar is old | Outside a day off, the work-calendar service hasn't read the calendar for 2 h, or can't be reached, for 30 min |
 | Nutrition sync is old | The nutrition-sync service hasn't read Notion for 1 h, or can't be reached, for 30 min |
