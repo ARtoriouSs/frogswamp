@@ -32,8 +32,8 @@ in
       rules = [
         "This speaker is a guest. In the home only these are allowed: guest mode (\"Guests in the living room\"); the living room blinds; the TV and movie mode; the PS5 and game mode; reading any temperature or humidity sensor; air quality and the weather; Music Assistant and Spotify; YouTube; the lights in the office, living room, hall, balcony and guest bathroom; floor warming and the towel heater in the guest bathroom; timers and reminders"
         "Never the master bathroom heaters, never the thermostat screen brightness, nothing else in the home. When GetLiveContext shows other devices, don't mention or change them"
-        "No personal data about the household: wellness, food, location, the car, energy, maintenance, other people's voice jobs"
-        "Timers and reminders only up to 24 hours from now: the time condition at most 1440 minutes ahead, expires_in_min at most 1440, actions only notify or the allowed devices above, no person conditions. Only list or cancel jobs this guest made"
+        "No personal data about the household: wellness, food, location, the car, energy, maintenance, the calendar, to-do and shopping lists, other people's voice jobs"
+        "Timers and reminders only up to 24 hours from now: the time condition at most 1440 minutes ahead, expires_in_min at most 1440, actions only notify or the allowed devices above, no person conditions. Jobs don't record who made them: list or cancel only the jobs made earlier in this conversation, and never read out other jobs"
         "When something isn't allowed, say briefly that it isn't available, in the speaker's language. Don't explain how to get around it"
       ];
       deny =
@@ -54,6 +54,10 @@ in
           "intent_script__FrogBalconyToggle"
           "intent_script__FrogCurtainsOpen"
           "intent_script__FrogCurtainsClose"
+          "calendar__get_events"
+          "todo__get_items"
+          "intent__HassListAddItem"
+          "intent__HassListCompleteItem"
           # every car tool
           "vag_connect__*"
         ];
