@@ -120,10 +120,26 @@ The bridge knows who sent a request. The request (`POST /converse`) can carry:
 | `reply` | `speech` (default, short, for TTS) or `text` (chat) |
 | `attachments` | One image or PDF (jpg, png, webp, pdf) as base64 |
 
-- Memory is per person, not per HA conversation: `person:owner`, `person:partner`, `guest:<id>`, and `home` for an unknown speaker. Each session is forgotten after 6 hours of silence.
+- Memory is per person, not per HA conversation: `person:owner`, `person:partner`, `guest:<id>`, and `guest:voice` for an unknown speaker (a guest). Each session is forgotten after 6 hours of silence.
 - The last line of the system prompt is like `Speaking: <name> (<role>), via <channel>`. The role and the name are cleaned to one line.
-- HA sends the person who is speaking. Voice satellites send `channel` = the satellite's name and no known speaker, so they use the `home` session.
+- HA sends the person who is speaking. Voice satellites send `channel` = the satellite's name and no known speaker, so they are a guest in the `guest:voice` session.
 - The `Speaking:` line is in the system prompt, built for each request, so a user's own text can't fake it. The user prompt has only `[language: …]`, `[reply: text]` and the text.
+
+## Scopes
+
+Each request gets the scope of its speaker: owner → admin, partner → partner, a Telegram guest or an unknown speaker → guest. The data is in `scopes.nix`.
+
+- Admin: everything, no limits.
+- Partner: everything except food logging and the wellness and nutrition data.
+- Guest: guest mode, the living room blinds, the TV and movie mode, the PS5, temperature and humidity sensors, air quality and weather, music, YouTube, the lights in the office, living room, hall, balcony and guest bathroom, the guest bathroom heaters, web search, and timers and reminders up to 24 hours ahead.
+
+How: the scope's rules go into the system prompt as `Rules for this speaker:`, just above the `Speaking:` line, and Claude Code starts with `--disallowedTools` for the scope's blocked tools. Both are set for every request, so a resumed session gets them too.
+
+- This is soft. Named tools (scripts, the repo's phrases, the car) are blocked for real. HA's generic tools (turn on, set position, GetLiveContext) take a device name, so for those only the prompt rules guard.
+- A script newly exposed in HA is open to guests until it is added to `guest.deny` in `scopes.nix`.
+- The car tools are blocked with the pattern `mcp__homeassistant__vag_connect__*`. Check in a guest's session log that Claude Code honours it.
+- HA's own pipeline tries its local phrases before it calls Claude, and those know no scopes. For a voice satellite (an unknown speaker, so a guest) turn off *Prefer handling commands locally* on its pipeline if guests shouldn't run them.
+- Voice ID later: a recognised voice makes HA send the person, and the person picks the scope.
 
 ## Claude's behaviour
 

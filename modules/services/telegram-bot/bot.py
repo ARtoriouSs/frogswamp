@@ -32,7 +32,7 @@ FILE_KINDS = ("photo", "document", "voice", "audio")
 
 TEXT_ASK_OWNER = "Доступ нужно одобрить, я спросил владельца"
 TEXT_APPROVED = "Доступ открыт на 3 дня"
-TEXT_GUEST_RIGHTS = "Гость получит те же права в доме, что и вы"
+TEXT_GUEST_RIGHTS = "Гость сможет: свет, жалюзи, ТВ, PS5, музыку, YouTube, температуру, погоду, таймеры до суток"
 TEXT_REFUSED = "Эта команда недоступна"
 TEXT_ASSISTANT_DOWN = "Ассистент сейчас недоступен"
 TEXT_CANT_READ = "Такой файл я не прочитаю"

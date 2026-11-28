@@ -188,7 +188,7 @@ def test_stranger_asks_owner_once(parts):
     assert to_owner == [
         (
             f"Гость просит доступ: Name{STRANGER} @someone (id {STRANGER})\n«привет»\n"
-            "Гость получит те же права в доме, что и вы",
+            "Гость сможет: свет, жалюзи, ТВ, PS5, музыку, YouTube, температуру, погоду, таймеры до суток",
             [[("Одобрить", f"ok:{STRANGER}"), ("Отклонить", f"no:{STRANGER}")]],
         )
     ]
@@ -817,3 +817,7 @@ def test_language_follows_the_text(parts, text, app_language, expected):
     assert ha.asked == [(text, expected)]
     assert bridge.calls[0][0]["language"] == expected
 
+
+
+def test_guest_rights_text():
+    assert bot.TEXT_GUEST_RIGHTS == "Гость сможет: свет, жалюзи, ТВ, PS5, музыку, YouTube, температуру, погоду, таймеры до суток"
