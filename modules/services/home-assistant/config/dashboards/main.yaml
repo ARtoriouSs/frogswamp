@@ -5252,6 +5252,13 @@ views:
                 entity_id: script.tv_mode
 
           - type: heading
+            heading: PS5
+            heading_style: subtitle
+          - *ps5_power
+          - *ps5_game
+          - *game_mode
+
+          - type: heading
             heading: Guest bathroom
             icon: mdi:shower
           - <<: *toggle
