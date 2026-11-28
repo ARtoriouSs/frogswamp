@@ -65,6 +65,7 @@ Scripts → `config/scripts/<name>.yaml` (mapping). Helpers/template sensors →
 | Nutrition sync is old | The nutrition-sync service hasn't read Notion for 1 h, or can't be reached, for 30 min |
 | Google Health sync | nutrition-sync can't write to Google Health for 1 h. The message says whether the login is gone (run `just nutrition-google-auth`, put the new token in `just secrets`, deploy) or Google refused one meal (see the journal; the other meals still go) |
 | Over the nutrition goal | Eaten today crossed 115 % of a daily goal (kcal, fat, protein or carbs from the Wellness tab), or 150 %, which most likely means a wrong entry. Once per crossing; the day starts at 04:00 |
+| Set the alarm | At 21:00, tomorrow has a work meeting before 12:00 and the phone's next alarm rings at its start or later, or no alarm is set. Skipped when tomorrow is a holiday, weekend, day off or vacation. Meetings start at 09:00 at the earliest here (the work-calendar cut) |
 | Log today's food | At 22:00, eaten today is under 75 % of the calories goal, so the day wouldn't be full |
 | Internet was down | Router WAN back on after at least 1 min down. Also written to the logbook |
 | Printer ink low | A cartridge drops below 15% |

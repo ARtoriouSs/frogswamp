@@ -77,3 +77,54 @@
         preset: meeting
         repeat: forever
         duration: 30
+
+# Meetings start at 09:00 at the earliest here, as the work-calendar service cuts them to 09:00–18:00.
+# The calendar isn't read during a day off, so it is read first, e.g. on Sunday evening.
+# No alarm at all counts as a late one
+- id: repo_work_meetings_alarm_reminder
+  alias: "Work meetings: reminder to set the alarm"
+  description: At 21:00, when the first meeting tomorrow morning starts before the next phone alarm
+  triggers:
+    - trigger: time
+      at: "21:00:00"
+  conditions:
+    - "{{ (now().date() + timedelta(days=1)) | string not in (state_attr('sensor.calendar_modes', 'vacation') or []) }}"
+    - condition: state
+      entity_id: binary_sensor.day_off_next_day
+      state: "off"
+    # The switch counts for tomorrow only when today's calendar event didn't turn it on
+    - "{{ not (is_state('input_boolean.vacation', 'on') and is_state('binary_sensor.calendar_vacation_today', 'off')) }}"
+  actions:
+    - action: homeassistant.update_entity
+      continue_on_error: true
+      target:
+        entity_id: calendar.work_meetings
+    - action: calendar.get_events
+      target:
+        entity_id: calendar.work_meetings
+      data:
+        start_date_time: "{{ today_at() + timedelta(days=1) }}"
+        end_date_time: "{{ today_at('12:00') + timedelta(days=1) }}"
+      response_variable: calendar_events
+    - variables:
+        first_meeting: >-
+          {% set events = calendar_events['calendar.work_meetings'].events
+             | selectattr('start', 'search', 'T') | sort(attribute='start') | list %}
+          {{ events[0] if events else none }}
+        alarm: >-
+          {% set alarm = as_datetime(states('sensor.pixel_7_next_alarm'), none) %}
+          {{ as_local(alarm).isoformat() if alarm else none }}
+    - condition: template
+      value_template: >-
+        {{ first_meeting is not none
+           and (alarm is none or as_datetime(alarm) >= as_datetime(first_meeting.start)) }}
+    - action: notify.mobile_app_pixel_7
+      data:
+        title: Set the alarm
+        message: >-
+          {% set start = as_local(as_datetime(first_meeting.start)) %}
+          {{ first_meeting.summary }} starts at {{ start.strftime('%H:%M') }} tomorrow,
+          {{ 'and no alarm is set' if alarm is none
+             else 'but the next alarm rings at ' ~ as_local(as_datetime(alarm)).strftime('%H:%M') }}
+        data:
+          tag: work-meeting-alarm
