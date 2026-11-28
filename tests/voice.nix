@@ -45,7 +45,10 @@ pkgs.testers.runNixOSTest {
     server.wait_for_file(sock)
 
     def ask(text, conv="c1", speaker=None):
-        body = json.dumps({"text": text, "language": "ru", "conversation_id": conv, "earlier": [], "speaker": speaker})
+        req = {"text": text, "language": "ru", "conversation_id": conv, "earlier": []}
+        if speaker:
+            req["speaker"] = speaker
+        body = json.dumps(req)
         return json.loads(server.succeed(f"curl -s --unix-socket {sock} http://localhost/converse -d '{body}'"))
 
     assert ask("привет") == {"speech": "Готово.", "ok": True}
@@ -73,7 +76,8 @@ pkgs.testers.runNixOSTest {
     ask("привет", speaker={"person": "person.owner"})
     owner = server.succeed("cat /var/lib/voice-agent/claude-calls").split("ARGS ")[-1].split("STDIN")[0]
     assert "Speaking: Owner (owner), via assist" in owner, owner
-    assert "--disallowedTools" not in owner and "Rules for this speaker" not in owner, owner
+    # the system prompt itself names the section, so look for the section's first rule
+    assert "--disallowedTools" not in owner and "Rules for this speaker:\n- " not in owner, owner
 
     # the MCP config keeps the token as a placeholder, the store has no token
     mcp = json.loads(server.succeed("cat $(grep -o '/nix/store/[^\"]*mcp.json' $(systemctl cat voice-bridge | grep -o '/nix/store/[^ ]*voice-bridge.json'))"))
