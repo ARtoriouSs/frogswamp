@@ -22,11 +22,11 @@ in
     # Meetings are cut to these hours, and anything outside them is dropped
     dayStart = lib.mkOption {
       type = lib.types.str;
-      default = "09:00";
+      default = "06:00";
     };
     dayEnd = lib.mkOption {
       type = lib.types.str;
-      default = "18:00";
+      default = "19:00";
     };
     urlFile = lib.mkOption {
       type = lib.types.str;

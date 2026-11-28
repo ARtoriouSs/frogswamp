@@ -78,7 +78,7 @@
         repeat: forever
         duration: 30
 
-# Meetings start at 09:00 at the earliest here, as the work-calendar service cuts them to 09:00–18:00.
+# Meetings start at 06:00 at the earliest here, as the work-calendar service cuts them to 06:00–19:00.
 # The calendar isn't read during a day off, so it is read first, e.g. on Sunday evening.
 # No alarm at all counts as a late one
 - id: repo_work_meetings_alarm_reminder
