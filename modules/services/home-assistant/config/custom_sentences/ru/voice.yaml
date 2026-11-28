@@ -100,6 +100,13 @@ intents:
           lang: ru
           room: balcony
   # HA's own timer phrases answer "not supported" without a voice satellite; these go to Claude's voice jobs
+  # a house joke: only the single word, a longer sentence goes on as usual
+  FrogStart:
+    data:
+      - sentences:
+          - "начать"
+        slots:
+          lang: ru
   FrogTimer:
     data:
       - sentences:

@@ -14,8 +14,10 @@ let
         scripts = yaml.safe_load(f)["intent_script"]
 
     # every phrase intent has an action in both languages, and the other way round
+    russian_only = {"FrogStart"}
     for lang, intents in phrases.items():
-        assert set(intents.intents) == set(scripts), (lang, sorted(intents.intents), sorted(scripts))
+        wanted = set(scripts) - (russian_only if lang == "en" else set())
+        assert set(intents.intents) == wanted, (lang, sorted(intents.intents), sorted(wanted))
 
     expected = {
         "открой жалюзи": ("FrogBlindsOpen", {"lang": "ru"}),
@@ -52,6 +54,9 @@ let
         "поставь таймер на две минуты": ("FrogTimer", {"lang": "ru", "timer_text": "на две минуты"}),
         "заведи мне таймер на 10 минут": ("FrogTimer", {"lang": "ru", "timer_text": "на 10 минут"}),
         "засеки пять минут": ("FrogTimer", {"lang": "ru", "timer_text": "пять минут"}),
+        "начать": ("FrogStart", {"lang": "ru"}),
+        "Начать": ("FrogStart", {"lang": "ru"}),
+        "НАЧАТЬ!": ("FrogStart", {"lang": "ru"}),
     }
     expected_en = {
         "open the blinds": ("FrogBlindsOpen", {}),
@@ -91,7 +96,7 @@ let
         assert (result.intent.name, got) == (intent, slots), (text, result.intent.name, got)
 
     # single devices stay with HA's built-in phrases
-    for text in ("открой левые жалюзи", "закрой правые жалюзи", "включи тёплый пол"):
+    for text in ("открой левые жалюзи", "закрой правые жалюзи", "включи тёплый пол", "начать уборку", "давай начать"):
         assert recognize(text, phrases["ru"]) is None, f"should not match: {text}"
     for text in ("open the left blind", "turn on the floor heating"):
         assert recognize(text, phrases["en"]) is None, f"should not match: {text}"
@@ -99,14 +104,16 @@ let
     # every reply has both languages
     import jinja2
     for name, script in scripts.items():
-        # FrogTimer says Claude's answer
-        if name in ("FrogRoomTemperature", "FrogRoomHumidity", "FrogTimer"):
+        # FrogTimer says Claude's answer, FrogStart is a Russian-only joke
+        if name in ("FrogRoomTemperature", "FrogRoomHumidity", "FrogTimer", "FrogStart"):
             continue
         tpl = jinja2.Environment().from_string(script["speech"]["text"])
         for night in (True, False):
             ru = tpl.render(lang="ru", action_response={"night": night})
             en = tpl.render(lang="en", action_response={"night": night})
             assert ru != en and en.isascii() and not ru.isascii(), (name, ru, en)
+
+    assert scripts["FrogStart"]["speech"]["text"] == "кончить"
 
     # "жалюзи" says what it does
     blinds = jinja2.Environment().from_string(scripts["FrogBlindsByTime"]["speech"]["text"])

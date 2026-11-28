@@ -129,6 +129,9 @@ intent_script:
         {%- elif not is_number(h) %}Не знаю, датчик {{ where }} сейчас недоступен
         {%- else %}{{ where | capitalize }} влажность {{ h | float | round(0) | int }}%{% endif %}
         {%- endif %}
+  FrogStart:
+    speech:
+      text: "кончить"
   # Timers go to Claude, which makes a voice job with a phone push (packages/voice_jobs.yaml). Remove this
   # once a voice satellite rings HA's own timers
   FrogTimer:
