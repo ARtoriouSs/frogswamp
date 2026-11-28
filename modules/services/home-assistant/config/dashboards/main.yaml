@@ -1516,132 +1516,6 @@ views:
             grid_options:
               columns: full
               rows: 10
-
-      - type: grid
-        cards:
-          - type: heading
-            heading: Location
-            icon: mdi:map-marker
-          - <<: *sched_toggle
-            entity: input_boolean.location_paused
-            primary: Nobody home automations
-            secondary: "{{ 'Paused' if is_state(entity, 'on') else 'Running' }}"
-            icon: "{{ 'mdi:map-marker-off' if is_state(entity, 'on') else 'mdi:map-marker-check' }}"
-            color: "{{ 'amber' if is_state(entity, 'on') else 'green' }}"
-          - &desk_location
-            <<: *sched_toggle
-            entity: input_boolean.desk_location_paused
-            primary: Desk location rule
-            secondary: "{{ 'Paused' if is_state(entity, 'on') else ('Running, away' if is_state('binary_sensor.desk_automations_allowed', 'off') else 'Running') }}"
-            icon: "{{ 'mdi:map-marker-off' if is_state(entity, 'on') else 'mdi:map-marker-check' }}"
-            color: "{{ 'amber' if is_state(entity, 'on') else 'green' }}"
-          # Only shows the state, the presence automations set it
-          - <<: *sched_toggle
-            entity: input_boolean.nobody_home
-            primary: "{{ 'Nobody home' if is_state(entity, 'on') else 'Someone home' }}"
-            secondary: Home state
-            icon: "{{ 'mdi:home-export-outline' if is_state(entity, 'on') else 'mdi:home-account' }}"
-            color: "{{ 'orange' if is_state(entity, 'on') else 'green' }}"
-            tap_action:
-              action: more-info
-            hold_action:
-              action: none
-          - type: heading
-            heading: ""
-          - type: heading
-            heading: Schedules
-            icon: mdi:clock-outline
-          - type: heading
-            heading: Desk
-            heading_style: subtitle
-          - <<: *sched_toggle
-            entity: automation.desk_schedule
-            primary: Standing breaks
-            icon: mdi:desk
-            vertical: false
-            grid_options:
-              columns: 12
-              rows: 1
-          - <<: *sched_toggle
-            entity: input_boolean.work_meetings_paused
-            primary: Work meetings
-            secondary: "{{ 'Paused' if is_state(entity, 'on') else 'Running' }}"
-            icon: mdi:account-group
-            color: "{{ 'amber' if is_state(entity, 'on') else 'green' }}"
-            vertical: false
-            grid_options:
-              columns: 12
-              rows: 1
-          - type: heading
-            heading: Heating
-            heading_style: subtitle
-          - <<: *sched_toggle
-            entity: automation.floor_warming_master_schedule
-            primary: Master floor
-            icon: mdi:heating-coil
-          - <<: *sched_toggle
-            entity: automation.floor_warming_guest_schedule
-            primary: Guest floor
-            icon: mdi:heating-coil
-          - <<: *sched_toggle
-            entity: automation.towel_heat_master_schedule
-            primary: Master towel heat
-            icon: mdi:radiator
-          - <<: *sched_toggle
-            entity: automation.towel_heat_guest_schedule
-            primary: Guest towel heat
-            secondary: >-
-              {{ 'Off' if is_state(entity, 'off')
-                 else ('On' if is_state('input_boolean.guests_in_living_room', 'on')
-                               or is_state('input_boolean.guests_in_office', 'on') else 'Waits for guests') }}
-            # frog-bar-card for its hint, no bar
-            type: custom:frog-bar-card
-            bar: null
-            hint: |-
-              Works only when a guests mode is on: in the living room, in the office, or both.
-              Then it heats the guest towels like the master schedule: 3 h from 1 h before bedtime
-            icon: mdi:radiator
-          - <<: *sched_toggle
-            entity: automation.timed_heat_turn_off_heaters_without_a_lease_at_04_00
-            primary: Overnight cleanup
-            icon: mdi:broom
-            vertical: false
-            grid_options:
-              columns: 12
-              rows: 1
-          - type: heading
-            heading: Curtains and blinds
-            heading_style: subtitle
-          - <<: *sched_toggle
-            entity: automation.curtains_close_at_sunset
-            primary: Curtains at sunset
-            icon: mdi:curtains-closed
-          - <<: *sched_toggle
-            entity: automation.blinds_open_2_h_after_sunrise
-            primary: Blinds morning open
-            icon: mdi:blinds-open
-          - <<: *sched_toggle
-            entity: automation.blinds_full_close_2_h_after_sunset
-            primary: Blinds evening close
-            icon: mdi:blinds
-          - <<: *sched_toggle
-            entity: automation.blinds_full_close_at_01_00
-            primary: Blinds night close
-            icon: mdi:blinds
-          - type: heading
-            heading: Cube
-            heading_style: subtitle
-          - <<: *sched_toggle
-            entity: automation.cube_another_frog_every_hour
-            primary: Frog every hour
-            icon: frog:frog-face
-          - <<: *sched_toggle
-            entity: automation.cube_green_dot_at_night_and_on_vacation
-            primary: Night green dot
-            icon: mdi:weather-night
-
-      - type: grid
-        cards:
           - type: heading
             heading: Voice jobs
             icon: mdi:clipboard-clock-outline
@@ -1654,7 +1528,7 @@ views:
             icon: mdi:timer-sand
             color: "{{ 'blue' if states('sensor.voice_jobs') | int(0) > 0 else 'disabled' }}"
             grid_options:
-              columns: 12
+              columns: full
               rows: 1
             tap_action:
               action: more-info
@@ -1827,6 +1701,129 @@ views:
                 slot: 9
               confirmation:
                 text: "Cancel this job?"
+
+      - type: grid
+        cards:
+          - type: heading
+            heading: Location
+            icon: mdi:map-marker
+          - <<: *sched_toggle
+            entity: input_boolean.location_paused
+            primary: Nobody home automations
+            secondary: "{{ 'Paused' if is_state(entity, 'on') else 'Running' }}"
+            icon: "{{ 'mdi:map-marker-off' if is_state(entity, 'on') else 'mdi:map-marker-check' }}"
+            color: "{{ 'amber' if is_state(entity, 'on') else 'green' }}"
+          - &desk_location
+            <<: *sched_toggle
+            entity: input_boolean.desk_location_paused
+            primary: Desk location rule
+            secondary: "{{ 'Paused' if is_state(entity, 'on') else ('Running, away' if is_state('binary_sensor.desk_automations_allowed', 'off') else 'Running') }}"
+            icon: "{{ 'mdi:map-marker-off' if is_state(entity, 'on') else 'mdi:map-marker-check' }}"
+            color: "{{ 'amber' if is_state(entity, 'on') else 'green' }}"
+          # Only shows the state, the presence automations set it
+          - <<: *sched_toggle
+            entity: input_boolean.nobody_home
+            primary: "{{ 'Nobody home' if is_state(entity, 'on') else 'Someone home' }}"
+            secondary: Home state
+            icon: "{{ 'mdi:home-export-outline' if is_state(entity, 'on') else 'mdi:home-account' }}"
+            color: "{{ 'orange' if is_state(entity, 'on') else 'green' }}"
+            tap_action:
+              action: more-info
+            hold_action:
+              action: none
+          - type: heading
+            heading: ""
+          - type: heading
+            heading: Schedules
+            icon: mdi:clock-outline
+          - type: heading
+            heading: Desk
+            heading_style: subtitle
+          - <<: *sched_toggle
+            entity: automation.desk_schedule
+            primary: Standing breaks
+            icon: mdi:desk
+            vertical: false
+            grid_options:
+              columns: 12
+              rows: 1
+          - <<: *sched_toggle
+            entity: input_boolean.work_meetings_paused
+            primary: Work meetings
+            secondary: "{{ 'Paused' if is_state(entity, 'on') else 'Running' }}"
+            icon: mdi:account-group
+            color: "{{ 'amber' if is_state(entity, 'on') else 'green' }}"
+            vertical: false
+            grid_options:
+              columns: 12
+              rows: 1
+          - type: heading
+            heading: Heating
+            heading_style: subtitle
+          - <<: *sched_toggle
+            entity: automation.floor_warming_master_schedule
+            primary: Master floor
+            icon: mdi:heating-coil
+          - <<: *sched_toggle
+            entity: automation.floor_warming_guest_schedule
+            primary: Guest floor
+            icon: mdi:heating-coil
+          - <<: *sched_toggle
+            entity: automation.towel_heat_master_schedule
+            primary: Master towel heat
+            icon: mdi:radiator
+          - <<: *sched_toggle
+            entity: automation.towel_heat_guest_schedule
+            primary: Guest towel heat
+            secondary: >-
+              {{ 'Off' if is_state(entity, 'off')
+                 else ('On' if is_state('input_boolean.guests_in_living_room', 'on')
+                               or is_state('input_boolean.guests_in_office', 'on') else 'Waits for guests') }}
+            # frog-bar-card for its hint, no bar
+            type: custom:frog-bar-card
+            bar: null
+            hint: |-
+              Works only when a guests mode is on: in the living room, in the office, or both.
+              Then it heats the guest towels like the master schedule: 3 h from 1 h before bedtime
+            icon: mdi:radiator
+          - <<: *sched_toggle
+            entity: automation.timed_heat_turn_off_heaters_without_a_lease_at_04_00
+            primary: Overnight cleanup
+            icon: mdi:broom
+            vertical: false
+            grid_options:
+              columns: 12
+              rows: 1
+          - type: heading
+            heading: Curtains and blinds
+            heading_style: subtitle
+          - <<: *sched_toggle
+            entity: automation.curtains_close_at_sunset
+            primary: Curtains at sunset
+            icon: mdi:curtains-closed
+          - <<: *sched_toggle
+            entity: automation.blinds_open_2_h_after_sunrise
+            primary: Blinds morning open
+            icon: mdi:blinds-open
+          - <<: *sched_toggle
+            entity: automation.blinds_full_close_2_h_after_sunset
+            primary: Blinds evening close
+            icon: mdi:blinds
+          - <<: *sched_toggle
+            entity: automation.blinds_full_close_at_01_00
+            primary: Blinds night close
+            icon: mdi:blinds
+          - type: heading
+            heading: Cube
+            heading_style: subtitle
+          - <<: *sched_toggle
+            entity: automation.cube_another_frog_every_hour
+            primary: Frog every hour
+            icon: frog:frog-face
+          - <<: *sched_toggle
+            entity: automation.cube_green_dot_at_night_and_on_vacation
+            primary: Night green dot
+            icon: mdi:weather-night
 
   - title: Security
     path: security
