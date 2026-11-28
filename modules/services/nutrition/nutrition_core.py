@@ -14,10 +14,10 @@ DAY_START = dt.timedelta(hours=4)
 # The daily goals from HA, the same names as input_number.nutrition_goal_*
 GOAL_KEYS = ("kcal", "fats", "proteins", "carbohydrates", "water")
 GOAL_MAX = 10000
-# A finished day is full when its kcal are 75–150 % of that day's kcal goal, else it is most likely not all logged
+# A finished day is full when its kcal are 75–200 % of that day's kcal goal, else it is most likely not all logged
 # (or logged wrong)
 FULL_LOW = 0.75
-FULL_HIGH = 1.5
+FULL_HIGH = 2.0
 
 
 @dataclasses.dataclass(frozen=True)

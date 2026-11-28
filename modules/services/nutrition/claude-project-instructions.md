@@ -40,4 +40,4 @@ The home voice assistant also adds rows to "Nutrition log"; their `Comment` star
 ## Days
 
 Every day shows on the charts as I log it. I don't need to tell you when a day is done or incomplete: a day whose
-calories are 75–150 % of that day's goal counts as full, other days stay off the charts.
+calories are 75–200 % of that day's goal counts as full, other days stay off the charts.

@@ -4794,7 +4794,7 @@ views:
               range: input_select.wellness_range
             title: Calories
             info: >-
-              The dashed line is each day's own calories goal, on every day. Only full days are drawn: a day whose eaten calories are 75–150 % of that day's calories goal. Others are most
+              The dashed line is each day's own calories goal, on every day. Only full days are drawn: a day whose eaten calories are 75–200 % of that day's calories goal. Others are most
               likely not all logged, or logged wrong. Today is always drawn. Burned is what each source shows at the end of
               the day. Health Connect gets it from Fitbit, which counts the whole day's resting burn from midnight, so its
               line starts the day at about 1,800 kcal. Google is Google Health's own daily total, on Day added up hour by
@@ -4841,7 +4841,7 @@ views:
           - <<: *daily_chart
             title: Macros
             info: >-
-              Only full days are drawn: a day whose eaten calories are 75–150 % of that day's calories goal. Others are most
+              Only full days are drawn: a day whose eaten calories are 75–200 % of that day's calories goal. Others are most
               likely not all logged, or logged wrong. Today is always drawn. The dashed lines are each day's own goals
             sheet: *calories_sheet
             stack: true

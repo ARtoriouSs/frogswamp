@@ -12,7 +12,7 @@
 //   range: input_select.wellness_range    the full days' goals (today and not full days left out)
 //   sheet: {source: sensor.calories_sheet, updated: sensor.nutrition_last_read}
 //   column: 1                             (the daily CSV column; keep_column 5 is the Full flag: nutrition-sync sets it
-//                                         when a day's kcal are 75–150 % of that day's goal, today always)
+//                                         when a day's kcal are 75–200 % of that day's goal, today always)
 //   goal_column: 7                        (the day's own goal in the CSV, the goal entity when it is empty)
 //   label: Calories
 //   unit: kcal
@@ -1166,7 +1166,7 @@ const stepColor = (steps, percent) => {
 };
 
 const FULL_DAY_RULE =
-  "A day is full when its calories are 75–150 % of that day's calories goal. Only full days count in the totals and on the charts, today always";
+  "A day is full when its calories are 75–200 % of that day's calories goal. Only full days count in the totals and on the charts, today always";
 
 const cssColor = (name) => (!name ? "var(--disabled-color)" : name.startsWith("#") ? name : `var(--${name}-color)`);
 const formatAmount = (value) => Math.round(value).toLocaleString("ru-RU");

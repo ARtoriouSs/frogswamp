@@ -90,9 +90,9 @@ def test_day_goals_keep_old_days():
     assert nc.day_goals(known, None, days, dt.date(2026, 11, 14)) == known
 
 
-def test_full_is_75_to_150_percent_of_the_kcal_goal():
+def test_full_is_75_to_200_percent_of_the_kcal_goal():
     goal = {"kcal": 2000.0}
-    assert [nc.is_full(kcal, goal, False) for kcal in (1499, 1500, 3000, 3001)] == [False, True, True, False]
+    assert [nc.is_full(kcal, goal, False) for kcal in (1499, 1500, 4000, 4001)] == [False, True, True, False]
     # Today isn't over, a day without a kcal goal has nothing to compare with
     assert nc.is_full(100, goal, True)
     assert nc.is_full(100, {"kcal": 0.0}, False)
