@@ -139,7 +139,9 @@ How: the scope's rules go into the system prompt as `Rules for this speaker:`, j
 - A script newly exposed in HA is open to guests until it is added to `guest.deny` in `scopes.nix`.
 - The car tools are blocked with the pattern `mcp__homeassistant__vag_connect__*`. Check in a guest's session log that Claude Code honours it.
 - HA's own pipeline tries its local phrases before it calls Claude, and those know no scopes. For a voice satellite (an unknown speaker, so a guest) turn off *Prefer handling commands locally* on its pipeline if guests shouldn't run them.
+- A voice satellite has no HA user, so whoever speaks to it is a guest (`guest:voice`), the owner too, until voice ID exists. Use the phone app or Telegram for admin things.
 - Voice ID later: a recognised voice makes HA send the person, and the person picks the scope.
+- Guests get the home's address and town in the prompt like everyone else, on purpose.
 
 ## Claude's behaviour
 
