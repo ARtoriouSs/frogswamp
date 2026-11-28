@@ -78,6 +78,7 @@ let
       # the bot may ask for a longer wait than HA's voice pipeline allows
       max_timeout = 90;
       people = config.frogswamp.people;
+      inherit (import ./scopes.nix) role_scopes scopes;
       # one Claude session per person, forgotten after 6 hours of silence
       session_ttl = 6 * 3600;
       debug_log = cfg.debugLog;

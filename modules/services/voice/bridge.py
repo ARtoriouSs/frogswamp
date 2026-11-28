@@ -46,7 +46,8 @@ MD_LINK_RE = re.compile(r"\[([^\]]*)\]\([^)]*\)?")
 LIST_MARK_RE = re.compile(r"^\s*(?:[-•]|\d+\.)\s+", re.MULTILINE)
 MARKDOWN_RE = re.compile(r"[*_#`>]")
 REPLY_KINDS = ("speech", "text")
-UNKNOWN_SPEAKER = {"role": "unknown", "name": "", "key": "home"}
+# an unknown voice or HA user is a guest until voice ID can tell people apart
+UNKNOWN_SPEAKER = {"role": "guest", "name": "", "key": "guest:voice"}
 # don't start Claude with less time than this, HA would give up before the answer
 MIN_RUN_SECONDS = 3
 SESSION_LOST = "No conversation found"
@@ -99,9 +100,31 @@ def session_key(speaker):
 
 
 def speaking_line(speaker, channel):
-    who = f"{speaker['name']} ({speaker['role']})" if speaker["name"] else "unknown person"
+    who = f"{speaker['name']} ({speaker['role']})" if speaker["name"] else f"unknown person ({speaker['role']})"
     channel = clean_label(channel, 32) if isinstance(channel, str) else ""
     return f"Speaking: {who}, via {channel or 'assist'}"
+
+
+def load_scopes(cfg):
+    role_scopes, scopes = cfg.get("role_scopes", {}), cfg.get("scopes", {})
+    if "guest" not in scopes:
+        raise ValueError("scopes: no guest scope")
+    for role, name in role_scopes.items():
+        if name not in scopes:
+            raise ValueError(f"scopes: role {role} names unknown scope {name}")
+    return {"role_scopes": role_scopes, "scopes": scopes}
+
+
+def scope_for(role, scopes):
+    name = scopes["role_scopes"].get(role, "guest")
+    scope = scopes["scopes"][name]
+    return {"name": name, "rules": list(scope.get("rules", [])), "deny": list(scope.get("deny", []))}
+
+
+def rules_block(scope):
+    if not scope["rules"]:
+        return ""
+    return "Rules for this speaker:\n" + "\n".join(f"- {rule}" for rule in scope["rules"])
 
 
 def build_prompt(text, language, earlier, reply="speech"):
@@ -189,7 +212,7 @@ class ClaudeCodeBackend:
     # `--input-format stream-json` works only with `--output-format stream-json`, and `-p` needs
     # `--verbose` for that output (checked in claude-code 2.1.223, its --help names the first rule only)
     # Input is one JSON line per user turn: {"type":"user","message":{"role":"user","content":[blocks]}}
-    def args(self, system_prompt, session_id, stream=False):
+    def args(self, system_prompt, session_id, stream=False, deny=()):
         c = self.cfg
         formats = ["--input-format", "stream-json", "--output-format", "stream-json", "--verbose"] if stream \
             else ["--output-format", "json"]
@@ -202,6 +225,8 @@ class ClaudeCodeBackend:
             "--strict-mcp-config",
             "--settings", c["settings"],
         ]
+        if deny:
+            args += ["--disallowedTools", *deny]
         if session_id:
             args += ["--resume", session_id]
         return args
@@ -251,11 +276,11 @@ class ClaudeCodeBackend:
             raise ValueError("no result line")
         return results[-1]
 
-    def ask(self, prompt, system_prompt, session_id, timeout, attachments=()):
+    def ask(self, prompt, system_prompt, session_id, timeout, attachments=(), deny=()):
         stream = bool(attachments)
         try:
             done = self.run(
-                self.args(system_prompt, session_id, stream),
+                self.args(system_prompt, session_id, stream, deny),
                 input=self.stream_input(prompt, attachments) if stream else prompt,
                 capture_output=True,
                 text=True,
@@ -286,7 +311,7 @@ def make_backend(cfg):
     return BACKENDS[name](cfg[name])
 
 
-def converse(backend, store, req, system_prompt, timeout, debug_log=False, people=None):
+def converse(backend, store, req, system_prompt, timeout, debug_log=False, people=None, scopes=None):
     """`timeout` is the whole budget: waiting for a busy session counts too, so HA gets an answer in time"""
     language = normalize_language(req.get("language"))
     speaker = resolve_speaker(req.get("speaker"), people or {})
@@ -294,8 +319,11 @@ def converse(backend, store, req, system_prompt, timeout, debug_log=False, peopl
     as_text = req.get("reply") == "text"
     attachments = req.get("attachments") or ()
     prompt = build_prompt(req["text"], language, req.get("earlier") or [], req.get("reply", "speech"))
-    # in the system prompt, so the user's own text can't pretend to be someone else
-    system_prompt = f"{system_prompt}\n\n{speaking_line(speaker, req.get('channel'))}"
+    # no scopes configured means no limits
+    scope = scope_for(speaker["role"], scopes) if scopes else {"name": "admin", "rules": [], "deny": []}
+    # in the system prompt, so the user's own text can't pretend to be someone else or drop the rules
+    parts = [system_prompt, rules_block(scope), speaking_line(speaker, req.get("channel"))]
+    system_prompt = "\n\n".join(part for part in parts if part)
     started = time.monotonic()
 
     def left():
@@ -312,12 +340,12 @@ def converse(backend, store, req, system_prompt, timeout, debug_log=False, peopl
         session_id = store.get(conv_id)
         try:
             try:
-                reply = backend.ask(prompt, system_prompt, session_id, left(), attachments)
+                reply = backend.ask(prompt, system_prompt, session_id, left(), attachments, scope["deny"])
             except SessionLost:
                 if left() < MIN_RUN_SECONDS:
                     raise
                 # nothing ran in a lost session, so asking again is safe
-                reply = backend.ask(prompt, system_prompt, None, left(), attachments)
+                reply = backend.ask(prompt, system_prompt, None, left(), attachments, scope["deny"])
         except BackendError as e:
             return fail(e)
         store.put(conv_id, reply.session_id)
@@ -361,6 +389,7 @@ def valid_request(req):
 def make_handler(cfg, backend, system_prompt, home=None):
     store = SessionStore(cfg["session_ttl"])
     people = cfg.get("people", {})
+    scopes = load_scopes(cfg) if "scopes" in cfg else None
     max_timeout = cfg.get("max_timeout", cfg["timeout"])
 
     class Handler(BaseHTTPRequestHandler):
@@ -394,7 +423,7 @@ def make_handler(cfg, backend, system_prompt, home=None):
             if not isinstance(timeout, (int, float)) or isinstance(timeout, bool) or not 0 < timeout <= max_timeout:
                 timeout = cfg["timeout"]
             self.reply(200, converse(
-                backend, store, req, prompt, timeout, cfg["debug_log"], people
+                backend, store, req, prompt, timeout, cfg["debug_log"], people, scopes
             ))
 
         def log_message(self, *args):

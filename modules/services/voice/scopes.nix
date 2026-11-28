@@ -1,0 +1,62 @@
+# What each speaker may do. These are rules for Claude plus blocked tools, not hard security:
+# HA's generic tools (turn on, set position, read states) take a device name, so for those only the
+# prompt rules guard. A script newly exposed in HA is open to guests until it is added to guest.deny
+let
+  ha = tool: "mcp__homeassistant__${tool}";
+  food = map ha [
+    "script__wellness_data"
+    "script__food_log"
+    "script__food_update"
+    "script__food_delete"
+    "script__food_recent"
+  ];
+in
+{
+  role_scopes = {
+    owner = "admin";
+    partner = "partner";
+    guest = "guest";
+  };
+  scopes = {
+    admin = {
+      rules = [ ];
+      deny = [ ];
+    };
+    partner = {
+      rules = [
+        "This speaker can't use food logging or the wellness and nutrition data (food, calories, sleep, steps, workouts, weight), not even about herself. If asked, say briefly that it isn't available to her"
+      ];
+      deny = food;
+    };
+    guest = {
+      rules = [
+        "This speaker is a guest. In the home only these are allowed: guest mode (\"Guests in the living room\"); the living room blinds; the TV and movie mode; the PS5 and game mode; reading any temperature or humidity sensor; air quality and the weather; Music Assistant and Spotify; YouTube; the lights in the office, living room, hall, balcony and guest bathroom; floor warming and the towel heater in the guest bathroom; timers and reminders"
+        "Never the master bathroom heaters, never the thermostat screen brightness, nothing else in the home. When GetLiveContext shows other devices, don't mention or change them"
+        "No personal data about the household: wellness, food, location, the car, energy, maintenance, other people's voice jobs"
+        "Timers and reminders only up to 24 hours from now: the time condition at most 1440 minutes ahead, expires_in_min at most 1440, actions only notify or the allowed devices above, no person conditions. Only list or cancel jobs this guest made"
+        "When something isn't allowed, say briefly that it isn't available, in the speaker's language. Don't explain how to get around it"
+      ];
+      deny =
+        food
+        ++ map ha [
+          "script__desk_up"
+          "script__desk_down"
+          "script__cube_event"
+          "script__curtains_open"
+          "script__curtains_close"
+          "script__fridge_filter_reset"
+          "script__car_part_reset"
+          "script__maintenance_status"
+          "script__energy_history"
+          "script__in_bed"
+          "intent_script__FrogBalconyDoorOpen"
+          "intent_script__FrogBalconyDoorClose"
+          "intent_script__FrogBalconyToggle"
+          "intent_script__FrogCurtainsOpen"
+          "intent_script__FrogCurtainsClose"
+          # every car tool
+          "vag_connect__*"
+        ];
+    };
+  };
+}
