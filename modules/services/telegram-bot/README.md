@@ -71,6 +71,7 @@ The bot's HA token is the existing `voice/ha_token`, so there is no new token. A
 - The API URL contains the token, so the logs have method names and error classes only. Message text is logged only with `frogswamp.telegram.debugLog = true`.
 - The service runs with `DynamicUser`, no capabilities, `ProtectSystem=strict`. HA's state, `/run/secrets` and `/etc/nixos` are hidden from it. It writes only to its state folder and the inbox.
 - It reaches the voice bridge as a member of group `voice-bridge`.
+- Private chats only. With `/setjoingroups` disabled (setup step 1) nobody can add the bot to a group. A channel admin can still add it to a channel, and a group it was in before stays possible, so the bot leaves any group or channel at once: when it is added (`my_chat_member`), on a channel post, or on the first group message. It never answers there.
 
 ## Logs
 

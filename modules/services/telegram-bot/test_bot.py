@@ -29,6 +29,8 @@ class FakeTg:
         self.offsets = []
         self.fail_to = set()
         self.edit_error = None
+        self.left = []
+        self.leave_error = None
 
     def send(self, chat_id, text, buttons=None):
         if chat_id in self.fail_to:
@@ -38,6 +40,11 @@ class FakeTg:
 
     def typing(self, chat_id):
         self.typed.append(chat_id)
+
+    def leave(self, chat_id):
+        if self.leave_error:
+            raise self.leave_error
+        self.left.append(chat_id)
 
     def answer_callback(self, callback_id, text=""):
         self.answered.append((callback_id, text))
@@ -167,6 +174,56 @@ def test_group_chat_ignored(parts):
     the_bot, telegram, ha, bridge, _ = parts
     the_bot.handle(message(OWNER, "включи свет", chat_type="group"))
     assert telegram.sent == [] and ha.asked == [] and bridge.calls == []
+    # a group the bot is already in gets left on its first message
+    assert telegram.left == [OWNER]
+
+
+def membership(chat_type, status, chat_id=-100):
+    return {
+        "update_id": 3,
+        "my_chat_member": {
+            "chat": {"id": chat_id, "type": chat_type},
+            "from": {"id": OWNER},
+            "new_chat_member": {"status": status, "user": {"id": 999, "is_bot": True}},
+        },
+    }
+
+
+@pytest.mark.parametrize("chat_type", ["group", "supergroup", "channel"])
+@pytest.mark.parametrize("status", ["member", "administrator", "restricted"])
+def test_added_to_group_or_channel_leaves(parts, chat_type, status):
+    the_bot, telegram, ha, bridge, _ = parts
+    the_bot.handle(membership(chat_type, status))
+    assert telegram.left == [-100]
+    assert telegram.sent == [] and ha.asked == [] and bridge.calls == []
+
+
+@pytest.mark.parametrize("status", ["left", "kicked"])
+def test_removed_from_group_does_nothing(parts, status):
+    the_bot, telegram, _, _, _ = parts
+    the_bot.handle(membership("group", status))
+    assert telegram.left == []
+
+
+def test_private_membership_change_ignored(parts):
+    # a user blocking or unblocking the bot
+    the_bot, telegram, _, _, _ = parts
+    the_bot.handle(membership("private", "kicked", chat_id=OWNER))
+    the_bot.handle(membership("private", "member", chat_id=OWNER))
+    assert telegram.left == [] and telegram.sent == []
+
+
+def test_channel_post_leaves(parts):
+    the_bot, telegram, ha, bridge, _ = parts
+    the_bot.handle({"update_id": 4, "channel_post": {"message_id": 1, "chat": {"id": -200, "type": "channel"}, "text": "hi"}})
+    assert telegram.left == [-200] and telegram.sent == [] and bridge.calls == []
+
+
+def test_leave_failure_is_logged_not_raised(parts):
+    the_bot, telegram, _, _, _ = parts
+    telegram.leave_error = TelegramError("leaveChat", 400)
+    the_bot.handle(membership("group", "member"))
+    assert telegram.left == []
 
 
 def test_banned_gets_no_reply(parts, access):

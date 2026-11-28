@@ -81,7 +81,7 @@ class Telegram:
             "getUpdates",
             offset=offset,
             timeout=timeout,
-            allowed_updates=["message", "callback_query"],
+            allowed_updates=["message", "callback_query", "my_chat_member", "channel_post"],
         )
 
     def send(self, chat_id, text, buttons=None):
@@ -96,6 +96,9 @@ class Telegram:
 
     def typing(self, chat_id):
         self.call("sendChatAction", chat_id=chat_id, action="typing")
+
+    def leave(self, chat_id):
+        return self.call("leaveChat", chat_id=chat_id)
 
     def answer_callback(self, callback_id, text=""):
         self.call("answerCallbackQuery", callback_query_id=callback_id, text=text)

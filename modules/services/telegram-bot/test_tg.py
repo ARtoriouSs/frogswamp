@@ -94,8 +94,16 @@ def test_get_updates_params():
     assert sent_json(opener.requests[0]) == {
         "offset": 5,
         "timeout": 30,
-        "allowed_updates": ["message", "callback_query"],
+        "allowed_updates": ["message", "callback_query", "my_chat_member", "channel_post"],
     }
+
+
+def test_leave_chat():
+    opener = FakeOpener(ok(True))
+    client = tg.Telegram(TOKEN, opener=opener, base="http://fake")
+    client.leave(-100)
+    assert opener.requests[0].full_url.endswith("/leaveChat")
+    assert sent_json(opener.requests[0]) == {"chat_id": -100}
 
 
 def test_send_splits_long_text():

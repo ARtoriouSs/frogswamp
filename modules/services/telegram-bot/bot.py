@@ -172,9 +172,26 @@ class Bot:
             self._callback(update["callback_query"])
         elif "message" in update:
             self._message(update["message"])
+        elif "my_chat_member" in update:
+            change = update["my_chat_member"]
+            if change.get("new_chat_member", {}).get("status") in ("member", "administrator", "restricted"):
+                self._leave(change.get("chat", {}))
+        elif "channel_post" in update:
+            self._leave(update["channel_post"].get("chat", {}))
+
+    def _leave(self, chat):
+        # the bot is only for private chats: it leaves any group or channel it is added to
+        if chat.get("type") in (None, "private") or "id" not in chat:
+            return
+        log.info("leaving a %s", chat["type"])
+        try:
+            self.tg.leave(chat["id"])
+        except Exception as error:
+            log.warning("leaveChat failed: %s", type(error).__name__)
 
     def _message(self, msg):
         if msg.get("chat", {}).get("type") != "private" or "from" not in msg:
+            self._leave(msg.get("chat", {}))
             return
         user = msg["from"]
         user_id, chat_id = user.get("id"), msg["chat"]["id"]
