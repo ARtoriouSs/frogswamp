@@ -190,8 +190,7 @@ views:
             entity: script.blinds_balcony_toggle
             primary: Toggle balcony
             icon: mdi:door-open
-            secondary: "{{ 'Wait 10 s' if is_state('timer.blinds_toggle_lock', 'active') else '' }}"
-            color: "{{ 'disabled' if is_state('timer.blinds_toggle_lock', 'active') else 'teal' }}"
+            color: teal
             tap_action:
               action: perform-action
               perform_action: script.turn_on
@@ -4176,8 +4175,7 @@ views:
             entity: script.blinds_balcony_toggle
             primary: Toggle balcony
             icon: mdi:door-open
-            secondary: "{{ 'Wait 10 s' if is_state('timer.blinds_toggle_lock', 'active') else '' }}"
-            color: "{{ 'disabled' if is_state('timer.blinds_toggle_lock', 'active') else 'teal' }}"
+            color: teal
             tap_action:
               action: perform-action
               perform_action: script.turn_on
@@ -5201,8 +5199,7 @@ views:
             entity: script.blinds_balcony_toggle
             primary: Toggle balcony
             icon: mdi:door-open
-            secondary: "{{ 'Wait 10 s' if is_state('timer.blinds_toggle_lock', 'active') else '' }}"
-            color: "{{ 'disabled' if is_state('timer.blinds_toggle_lock', 'active') else 'teal' }}"
+            color: teal
             tap_action:
               action: perform-action
               perform_action: script.turn_on
