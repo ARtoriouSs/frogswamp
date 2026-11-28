@@ -19,15 +19,6 @@ in
       type = lib.types.port;
       default = 8129;
     };
-    # Meetings are cut to these hours, and anything outside them is dropped
-    dayStart = lib.mkOption {
-      type = lib.types.str;
-      default = "06:00";
-    };
-    dayEnd = lib.mkOption {
-      type = lib.types.str;
-      default = "19:00";
-    };
     urlFile = lib.mkOption {
       type = lib.types.str;
       description = "The calendar's secret iCal link";
@@ -56,10 +47,6 @@ in
           (toString cfg.port)
           "--timezone"
           config.time.timeZone
-          "--day-start"
-          cfg.dayStart
-          "--day-end"
-          cfg.dayEnd
         ];
         LoadCredential = [
           "url:${cfg.urlFile}"

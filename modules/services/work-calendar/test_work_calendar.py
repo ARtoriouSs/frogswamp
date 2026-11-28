@@ -10,7 +10,6 @@ import work_calendar as wc
 TZ = zoneinfo.ZoneInfo("Europe/Warsaw")
 NOW = dt.datetime(2026, 11, 5, 8, 0, tzinfo=dt.timezone.utc)
 ME = "Me@Example.com"
-START, END = dt.time(9), dt.time(18)
 ME_YES = "ATTENDEE;PARTSTAT=ACCEPTED:mailto:me@example.com"
 OTHER = "ATTENDEE;PARTSTAT=ACCEPTED:mailto:other@example.com"
 
@@ -34,7 +33,7 @@ def feed(*events):
 
 
 def run(*events):
-    return wc.meetings(feed(*events), ME, NOW, TZ, START, END)
+    return wc.meetings(feed(*events), ME, NOW, TZ)
 
 
 def local(value):
@@ -99,24 +98,20 @@ def test_all_day_events_dont_count():
     assert run(all_day) == []
 
 
-def test_hours_cut_the_edges():
+def test_any_hour_keeps_its_times():
     found = run(
-        event("Early", "20261105T083000", "20261105T100000"),
-        event("Late", "20261105T173000", "20261105T183000"),
+        event("Early", "20261105T063000", "20261105T073000"),
+        event("Late", "20261105T220000", "20261105T230000"),
     )
     assert [(m["title"], local(m["start"]), local(m["end"])) for m in found] == [
-        ("Early", "05 09:00", "05 10:00"),
-        ("Late", "05 17:30", "05 18:00"),
+        ("Early", "05 06:30", "05 07:30"),
+        ("Late", "05 22:00", "05 23:00"),
     ]
 
 
-def test_outside_the_hours_is_dropped():
-    assert run(event("Before", "20261105T070000", "20261105T090000"), event("After", "20261105T180000", "20261105T190000")) == []
-
-
-def test_several_days_give_one_part_a_day():
-    found = run(event("Workshop", "20261105T170000", "20261106T100000"))
-    assert [(local(m["start"]), local(m["end"])) for m in found] == [("05 17:00", "05 18:00"), ("06 09:00", "06 10:00")]
+def test_a_meeting_over_midnight_stays_whole():
+    found = run(event("Workshop", "20261105T230000", "20261106T010000"))
+    assert [(local(m["start"]), local(m["end"])) for m in found] == [("05 23:00", "06 01:00")]
 
 
 def test_hours_follow_the_clock_over_a_time_change():
@@ -126,8 +121,6 @@ def test_hours_follow_the_clock_over_a_time_change():
         ME,
         dt.datetime(2026, 10, 20, tzinfo=dt.timezone.utc),
         TZ,
-        START,
-        END,
     )
     assert [local(m["start"]) for m in found] == ["19 10:00", "26 10:00"]
 
@@ -188,7 +181,7 @@ def test_a_bad_read_keeps_the_last_copy(tmp_path, monkeypatch):
     output.write_bytes(b"last good")
     monkeypatch.setattr(wc, "read_feed", lambda url: b"<html>Sign in</html>")
     with pytest.raises(ValueError):
-        wc.refresh("https://example.com/secret", ME, output, TZ, START, END)
+        wc.refresh("https://example.com/secret", ME, output, TZ)
     assert output.read_bytes() == b"last good"
 
 

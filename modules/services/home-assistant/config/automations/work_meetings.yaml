@@ -17,6 +17,7 @@
 
 # A lease for each meeting. It runs 1 minute past the end, so the next meeting of a back-to-back pair can extend it
 # before the desk goes down. Only a new meeting asks: the same one doesn't, so Desk down during a meeting stays down.
+# A lease is 1 hour at most, and meetings over midnight don't count (all-day ones never do).
 # script.desk_lease skips it while Aleksander is away
 - id: repo_work_meetings_desk
   alias: "Work meetings: desk up"
@@ -40,9 +41,16 @@
               or trigger.from_state.attributes.get('message') != trigger.to_state.attributes.get('message')) }}
   actions:
     - variables:
-        seconds: "{{ (as_local(as_datetime(trigger.to_state.attributes.end_time)) - now()).total_seconds() | int + 60 }}"
+        seconds: >-
+          {% set end = as_local(as_datetime(trigger.to_state.attributes.end_time)) %}
+          {{ [(end - now()).total_seconds() | int + 60, 3600] | min }}
+        # A meeting that ends exactly at midnight doesn't cross it
+        same_day: >-
+          {% set start = as_local(as_datetime(trigger.to_state.attributes.start_time)) %}
+          {% set end = as_local(as_datetime(trigger.to_state.attributes.end_time)) %}
+          {{ (end - timedelta(seconds=1)).date() == start.date() }}
     - condition: template
-      value_template: "{{ seconds > 60 }}"
+      value_template: "{{ seconds > 60 and same_day }}"
     - action: script.desk_lease
       data:
         duration: "{{ seconds | timestamp_custom('%H:%M:%S', false) }}"
@@ -78,8 +86,7 @@
         repeat: forever
         duration: 30
 
-# Meetings start at 06:00 at the earliest here, as the work-calendar service cuts them to 06:00–19:00.
-# The calendar isn't read during a day off, so it is read first, e.g. on Sunday evening.
+# The morning is 04:00 to 12:00, like for sensor.wakeup. The calendar isn't read during a day off, so it is read first, e.g. on Sunday evening.
 # No alarm at all counts as a late one
 - id: repo_work_meetings_alarm_reminder
   alias: "Work meetings: reminder to set the alarm"
@@ -103,7 +110,7 @@
       target:
         entity_id: calendar.work_meetings
       data:
-        start_date_time: "{{ today_at() + timedelta(days=1) }}"
+        start_date_time: "{{ today_at('04:00') + timedelta(days=1) }}"
         end_date_time: "{{ today_at('12:00') + timedelta(days=1) }}"
       response_variable: calendar_events
     - variables:
