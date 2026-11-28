@@ -21,6 +21,10 @@ pkgs.testers.runNixOSTest {
       imports = [ ../modules ];
       frogswamp = {
         adminUser = "pupsich";
+        people.owner = {
+          name = "Owner";
+          person = "person.owner";
+        };
         voice = {
           enable = true;
           claudePackage = fakeClaude;
@@ -40,8 +44,8 @@ pkgs.testers.runNixOSTest {
     sock = "/run/voice-agent/bridge.sock"
     server.wait_for_file(sock)
 
-    def ask(text, conv="c1"):
-        body = json.dumps({"text": text, "language": "ru", "conversation_id": conv, "earlier": []})
+    def ask(text, conv="c1", speaker=None):
+        body = json.dumps({"text": text, "language": "ru", "conversation_id": conv, "earlier": [], "speaker": speaker})
         return json.loads(server.succeed(f"curl -s --unix-socket {sock} http://localhost/converse -d '{body}'"))
 
     assert ask("привет") == {"speech": "Готово.", "ok": True}
@@ -52,13 +56,24 @@ pkgs.testers.runNixOSTest {
     assert "TOKENS_SET yes" in calls, calls
     assert "STDIN [language: ru]\nпривет" in calls, calls
     # the speaker line is part of the system prompt, not of the user's text
-    assert "\n\nSpeaking: unknown person, via assist" in calls.split("STDIN")[0], calls
+    first = calls.split("STDIN")[0]
+    assert "\n\nSpeaking: unknown person (guest), via assist" in first, calls
+    # an unknown speaker is a guest: guest rules in the prompt, the guest's tools blocked
+    assert "Rules for this speaker:\n- This speaker is a guest." in first, calls
+    assert "--disallowedTools" in first and "mcp__homeassistant__script__food_log" in first, calls
+    assert "mcp__homeassistant__vag_connect__*" in first, calls
     assert "voice-agent/work\n" in calls, calls
     assert "skills ->" in calls, calls
 
     # a follow-up resumes the session, even from another HA conversation
     ask("и ещё", conv="c2")
     assert "--resume s1" in server.succeed("tail -n 20 /var/lib/voice-agent/claude-calls")
+
+    # the owner is admin: no rules, nothing blocked
+    ask("привет", speaker={"person": "person.owner"})
+    owner = server.succeed("cat /var/lib/voice-agent/claude-calls").split("ARGS ")[-1].split("STDIN")[0]
+    assert "Speaking: Owner (owner), via assist" in owner, owner
+    assert "--disallowedTools" not in owner and "Rules for this speaker" not in owner, owner
 
     # the MCP config keeps the token as a placeholder, the store has no token
     mcp = json.loads(server.succeed("cat $(grep -o '/nix/store/[^\"]*mcp.json' $(systemctl cat voice-bridge | grep -o '/nix/store/[^ ]*voice-bridge.json'))"))
