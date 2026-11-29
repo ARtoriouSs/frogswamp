@@ -2585,8 +2585,8 @@ views:
           - type: heading
             heading: ""
           - type: heading
-            heading: Server
-            icon: mdi:server
+            heading: Hall
+            icon: mdi:door-open
           - type: conditional
             conditions:
               - condition: state
@@ -3031,7 +3031,7 @@ views:
             tap_action:
               action: more-info
           - type: heading
-            heading: Server
+            heading: Hall
             heading_style: subtitle
           - type: custom:frog-bar-card
             bar:
@@ -3727,6 +3727,18 @@ views:
               An estimate from the cycle count, not measured.
               No official number for the Pixel Watch: 80% after 500-800 cycles is usual, 600 is used here.
               Heat and long time at 100% wear it the most
+          # iOS reports Charging, Not Charging or Full, with capitals
+          - <<: *battery
+            entity: sensor.iphone_battery_level
+            primary: iPhone
+            secondary: >-
+              {% if states(entity) in ['unavailable', 'unknown'] %}Unavailable
+              {% else %}{{ states(entity) }}%{{ ' · charging' if is_state('sensor.iphone_battery_state', 'Charging') }}
+              {% endif %}
+            icon: mdi:cellphone
+            grid_options:
+              columns: 12
+              rows: 1
           # Charging comes from its own sensor, the robot has no _battery_state
           - <<: *battery
             entity: sensor.roborock_qrevo_5ae_battery
@@ -4337,6 +4349,18 @@ views:
             icon: mdi:car
           - <<: *link
             primary: Service
+      # Developer sites where an integration's key or app lives, see "UI integrations" in the HA README
+      - type: grid
+        cards:
+          - type: heading
+            heading: Integrations
+            icon: mdi:key-chain
+          - <<: *link
+            primary: Home Connect developer
+            icon: mdi:coffee-maker
+            tap_action:
+              action: url
+              url_path: https://developer.home-connect.com/applications
 
   # One tab per room. Printer and Hall cards are defined in Monitor and shown there too
   - title: Living room
