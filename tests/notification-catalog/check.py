@@ -19,15 +19,15 @@ def children(parent):
 
 
 errors = []
-for alert, end, parent in (
-    ("repo_alert_device_offline", "to: unavailable", "device_offline"),
-    ("repo_alert_radiator_valve_battery", "not_from:", "radiator_valve_battery"),
-    ("repo_alert_battery_low", "not_from:", "battery_low"),
+for alerts_of_parent, parent in (
+    ((("repo_alert_device_offline", "to: unavailable"),), "device_offline"),
+    ((("repo_alert_battery_low", "not_from:"), ("repo_alert_radiator_valve_battery", "not_from:")), "battery_low"),
 ):
-    seen, rows = watched(alert, end), set(children(parent))
+    seen = set().union(*(watched(alert, end) for alert, end in alerts_of_parent))
+    rows = set(children(parent))
     if seen != rows:
-        errors.append(f"{alert} only: {sorted(seen - rows)}, {parent} rows only: {sorted(rows - seen)}")
-for parent in ("device_offline", "integration_down", "radiator_valve_battery", "battery_low"):
+        errors.append(f"{parent} alerts only: {sorted(seen - rows)}, {parent} rows only: {sorted(rows - seen)}")
+for parent in ("device_offline", "integration_down", "battery_low"):
     for key in children(parent):
         helper = f"notification_{parent}_{re.sub(r'[^a-z0-9]+', '_', key.lower()).strip('_')}:"
         if helper not in package:

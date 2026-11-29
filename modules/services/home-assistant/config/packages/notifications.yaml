@@ -66,20 +66,17 @@ input_text:
   notification_battery_low_sensor_office_switch_battery:
     name: "Notify: Battery low: Office switch"
     max: 255
-  notification_radiator_valve_battery:
-    name: "Notify: Radiator valve battery low"
+  notification_battery_low_sensor_living_room_balcony_trv_battery:
+    name: "Notify: Battery low: Radiator valve living room, balcony"
     max: 255
-  notification_radiator_valve_battery_sensor_living_room_balcony_trv_battery:
-    name: "Notify: Radiator valve battery low: Living room, balcony"
+  notification_battery_low_sensor_living_room_kitchen_trv_battery:
+    name: "Notify: Battery low: Radiator valve living room, kitchen"
     max: 255
-  notification_radiator_valve_battery_sensor_living_room_kitchen_trv_battery:
-    name: "Notify: Radiator valve battery low: Living room, kitchen"
+  notification_battery_low_sensor_bedroom_trv_battery:
+    name: "Notify: Battery low: Radiator valve bedroom"
     max: 255
-  notification_radiator_valve_battery_sensor_bedroom_trv_battery:
-    name: "Notify: Radiator valve battery low: Bedroom"
-    max: 255
-  notification_radiator_valve_battery_sensor_office_trv_battery:
-    name: "Notify: Radiator valve battery low: Office"
+  notification_battery_low_sensor_office_trv_battery:
+    name: "Notify: Battery low: Radiator valve office"
     max: 255
   notification_timed_heat:
     name: "Notify: Timed heat didn't turn off"
