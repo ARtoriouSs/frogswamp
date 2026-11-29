@@ -5180,6 +5180,53 @@ views:
               perform_action: script.coffee_make
               confirmation:
                 text: "Is the cup under the spout?"
+          # Start / pause runs the drink selected on the machine with its own settings (Home Connect Alt),
+          # Stop ends any running program (the official integration)
+          - &coffee_button
+            <<: *run
+            entity: button.living_room_coffee_machine_start_pause
+            primary: Start / pause
+            icon: mdi:play-pause
+            color: brown
+            grid_options:
+              columns: 6
+              rows: 1
+            tap_action:
+              action: perform-action
+              perform_action: button.press
+              target:
+                entity_id: button.living_room_coffee_machine_start_pause
+              confirmation:
+                text: "Start or pause the drink selected on the machine?"
+          - <<: *coffee_button
+            entity: button.living_room_coffee_machine_stop_program
+            primary: Stop
+            icon: mdi:stop
+            tap_action:
+              action: perform-action
+              perform_action: button.press
+              target:
+                entity_id: button.living_room_coffee_machine_stop_program
+              confirmation:
+                text: "Stop the running program?"
+          - <<: *coffee_button
+            entity: script.coffee_calc_n_clean
+            primary: Calc'n'Clean
+            icon: mdi:shimmer
+            tap_action:
+              action: perform-action
+              perform_action: script.coffee_calc_n_clean
+              confirmation:
+                text: "Start Calc'n'Clean? It runs for a long time and needs a cleaning tablet, descaling tablets and water. The machine shows each step"
+          - <<: *coffee_button
+            entity: script.coffee_rinse_milk
+            primary: Rinse milk
+            icon: mdi:cup-water
+            tap_action:
+              action: perform-action
+              perform_action: script.coffee_rinse_milk
+              confirmation:
+                text: "Rinse the milk system? Put a cup under the spout"
 
   - title: Bedroom
     path: bedroom

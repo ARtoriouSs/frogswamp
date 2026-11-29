@@ -45,3 +45,27 @@ coffee_make:
         entity_id: select.living_room_coffee_machine_active_program
       data:
         option: "{{ program }}"
+
+# The official integration can't start cleaning programs (the machine lists only drinks), Home Connect Alt can
+# with validate off. Its actions want the device, looked up from one of its entities, so no random ID in git.
+# The machine then guides on its display: tablet, water, the milk tube
+coffee_calc_n_clean:
+  alias: "Coffee machine Calc'n'Clean"
+  icon: mdi:shimmer
+  mode: single
+  sequence:
+    - action: home_connect_alt.start_program
+      data: &alt_program >-
+        {{ {'device_id': device_id('sensor.living_room_coffee_machine_strength'), 'program_key': program, 'validate': false} }}
+  variables:
+    program: ConsumerProducts.CoffeeMaker.Program.CleaningModes.CalcNClean
+
+coffee_rinse_milk:
+  alias: "Coffee machine milk system rinse"
+  icon: mdi:cup-water
+  mode: single
+  sequence:
+    - action: home_connect_alt.start_program
+      data: *alt_program
+  variables:
+    program: ConsumerProducts.CoffeeMaker.Program.CleaningModes.RinseMilkSystem
