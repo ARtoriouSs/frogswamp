@@ -192,7 +192,7 @@ template:
           devices: >-
             {{ ['living_room_refrigerator', 'master_floor_warming', 'guest_floor_warming',
                 'master_towel_heat', 'guest_towel_heat', 'tv', 'printer', 'cube_matrix', 'blinds',
-                'curtains', 'router', 'server', 'pc', 'ps5'] }}
+                'curtains', 'router', 'server', 'pc', 'ps5', 'coffee_machine', 'robot_vacuum'] }}
           ids: >-
             {{ devices | map('regex_replace', '^(.*)$', 'sensor.\\1_energy') | list + ['sensor.devices_energy_total']
                + devices | map('regex_replace', '^(.*)$', 'sensor.\\1_cost_total') | list

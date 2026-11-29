@@ -3125,6 +3125,9 @@ views:
               • Router
               • Server
               • PC
+              • PS5
+              • Coffee machine
+              • Robot vacuum dock
           - type: energy-date-selection
             grid_options:
               columns: full
@@ -3252,6 +3255,14 @@ views:
             entity: sensor.ps5_cost_month
             primary: PS5
             icon: mdi:sony-playstation
+          - <<: *device_cost
+            entity: sensor.coffee_machine_cost_month
+            primary: Coffee machine
+            icon: mdi:coffee-maker
+          - <<: *device_cost
+            entity: sensor.robot_vacuum_cost_month
+            primary: Robot vacuum
+            icon: mdi:robot-vacuum
 
       - type: grid
         cards:
@@ -3609,6 +3620,44 @@ views:
                       name: PS5
             grid_options:
               columns: full
+          - type: conditional
+            conditions:
+              - condition: state
+                entity: input_select.energy_compare
+                state: Coffee machine
+            card:
+              type: vertical-stack
+              cards:
+                - <<: *month_graph
+                  title: Coffee machine usage
+                  entities:
+                    - sensor.coffee_machine_energy
+                - <<: *month_graph
+                  title: Coffee machine cost
+                  entities:
+                    - entity: sensor.coffee_machine_cost_total
+                      name: Coffee machine
+            grid_options:
+              columns: full
+          - type: conditional
+            conditions:
+              - condition: state
+                entity: input_select.energy_compare
+                state: Robot vacuum
+            card:
+              type: vertical-stack
+              cards:
+                - <<: *month_graph
+                  title: Robot vacuum usage
+                  entities:
+                    - sensor.robot_vacuum_energy
+                - <<: *month_graph
+                  title: Robot vacuum cost
+                  entities:
+                    - entity: sensor.robot_vacuum_cost_total
+                      name: Robot vacuum
+            grid_options:
+              columns: full
 
   - title: Maintenance
     path: maintenance
@@ -3678,6 +3727,18 @@ views:
               An estimate from the cycle count, not measured.
               No official number for the Pixel Watch: 80% after 500-800 cycles is usual, 600 is used here.
               Heat and long time at 100% wear it the most
+          # Charging comes from its own sensor, the robot has no _battery_state
+          - <<: *battery
+            entity: sensor.roborock_qrevo_5ae_battery
+            primary: Robot vacuum
+            secondary: >-
+              {% if states(entity) in ['unavailable', 'unknown'] %}Unavailable
+              {% else %}{{ states(entity) }}%{{ ' · charging' if is_state('binary_sensor.roborock_qrevo_5ae_charging', 'on') }}
+              {% endif %}
+            icon: mdi:robot-vacuum
+            grid_options:
+              columns: 12
+              rows: 1
           # Devices with a battery to replace, not charge
           - type: heading
             heading: Batteries
