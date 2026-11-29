@@ -518,6 +518,52 @@ views:
               columns: full
 
           - type: heading
+            heading: Targets
+            icon: mdi:thermostat
+          # How warm each room should be: the valves heat to it, the bathrooms switch floor and towel heat
+          # (automations/room_targets.yaml)
+          - &room_target
+            type: custom:mushroom-template-card
+            entity: input_number.room_target_living_room
+            primary: Living room
+            secondary: "{{ states(entity) | float(0) }} °C{{ ' · heating' if is_state_attr('climate.living_room_balcony_trv', 'hvac_action', 'heating') or is_state_attr('climate.living_room_kitchen_trv', 'hvac_action', 'heating') }}"
+            icon: mdi:sofa
+            color: deep-orange
+            grid_options:
+              columns: 12
+              rows: 1
+            features_position: inline
+            features:
+              - type: numeric-input
+                style: buttons
+            tap_action:
+              action: more-info
+          - &room_target_bedroom
+            <<: *room_target
+            entity: input_number.room_target_bedroom
+            primary: Bedroom
+            secondary: "{{ states(entity) | float(0) }} °C{{ ' · heating' if is_state_attr('climate.bedroom_trv', 'hvac_action', 'heating') }}"
+            icon: mdi:bed
+          - &room_target_office
+            <<: *room_target
+            entity: input_number.room_target_office
+            primary: Office
+            secondary: "{{ states(entity) | float(0) }} °C{{ ' · heating' if is_state_attr('climate.office_trv', 'hvac_action', 'heating') }}"
+            icon: mdi:chair-rolling
+          - &room_target_master
+            <<: *room_target
+            entity: input_number.room_target_master_bathroom
+            primary: Master bath
+            secondary: "{{ states(entity) | float(0) }} °C{{ ' · floor' if is_state('binary_sensor.heat_off_floor_master', 'off') }}{{ ' · towel' if is_state('binary_sensor.heat_off_towel_master', 'off') }}"
+            icon: mdi:shower-head
+          - &room_target_guest
+            <<: *room_target
+            entity: input_number.room_target_guest_bathroom
+            primary: Guest bath
+            secondary: "{{ states(entity) | float(0) }} °C{{ ' · floor' if is_state('binary_sensor.heat_off_floor_guest', 'off') }}{{ ' · towel' if is_state('binary_sensor.heat_off_towel_guest', 'off') }}"
+            icon: mdi:shower
+
+          - type: heading
             heading: Humidity
             icon: mdi:water-percent
           # Orange when dry under 30 %, green up to 60 %, blue above
@@ -1024,19 +1070,6 @@ views:
               columns: 6
               rows: 2
 
-          # empty heading: a gap before the next group
-          - type: heading
-            heading: ""
-          - type: heading
-            heading: All heaters
-            icon: mdi:radiator
-          - <<: *toggle
-            entity: automation.timed_heat_turn_off_heaters_without_a_lease_at_04_00
-            primary: Overnight cleanup
-            icon: mdi:broom
-            grid_options:
-              columns: 12
-              rows: 2
 
       - type: grid
         cards:
@@ -1786,14 +1819,6 @@ views:
               Works only when a guests mode is on: in the living room, in the office, or both.
               Then it heats the guest towels like the master schedule: 3 h from 1 h before bedtime
             icon: mdi:radiator
-          - <<: *sched_toggle
-            entity: automation.timed_heat_turn_off_heaters_without_a_lease_at_04_00
-            primary: Overnight cleanup
-            icon: mdi:broom
-            vertical: false
-            grid_options:
-              columns: 12
-              rows: 1
           - type: heading
             heading: Curtains and blinds
             heading_style: subtitle
@@ -5020,6 +5045,8 @@ views:
               rows: 1
             tap_action:
               action: more-info
+          - <<: *room_target
+            primary: Target
           - <<: *toggle
             entity: input_boolean.guests_in_living_room
             primary: Guests
@@ -5378,11 +5405,17 @@ views:
           - type: heading
             heading: Bedroom
             icon: mdi:bed
+          # The master thermostat's air sensor, and the average with the valve's own sensor that the valve heats by
+          # (automations/radiator_valves.yaml)
           - <<: *temperature
             entity: sensor.bedroom_temperature
             primary: Temperature
-            secondary: "{{ 'Unavailable' if states(entity) in ['unavailable', 'unknown'] else states(entity) ~ ' °C' }}"
+            secondary: >-
+              {{ 'Unavailable' if states(entity) in ['unavailable', 'unknown'] else states(entity) ~ ' °C' }}
+              {{- ' · avg ' ~ states('sensor.bedroom_trv_local_temperature') ~ ' °C' if is_number(states('sensor.bedroom_trv_local_temperature')) }}
             icon: mdi:thermometer
+          - <<: *room_target_bedroom
+            primary: Target
           - <<: *cover
             entity: cover.bedroom_curtains_local
             primary: Curtains
@@ -5415,6 +5448,14 @@ views:
           - type: heading
             heading: Office
             icon: mdi:chair-rolling
+          # No room sensor here, so the radiator valve's own
+          - <<: *temperature
+            entity: sensor.office_trv_local_temperature
+            primary: Temperature
+            secondary: "{{ 'Unavailable' if states(entity) in ['unavailable', 'unknown'] else states(entity) ~ ' °C · by the radiator' }}"
+            icon: mdi:thermometer
+          - <<: *room_target_office
+            primary: Target
           - <<: *guests_office
             primary: Guests
             vertical: false
@@ -5557,6 +5598,8 @@ views:
             entity: sensor.master_bathroom_temperature_sensor_temperature
           - <<: *room_now_humidity
             entity: sensor.master_bathroom_temperature_sensor_humidity
+          - <<: *room_target_master
+            primary: Target
           - *thermostat_master_hinted
           - <<: *toggle
             entity: switch.master_floor_warming
@@ -5665,6 +5708,8 @@ views:
               rows: 1
             tap_action:
               action: more-info
+          - <<: *room_target_guest
+            primary: Target
           - *thermostat_guest_hinted
           - <<: *toggle
             entity: switch.guest_floor_warming

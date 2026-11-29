@@ -2,11 +2,12 @@
 #
 # A run is a lease: a timer that turns the heater off when it ends. Automations only ever ask for one, so they
 # can't turn off a heater someone else is using. A heater turned on by hand has no lease and runs until it is
-# turned off by hand or until 04:00. Only the end of a lease, the button, a manual off, Vacation and the 04:00
-# cleanup turn a heater off
+# turned off by hand. Only the end of a lease, the button, a manual off, Vacation and the room target (only one it
+# turned on itself, automations/room_targets.yaml) turn a heater off
 
 # For automations. Starts a lease if the heater is off, extends a running one if this one ends later,
-# never shortens it. A heater that is on without a lease was turned on by hand, so it's left alone.
+# never shortens it. A heater that is on without a lease was turned on by hand, so it's left alone, unless the
+# room target turned it on: a lease takes priority over the target.
 # force is for voice jobs (the owner asked, like the button): a lease of exactly this length, also on a
 # heater turned on by hand
 heat_lease:
@@ -59,7 +60,9 @@ heat_lease:
                     entity_id: "{{ timer_id }}"
                   data:
                     duration: "{{ length }}"
-        - conditions: "{{ not force | default(false) and is_state(off_sensor, 'on') }}"
+        - conditions: >-
+            {{ not force | default(false)
+               and (is_state(off_sensor, 'on') or is_state('input_boolean.room_target_on_' ~ device, 'on')) }}
           sequence:
             - action: input_boolean.turn_on
               target:

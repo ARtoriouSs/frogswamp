@@ -1,0 +1,68 @@
+# How warm each room should be. The radiator valves and the bathroom heaters work to reach it
+# (automations/room_targets.yaml). No initial, so HA restores them; a new one starts at 22 °C
+input_number:
+  room_target_living_room:
+    name: Living room target
+    icon: mdi:sofa
+    min: 5
+    max: 30
+    step: 0.5
+    mode: box
+    unit_of_measurement: "°C"
+  room_target_bedroom:
+    name: Bedroom target
+    icon: mdi:bed
+    min: 5
+    max: 30
+    step: 0.5
+    mode: box
+    unit_of_measurement: "°C"
+  room_target_office:
+    name: Office target
+    icon: mdi:chair-rolling
+    min: 5
+    max: 30
+    step: 0.5
+    mode: box
+    unit_of_measurement: "°C"
+  room_target_master_bathroom:
+    name: Master bathroom target
+    icon: mdi:shower-head
+    min: 5
+    max: 30
+    step: 0.5
+    mode: box
+    unit_of_measurement: "°C"
+  room_target_guest_bathroom:
+    name: Guest bathroom target
+    icon: mdi:shower
+    min: 5
+    max: 30
+    step: 0.5
+    mode: box
+    unit_of_measurement: "°C"
+
+input_boolean:
+  # Off only before the first start, when the targets get their 22 °C
+  room_targets_ready:
+    name: Room targets set up
+    icon: mdi:check
+  # On while the target automation keeps a bathroom heater on, so it only turns off what it turned on
+  room_target_on_floor_master:
+    name: Master floor on for the target
+    icon: mdi:heating-coil
+  room_target_on_floor_guest:
+    name: Guest floor on for the target
+    icon: mdi:heating-coil
+  room_target_on_towel_master:
+    name: Master towel heat on for the target
+    icon: mdi:radiator
+  room_target_on_towel_guest:
+    name: Guest towel heat on for the target
+    icon: mdi:radiator
+
+# The targets from before Vacation, as JSON. Empty when nothing is saved
+input_text:
+  room_targets_saved:
+    name: Room targets before Vacation
+    max: 255

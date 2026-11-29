@@ -1,0 +1,260 @@
+# Room targets (packages/room_targets.yaml). The radiator valves get the room's target as their setpoint and heat
+# until the room is there. The bathrooms have no valves: the floor warms when the room is more than 1 °C under the
+# target, the floor and the towel heat when more than 2 °C. Leases (timed heat) take priority
+
+- id: repo_room_targets_valves
+  alias: "Room targets: valves follow the target"
+  description: Sets each radiator valve to its room's target, in heat mode
+  mode: queued
+  max: 10
+  triggers:
+    - trigger: state
+      entity_id:
+        - input_number.room_target_living_room
+        - input_number.room_target_bedroom
+        - input_number.room_target_office
+    # Zigbee2MQTT doesn't keep the state over an HA restart, so a valve is unknown until it reports
+    - trigger: state
+      entity_id:
+        - climate.living_room_balcony_trv
+        - climate.living_room_kitchen_trv
+        - climate.bedroom_trv
+        - climate.office_trv
+      from:
+        - unavailable
+        - unknown
+    - trigger: homeassistant
+      event: start
+  variables:
+    valves:
+      - valve: climate.living_room_balcony_trv
+        room: living_room
+      - valve: climate.living_room_kitchen_trv
+        room: living_room
+      - valve: climate.bedroom_trv
+        room: bedroom
+      - valve: climate.office_trv
+        room: office
+  actions:
+    # An input_number without initial starts at its minimum, so the first start sets 22 once
+    - if: "{{ is_state('input_boolean.room_targets_ready', 'off') }}"
+      then:
+        - action: input_number.set_value
+          target:
+            entity_id:
+              - input_number.room_target_living_room
+              - input_number.room_target_bedroom
+              - input_number.room_target_office
+              - input_number.room_target_master_bathroom
+              - input_number.room_target_guest_bathroom
+          data:
+            value: 22
+        - action: input_boolean.turn_on
+          target:
+            entity_id: input_boolean.room_targets_ready
+    - repeat:
+        for_each: "{{ valves }}"
+        sequence:
+          - variables:
+              target: "{{ states('input_number.room_target_' ~ repeat.item.room) | float(none) }}"
+              valve_state: "{{ states(repeat.item.valve) }}"
+              setpoint: "{{ state_attr(repeat.item.valve, 'temperature') | float(none) }}"
+          - if: >-
+              {{ target is not none and valve_state not in ['unavailable', 'unknown']
+                 and (valve_state != 'heat' or setpoint is none or (setpoint - target) | abs >= 0.25) }}
+            then:
+              - action: climate.set_temperature
+                continue_on_error: true
+                target:
+                  entity_id: "{{ repeat.item.valve }}"
+                data:
+                  temperature: "{{ target }}"
+                  hvac_mode: heat
+
+# The knob on a valve sets the room's target, so the other valve in the room follows. Only a change in heat mode
+# counts, and none in the 2 min after a target change: that is the valve taking the new target
+- id: repo_room_targets_valve_knob
+  alias: "Room targets: a valve's knob sets the target"
+  description: A setpoint turned on the valve becomes the room's target
+  mode: queued
+  triggers:
+    - trigger: state
+      entity_id:
+        - climate.living_room_balcony_trv
+        - climate.living_room_kitchen_trv
+        - climate.bedroom_trv
+        - climate.office_trv
+      attribute: temperature
+  variables:
+    room: >-
+      {{ {'climate.living_room_balcony_trv': 'living_room', 'climate.living_room_kitchen_trv': 'living_room',
+          'climate.bedroom_trv': 'bedroom', 'climate.office_trv': 'office'}[trigger.entity_id] }}
+    target_entity: "input_number.room_target_{{ room }}"
+    setpoint: "{{ trigger.to_state.attributes.temperature | float(none) }}"
+  conditions:
+    - "{{ trigger.from_state is not none and trigger.from_state.state == 'heat' and trigger.to_state.state == 'heat' }}"
+    - "{{ setpoint is not none and (setpoint - states(target_entity) | float(0)) | abs >= 0.25 }}"
+    - "{{ now() - states[target_entity].last_changed > timedelta(minutes=2) }}"
+  actions:
+    - action: input_number.set_value
+      target:
+        entity_id: "{{ target_entity }}"
+      data:
+        value: "{{ setpoint }}"
+
+# A heater in a lease (heat_run on, also while it is being turned off) is left to the lease. When it ends this
+# decides again. Only heaters this turned on are turned off here, one turned on by hand stays on
+- id: repo_room_targets_bathrooms
+  alias: "Room targets: bathroom heaters"
+  description: Floor warming more than 1 °C under the target, also towel heat more than 2 °C under, off at the target
+  mode: queued
+  max: 10
+  triggers:
+    - trigger: state
+      entity_id:
+        - sensor.master_bathroom_temperature_sensor_temperature
+        - sensor.guest_bathroom_temperature
+        - input_number.room_target_master_bathroom
+        - input_number.room_target_guest_bathroom
+        - input_boolean.heat_run_floor_master
+        - input_boolean.heat_run_floor_guest
+        - input_boolean.heat_run_towel_master
+        - input_boolean.heat_run_towel_guest
+    - trigger: time_pattern
+      minutes: /5
+    - trigger: homeassistant
+      event: start
+  variables:
+    heaters:
+      - device: floor_master
+        room: master_bathroom
+        sensor: sensor.master_bathroom_temperature_sensor_temperature
+        switch: switch.master_floor_warming
+        below: 1
+      - device: towel_master
+        room: master_bathroom
+        sensor: sensor.master_bathroom_temperature_sensor_temperature
+        switch: switch.master_bathroom_towel_heat_relay
+        below: 2
+      # sensor.guest_bathroom_temperature is the towel heater's own sensor, it reads warmer while the towel heats
+      - device: floor_guest
+        room: guest_bathroom
+        sensor: sensor.guest_bathroom_temperature
+        switch: switch.guest_floor_warming
+        below: 1
+      - device: towel_guest
+        room: guest_bathroom
+        sensor: sensor.guest_bathroom_temperature
+        switch: switch.guest_towel_heat
+        below: 2
+  actions:
+    - repeat:
+        for_each: "{{ heaters }}"
+        sequence:
+          - variables:
+              flag: "input_boolean.room_target_on_{{ repeat.item.device }}"
+              temperature: "{{ states(repeat.item.sensor) | float(none) }}"
+              target: "{{ states('input_number.room_target_' ~ repeat.item.room) | float(none) }}"
+              leased: "{{ is_state('input_boolean.heat_run_' ~ repeat.item.device, 'on') }}"
+              heating: "{{ is_state('binary_sensor.heat_off_' ~ repeat.item.device, 'off') }}"
+              known: "{{ temperature is not none and target is not none }}"
+          - choose:
+              # A lease took it, or someone turned it off: it isn't this automation's any more. A heater just
+              # turned on gets 2 min to confirm it
+              - conditions: >-
+                  {{ is_state(flag, 'on')
+                     and (leased or (is_state('binary_sensor.heat_off_' ~ repeat.item.device, 'on')
+                                     and now() - states[flag].last_changed > timedelta(minutes=2))) }}
+                sequence:
+                  - action: input_boolean.turn_off
+                    target:
+                      entity_id: "{{ flag }}"
+              - conditions: "{{ known and not leased and not heating and target - temperature > repeat.item.below }}"
+                sequence:
+                  - action: input_boolean.turn_on
+                    target:
+                      entity_id: "{{ flag }}"
+                  - action: switch.turn_on
+                    continue_on_error: true
+                    target:
+                      entity_id: "{{ repeat.item.switch }}"
+              - conditions: "{{ known and not leased and is_state(flag, 'on') and target - temperature <= 0 }}"
+                sequence:
+                  - action: input_boolean.turn_off
+                    target:
+                      entity_id: "{{ flag }}"
+                  - action: switch.turn_off
+                    continue_on_error: true
+                    target:
+                      entity_id: "{{ repeat.item.switch }}"
+
+# Vacation puts 18 °C in every room and keeps the old targets. They come back when Vacation ends, and for a calendar
+# vacation already at the start of its last day, so the home is warm on return. A target changed during Vacation
+# (not 18 any more) is kept
+- id: repo_room_targets_vacation
+  alias: "Room targets: 18 °C on Vacation"
+  description: Saves the targets and sets 18 °C on Vacation, gives them back at its end or on a calendar vacation's last day
+  mode: queued
+  triggers:
+    - trigger: state
+      entity_id: input_boolean.vacation
+      to: "on"
+      id: start
+    - trigger: state
+      entity_id: input_boolean.vacation
+      to: "off"
+      id: end
+    - trigger: time_pattern
+      minutes: /15
+      id: check
+    - trigger: homeassistant
+      event: start
+      id: check
+  variables:
+    rooms:
+      - living_room
+      - bedroom
+      - office
+      - master_bathroom
+      - guest_bathroom
+    saved: "{{ states('input_text.room_targets_saved') | from_json(default={}) }}"
+    days: "{{ state_attr('sensor.calendar_modes', 'vacation') or [] }}"
+    last_day: >-
+      {{ (now().date() | string) in days and ((now().date() + timedelta(days=1)) | string) not in days }}
+  actions:
+    - choose:
+        - conditions: "{{ trigger.id == 'start' and saved == {} }}"
+          sequence:
+            - action: input_text.set_value
+              target:
+                entity_id: input_text.room_targets_saved
+              data:
+                value: >-
+                  {% set ns = namespace(values={}) %}
+                  {% for room in rooms %}
+                    {% set ns.values = dict(ns.values, **{room: states('input_number.room_target_' ~ room) | float(22)}) %}
+                  {% endfor %}
+                  {{ ns.values | to_json }}
+            - action: input_number.set_value
+              target:
+                entity_id: "{{ rooms | map('regex_replace', '^', 'input_number.room_target_') | list }}"
+              data:
+                value: 18
+        - conditions: >-
+            {{ saved != {} and (trigger.id == 'end' or (is_state('input_boolean.vacation', 'on') and last_day)) }}
+          sequence:
+            - repeat:
+                for_each: "{{ rooms | select('in', saved) | list }}"
+                sequence:
+                  - if: "{{ states('input_number.room_target_' ~ repeat.item) | float(0) == 18 }}"
+                    then:
+                      - action: input_number.set_value
+                        target:
+                          entity_id: "input_number.room_target_{{ repeat.item }}"
+                        data:
+                          value: "{{ saved[repeat.item] }}"
+            - action: input_text.set_value
+              target:
+                entity_id: input_text.room_targets_saved
+              data:
+                value: ""
