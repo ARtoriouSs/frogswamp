@@ -8,24 +8,38 @@ coffee_make:
     power: switch.living_room_coffee_machine_power
     operation: sensor.living_room_coffee_machine_operation_state
     programs:
+      Flat white: coffee_world_flat_white
+      Cappuccino: beverage_cappuccino
+      Caffè latte: beverage_caffe_latte
+      Latte macchiato: beverage_latte_macchiato
       Espresso: beverage_espresso
-      Espresso doppio: beverage_espresso_doppio
-      Ristretto: beverage_ristretto
-      Espresso macchiato: beverage_espresso_macchiato
+      Americano: coffee_world_americano
       Coffee: beverage_coffee
+      Espresso doppio: beverage_espresso_doppio
+      Espresso macchiato: beverage_espresso_macchiato
+      Ristretto: beverage_ristretto
+      Cortado: coffee_world_cortado
       Caffè grande: beverage_caffe_grande
       XL coffee: beverage_x_l_coffee
-      Americano: coffee_world_americano
-      Cappuccino: beverage_cappuccino
-      Flat white: coffee_world_flat_white
-      Latte macchiato: beverage_latte_macchiato
-      Caffè latte: beverage_caffe_latte
       Café au lait: coffee_world_cafe_au_lait
-      Cortado: coffee_world_cortado
-      Red eye: coffee_world_red_eye
+      Hot water: beverage_hot_water
       Milk froth: beverage_milk_froth
       Warm milk: beverage_warm_milk
-      Hot water: beverage_hot_water
+      Red eye: coffee_world_red_eye
+      Black eye: coffee_world_black_eye
+      Dead eye: coffee_world_dead_eye
+      Doppio (Coffee World): coffee_world_doppio
+      Koffie verkeerd: coffee_world_koffie_verkeerd
+      Kleiner Brauner: coffee_world_kleiner_brauner
+      Großer Brauner: coffee_world_grosser_brauner
+      Verlängerter Brauner: coffee_world_verlaengerter_braun
+      Verlängerter: coffee_world_verlaengerter
+      Wiener Melange: coffee_world_wiener_melange
+      Kaapi: coffee_world_kaapi
+      Café con leche: coffee_world_cafe_con_leche
+      Café cortado: coffee_world_cafe_cortado
+      Galão: coffee_world_galao
+      Garoto: coffee_world_garoto
     program: "{{ programs.get(states('input_select.coffee_beverage')) }}"
     was_off: "{{ is_state(power, 'off') }}"
   sequence:
