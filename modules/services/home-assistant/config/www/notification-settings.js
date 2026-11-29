@@ -182,7 +182,7 @@ class FrogNotificationSettings extends HTMLElement {
       `<span class="cell"><input type="checkbox" ${data} data-token="${token}" aria-label="${escape(title)}: ${token.replace("_", " ")}"${
         tokens.includes(token) ? " checked" : ""
       }${own ? "" : " disabled"}></span>`;
-    const toggle = item.children?.length
+    const toggle = !child && item.children?.length
       ? `<button class="toggle" data-action="toggle" data-id="${escape(item.id)}" aria-label="Show the rows of ${escape(title)}">${this.open.has(item.id) ? "▾" : "▸"}</button>`
       : "";
     const ownBox = child ? `<label class="own"><input type="checkbox" ${data} data-own data-parent="${escape(writeValue(parentTokens))}"${own ? " checked" : ""}>Own</label>` : "";

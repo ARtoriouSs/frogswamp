@@ -17,7 +17,7 @@ const load = () => {
   };
   context.window = { ...context, innerWidth: 1000, innerHeight: 800 };
   vm.createContext(context);
-  vm.runInContext(`${source}\nglobalThis.t = { parseTokens, writeValue, usesDefault, ownEnabled, ownStartValue, testCall, TOKENS };`, context);
+  vm.runInContext(`${source}\nglobalThis.t = { parseTokens, writeValue, usesDefault, ownEnabled, ownStartValue, testCall, TOKENS, FrogNotificationSettings };`, context);
   return context.t;
 };
 
@@ -80,4 +80,14 @@ test("test call prefixes [TEST] and carries the key", () => {
     message: "[TEST] A listed device is unavailable for 1 h",
   });
   assert.equal(t.testCall(item, null, []), null);
+});
+
+test("only a parent row has the show-children toggle", () => {
+  const card = new t.FrogNotificationSettings();
+  card.config = { catalog: "sensor.catalog" };
+  card.open = new Set();
+  card._hass = { states: {} };
+  const item = { id: "device_offline", title: "Device offline", hint: "h", default: "push_admin", children: [{ key: "switch.x", title: "X" }] };
+  assert.match(card.row(item, null, ["push_admin"]), /data-action="toggle"/);
+  assert.doesNotMatch(card.row(item, item.children[0], ["push_admin"]), /data-action="toggle"/);
 });
