@@ -71,9 +71,13 @@ Scripts → `config/scripts/<name>.yaml` (mapping). Helpers/template sensors →
 3. **Missing entities aren't fatal.** HA loads the automation and logs "entity not found" when it runs. `just check` can't see the live entity list, so check the HA log after deploying.
 4. **When promoting a UI automation**, convert device triggers/actions to entity form first.
 
+## Notifications
+
+Every notification HA sends goes through `script.send_notification` (`config/packages/notifications.yaml`) with its id. The **Notifications** tab (only Aleksander sees it) has one row per notification with a `?` for when it fires, and checkboxes for Push and Telegram × Admin (the Pixel, the bot's owner), Partner (Natallia's iPhone, the bot's partner) and Guest (other Companion app phones, Telegram guests with active access). Each row is stored in `input_text.notification_<id>` as a list like `push_admin, telegram_admin`: empty means the default (marked "default" on the tab), `none` means nobody. A new notification needs a row in `config/custom_templates/notifications.jinja` (id, group, title, hint, default), an `input_text.notification_<id>` in `packages/notifications.yaml`, and a `script.send_notification` call. The iPhone and guests' iPhones get `tag`, `clickAction` as `url`, and time-sensitive delivery for the alarm-channel and high-priority alerts; other Android extras are dropped for them.
+
 ## Phone alerts
 
-`config/automations/alerts.yaml` sends these to the Pixel 7 (`notify.mobile_app_pixel_7`). Each one fires once per problem.
+`config/automations/alerts.yaml` sends these. Each one fires once per problem. Who gets them is set on the Notifications tab (below).
 
 | Alert | When |
 |---|---|
@@ -96,7 +100,7 @@ Scripts → `config/scripts/<name>.yaml` (mapping). Helpers/template sensors →
 | Water leak | A leak sensor finds water: kitchen under the sink (`binary_sensor.leak_sensor_kitchen_water_leak`) or master bathroom by the washing machine (`binary_sensor.leak_sensor_master_bathroom_water_leak`). Rings on the `alarm_stream` channel, so it sounds like an alarm even in Do Not Disturb. Works without Arm mode |
 | Fridge filter | `sensor.fridge_filter_capacity` drops below 5%. Sent once, about 18 days before the year ends |
 | Coffee machine care | Descaling, cleaning or Calc'n'Clean is due, overdue, or blocks the machine. Not the countdown (in 20 cups…), beans, water or the drip tray, the machine shows those itself. Once per request: a confirm on the machine doesn't send it again |
-| Robot vacuum error | The robot or its dock reports a new error (stuck, brush jammed, dock water empty, dirty tank full…). Also to Telegram, to both people |
+| Robot vacuum error | The robot or its dock reports a new error (stuck, brush jammed, dock water empty, dirty tank full…). |
 | Robot vacuum part | A part drops below 10% of a new one's hours: main brush, side brush, filter, sensors (clean them) or dock strainer. Once per drop; tap its card on the Maintenance tab after the change |
 | Car part due | A car service row drops below 2000 km left, or reaches 29 days left (checked at 10:00). Each is sent once. A part that's already past a limit stays silent until it's reset; only its card shows it |
 | AdBlue low | The car's AdBlue range drops below 2000 km |
@@ -174,7 +178,7 @@ The Energy tab shows the cost of each device, Climate (floors + towel heaters), 
 
 The Energy tab has the same range buttons as the Wellness tab (`input_select.energy_range`, its own period, kept apart from Wellness). They also move HA's own energy graphs (`energy: true` on the nav card sets the period of the dashboard's energy collection). Power sensors shows the fridge and the two plugs: Day is the highest power of each 5 minutes, the longer ranges the highest of each day; the select picks one device or all. Compare devices draws daily kWh and cost bars for the picked range.
 
-**Washing machine reminder** (`packages/laundry.yaml`, `automations/laundry.yaml`). `binary_sensor.washing_machine_running` is on while the plug reads more than 10 W (after 30 s) and goes off after 10 min at low power. A run of at least 15 min sets `sensor.washing_machine_finished` to the time the power went low, and the reminder goes as a push to the Pixel and Natallia's iPhone and to Telegram (audience `home`, not guests). It comes once more after 1 h, unless a new wash has started. A HA restart in that hour drops the second one. The Master bathroom and Maintenance tabs show Running or the last finish.
+**Washing machine reminder** (`packages/laundry.yaml`, `automations/laundry.yaml`). `binary_sensor.washing_machine_running` is on while the plug reads more than 10 W (after 30 s) and goes off after 10 min at low power. A run of at least 15 min sets `sensor.washing_machine_finished` to the time the power went low, and the reminder goes to whoever is picked for it on the Notifications tab (by default a push to the Pixel and Natallia's iPhone and Telegram to both). It comes once more after 1 h, unless a new wash has started. A HA restart in that hour drops the second one. The Master bathroom and Maintenance tabs show Running or the last finish.
 
 The Per kWh and Fixed fields on that tab are the prices. Enter gross prices, from the invoice. HA restores them after a restart, and they are in the backup with the rest of `/var/lib/home-assistant`. A new Per kWh price counts from that moment on, a new Fixed amount from the next month, and neither changes what was already counted. The whole Fixed amount is added on the 1st. It works only with one flat price (G11), not with day/night tariffs. A new device goes to `packages/energy_cost.yaml`, `dashboards/main.yaml`, the device list in `packages/voice_info.yaml` and HA's Energy list (Settings → Dashboards → Energy → Individual devices).
 
