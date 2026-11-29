@@ -4,15 +4,26 @@
 
 - id: repo_room_targets_valves
   alias: "Room targets: valves follow the target"
-  description: Sets each radiator valve to its room's target, in heat mode
+  description: Sets each radiator valve to its room's target in heat mode, or off while the room is paused
   mode: queued
   max: 10
   triggers:
     - trigger: state
       entity_id:
-        - input_number.room_target_living_room
-        - input_number.room_target_bedroom
-        - input_number.room_target_office
+        - sensor.room_target_now_living_room
+        - sensor.room_target_now_bedroom
+        - sensor.room_target_now_office
+        - input_boolean.room_target_paused_living_room
+        - input_boolean.room_target_paused_bedroom
+        - input_boolean.room_target_paused_office
+    # The end of a Boost
+    - trigger: state
+      entity_id:
+        - select.living_room_balcony_trv_temporary_mode_mode
+        - select.living_room_kitchen_trv_temporary_mode_mode
+        - select.bedroom_trv_temporary_mode_mode
+        - select.office_trv_temporary_mode_mode
+      to: disabled
     # Zigbee2MQTT doesn't keep the state over an HA restart, so a valve is unknown until it reports
     - trigger: state
       entity_id:
@@ -56,23 +67,38 @@
         for_each: "{{ valves }}"
         sequence:
           - variables:
-              target: "{{ states('input_number.room_target_' ~ repeat.item.room) | float(none) }}"
+              target: "{{ states('sensor.room_target_now_' ~ repeat.item.room) | float(none) }}"
+              paused: "{{ is_state('input_boolean.room_target_paused_' ~ repeat.item.room, 'on') }}"
               valve_state: "{{ states(repeat.item.valve) }}"
               setpoint: "{{ state_attr(repeat.item.valve, 'temperature') | float(none) }}"
-          - if: >-
-              {{ target is not none and valve_state not in ['unavailable', 'unknown']
-                 and (valve_state != 'heat' or setpoint is none or (setpoint - target) | abs >= 0.25) }}
-            then:
-              - action: climate.set_temperature
-                continue_on_error: true
-                target:
-                  entity_id: "{{ repeat.item.valve }}"
-                data:
-                  temperature: "{{ target }}"
-                  hvac_mode: heat
+              # A new setpoint would end a running Boost
+              boosting: "{{ states(repeat.item.valve | replace('climate.', 'select.') ~ '_temporary_mode_mode') not in ['disabled', 'unavailable', 'unknown'] }}"
+          - choose:
+              - conditions: "{{ valve_state in ['unavailable', 'unknown'] or boosting }}"
+                sequence: []
+              - conditions: "{{ paused and valve_state != 'off' }}"
+                sequence:
+                  - action: climate.set_hvac_mode
+                    continue_on_error: true
+                    target:
+                      entity_id: "{{ repeat.item.valve }}"
+                    data:
+                      hvac_mode: "off"
+              - conditions: >-
+                  {{ not paused and target is not none
+                     and (valve_state != 'heat' or setpoint is none or (setpoint - target) | abs >= 0.25) }}
+                sequence:
+                  - action: climate.set_temperature
+                    continue_on_error: true
+                    target:
+                      entity_id: "{{ repeat.item.valve }}"
+                    data:
+                      temperature: "{{ target }}"
+                      hvac_mode: heat
 
 # The knob on a valve sets the room's target, so the other valve in the room follows. Only a change in heat mode
-# counts, and none in the 2 min after a target change: that is the valve taking the new target
+# counts, none in the 2 min after the target or a Boost changed (that is the valve taking it), and none in a paused
+# room. In the morning warm-up the input gets the knob's value without the 1.5 °C
 - id: repo_room_targets_valve_knob
   alias: "Room targets: a valve's knob sets the target"
   description: A setpoint turned on the valve becomes the room's target
@@ -90,23 +116,29 @@
       {{ {'climate.living_room_balcony_trv': 'living_room', 'climate.living_room_kitchen_trv': 'living_room',
           'climate.bedroom_trv': 'bedroom', 'climate.office_trv': 'office'}[trigger.entity_id] }}
     target_entity: "input_number.room_target_{{ room }}"
+    now_entity: "sensor.room_target_now_{{ room }}"
+    boost_entity: "{{ trigger.entity_id | replace('climate.', 'select.') }}_temporary_mode_mode"
     setpoint: "{{ trigger.to_state.attributes.temperature | float(none) }}"
+    extra: "{{ states(now_entity) | float(0) - states(target_entity) | float(0) }}"
   conditions:
     - "{{ trigger.from_state is not none and trigger.from_state.state == 'heat' and trigger.to_state.state == 'heat' }}"
-    - "{{ setpoint is not none and (setpoint - states(target_entity) | float(0)) | abs >= 0.25 }}"
-    - "{{ now() - states[target_entity].last_changed > timedelta(minutes=2) }}"
+    - "{{ setpoint is not none and (setpoint - states(now_entity) | float(0)) | abs >= 0.25 }}"
+    - "{{ is_state('input_boolean.room_target_paused_' ~ room, 'off') and is_state(boost_entity, 'disabled') }}"
+    - >-
+      {{ now() - [states[now_entity].last_changed, states[target_entity].last_changed,
+                  states[boost_entity].last_changed] | max > timedelta(minutes=2) }}
   actions:
     - action: input_number.set_value
       target:
         entity_id: "{{ target_entity }}"
       data:
-        value: "{{ setpoint }}"
+        value: "{{ ([5, setpoint - extra, 30] | sort)[1] }}"
 
 # A heater in a lease (heat_run on, also while it is being turned off) is left to the lease. When it ends this
 # decides again. Only heaters this turned on are turned off here, one turned on by hand stays on
 - id: repo_room_targets_bathrooms
   alias: "Room targets: bathroom heaters"
-  description: Floor warming more than 1 °C under the target, also towel heat more than 2 °C under, off at the target
+  description: Floor warming more than 1 °C under the target, also towel heat more than 2 °C under, off at the target or when paused
   mode: queued
   max: 10
   triggers:
@@ -114,8 +146,10 @@
       entity_id:
         - sensor.master_bathroom_temperature_sensor_temperature
         - sensor.guest_bathroom_temperature
-        - input_number.room_target_master_bathroom
-        - input_number.room_target_guest_bathroom
+        - sensor.room_target_now_master_bathroom
+        - sensor.room_target_now_guest_bathroom
+        - input_boolean.room_target_paused_master_bathroom
+        - input_boolean.room_target_paused_guest_bathroom
         - input_boolean.heat_run_floor_master
         - input_boolean.heat_run_floor_guest
         - input_boolean.heat_run_towel_master
@@ -154,7 +188,8 @@
           - variables:
               flag: "input_boolean.room_target_on_{{ repeat.item.device }}"
               temperature: "{{ states(repeat.item.sensor) | float(none) }}"
-              target: "{{ states('input_number.room_target_' ~ repeat.item.room) | float(none) }}"
+              target: "{{ states('sensor.room_target_now_' ~ repeat.item.room) | float(none) }}"
+              paused: "{{ is_state('input_boolean.room_target_paused_' ~ repeat.item.room, 'on') }}"
               leased: "{{ is_state('input_boolean.heat_run_' ~ repeat.item.device, 'on') }}"
               heating: "{{ is_state('binary_sensor.heat_off_' ~ repeat.item.device, 'off') }}"
               known: "{{ temperature is not none and target is not none }}"
@@ -169,7 +204,7 @@
                   - action: input_boolean.turn_off
                     target:
                       entity_id: "{{ flag }}"
-              - conditions: "{{ known and not leased and not heating and target - temperature > repeat.item.below }}"
+              - conditions: "{{ known and not paused and not leased and not heating and target - temperature > repeat.item.below }}"
                 sequence:
                   - action: input_boolean.turn_on
                     target:
@@ -178,7 +213,7 @@
                     continue_on_error: true
                     target:
                       entity_id: "{{ repeat.item.switch }}"
-              - conditions: "{{ known and not leased and is_state(flag, 'on') and target - temperature <= 0 }}"
+              - conditions: "{{ not leased and is_state(flag, 'on') and (paused or (known and target - temperature <= 0)) }}"
                 sequence:
                   - action: input_boolean.turn_off
                     target:
@@ -258,3 +293,23 @@
                 entity_id: input_text.room_targets_saved
               data:
                 value: ""
+
+# Heating season: May 1st pauses every room (valves off, no bathroom target), October 1st starts them again,
+# also a room paused by hand
+- id: repo_room_targets_season
+  alias: "Room targets: off in May, back in October"
+  description: Pauses every room on May 1st and starts them again on October 1st
+  triggers:
+    - trigger: time
+      at: "00:00:30"
+  conditions:
+    - "{{ (now().month, now().day) in [(5, 1), (10, 1)] }}"
+  actions:
+    - action: "input_boolean.turn_{{ 'on' if now().month == 5 else 'off' }}"
+      target:
+        entity_id:
+          - input_boolean.room_target_paused_living_room
+          - input_boolean.room_target_paused_bedroom
+          - input_boolean.room_target_paused_office
+          - input_boolean.room_target_paused_master_bathroom
+          - input_boolean.room_target_paused_guest_bathroom

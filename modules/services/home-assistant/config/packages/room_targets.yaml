@@ -47,6 +47,23 @@ input_boolean:
   room_targets_ready:
     name: Room targets set up
     icon: mdi:check
+  # On = the room's heating automation is off: its valves are off, the bathroom target doesn't heat. May 1st
+  # pauses every room, October 1st starts them again (automations/room_targets.yaml). Leases and Boost still work
+  room_target_paused_living_room:
+    name: Living room heating paused
+    icon: mdi:radiator-off
+  room_target_paused_bedroom:
+    name: Bedroom heating paused
+    icon: mdi:radiator-off
+  room_target_paused_office:
+    name: Office heating paused
+    icon: mdi:radiator-off
+  room_target_paused_master_bathroom:
+    name: Master bathroom heating paused
+    icon: mdi:radiator-off
+  room_target_paused_guest_bathroom:
+    name: Guest bathroom heating paused
+    icon: mdi:radiator-off
   # On while the target automation keeps a bathroom heater on, so it only turns off what it turned on
   room_target_on_floor_master:
     name: Master floor on for the target
@@ -66,3 +83,47 @@ input_text:
   room_targets_saved:
     name: Room targets before Vacation
     max: 255
+
+# The targets the heating works to: the set ones, 1.5 °C warmer from 1 h before the wakeup to 30 min after it.
+# Not on Vacation. The inputs keep the set targets
+template:
+  - binary_sensor:
+      - name: Morning warm-up
+        unique_id: repo_morning_warmup
+        default_entity_id: binary_sensor.morning_warmup
+        icon: mdi:weather-sunset-up
+        state: >-
+          {% set wakeup = as_datetime(states('sensor.wakeup'), none) %}
+          {{ wakeup is not none and is_state('input_boolean.vacation', 'off')
+             and wakeup - timedelta(hours=1) <= now() < wakeup + timedelta(minutes=30) }}
+  - sensor:
+      - name: Living room target now
+        unique_id: repo_room_target_now_living_room
+        default_entity_id: sensor.room_target_now_living_room
+        device_class: temperature
+        unit_of_measurement: "°C"
+        state: "{{ (states('input_number.room_target_living_room') | float(22) + (1.5 if is_state('binary_sensor.morning_warmup', 'on') else 0)) | round(1) }}"
+      - name: Bedroom target now
+        unique_id: repo_room_target_now_bedroom
+        default_entity_id: sensor.room_target_now_bedroom
+        device_class: temperature
+        unit_of_measurement: "°C"
+        state: "{{ (states('input_number.room_target_bedroom') | float(22) + (1.5 if is_state('binary_sensor.morning_warmup', 'on') else 0)) | round(1) }}"
+      - name: Office target now
+        unique_id: repo_room_target_now_office
+        default_entity_id: sensor.room_target_now_office
+        device_class: temperature
+        unit_of_measurement: "°C"
+        state: "{{ (states('input_number.room_target_office') | float(22) + (1.5 if is_state('binary_sensor.morning_warmup', 'on') else 0)) | round(1) }}"
+      - name: Master bathroom target now
+        unique_id: repo_room_target_now_master_bathroom
+        default_entity_id: sensor.room_target_now_master_bathroom
+        device_class: temperature
+        unit_of_measurement: "°C"
+        state: "{{ (states('input_number.room_target_master_bathroom') | float(22) + (1.5 if is_state('binary_sensor.morning_warmup', 'on') else 0)) | round(1) }}"
+      - name: Guest bathroom target now
+        unique_id: repo_room_target_now_guest_bathroom
+        default_entity_id: sensor.room_target_now_guest_bathroom
+        device_class: temperature
+        unit_of_measurement: "°C"
+        state: "{{ (states('input_number.room_target_guest_bathroom') | float(22) + (1.5 if is_state('binary_sensor.morning_warmup', 'on') else 0)) | round(1) }}"
