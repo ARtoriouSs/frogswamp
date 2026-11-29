@@ -4349,18 +4349,124 @@ views:
             icon: mdi:car
           - <<: *link
             primary: Service
-      # Developer sites where an integration's key or app lives, see "UI integrations" in the HA README
+      # Developer sites where an integration's key or app lives, see "Keys made on the provider side" in the HA README
       - type: grid
         cards:
           - type: heading
             heading: Integrations
             icon: mdi:key-chain
-          - <<: *link
-            primary: Home Connect developer
-            icon: mdi:coffee-maker
-            tap_action:
-              action: url
-              url_path: https://developer.home-connect.com/applications
+          - type: custom:frog-hint-card
+            hint: |-
+              Coffee machine (Home Connect). The app home-assistant: its Client ID and secret are in HA's Application credentials.
+              No expiry. The account for testing must be the Home Connect app login
+            grid_options:
+              columns: 12
+              rows: 1
+            card:
+              <<: *link
+              primary: Home Connect developer
+              icon: mdi:coffee-maker
+              tap_action:
+                action: url
+                url_path: https://developer.home-connect.com/applications
+          - type: custom:frog-hint-card
+            hint: |-
+              Spotify. The app Frogswamp HA: Client ID and secret, the redirect URI is my.home-assistant.io.
+              The app doesn't expire, the login does after 180 days: Reconfigure the integration
+            grid_options:
+              columns: 12
+              rows: 1
+            card:
+              <<: *link
+              primary: Spotify developer
+              icon: mdi:spotify
+              tap_action:
+                action: url
+                url_path: https://developer.spotify.com/dashboard
+          - type: custom:frog-hint-card
+            hint: |-
+              Tailscale. An API access token, not an auth key.
+              Up to 90 days, set when made: make a new one and Reconfigure the integration
+            grid_options:
+              columns: 12
+              rows: 1
+            card:
+              <<: *link
+              primary: Tailscale keys
+              icon: mdi:vpn
+              tap_action:
+                action: url
+                url_path: https://login.tailscale.com/admin/settings/keys
+          - type: custom:frog-hint-card
+            hint: |-
+              PlayStation Network. The NPSSO token: log in at playstation.com first, then this page shows it.
+              About 2 months: HA asks for a new one
+            grid_options:
+              columns: 12
+              rows: 1
+            card:
+              <<: *link
+              primary: PlayStation token
+              icon: mdi:sony-playstation
+              tap_action:
+                action: url
+                url_path: https://ca.account.sony.com/api/v1/ssocookie
+          - type: custom:frog-hint-card
+            hint: |-
+              Remote Calendar (Home Assistant Events). The calendar's secret iCal link.
+              No expiry, unless it is reset: then add the integration again
+            grid_options:
+              columns: 12
+              rows: 1
+            card:
+              <<: *link
+              primary: Google Calendar settings
+              icon: mdi:calendar
+              tap_action:
+                action: url
+                url_path: https://calendar.google.com/calendar/r/settings
+          - type: custom:frog-hint-card
+            hint: |-
+              Telegram bot. The bot token, in sops telegram/bot_token.
+              No expiry, unless it is revoked
+            grid_options:
+              columns: 12
+              rows: 1
+            card:
+              <<: *link
+              primary: Telegram BotFather
+              icon: mdi:telegram
+              tap_action:
+                action: url
+                url_path: https://t.me/BotFather
+          - type: custom:frog-hint-card
+            hint: |-
+              nutrition-sync. The integration token, in sops nutrition/notion_token.
+              No expiry, unless it is revoked
+            grid_options:
+              columns: 12
+              rows: 1
+            card:
+              <<: *link
+              primary: Notion integrations
+              icon: mdi:notebook
+              tap_action:
+                action: url
+                url_path: https://www.notion.so/profile/integrations
+          - type: custom:frog-hint-card
+            hint: |-
+              nutrition-sync to Google Health. The OAuth client; the login is made with just nutrition-google-auth.
+              The app is published, so the login has no expiry, only after 6 months unused or a revoke
+            grid_options:
+              columns: 12
+              rows: 1
+            card:
+              <<: *link
+              primary: Google Cloud credentials
+              icon: mdi:google-cloud
+              tap_action:
+                action: url
+                url_path: https://console.cloud.google.com/apis/credentials
 
   # One tab per room. Printer and Hall cards are defined in Monitor and shown there too
   - title: Living room

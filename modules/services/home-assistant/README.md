@@ -19,8 +19,26 @@ These stop working when their key runs out. HA then shows a *Repair* or asks to 
 |---|---|---|---|---|---|
 | Spotify | the login made with the Spotify developer app (`Frogswamp HA`, redirect URI `https://my.home-assistant.io/redirect/oauth`, Web API) | 180 days | 2026-11-01 | 2027-04-30 | Settings → Devices & services → Spotify → *Reconfigure*, log in to Spotify again. The app's Client ID / secret stay the same (Settings → Application credentials) |
 | Tailscale | API access token (admin console → Settings → Keys → *Generate access token*, not an auth key) | up to 90 days, set when made | 2026-11-01 | 2027-01-30 | Make a new access token, then Tailscale → *Reconfigure* and paste it. Tailnet name: `-` or `taila39d1b.ts.net` |
+| PlayStation Network | NPSSO token (log in at playstation.com, then open `https://ca.account.sony.com/api/v1/ssocookie`) | about 2 months | 2026-11-05 | 2027-01-04 | HA asks to re-authenticate on the integration's card: get a new NPSSO the same way and paste it |
 
 Update the *Added* and *Renew by* dates when you renew.
+
+## Keys made on the provider side
+
+Integrations and services whose key or app was made on the provider's website. The Integrations section of the Links tab opens each place; its `?` hints repeat what is used and how long it lasts. Integrations that only log in with an account, a code or a local key (Tuya, SmartThings, Roborock, Radarr, Sonarr, qBittorrent, Jellyfin) aren't listed.
+
+| Used by | What was made | Where | Lifetime | Kept in |
+|---|---|---|---|---|
+| Home Connect (coffee machine) | the app `home-assistant`: Client ID and secret, Authorization Code Grant Flow, redirect URI `https://my.home-assistant.io/redirect/oauth`. The account for testing is the Home Connect app login | developer.home-connect.com | no expiry | HA Application credentials |
+| Spotify | the app `Frogswamp HA`: Client ID and secret, the same redirect URI, Web API | developer.spotify.com/dashboard | the app doesn't expire, the login lasts 180 days (table above) | HA Application credentials |
+| Tailscale | an API access token, not an auth key | Tailscale admin console → Settings → Keys | up to 90 days (table above) | the integration |
+| PlayStation Network | the NPSSO token | `https://ca.account.sony.com/api/v1/ssocookie`, after a login at playstation.com | about 2 months (table above) | the integration |
+| Remote Calendar (Home Assistant Events) | the secret iCal link | Google Calendar → the calendar's settings → *Secret address in iCal format* | no expiry, unless it is reset | the integration |
+| Telegram bot (`modules/services/telegram-bot`) | the bot token | `@BotFather` | no expiry, unless it is revoked | sops `telegram/bot_token` |
+| nutrition-sync, Notion | an internal integration token | notion.so/profile/integrations | no expiry, unless it is revoked | sops `nutrition/notion_token` |
+| nutrition-sync, Google Health | an OAuth client in a published app; the login is made with `just nutrition-google-auth` | console.cloud.google.com → APIs & Services → Credentials | the login has no expiry, only after 6 months unused or a revoke (in Testing mode it would be 7 days) | sops `nutrition/google_refresh_token` |
+| Voice bridge | a Claude OAuth token from `claude setup-token` on the PC, no website | — | 1 year | sops `voice/claude_oauth_token` |
+
 
 ## Promote a UI automation into the repo
 
