@@ -42,6 +42,72 @@ input_number:
     mode: box
     unit_of_measurement: "°C"
 
+  # How long a Boost or a towel heat button runs. Set before the start, or while it runs to move its end.
+  # Back to 2 h when the run ends (automations/room_targets.yaml)
+  boost_hours_living_room:
+    name: Living room Boost hours
+    icon: mdi:fire
+    min: 1
+    max: 6
+    step: 1
+    initial: 2
+    mode: box
+    unit_of_measurement: h
+  boost_hours_bedroom:
+    name: Bedroom Boost hours
+    icon: mdi:fire
+    min: 1
+    max: 6
+    step: 1
+    initial: 2
+    mode: box
+    unit_of_measurement: h
+  boost_hours_office:
+    name: Office Boost hours
+    icon: mdi:fire
+    min: 1
+    max: 6
+    step: 1
+    initial: 2
+    mode: box
+    unit_of_measurement: h
+  boost_hours_master_bathroom:
+    name: Master bathroom Boost hours
+    icon: mdi:fire
+    min: 1
+    max: 6
+    step: 1
+    initial: 2
+    mode: box
+    unit_of_measurement: h
+  boost_hours_guest_bathroom:
+    name: Guest bathroom Boost hours
+    icon: mdi:fire
+    min: 1
+    max: 6
+    step: 1
+    initial: 2
+    mode: box
+    unit_of_measurement: h
+  heat_hours_towel_master:
+    name: Master towel heat hours
+    icon: mdi:radiator
+    min: 1
+    max: 6
+    step: 1
+    initial: 2
+    mode: box
+    unit_of_measurement: h
+  heat_hours_towel_guest:
+    name: Guest towel heat hours
+    icon: mdi:radiator
+    min: 1
+    max: 6
+    step: 1
+    initial: 2
+    mode: box
+    unit_of_measurement: h
+
 input_boolean:
   # Off only before the first start, when the targets get their 22 °C
   room_targets_ready:
@@ -77,6 +143,19 @@ input_boolean:
   room_target_on_towel_guest:
     name: Guest towel heat on for the target
     icon: mdi:radiator
+
+# A Boost of the valve rooms. The valves count down on their own too, this keeps the end for the cards and
+# for a changed length
+timer:
+  room_boost_living_room:
+    name: Living room Boost
+    restore: true
+  room_boost_bedroom:
+    name: Bedroom Boost
+    restore: true
+  room_boost_office:
+    name: Office Boost
+    restore: true
 
 # The targets from before Vacation, as JSON. Empty when nothing is saved
 input_text:

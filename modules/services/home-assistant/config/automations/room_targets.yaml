@@ -313,3 +313,113 @@
           - input_boolean.room_target_paused_office
           - input_boolean.room_target_paused_master_bathroom
           - input_boolean.room_target_paused_guest_bathroom
+
+# A Boost or towel heat length changed while it runs: its end moves by the change, so the run lasts the new length
+# from its start. An end that is already past ends it now. Before a start the length is only kept for it
+- id: repo_room_targets_lease_length
+  alias: "Room targets: Boost and towel heat length changed"
+  description: Moves the end of a running Boost or towel heat when its hours change
+  mode: queued
+  triggers:
+    - trigger: state
+      entity_id:
+        - input_number.boost_hours_living_room
+        - input_number.boost_hours_bedroom
+        - input_number.boost_hours_office
+        - input_number.boost_hours_master_bathroom
+        - input_number.boost_hours_guest_bathroom
+        - input_number.heat_hours_towel_master
+        - input_number.heat_hours_towel_guest
+      not_from:
+        - unavailable
+        - unknown
+  variables:
+    name: "{{ trigger.entity_id.split('.')[1] }}"
+    change: "{{ (trigger.to_state.state | float(0) - trigger.from_state.state | float(0)) * 3600 }}"
+    room: "{{ name | replace('boost_hours_', '') }}"
+    # The timers this length drives
+    timers: >-
+      {{ {'boost_hours_living_room': ['timer.room_boost_living_room'],
+          'boost_hours_bedroom': ['timer.room_boost_bedroom'],
+          'boost_hours_office': ['timer.room_boost_office'],
+          'boost_hours_master_bathroom': ['timer.heat_floor_master', 'timer.heat_towel_master'],
+          'boost_hours_guest_bathroom': ['timer.heat_floor_guest', 'timer.heat_towel_guest'],
+          'heat_hours_towel_master': ['timer.heat_towel_master'],
+          'heat_hours_towel_guest': ['timer.heat_towel_guest']}[name] }}
+    valves: >-
+      {{ {'living_room': ['living_room_balcony_trv', 'living_room_kitchen_trv'],
+          'bedroom': ['bedroom_trv'], 'office': ['office_trv']}.get(room, []) }}
+  conditions:
+    - "{{ change != 0 and timers | map('states') | select('eq', 'active') | list | count == timers | count }}"
+  actions:
+    - repeat:
+        for_each: "{{ timers }}"
+        sequence:
+          - variables:
+              left: "{{ (as_datetime(state_attr(repeat.item, 'finishes_at')) - now()).total_seconds() + change }}"
+          - if: "{{ left > 60 }}"
+            then:
+              - action: timer.start
+                target:
+                  entity_id: "{{ repeat.item }}"
+                data:
+                  duration: "{{ left | int }}"
+            else:
+              # finish, not cancel: the end of a lease turns the heater off (automations/timed_heat.yaml)
+              - action: timer.finish
+                target:
+                  entity_id: "{{ repeat.item }}"
+    # The valves count down on their own, so they get the new time left in minutes
+    - if: "{{ valves | count > 0 and is_state(timers[0], 'active') }}"
+      then:
+        - repeat:
+            for_each: "{{ valves }}"
+            sequence:
+              - action: number.set_value
+                continue_on_error: true
+                target:
+                  entity_id: "number.{{ repeat.item }}_temporary_mode_duration"
+                data:
+                  value: >-
+                    {{ [1, ((as_datetime(state_attr(timers[0], 'finishes_at')) - now()).total_seconds() / 60) | round(0) | int] | max }}
+
+# The end of a run: a valve Boost's Timer mode ends (the valve should already have stopped by itself), and the
+# length goes back to 2 h for the next tap
+- id: repo_room_targets_lease_end
+  alias: "Room targets: Boost and towel heat ended"
+  description: Ends the valves' Timer mode and sets the length back to 2 h
+  mode: queued
+  triggers:
+    - trigger: state
+      entity_id:
+        - timer.room_boost_living_room
+        - timer.room_boost_bedroom
+        - timer.room_boost_office
+        - timer.heat_floor_master
+        - timer.heat_floor_guest
+        - timer.heat_towel_master
+        - timer.heat_towel_guest
+      from: active
+  variables:
+    hours: >-
+      {{ {'timer.room_boost_living_room': 'input_number.boost_hours_living_room',
+          'timer.room_boost_bedroom': 'input_number.boost_hours_bedroom',
+          'timer.room_boost_office': 'input_number.boost_hours_office',
+          'timer.heat_floor_master': 'input_number.boost_hours_master_bathroom',
+          'timer.heat_floor_guest': 'input_number.boost_hours_guest_bathroom',
+          'timer.heat_towel_master': 'input_number.heat_hours_towel_master',
+          'timer.heat_towel_guest': 'input_number.heat_hours_towel_guest'}[trigger.entity_id] }}
+  conditions:
+    # Paused isn't an end. timer.start above restarts it: active to active is no state change
+    - "{{ trigger.to_state.state == 'idle' }}"
+  actions:
+    - if: "{{ trigger.entity_id.startswith('timer.room_boost_') }}"
+      then:
+        - action: script.room_boost_valves_stop
+          data:
+            room: "{{ trigger.entity_id | replace('timer.room_boost_', '') }}"
+    - action: input_number.set_value
+      target:
+        entity_id: "{{ hours }}"
+      data:
+        value: 2

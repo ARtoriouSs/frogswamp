@@ -1,5 +1,6 @@
-# Boost for a room, from the target cards. Valves: the valve's own Boost, fully open for 3 h, then back to the target.
-# Bathrooms: floor and towel heat in a 3 h lease. A second tap while it runs ends it
+# Boost for a room, from the target cards, as long as input_number.boost_hours_<room> (1-6 h, 2 by default).
+# Valves: the valve's Timer mode at 30 °C, so fully open, then back to the target. Its own Boost mode stops at 3 h.
+# Bathrooms: floor and towel heat in a lease. A second tap while it runs ends it
 room_boost:
   alias: "Room targets: Boost"
   icon: mdi:fire
@@ -14,24 +15,24 @@ room_boost:
       {{ {'living_room': ['living_room_balcony_trv', 'living_room_kitchen_trv'],
           'bedroom': ['bedroom_trv'], 'office': ['office_trv']}.get(room, []) }}
     heaters: "{{ {'master_bathroom': ['floor_master', 'towel_master'], 'guest_bathroom': ['floor_guest', 'towel_guest']}.get(room, []) }}"
+    hours: "{{ states('input_number.boost_hours_' ~ room) | int(2) }}"
     running: >-
       {% if valves %}
-        {{ valves | map('regex_replace', '^(.*)$', 'select.\\1_temporary_mode_mode') | map('states') | select('eq', 'boost') | list | count > 0 }}
+        {{ is_state('timer.room_boost_' ~ room, 'active') }}
       {% else %}
         {{ heaters | map('regex_replace', '^', 'timer.heat_') | map('states') | select('eq', 'active') | list | count == heaters | count }}
       {% endif %}
   sequence:
     - if: "{{ running }}"
       then:
-        - repeat:
-            for_each: "{{ valves }}"
-            sequence:
-              - action: select.select_option
-                continue_on_error: true
-                target:
-                  entity_id: "select.{{ repeat.item }}_temporary_mode_mode"
-                data:
-                  option: disabled
+        - if: "{{ valves | count > 0 }}"
+          then:
+            - action: timer.cancel
+              target:
+                entity_id: "timer.room_boost_{{ room }}"
+            - action: script.room_boost_valves_stop
+              data:
+                room: "{{ room }}"
         # Like In bed: the lease ends and the heater is turned off with retries
         - repeat:
             for_each: "{{ heaters }}"
@@ -49,7 +50,7 @@ room_boost:
         - repeat:
             for_each: "{{ valves }}"
             sequence:
-              # A paused valve is off, Boost needs heat mode. At the end of Boost the valves automation turns it off again
+              # A paused valve is off, the Timer mode needs heat. At the end the valves automation turns it off again
               - if: "{{ is_state('climate.' ~ repeat.item, 'off') }}"
                 then:
                   - action: climate.set_hvac_mode
@@ -61,20 +62,55 @@ room_boost:
               - action: number.set_value
                 continue_on_error: true
                 target:
+                  entity_id: "number.{{ repeat.item }}_temporary_mode_target_temperature"
+                data:
+                  value: 30
+              - action: number.set_value
+                continue_on_error: true
+                target:
                   entity_id: "number.{{ repeat.item }}_temporary_mode_duration"
                 data:
-                  value: 180
+                  value: "{{ hours * 60 }}"
               - action: select.select_option
                 continue_on_error: true
                 target:
                   entity_id: "select.{{ repeat.item }}_temporary_mode_mode"
                 data:
-                  option: boost
+                  option: timer
+        - if: "{{ valves | count > 0 }}"
+          then:
+            - action: timer.start
+              target:
+                entity_id: "timer.room_boost_{{ room }}"
+              data:
+                duration: "{{ '%02d:00:00' % hours }}"
         - repeat:
             for_each: "{{ heaters }}"
             sequence:
               - action: script.heat_lease
                 data:
                   device: "{{ repeat.item }}"
-                  duration: "03:00:00"
+                  duration: "{{ '%02d:00:00' % hours }}"
                   force: true
+
+# Ends the valves' Timer mode of a room. The valves automation then sets them back to the target
+room_boost_valves_stop:
+  alias: "Room targets: end a valve Boost"
+  icon: mdi:fire-off
+  mode: parallel
+  fields:
+    room:
+      required: true
+      example: living_room
+  sequence:
+    - repeat:
+        for_each: >-
+          {{ {'living_room': ['living_room_balcony_trv', 'living_room_kitchen_trv'],
+              'bedroom': ['bedroom_trv'], 'office': ['office_trv']}.get(room, []) }}
+        sequence:
+          - action: select.select_option
+            continue_on_error: true
+            target:
+              entity_id: "select.{{ repeat.item }}_temporary_mode_mode"
+            data:
+              option: disabled

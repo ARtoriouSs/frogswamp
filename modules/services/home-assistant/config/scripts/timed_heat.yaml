@@ -111,9 +111,12 @@ heat_timed_press:
                   'towel_guest': 'switch.guest_towel_heat',
                   'floor_master': 'switch.master_floor_warming',
                   'floor_guest': 'switch.guest_floor_warming'}[device] }}
+        # The towel heaters run as long as their hours setting (packages/room_targets.yaml), the floors 3 h
         - action: timer.start
           target:
             entity_id: "timer.heat_{{ device }}"
+          data:
+            duration: "{{ '%02d:00:00' % (states('input_number.heat_hours_' ~ device) | int(3)) }}"
 
 # Tries every 5 min for a day until the device confirms it. Tells the phone after 30 min, and again when it worked
 heat_timed_off:

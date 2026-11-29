@@ -79,23 +79,30 @@ card_templates:
       rows: 2
     tap_action:
       action: more-info
+  # Towel cards: the entity is the hours setting (− / + before the start or to move the end), the timer comes
+  # from it. The floor cards use their timer and have no buttons
   - &timed_towel_master
     type: custom:mushroom-template-card
-    entity: timer.heat_towel_master
-    primary: Towel 3 h
+    entity: input_number.heat_hours_towel_master
+    primary: "Towel {{ states(entity) | int(2) }} h"
     secondary: >-
-      {% set off = 'binary_sensor.heat_off_' ~ entity | replace('timer.heat_', '') %}
-      {%- if is_state(entity, 'active') %}
-        {%- set left = (as_datetime(state_attr(entity, 'finishes_at')) - now()).total_seconds() | int(0) %}
+      {% set timer = entity | replace('input_number.heat_hours_', 'timer.heat_') %}
+      {% set off = 'binary_sensor.heat_off_' ~ timer | replace('timer.heat_', '') %}
+      {%- if is_state(timer, 'active') %}
+        {%- set left = (as_datetime(state_attr(timer, 'finishes_at')) - now()).total_seconds() | int(0) %}
         {{- left // 3600 }} h {{ left % 3600 // 60 }} min left
       {%- elif states(off) in ['unavailable', 'unknown'] %}Offline
       {%- else %}Tap to start{% endif %}
-    icon: "{{ 'mdi:timer-sand' if is_state(entity, 'active') else 'mdi:timer-outline' }}"
-    color: "{{ 'deep-orange' if is_state(entity, 'active') else 'disabled' }}"
+    icon: "{{ 'mdi:timer-sand' if is_state(entity | replace('input_number.heat_hours_', 'timer.heat_'), 'active') else 'mdi:timer-outline' }}"
+    color: "{{ 'deep-orange' if is_state(entity | replace('input_number.heat_hours_', 'timer.heat_'), 'active') else 'disabled' }}"
     vertical: true
     grid_options:
       columns: 6
-      rows: 2
+      rows: 3
+    features_position: bottom
+    features:
+      - type: numeric-input
+        style: buttons
     tap_action:
       action: perform-action
       perform_action: script.heat_timed_press
@@ -107,6 +114,7 @@ card_templates:
     <<: *timed_towel_master
     entity: timer.heat_floor_master
     primary: Floor 3 h
+    features: []
     grid_options:
       columns: 4
       rows: 2
@@ -119,11 +127,12 @@ card_templates:
     <<: *timed_towel_master
     grid_options:
       columns: 4
-      rows: 2
+      rows: 3
   - &timed_floor_guest
     <<: *timed_towel_master
     entity: timer.heat_floor_guest
     primary: Floor 3 h
+    features: []
     grid_options:
       columns: 4
       rows: 2
@@ -134,11 +143,10 @@ card_templates:
         device: floor_guest
   - &timed_towel_guest
     <<: *timed_towel_master
-    entity: timer.heat_towel_guest
-    primary: Towel 3 h
+    entity: input_number.heat_hours_towel_guest
     grid_options:
       columns: 4
-      rows: 2
+      rows: 3
     tap_action:
       action: perform-action
       perform_action: script.heat_timed_press
@@ -166,13 +174,20 @@ card_templates:
     primary: Boost
     icon: mdi:fire
     grid_options:
-      columns: 6
+      columns: 12
       rows: 1
+    features_position: inline
+    features:
+      - type: numeric-input
+        style: buttons
     hold_action:
       action: more-info
-    entity: select.living_room_balcony_trv_temporary_mode_mode
-    secondary: "{{ 'On · tap to stop' if is_state(entity, 'boost') else '3 h at full heat' }}"
-    color: "{{ 'deep-orange' if is_state(entity, 'boost') else 'disabled' }}"
+    # The − / + set the hours: before the start for the next Boost, while it runs they move its end
+    entity: input_number.boost_hours_living_room
+    secondary: >-
+      {% if is_state('timer.room_boost_living_room', 'active') %}On · until {{ as_local(as_datetime(state_attr('timer.room_boost_living_room', 'finishes_at'))).strftime('%H:%M') }}
+      {%- else %}{{ states(entity) | int(2) }} h at full heat{% endif %}
+    color: "{{ 'deep-orange' if is_state('timer.room_boost_living_room', 'active') else 'disabled' }}"
     tap_action:
       action: perform-action
       perform_action: script.room_boost
@@ -186,7 +201,7 @@ card_templates:
     icon: "{{ 'mdi:radiator-off' if is_state(entity, 'on') else 'mdi:radiator' }}"
     color: "{{ 'disabled' if is_state(entity, 'on') else 'green' }}"
     grid_options:
-      columns: 6
+      columns: 12
       rows: 1
     tap_action:
       action: toggle
@@ -200,9 +215,12 @@ card_templates:
     icon: mdi:bed
   - &room_boost_bedroom
     <<: *room_boost_living_room
-    entity: select.bedroom_trv_temporary_mode_mode
-    secondary: "{{ 'On · tap to stop' if is_state(entity, 'boost') else '3 h at full heat' }}"
-    color: "{{ 'deep-orange' if is_state(entity, 'boost') else 'disabled' }}"
+    # The − / + set the hours: before the start for the next Boost, while it runs they move its end
+    entity: input_number.boost_hours_bedroom
+    secondary: >-
+      {% if is_state('timer.room_boost_bedroom', 'active') %}On · until {{ as_local(as_datetime(state_attr('timer.room_boost_bedroom', 'finishes_at'))).strftime('%H:%M') }}
+      {%- else %}{{ states(entity) | int(2) }} h at full heat{% endif %}
+    color: "{{ 'deep-orange' if is_state('timer.room_boost_bedroom', 'active') else 'disabled' }}"
     tap_action:
       action: perform-action
       perform_action: script.room_boost
@@ -219,9 +237,12 @@ card_templates:
     icon: mdi:chair-rolling
   - &room_boost_office
     <<: *room_boost_living_room
-    entity: select.office_trv_temporary_mode_mode
-    secondary: "{{ 'On · tap to stop' if is_state(entity, 'boost') else '3 h at full heat' }}"
-    color: "{{ 'deep-orange' if is_state(entity, 'boost') else 'disabled' }}"
+    # The − / + set the hours: before the start for the next Boost, while it runs they move its end
+    entity: input_number.boost_hours_office
+    secondary: >-
+      {% if is_state('timer.room_boost_office', 'active') %}On · until {{ as_local(as_datetime(state_attr('timer.room_boost_office', 'finishes_at'))).strftime('%H:%M') }}
+      {%- else %}{{ states(entity) | int(2) }} h at full heat{% endif %}
+    color: "{{ 'deep-orange' if is_state('timer.room_boost_office', 'active') else 'disabled' }}"
     tap_action:
       action: perform-action
       perform_action: script.room_boost
@@ -238,8 +259,11 @@ card_templates:
     icon: mdi:shower-head
   - &room_boost_master_bathroom
     <<: *room_boost_living_room
-    entity: timer.heat_floor_master
-    secondary: "{{ 'On · tap to stop' if is_state('timer.heat_floor_master', 'active') and is_state('timer.heat_towel_master', 'active') else '3 h at full heat' }}"
+    # The − / + set the hours: before the start for the next Boost, while it runs they move its end
+    entity: input_number.boost_hours_master_bathroom
+    secondary: >-
+      {% if is_state('timer.heat_floor_master', 'active') and is_state('timer.heat_towel_master', 'active') %}On · until {{ as_local(as_datetime(state_attr('timer.heat_floor_master', 'finishes_at'))).strftime('%H:%M') }}
+      {%- else %}{{ states(entity) | int(2) }} h at full heat{% endif %}
     color: "{{ 'deep-orange' if is_state('timer.heat_floor_master', 'active') and is_state('timer.heat_towel_master', 'active') else 'disabled' }}"
     tap_action:
       action: perform-action
@@ -258,8 +282,11 @@ card_templates:
 
   - &room_boost_guest_bathroom
     <<: *room_boost_living_room
-    entity: timer.heat_floor_guest
-    secondary: "{{ 'On · tap to stop' if is_state('timer.heat_floor_guest', 'active') and is_state('timer.heat_towel_guest', 'active') else '3 h at full heat' }}"
+    # The − / + set the hours: before the start for the next Boost, while it runs they move its end
+    entity: input_number.boost_hours_guest_bathroom
+    secondary: >-
+      {% if is_state('timer.heat_floor_guest', 'active') and is_state('timer.heat_towel_guest', 'active') %}On · until {{ as_local(as_datetime(state_attr('timer.heat_floor_guest', 'finishes_at'))).strftime('%H:%M') }}
+      {%- else %}{{ states(entity) | int(2) }} h at full heat{% endif %}
     color: "{{ 'deep-orange' if is_state('timer.heat_floor_guest', 'active') and is_state('timer.heat_towel_guest', 'active') else 'disabled' }}"
     tap_action:
       action: perform-action
@@ -1196,7 +1223,7 @@ views:
             <<: *timed_towel_guest
             grid_options:
               columns: 6
-              rows: 2
+              rows: 3
 
 
       - type: grid
@@ -6745,7 +6772,7 @@ views:
           - <<: *timed_towel_guest
             grid_options:
               columns: 6
-              rows: 2
+              rows: 3
 
       - type: grid
         cards:
