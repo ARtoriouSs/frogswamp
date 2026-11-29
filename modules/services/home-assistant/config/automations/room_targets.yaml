@@ -24,14 +24,16 @@
         - select.bedroom_trv_temporary_mode_mode
         - select.office_trv_temporary_mode_mode
       to: disabled
-    # Zigbee2MQTT doesn't keep the state over an HA restart, so a valve is unknown until it reports
+    # A valve's mode changed: back online (Zigbee2MQTT doesn't keep the state over an HA restart, so it is unknown
+    # until it reports), or its button put it in auto (its own schedule), or the knob woke it from off. It goes back
+    # to manual (heat) at the target, or off when the room is paused. Only the mode counts, a knob turn is the next one
     - trigger: state
       entity_id:
         - climate.living_room_balcony_trv
         - climate.living_room_kitchen_trv
         - climate.bedroom_trv
         - climate.office_trv
-      from:
+      not_to:
         - unavailable
         - unknown
     - trigger: homeassistant
