@@ -4,7 +4,7 @@ from zoneinfo import ZoneInfo
 
 import pytest
 
-from jobs import JobError, parse_job
+from jobs import JobError, describe_action, parse_job
 
 TZ = ZoneInfo("Europe/Warsaw")
 NOW = datetime(2026, 11, 19, 8, 0, tzinfo=TZ)
@@ -29,6 +29,9 @@ class FakeHome:
         if area is None:
             return [e for entities in self._satellites.values() for e in entities]
         return self._satellites.get(area, [])
+
+    def select_options(self, entity_id):
+        return ["Flat white", "Espresso"] if entity_id == "input_select.coffee_beverage" else []
 
 
 HOME = FakeHome(
@@ -451,3 +454,60 @@ def test_from_armed_without_arm_when_runs():
 def test_past_iso_time_refused():
     with pytest.raises(JobError, match="past"):
         parse(job(run_when=[{"type": "time", "at": "2026-11-18T07:00:00"}]))
+
+
+def coffee_job(*actions):
+    return {"title": "Кофе", "run_when": [{"type": "time", "in_min": 0}], "do": list(actions)}
+
+
+def test_coffee_action_parses():
+    job = parse_job(coffee_job({"type": "coffee", "drink": "Espresso", "amount_ml": 40}), NOW, HOME, "j1", 0)
+    assert job.do == [{"type": "coffee", "drink": "Espresso", "amount_ml": 40}]
+
+
+def test_coffee_keeps_milk_and_two_cups():
+    job = parse_job(coffee_job({"type": "coffee", "drink": "Flat white", "milk": 80, "two_cups": True}), NOW, HOME, "j1", 0)
+    assert job.do == [{"type": "coffee", "drink": "Flat white", "milk": "80", "two_cups": True}]
+
+
+def test_coffee_drink_in_any_case():
+    job = parse_job(coffee_job({"type": "coffee", "drink": "flat WHITE"}), NOW, HOME, "j1", 0)
+    assert job.do[0]["drink"] == "Flat white"
+
+
+def test_coffee_unknown_drink_lists_names():
+    with pytest.raises(JobError, match="Flat white, Espresso"):
+        parse_job(coffee_job({"type": "coffee", "drink": "Mocha"}), NOW, HOME, "j1", 0)
+
+
+def test_coffee_bad_milk():
+    with pytest.raises(JobError, match="milk must be one of 90, 80, 70"):
+        parse_job(coffee_job({"type": "coffee", "drink": "Espresso", "milk": "60"}), NOW, HOME, "j1", 0)
+
+
+@pytest.mark.parametrize("amount", ["max", "min"])
+def test_coffee_amount_keywords(amount):
+    job = parse_job(coffee_job({"type": "coffee", "drink": "Espresso", "amount_ml": amount}), NOW, HOME, "j1", 0)
+    assert job.do[0]["amount_ml"] == amount
+
+
+@pytest.mark.parametrize("amount", [0, 600, "lots"])
+def test_coffee_bad_amount(amount):
+    with pytest.raises(JobError, match="amount_ml"):
+        parse_job(coffee_job({"type": "coffee", "drink": "Espresso", "amount_ml": amount}), NOW, HOME, "j1", 0)
+
+
+def test_coffee_only_once_per_job():
+    coffee = {"type": "coffee", "drink": "Espresso"}
+    with pytest.raises(JobError, match="one coffee per job"):
+        parse_job(coffee_job(coffee, dict(coffee)), NOW, HOME, "j1", 0)
+
+
+def test_describe_coffee():
+    action = {"type": "coffee", "drink": "Flat white", "amount_ml": 200, "milk": "80", "two_cups": True}
+    assert describe_action(action) == "сделал «Flat white», 200 мл, молоко 80 %, две чашки"
+    assert describe_action({"type": "coffee", "drink": "Espresso"}) == "сделал «Espresso»"
+
+
+def test_describe_coffee_amount_keyword():
+    assert describe_action({"type": "coffee", "drink": "Espresso", "amount_ml": "max"}) == "сделал «Espresso», большой"

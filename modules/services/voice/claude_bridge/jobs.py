@@ -37,6 +37,9 @@ MAX_CONDITIONS = 5
 MAX_ACTIONS = 5
 MAX_LEASE_MIN = 360
 MAX_EXPIRY_MIN = 43200
+COFFEE_DRINKS = "input_select.coffee_beverage"
+COFFEE_MILK = ("90", "80", "70")
+COFFEE_ML = (10, 500)
 DEFAULT_EXPIRY_MIN = 1440
 KEEP_FINISHED = timedelta(hours=24)
 
@@ -55,6 +58,8 @@ class Home(Protocol):
     def presence_sensors(self, area: str) -> list[str]: ...
 
     def satellites(self, area: str | None) -> list[str]: ...
+
+    def select_options(self, entity_id: str) -> list[str]: ...
 
 
 @dataclass
@@ -265,6 +270,31 @@ def _parse_announce(spec, home):
     return {"type": "announce", "message": _text(spec, "message"), "area": area, "entities": entities}
 
 
+def _parse_coffee(spec, home):
+    """Only the words are checked here; the drink's own range is checked by script.coffee_order when it runs"""
+    drinks = home.select_options(COFFEE_DRINKS)
+    wanted = _text(spec, "drink").casefold()
+    drink = next((name for name in drinks if name.casefold() == wanted), None)
+    if drink is None:
+        raise JobError(f"coffee: no drink {spec['drink']}, use one of {', '.join(drinks)}")
+    out = {"type": "coffee", "drink": drink}
+    amount = spec.get("amount_ml")
+    if amount in ("min", "max"):
+        out["amount_ml"] = amount
+    elif amount is not None:
+        try:
+            out["amount_ml"] = _number(spec, "amount_ml", *COFFEE_ML)
+        except JobError:
+            raise JobError(f"coffee: amount_ml must be min, max or {COFFEE_ML[0]} to {COFFEE_ML[1]} mL") from None
+    if spec.get("milk") is not None:
+        out["milk"] = _choice(dict(spec, milk=str(spec["milk"]).rstrip("%").strip()), "milk", COFFEE_MILK)
+    if spec.get("two_cups") is not None:
+        if not isinstance(spec["two_cups"], bool):
+            raise JobError("coffee: two_cups must be true or false")
+        out["two_cups"] = spec["two_cups"]
+    return out
+
+
 ACTION_PARSERS = {
     "heat": _parse_heat,
     "turn_on": _parse_turn_on,
@@ -272,6 +302,7 @@ ACTION_PARSERS = {
     "set_temperature": _parse_set_temperature,
     "notify": _parse_notify,
     "announce": _parse_announce,
+    "coffee": _parse_coffee,
 }
 
 
@@ -311,6 +342,8 @@ def parse_job(raw: str | dict, now: datetime, home: Home, job_id: str, active_co
     arm_when = _items(raw, "arm_when", 0, MAX_CONDITIONS, CONDITION_PARSERS, condition)
     run_when = _items(raw, "run_when", 1, MAX_CONDITIONS, CONDITION_PARSERS, condition)
     do = _items(raw, "do", 1, MAX_ACTIONS, ACTION_PARSERS, action)
+    if sum(item["type"] == "coffee" for item in do) > 1:
+        raise JobError("do: one coffee per job, the machine makes one drink at a time")
     expiry = _number({"type": "job", **raw}, "expires_in_min", 1, MAX_EXPIRY_MIN, required=False)
     job = Job(
         id=job_id,
@@ -623,6 +656,16 @@ def describe_action(action: dict, name: str | None = None) -> str:
         return f"поставил {label} на {action['temperature']} °C"
     if kind == "notify":
         return f"напомнил: {action['message']}"
+    if kind == "coffee":
+        parts = [f"сделал «{action['drink']}»"]
+        if "amount_ml" in action:
+            words = {"max": "большой", "min": "маленький"}
+            parts.append(words.get(action["amount_ml"], f"{action['amount_ml']} мл"))
+        if "milk" in action:
+            parts.append(f"молоко {action['milk']} %")
+        if action.get("two_cups"):
+            parts.append("две чашки")
+        return ", ".join(parts)
     return f"объявил: {action['message']}"
 
 

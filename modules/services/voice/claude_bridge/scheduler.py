@@ -73,6 +73,10 @@ class HassHome:
                     out.append(entity_id)
         return out
 
+    def select_options(self, entity_id: str) -> list[str]:
+        state = self.hass.states.get(entity_id)
+        return list(state.attributes.get("options", [])) if state else []
+
     def satellites(self, area: str | None) -> list[str]:
         everywhere = sorted(self.hass.states.async_entity_ids("assist_satellite"))
         if area is None:
@@ -289,6 +293,12 @@ class JobScheduler:
             )
         elif kind == "notify":
             self._push("Таймер" if job.title.startswith("Таймер") else "Напоминание", action["message"], job.id)
+        elif kind == "coffee":
+            # coffee_order only checks and answers, the drink is made by coffee_order_run, which notifies on failure
+            fields = {key: action[key] for key in ("drink", "amount_ml", "milk", "two_cups") if key in action}
+            answer = await call("script", "coffee_order", fields, blocking=True, return_response=True)
+            if not (answer or {}).get("accepted"):
+                raise HomeAssistantError((answer or {}).get("error") or "кофемашина не ответила")
         elif kind == "announce":
             await call("assist_satellite", "announce", {"entity_id": action["entities"], "message": action["message"]},
                        blocking=True)
