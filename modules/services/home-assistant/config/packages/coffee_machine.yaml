@@ -1,6 +1,6 @@
 # The drink for script.coffee_make, picked on the Living room tab. A helper and not the machine's own
 # Selected program, because the machine takes a new program only while it is on.
-# Every drink the machine has. No initial value, so the last pick stays after a restart. A new drink goes here and in the script's map
+# Every drink the machine has. No initial value, so the last pick stays after a restart. A new drink goes here and in custom_templates/coffee_machine.jinja
 input_select:
   coffee_beverage:
     name: Coffee beverage

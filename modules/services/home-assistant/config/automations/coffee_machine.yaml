@@ -32,3 +32,33 @@
     - action: switch.turn_off
       target:
         entity_id: switch.living_room_coffee_machine_power
+
+# The amount and milk entities follow the drink selected on the machine, so a pick on the Living room tab
+# selects it there too, and so does turning the machine on: it comes back with its own last drink.
+# It changes the machine only while it is ready, so a drink picked on the machine itself stays until the next pick
+- id: repo_coffee_machine_select_drink
+  alias: "Coffee machine: select the picked drink"
+  mode: restart
+  triggers:
+    - trigger: state
+      entity_id: input_select.coffee_beverage
+    - trigger: state
+      entity_id: switch.living_room_coffee_machine_power
+      from: "off"
+      to: "on"
+  variables:
+    program: "{% from 'coffee_machine.jinja' import program %}{{ program(states('input_select.coffee_beverage')) }}"
+  conditions:
+    - "{{ program != '' }}"
+  actions:
+    # After power on it rinses first
+    - wait_template: "{{ is_state('sensor.living_room_coffee_machine_operation_state', 'ready') }}"
+      timeout: "00:03:00"
+      continue_on_timeout: false
+    - condition: template
+      value_template: "{{ not is_state('select.living_room_coffee_machine_selected_program', program) }}"
+    - action: select.select_option
+      target:
+        entity_id: select.living_room_coffee_machine_selected_program
+      data:
+        option: "{{ program }}"

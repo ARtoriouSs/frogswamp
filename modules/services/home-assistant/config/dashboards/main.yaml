@@ -4730,6 +4730,53 @@ views:
               rows: 2
             tap_action:
               action: more-info
+          # The machine's own options for the selected drink, so they show only while it is on and the drink has them:
+          # milk only for milk drinks, the amount range is the drink's. Picking another drink resets them
+          - type: conditional
+            conditions:
+              - condition: state
+                entity: number.living_room_coffee_machine_fill_quantity
+                state_not:
+                  - unavailable
+                  - unknown
+            card:
+              type: custom:mushroom-template-card
+              entity: number.living_room_coffee_machine_fill_quantity
+              primary: Amount
+              secondary: "{{ states(entity) | int(0) }} mL"
+              icon: mdi:cup-outline
+              color: brown
+              features_position: bottom
+              features:
+                - type: numeric-input
+                  style: buttons
+              tap_action:
+                action: more-info
+            grid_options:
+              columns: 12
+              rows: 2
+          - type: conditional
+            conditions:
+              - condition: state
+                entity: select.living_room_coffee_machine_coffee_milk_ratio
+                state_not:
+                  - unavailable
+                  - unknown
+            card:
+              type: custom:mushroom-template-card
+              entity: select.living_room_coffee_machine_coffee_milk_ratio
+              primary: Milk
+              secondary: "{{ state_translated(entity) }}"
+              icon: mdi:cup
+              color: brown
+              features_position: bottom
+              features:
+                - type: select-options
+              tap_action:
+                action: more-info
+            grid_options:
+              columns: 12
+              rows: 2
           # Runs the script itself and not script.turn_on, so a machine that isn't ready shows its error here
           - <<: *run
             entity: script.coffee_make
