@@ -163,8 +163,19 @@ class Access:
         return action in PERMISSIONS.get(self.role(user_id), set())
 
     def audience(self, kind):
-        ids = {"home": [self.owner, self.partner], "system": [self.owner]}.get(kind, [])
-        return [user_id for user_id in ids if user_id]
+        """Chat ids for one audience name or a list of them, each id once"""
+        self._prune()
+        groups = {
+            "home": [self.owner, self.partner],
+            "system": [self.owner],
+            "admin": [self.owner],
+            "partner": [self.partner],
+            "guest": list(self.guests),
+        }
+        ids = []
+        for name in [kind] if isinstance(kind, str) else kind:
+            ids += [user_id for user_id in groups.get(name, []) if user_id and user_id not in ids]
+        return ids
 
     def request(self, user, text):
         user_id = _to_id(user.get("id"))

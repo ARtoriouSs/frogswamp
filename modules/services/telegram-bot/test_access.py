@@ -2,7 +2,7 @@ import json
 
 import pytest
 
-from access import GUEST_DAYS, PENDING_DAYS, Access
+from access import DAY, GUEST_DAYS, PENDING_DAYS, Access
 
 OWNER = 1
 PARTNER = 2
@@ -163,6 +163,28 @@ def test_audience_home_and_system(access):
     assert access.audience("system") == [OWNER]
     missing = Access({"owner": OWNER, "partner": 0}, "/nonexistent/x.json")
     assert missing.audience("home") == [OWNER]
+
+
+def test_audience_roles(access):
+    make_guest(access, 10)
+    assert access.audience("admin") == [OWNER]
+    assert access.audience("partner") == [PARTNER]
+    assert access.audience("guest") == [10]
+    assert access.audience(["admin", "guest"]) == [OWNER, 10]
+    assert access.audience(["home", "admin"]) == [OWNER, PARTNER]
+
+
+def test_audience_guest_skips_expired_and_banned(access, clock):
+    make_guest(access, 10)
+    access.request(user(11), "hi")
+    access.decide(OWNER, 11, False)
+    clock.now += GUEST_DAYS * DAY + 1
+    assert access.audience("guest") == []
+
+
+def test_audience_unknown_is_empty(access):
+    assert access.audience("everyone") == []
+    assert access.audience(["everyone"]) == []
 
 
 def test_revoke_and_unban_owner_only(access):

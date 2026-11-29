@@ -450,6 +450,9 @@ class Bot:
                 log.warning("alert not sent: %s", type(error).__name__)
 
 
+AUDIENCES = ("home", "system", "admin", "partner", "guest")
+
+
 def notify_handler(bot):
     class NotifyHandler(BaseHTTPRequestHandler):
         # a slow client must not hold up later alerts
@@ -466,7 +469,10 @@ def notify_handler(bot):
                     raise ValueError("bad length")
                 body = json.loads(self.rfile.read(length))
                 audience, title, message = body["audience"], body["title"], body["message"]
-                if audience not in ("home", "system") or not isinstance(title, str) or not isinstance(message, str):
+                names = [audience] if isinstance(audience, str) else audience
+                if not isinstance(names, list) or not names or not all(name in AUDIENCES for name in names):
+                    raise ValueError("bad audience")
+                if not isinstance(title, str) or not isinstance(message, str):
                     raise ValueError("bad fields")
             except (ValueError, TypeError, KeyError):
                 self.send_response(400)

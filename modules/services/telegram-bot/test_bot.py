@@ -535,6 +535,12 @@ def test_notify_system_goes_to_owner_only(notify_server):
     assert [target for target, _, _ in telegram.sent] == [OWNER]
 
 
+def test_notify_role_list(notify_server):
+    port, telegram = notify_server
+    assert post(port, {"audience": ["admin", "partner"], "title": "a", "message": "b"}) == 200
+    assert sorted(target for target, _, _ in telegram.sent) == [OWNER, PARTNER]
+
+
 @pytest.mark.parametrize(
     "body",
     [
@@ -543,6 +549,9 @@ def test_notify_system_goes_to_owner_only(notify_server):
         {"audience": "everyone", "title": "a", "message": "b"},
         {"audience": "home", "title": 1, "message": "b"},
         {"audience": "home", "title": "a"},
+        {"audience": [], "title": "a", "message": "b"},
+        {"audience": ["admin", "everyone"], "title": "a", "message": "b"},
+        {"audience": [1], "title": "a", "message": "b"},
     ],
 )
 def test_notify_bad_body_400(notify_server, body):

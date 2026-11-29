@@ -45,7 +45,7 @@ These are rules for Claude plus blocked tools, not hard security: a stubborn gue
 
 - **Services.** A failed unit in `frogswamp.telegram.alertUnits` sends the owner the last journal lines. At most one failure alert per unit per 6 hours, also when the unit keeps crashing and coming back. After an alert that was sent, `telegram-alert-ok@` says once that the unit runs again. State: `/var/lib/telegram-alert/<unit>.alerted` (time of the last alert) and `<unit>.open` (a "works again" message is owed). media-provision retries every 30 s and alerts only when it gives up, after 5 failed tries in 10 min. Default list: media-janitor, media-provision, podman-home-assistant, voice-bridge, voice-agent-state, zigbee2mqtt, mosquitto, telegram-bot, football and the restic jobs that are on. A name that no module defines fails the build.
 - **Home Assistant down.** `ha-watchdog` alerts after 10 min of no answer. `/status` then shows since when HA is down, from the watchdog's `ha.down_since`. It stays quiet for 10 min after boot and while the container is starting or stopping.
-- **From HA.** `script.telegram_alert` with `audience: home` (owner and partner: arm mode, doors, water leaks) or `audience: system` (owner only: backups, disk, CPU, integrations, Zigbee, calendar, nutrition sync). A bot outage never fails the HA automation that called it.
+- **From HA.** `script.telegram_alert` with an `audience`: `admin` (owner), `partner`, `guest` (every guest whose access is active), a list of these (each person gets it once), or the older `home` (owner and partner) and `system` (owner). HA picks the audience from the Notifications tab, through `script.send_notification`. A bot outage never fails the HA automation that called it.
 
 ## Setup, once
 
