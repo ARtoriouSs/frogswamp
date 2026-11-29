@@ -1,0 +1,23 @@
+{# Used by the Maintenance tab. The machine reports each step as its own event sensor (present, confirmed or off),
+   this gives the most urgent one. kind is the middle of the sensor names, verb the end of device_should_be_<verb> #}
+{% macro care(kind, verb) -%}
+{%- set prefix = 'sensor.living_room_coffee_machine_' -%}
+{%- set steps = [
+  ['device_' ~ kind ~ '_blockage', 'Blocked'],
+  ['device_' ~ kind ~ '_overdue', 'Overdue'],
+  ['device_should_be_' ~ verb, 'Due'],
+  [kind ~ '_in_5_cups', 'In 5 cups'],
+  [kind ~ '_in_10_cups', 'In 10 cups'],
+  [kind ~ '_in_15_cups', 'In 15 cups'],
+  [kind ~ '_in_20_cups', 'In 20 cups'],
+] -%}
+{%- set ns = namespace(label=none) -%}
+{%- for step in steps if ns.label is none and states(prefix ~ step[0]) in ['present', 'confirmed'] -%}
+  {%- set ns.label = step[1] -%}
+{%- endfor -%}
+{{- ns.label or ('OK' if has_value(prefix ~ 'device_should_be_' ~ verb) else 'Unavailable') -}}
+{%- endmacro %}
+
+{% macro care_color(label) -%}
+{{- 'green' if label == 'OK' else ('disabled' if label == 'Unavailable' else ('yellow' if label.startswith('In ') else 'red')) -}}
+{%- endmacro %}

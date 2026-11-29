@@ -460,6 +460,43 @@
         data:
           tag: fridge-filter
 
+# Only care that is due, not the countdown (in 20, 15... cups) and not beans, water or the drip tray:
+# the machine shows those itself. From off only, so a confirm on the machine doesn't send it again
+- id: repo_alert_coffee_machine_care
+  alias: "Alert: coffee machine needs care"
+  description: The coffee machine asks for descaling, cleaning or Calc'n'Clean
+  mode: parallel
+  triggers:
+    - trigger: state
+      entity_id:
+        - sensor.living_room_coffee_machine_device_should_be_descaled
+        - sensor.living_room_coffee_machine_device_descaling_overdue
+        - sensor.living_room_coffee_machine_device_descaling_blockage
+        - sensor.living_room_coffee_machine_device_should_be_cleaned
+        - sensor.living_room_coffee_machine_device_cleaning_overdue
+        - sensor.living_room_coffee_machine_device_should_be_calc_n_cleaned
+        - sensor.living_room_coffee_machine_device_calc_n_clean_overdue
+        - sensor.living_room_coffee_machine_device_calc_n_clean_blockage
+      from: "off"
+      to: present
+  variables:
+    messages:
+      device_should_be_descaled: Descaling is due
+      device_descaling_overdue: Descaling is overdue
+      device_descaling_blockage: Descaling is overdue, the machine is blocked until it's done
+      device_should_be_cleaned: Cleaning is due
+      device_cleaning_overdue: Cleaning is overdue
+      device_should_be_calc_n_cleaned: Calc'n'Clean is due
+      device_calc_n_clean_overdue: Calc'n'Clean is overdue
+      device_calc_n_clean_blockage: Calc'n'Clean is overdue, the machine is blocked until it's done
+  actions:
+    - action: notify.mobile_app_pixel_7
+      data:
+        title: Coffee machine
+        message: "{{ messages[trigger.entity_id | replace('sensor.living_room_coffee_machine_', '')] }}"
+        data:
+          tag: "coffee-{{ trigger.entity_id }}"
+
 # The car reports hours late, so the fuel can be lower by the time this arrives
 - id: repo_alert_car_fuel
   alias: "Alert: car fuel low"

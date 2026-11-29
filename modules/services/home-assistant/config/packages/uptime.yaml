@@ -77,6 +77,13 @@ template:
         device_class: connectivity
         state: "{{ not is_state('sensor.living_room_refrigerator_fridge_temperature', 'unavailable') }}"
         attributes: *uptime_attributes
+      # Home Connect goes through the BSH cloud: offline is the machine's own Wi-Fi link (off) or the cloud
+      # not answering (unavailable). The machine stays online while it is turned off
+      - name: Coffee machine online
+        unique_id: repo_uptime_coffee_machine
+        device_class: connectivity
+        state: "{{ is_state('binary_sensor.living_room_coffee_machine_connectivity', 'on') }}"
+        attributes: *uptime_attributes
       # Sleeps between reports, so Z2M counts it offline only after 25 h without a message
       - name: Leak sensor kitchen online
         unique_id: repo_uptime_leak_sensor_kitchen
@@ -304,6 +311,32 @@ sensor:
     state: unavailable
     type: ratio
     start: "{{ max(now() - timedelta(hours=744), '2026-10-24T02:09:22+02:00' | as_datetime) }}"
+    end: *uptime_end
+  - platform: history_stats
+    name: Coffee machine offline day
+    unique_id: repo_uptime_coffee_machine_offline_day
+    entity_id: binary_sensor.living_room_coffee_machine_connectivity
+    state: &coffee_machine_offline
+      - "off"
+      - unavailable
+    type: ratio
+    start: "{{ max(now() - timedelta(hours=24), '2026-11-28T23:27:28+01:00' | as_datetime) }}"
+    end: *uptime_end
+  - platform: history_stats
+    name: Coffee machine offline week
+    unique_id: repo_uptime_coffee_machine_offline_week
+    entity_id: binary_sensor.living_room_coffee_machine_connectivity
+    state: *coffee_machine_offline
+    type: ratio
+    start: "{{ max(now() - timedelta(hours=168), '2026-11-28T23:27:28+01:00' | as_datetime) }}"
+    end: *uptime_end
+  - platform: history_stats
+    name: Coffee machine offline month
+    unique_id: repo_uptime_coffee_machine_offline_month
+    entity_id: binary_sensor.living_room_coffee_machine_connectivity
+    state: *coffee_machine_offline
+    type: ratio
+    start: "{{ max(now() - timedelta(hours=744), '2026-11-28T23:27:28+01:00' | as_datetime) }}"
     end: *uptime_end
   - platform: history_stats
     name: Curtains offline day

@@ -2244,6 +2244,8 @@ views:
                   name: "Laptop\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u200A\u200A"
                 - entity: binary_sensor.fridge_online
                   name: "Fridge\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u200A\u200A\u200A"
+                - entity: binary_sensor.coffee_machine_online
+                  name: "Coffee machine\u00A0\u200A\u200A"
                 - entity: binary_sensor.leak_sensor_kitchen_online
                   name: "Leak sensor\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u200A\u200A\u200A\u200A\u200A"
                 - entity: binary_sensor.living_room_screen_online
@@ -2273,6 +2275,8 @@ views:
                   name: "Laptop\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u200A\u200A"
                 - entity: binary_sensor.fridge_online
                   name: "Fridge\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u200A\u200A\u200A"
+                - entity: binary_sensor.coffee_machine_online
+                  name: "Coffee machine\u00A0\u200A\u200A"
                 - entity: binary_sensor.leak_sensor_kitchen_online
                   name: "Leak sensor\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u200A\u200A\u200A\u200A\u200A"
                 - entity: binary_sensor.living_room_screen_online
@@ -2302,6 +2306,8 @@ views:
                   name: "Laptop\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u200A\u200A"
                 - entity: binary_sensor.fridge_online
                   name: "Fridge\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u200A\u200A\u200A"
+                - entity: binary_sensor.coffee_machine_online
+                  name: "Coffee machine\u00A0\u200A\u200A"
                 - entity: binary_sensor.leak_sensor_kitchen_online
                   name: "Leak sensor\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u200A\u200A\u200A\u200A\u200A"
                 - entity: binary_sensor.living_room_screen_online
@@ -2772,6 +2778,20 @@ views:
             primary: Fridge
             secondary: "{% set u = state_attr(entity, 'uptime') %}{{ (u ~ ' %') if u is not none else '—' }} · {{ 'online' if is_state(entity, 'on') else 'offline' }}"
             icon: mdi:fridge
+            color: "{% set u = state_attr(entity, 'uptime') %}{{ 'red' if is_state(entity, 'off') else ('disabled' if u is none else ('green' if u >= 99 else ('amber' if u >= 95 else 'red'))) }}"
+            grid_options:
+              columns: 6
+              rows: 1
+            tap_action:
+              action: more-info
+          - type: custom:frog-bar-card
+            bar:
+              attribute: uptime
+              steps: {0: red, 95: amber, 99: green}
+            entity: binary_sensor.coffee_machine_online
+            primary: Coffee machine
+            secondary: "{% set u = state_attr(entity, 'uptime') %}{{ (u ~ ' %') if u is not none else '—' }} · {{ 'online' if is_state(entity, 'on') else 'offline' }}"
+            icon: mdi:coffee-maker
             color: "{% set u = state_attr(entity, 'uptime') %}{{ 'red' if is_state(entity, 'off') else ('disabled' if u is none else ('green' if u >= 99 else ('amber' if u >= 95 else 'red'))) }}"
             grid_options:
               columns: 6
@@ -3730,6 +3750,63 @@ views:
               rows: 1
             tap_action:
               action: more-info
+          # Each care card sums up its event sensors (countdown, due, overdue, blocked), see
+          # custom_templates/coffee_machine.jinja. The tap opens the Due sensor
+          - type: heading
+            heading: Coffee machine
+            icon: mdi:coffee-maker
+          - &coffee_care
+            type: custom:mushroom-template-card
+            entity: sensor.living_room_coffee_machine_device_should_be_descaled
+            primary: Descaling
+            secondary: "{% from 'coffee_machine.jinja' import care %}{{ care('descaling', 'descaled') }}"
+            icon: mdi:water-sync
+            color: "{% from 'coffee_machine.jinja' import care, care_color %}{{ care_color(care('descaling', 'descaled')) }}"
+            grid_options:
+              columns: 12
+              rows: 1
+            tap_action:
+              action: more-info
+          - <<: *coffee_care
+            entity: sensor.living_room_coffee_machine_device_should_be_cleaned
+            primary: Cleaning
+            secondary: "{% from 'coffee_machine.jinja' import care %}{{ care('cleaning', 'cleaned') }}"
+            icon: mdi:spray-bottle
+            color: "{% from 'coffee_machine.jinja' import care, care_color %}{{ care_color(care('cleaning', 'cleaned')) }}"
+          - <<: *coffee_care
+            entity: sensor.living_room_coffee_machine_device_should_be_calc_n_cleaned
+            primary: Calc'n'Clean
+            secondary: "{% from 'coffee_machine.jinja' import care %}{{ care('calc_n_clean', 'calc_n_cleaned') }}"
+            icon: mdi:shimmer
+            color: "{% from 'coffee_machine.jinja' import care, care_color %}{{ care_color(care('calc_n_clean', 'calc_n_cleaned')) }}"
+          # Present or confirmed (seen on the machine) both mean it still needs doing
+          - &coffee_supply
+            type: custom:mushroom-template-card
+            entity: sensor.living_room_coffee_machine_bean_container_empty
+            primary: Beans
+            secondary: "{{ 'Unavailable' if not has_value(entity) else ('Empty' if states(entity) in ['present', 'confirmed'] else 'OK') }}"
+            icon: mdi:seed
+            color: "{{ 'disabled' if not has_value(entity) else ('red' if states(entity) in ['present', 'confirmed'] else 'green') }}"
+            grid_options:
+              columns: 6
+              rows: 1
+            tap_action:
+              action: more-info
+          - <<: *coffee_supply
+            entity: sensor.living_room_coffee_machine_water_tank_empty
+            primary: Water tank
+            icon: mdi:cup-water
+          - <<: *coffee_supply
+            entity: sensor.living_room_coffee_machine_drip_tray_full
+            primary: Drip tray
+            secondary: "{{ 'Unavailable' if not has_value(entity) else ('Full' if states(entity) in ['present', 'confirmed'] else 'OK') }}"
+            icon: mdi:tray-full
+          - <<: *coffee_supply
+            entity: sensor.living_room_coffee_machine_keep_milk_tank_cool
+            primary: Milk
+            secondary: "{{ 'Unavailable' if not has_value(entity) else ('Keep it cool' if states(entity) in ['present', 'confirmed'] else 'OK') }}"
+            icon: mdi:snowflake
+            color: "{{ 'disabled' if not has_value(entity) else ('blue' if states(entity) in ['present', 'confirmed'] else 'green') }}"
       # The Garage tab uses the same cards
       - type: grid
         cards:
@@ -4280,6 +4357,58 @@ views:
                 text: "Switch ice cubes?"
           - <<: *leak
             primary: Water leak
+
+          - type: heading
+            heading: Coffee machine
+            heading_style: subtitle
+          - <<: *toggle
+            entity: switch.living_room_coffee_machine_power
+            primary: Coffee machine
+            secondary: >-
+              {% set operation = states('sensor.living_room_coffee_machine_operation_state') %}
+              {% if is_state(entity, 'unavailable') %}Unavailable
+              {% elif is_state(entity, 'off') %}Off
+              {% elif operation == 'run' %}Making · {{ states('sensor.living_room_coffee_machine_program_progress') }} %
+              {% else %}{{ state_translated('sensor.living_room_coffee_machine_operation_state') }}
+              {% endif %}
+            icon: mdi:coffee-maker
+            color: "{{ 'brown' if is_state(entity, 'on') else 'disabled' }}"
+            vertical: false
+            grid_options:
+              columns: 12
+              rows: 1
+            tap_action:
+              action: toggle
+              confirmation:
+                text: "Switch the coffee machine?"
+          - type: custom:mushroom-template-card
+            entity: input_select.coffee_beverage
+            primary: Drink
+            secondary: "{{ states(entity) }}"
+            icon: mdi:coffee
+            color: brown
+            features_position: bottom
+            features:
+              - type: select-options
+            grid_options:
+              columns: 12
+              rows: 2
+            tap_action:
+              action: more-info
+          # Runs the script itself and not script.turn_on, so a machine that isn't ready shows its error here
+          - <<: *run
+            entity: script.coffee_make
+            primary: "Make {{ states('input_select.coffee_beverage') | lower }}"
+            icon: mdi:coffee-to-go
+            color: brown
+            grid_options:
+              columns: 12
+              rows: 1
+            tap_action:
+              action: perform-action
+              perform_action: script.coffee_make
+              confirmation:
+                text: "Is the cup under the spout?"
 
   - title: Bedroom
     path: bedroom

@@ -1,0 +1,26 @@
+# The drink for script.coffee_make, picked on the Living room tab. A helper and not the machine's own
+# Selected program, because the machine takes a new program only while it is on.
+# No initial value, so the last pick stays after a restart. Add a drink here and in the script's map
+input_select:
+  coffee_beverage:
+    name: Coffee beverage
+    icon: mdi:coffee
+    options:
+      - Espresso
+      - Espresso doppio
+      - Ristretto
+      - Espresso macchiato
+      - Coffee
+      - Caffè grande
+      - XL coffee
+      - Americano
+      - Cappuccino
+      - Flat white
+      - Latte macchiato
+      - Caffè latte
+      - Café au lait
+      - Cortado
+      - Red eye
+      - Milk froth
+      - Warm milk
+      - Hot water

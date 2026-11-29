@@ -1,0 +1,54 @@
+# Makes the drink from input_select.coffee_beverage. A machine that is off is turned on first: it rinses,
+# then it is ready in about 40 s. A drink that is already running is not stopped
+coffee_make:
+  alias: "Make coffee"
+  icon: mdi:coffee
+  mode: single
+  variables:
+    power: switch.living_room_coffee_machine_power
+    operation: sensor.living_room_coffee_machine_operation_state
+    programs:
+      Espresso: beverage_espresso
+      Espresso doppio: beverage_espresso_doppio
+      Ristretto: beverage_ristretto
+      Espresso macchiato: beverage_espresso_macchiato
+      Coffee: beverage_coffee
+      Caffè grande: beverage_caffe_grande
+      XL coffee: beverage_x_l_coffee
+      Americano: coffee_world_americano
+      Cappuccino: beverage_cappuccino
+      Flat white: coffee_world_flat_white
+      Latte macchiato: beverage_latte_macchiato
+      Caffè latte: beverage_caffe_latte
+      Café au lait: coffee_world_cafe_au_lait
+      Cortado: coffee_world_cortado
+      Red eye: coffee_world_red_eye
+      Milk froth: beverage_milk_froth
+      Warm milk: beverage_warm_milk
+      Hot water: beverage_hot_water
+    program: "{{ programs.get(states('input_select.coffee_beverage')) }}"
+    was_off: "{{ is_state(power, 'off') }}"
+  sequence:
+    - if: "{{ program is none }}"
+      then:
+        - stop: "No program for {{ states('input_select.coffee_beverage') }}"
+          error: true
+    - if: "{{ was_off }}"
+      then:
+        - action: switch.turn_on
+          target:
+            entity_id: "{{ power }}"
+    # After power on, and for a few seconds after the last drink, the machine isn't ready yet
+    - if: "{{ was_off or is_state(operation, 'finished') }}"
+      then:
+        - wait_template: "{{ is_state(operation, 'ready') }}"
+          timeout: "00:03:00"
+    - if: "{{ not is_state(operation, 'ready') }}"
+      then:
+        - stop: "The coffee machine isn't ready: {{ states(operation) }}"
+          error: true
+    - action: select.select_option
+      target:
+        entity_id: select.living_room_coffee_machine_active_program
+      data:
+        option: "consumer_products_coffee_maker_program_{{ program }}"
