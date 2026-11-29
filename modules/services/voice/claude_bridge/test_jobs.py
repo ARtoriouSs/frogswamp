@@ -511,3 +511,8 @@ def test_describe_coffee():
 
 def test_describe_coffee_amount_keyword():
     assert describe_action({"type": "coffee", "drink": "Espresso", "amount_ml": "max"}) == "сделал «Espresso», большой"
+
+
+def test_coffee_milk_as_float():
+    job = parse_job(coffee_job({"type": "coffee", "drink": "Espresso", "milk": 80.0}), NOW, HOME, "j1", 0)
+    assert job.do[0]["milk"] == "80"

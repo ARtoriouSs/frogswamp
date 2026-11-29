@@ -50,6 +50,8 @@ template:
           - number.living_room_coffee_machine_fill_quantity
           - select.living_room_coffee_machine_coffee_milk_ratio
           - switch.living_room_coffee_machine_multiple_beverages
+          # a drink already selected before power on is seen once the rinse is over
+          - sensor.living_room_coffee_machine_operation_state
         for: "00:00:10"
     sensor:
       - name: Coffee drink options

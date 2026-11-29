@@ -287,7 +287,10 @@ def _parse_coffee(spec, home):
         except JobError:
             raise JobError(f"coffee: amount_ml must be min, max or {COFFEE_ML[0]} to {COFFEE_ML[1]} mL") from None
     if spec.get("milk") is not None:
-        out["milk"] = _choice(dict(spec, milk=str(spec["milk"]).rstrip("%").strip()), "milk", COFFEE_MILK)
+        milk = str(spec["milk"]).rstrip("%").strip()
+        # Claude may send 80.0
+        milk = str(int(float(milk))) if milk.replace(".", "", 1).isdigit() else milk
+        out["milk"] = _choice(dict(spec, milk=milk), "milk", COFFEE_MILK)
     if spec.get("two_cups") is not None:
         if not isinstance(spec["two_cups"], bool):
             raise JobError("coffee: two_cups must be true or false")

@@ -76,7 +76,7 @@
 {{- {
   'amount': {'min': state_attr(amount, 'min') | int, 'max': state_attr(amount, 'max') | int, 'step': state_attr(amount, 'step') | int}
             if has_value(amount) else none,
-  'milk': (state_attr(milk, 'options') or []) | map('regex_findall_index', '(\\d+)_percent') | list if has_value(milk) else none,
+  'milk': (state_attr(milk, 'options') or []) | select('search', '_\\d+_percent$') | map('regex_findall_index', '(\\d+)_percent') | list if has_value(milk) else none,
   'two_cups': has_value(two),
 } | to_json -}}
 {%- endmacro %}

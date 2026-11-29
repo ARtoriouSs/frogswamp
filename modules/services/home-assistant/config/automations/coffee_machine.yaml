@@ -55,8 +55,11 @@
     - wait_template: "{{ is_state('sensor.living_room_coffee_machine_operation_state', 'ready') }}"
       timeout: "00:03:00"
       continue_on_timeout: false
+    # an order selects its own drink
     - condition: template
-      value_template: "{{ not is_state('select.living_room_coffee_machine_selected_program', program) }}"
+      value_template: >-
+        {{ not is_state('select.living_room_coffee_machine_selected_program', program)
+           and not is_state('script.coffee_order_run', 'on') }}
     - action: select.select_option
       target:
         entity_id: select.living_room_coffee_machine_selected_program
