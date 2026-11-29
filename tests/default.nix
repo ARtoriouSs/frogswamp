@@ -13,6 +13,7 @@ in
   test-mqtt = call ./mqtt.nix;
   test-home-assistant = call ./home-assistant.nix;
   test-ha-no-device-ids = call ./ha-no-device-ids.nix;
+  test-ha-coffee-drinks = call ./ha-coffee-drinks.nix;
   test-ha-custom-sentences = call ./ha-custom-sentences.nix;
   test-jellyfin = call ./jellyfin.nix;
   test-qbittorrent = call ./qbittorrent.nix;
