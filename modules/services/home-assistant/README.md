@@ -11,6 +11,10 @@ Runs the official image in Podman (`podman-home-assistant.service`), host networ
 
 Integrations added in the UI (MQTT, Hue, …) always live in `.storage/`. HA doesn't support declaring them in YAML.
 
+## Media browser
+
+**Media → My media** shows three folders from the server, mounted read-only (`default.nix`, `homeassistant.media_dirs` in `configuration.yaml`): `inbox` (files sent with the Telegram bot's `/file`, one folder per day), `movies` and `shows` (the Jellyfin libraries). It shows only images, video and audio; other files are there but hidden, open them over Samba. A new folder needs both places, and an empty stand-in in `just ha-check`, because HA refuses a media dir that doesn't exist.
+
 ## UI integrations with keys that expire
 
 These stop working when their key runs out. HA then shows a *Repair* or asks to re-authenticate on the integration's card.

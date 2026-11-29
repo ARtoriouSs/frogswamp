@@ -152,8 +152,11 @@ ha-check:
     cp -r modules/services/home-assistant/config/. "$tmp/"
     cp tests/fixtures/ha-secrets.yaml "$tmp/secrets.yaml"
     cp modules/services/home-assistant/ui-snapshot/{automations,scripts,scenes}.yaml "$tmp/"
+    # homeassistant.media_dirs must exist, the server mounts /srv/media folders there
+    media="$(mktemp -d)"; trap 'rm -rf "$tmp" "$media"' EXIT
+    mkdir "$media"/{inbox,movies,shows}
     # check_config exits 0 even when an integration's config is invalid, so also inspect its output
-    out="$("$runtime" run --rm -v "$tmp:/config" --entrypoint python3 "$image" -m homeassistant --script check_config --config /config 2>&1)" || { echo "$out"; exit 1; }
+    out="$("$runtime" run --rm -v "$tmp:/config" -v "$media:/media:ro" --entrypoint python3 "$image" -m homeassistant --script check_config --config /config 2>&1)" || { echo "$out"; exit 1; }
     echo "$out"
     if grep -qE 'Invalid config|Failed config|Fatal error' <<<"$out"; then echo "ha-check: invalid Home Assistant config" >&2; exit 1; fi
     echo "ha-check: configuration valid"

@@ -8,6 +8,11 @@ homeassistant:
   elevation: 85
   radius: 50
   packages: !include_dir_named packages
+  # Mounted read-only in default.nix. Only images, video and audio show in the media browser
+  media_dirs:
+    inbox: /media/inbox
+    movies: /media/movies
+    shows: /media/shows
 
 automation manual: !include_dir_merge_list automations
 automation ui: !include automations.yaml
@@ -25,6 +30,7 @@ recorder:
     entities:
       # Big attribute, rebuilt every hour from the statistics
       - sensor.energy_history_data
+      - sensor.notification_catalog
 
 # The "frog:" icon set; www/ is mounted at /config/www/frogswamp, served as /local/frogswamp
 frontend:

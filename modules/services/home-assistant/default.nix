@@ -82,6 +82,10 @@ in
           "${configDir}/www:/config/www/frogswamp:ro"
           # Custom Sidebar reads its config only from this path
           "${configDir}/custom-sidebar-config.yaml:/config/www/custom-sidebar-config.yaml:ro"
+          # Media → My media (homeassistant.media_dirs). The bot's /file inbox and the Jellyfin libraries
+          "/srv/media/inbox:/media/inbox:ro"
+          "/srv/media/movies:/media/movies:ro"
+          "/srv/media/shows:/media/shows:ro"
         ]
         ++ map (name: "${configDir}/${name}:/config/${name}:ro") repoOwned
         # The daily nutrition CSV, served as /local/nutrition/daily.csv
