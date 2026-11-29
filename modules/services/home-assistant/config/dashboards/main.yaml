@@ -144,6 +144,131 @@ card_templates:
       perform_action: script.heat_timed_press
       data:
         device: towel_guest
+  # Room targets, Boost and the heating pause (automations/room_targets.yaml). On the Climate, Remote, Guest and room tabs
+  - &room_target
+    type: custom:mushroom-template-card
+    entity: input_number.room_target_living_room
+    primary: Living room
+    secondary: "{{ states(entity) | float(0) }} °C{{ ' · now ' ~ states('sensor.room_target_now_living_room') ~ ' °C' if is_state('binary_sensor.morning_warmup', 'on') }}{{ ' · heating' if is_state_attr('climate.living_room_balcony_trv', 'hvac_action', 'heating') or is_state_attr('climate.living_room_kitchen_trv', 'hvac_action', 'heating') }}"
+    icon: mdi:sofa
+    color: deep-orange
+    grid_options:
+      columns: 12
+      rows: 1
+    features_position: inline
+    features:
+      - type: numeric-input
+        style: buttons
+    tap_action:
+      action: more-info
+  - &room_boost_living_room
+    type: custom:mushroom-template-card
+    primary: Boost
+    icon: mdi:fire
+    grid_options:
+      columns: 6
+      rows: 1
+    hold_action:
+      action: more-info
+    entity: select.living_room_balcony_trv_temporary_mode_mode
+    secondary: "{{ 'On · tap to stop' if is_state(entity, 'boost') else '3 h at full heat' }}"
+    color: "{{ 'deep-orange' if is_state(entity, 'boost') else 'disabled' }}"
+    tap_action:
+      action: perform-action
+      perform_action: script.room_boost
+      data:
+        room: living_room
+  - &room_heating_living_room
+    type: custom:mushroom-template-card
+    entity: input_boolean.room_target_paused_living_room
+    primary: Heating
+    secondary: "{{ 'Paused' if is_state(entity, 'on') else 'Automatic' }}"
+    icon: "{{ 'mdi:radiator-off' if is_state(entity, 'on') else 'mdi:radiator' }}"
+    color: "{{ 'disabled' if is_state(entity, 'on') else 'green' }}"
+    grid_options:
+      columns: 6
+      rows: 1
+    tap_action:
+      action: toggle
+    hold_action:
+      action: more-info
+  - &room_target_bedroom
+    <<: *room_target
+    entity: input_number.room_target_bedroom
+    primary: Bedroom
+    secondary: "{{ states(entity) | float(0) }} °C{{ ' · now ' ~ states('sensor.room_target_now_bedroom') ~ ' °C' if is_state('binary_sensor.morning_warmup', 'on') }}{{ ' · heating' if is_state_attr('climate.bedroom_trv', 'hvac_action', 'heating') }}"
+    icon: mdi:bed
+  - &room_boost_bedroom
+    <<: *room_boost_living_room
+    entity: select.bedroom_trv_temporary_mode_mode
+    secondary: "{{ 'On · tap to stop' if is_state(entity, 'boost') else '3 h at full heat' }}"
+    color: "{{ 'deep-orange' if is_state(entity, 'boost') else 'disabled' }}"
+    tap_action:
+      action: perform-action
+      perform_action: script.room_boost
+      data:
+        room: bedroom
+  - &room_heating_bedroom
+    <<: *room_heating_living_room
+    entity: input_boolean.room_target_paused_bedroom
+  - &room_target_office
+    <<: *room_target
+    entity: input_number.room_target_office
+    primary: Office
+    secondary: "{{ states(entity) | float(0) }} °C{{ ' · now ' ~ states('sensor.room_target_now_office') ~ ' °C' if is_state('binary_sensor.morning_warmup', 'on') }}{{ ' · heating' if is_state_attr('climate.office_trv', 'hvac_action', 'heating') }}"
+    icon: mdi:chair-rolling
+  - &room_boost_office
+    <<: *room_boost_living_room
+    entity: select.office_trv_temporary_mode_mode
+    secondary: "{{ 'On · tap to stop' if is_state(entity, 'boost') else '3 h at full heat' }}"
+    color: "{{ 'deep-orange' if is_state(entity, 'boost') else 'disabled' }}"
+    tap_action:
+      action: perform-action
+      perform_action: script.room_boost
+      data:
+        room: office
+  - &room_heating_office
+    <<: *room_heating_living_room
+    entity: input_boolean.room_target_paused_office
+  - &room_target_master
+    <<: *room_target
+    entity: input_number.room_target_master_bathroom
+    primary: Master bath
+    secondary: "{{ states(entity) | float(0) }} °C{{ ' · now ' ~ states('sensor.room_target_now_master_bathroom') ~ ' °C' if is_state('binary_sensor.morning_warmup', 'on') }}{{ ' · floor' if is_state('binary_sensor.heat_off_floor_master', 'off') }}{{ ' · towel' if is_state('binary_sensor.heat_off_towel_master', 'off') }}"
+    icon: mdi:shower-head
+  - &room_boost_master_bathroom
+    <<: *room_boost_living_room
+    entity: timer.heat_floor_master
+    secondary: "{{ 'On · tap to stop' if is_state('timer.heat_floor_master', 'active') and is_state('timer.heat_towel_master', 'active') else '3 h at full heat' }}"
+    color: "{{ 'deep-orange' if is_state('timer.heat_floor_master', 'active') and is_state('timer.heat_towel_master', 'active') else 'disabled' }}"
+    tap_action:
+      action: perform-action
+      perform_action: script.room_boost
+      data:
+        room: master_bathroom
+  - &room_heating_master_bathroom
+    <<: *room_heating_living_room
+    entity: input_boolean.room_target_paused_master_bathroom
+  - &room_target_guest
+    <<: *room_target
+    entity: input_number.room_target_guest_bathroom
+    primary: Guest bath
+    secondary: "{{ states(entity) | float(0) }} °C{{ ' · now ' ~ states('sensor.room_target_now_guest_bathroom') ~ ' °C' if is_state('binary_sensor.morning_warmup', 'on') }}{{ ' · floor' if is_state('binary_sensor.heat_off_floor_guest', 'off') }}{{ ' · towel' if is_state('binary_sensor.heat_off_towel_guest', 'off') }}"
+    icon: mdi:shower
+
+  - &room_boost_guest_bathroom
+    <<: *room_boost_living_room
+    entity: timer.heat_floor_guest
+    secondary: "{{ 'On · tap to stop' if is_state('timer.heat_floor_guest', 'active') and is_state('timer.heat_towel_guest', 'active') else '3 h at full heat' }}"
+    color: "{{ 'deep-orange' if is_state('timer.heat_floor_guest', 'active') and is_state('timer.heat_towel_guest', 'active') else 'disabled' }}"
+    tap_action:
+      action: perform-action
+      perform_action: script.room_boost
+      data:
+        room: guest_bathroom
+  - &room_heating_guest_bathroom
+    <<: *room_heating_living_room
+    entity: input_boolean.room_target_paused_guest_bathroom
 # Views are shown by user ID (Settings → People → the user, or the auth list). Guest sees only the Guest view
 views:
   # Phone remote: the Quick access buttons, big, one column even on a wide screen
@@ -271,6 +396,35 @@ views:
               perform_action: script.turn_on
               target:
                 entity_id: script.in_bed
+
+          - type: heading
+            heading: Heating
+            icon: mdi:thermostat
+          - *room_target
+          - <<: *room_boost_living_room
+            grid_options:
+              columns: 12
+              rows: 1
+          - *room_target_bedroom
+          - <<: *room_boost_bedroom
+            grid_options:
+              columns: 12
+              rows: 1
+          - *room_target_office
+          - <<: *room_boost_office
+            grid_options:
+              columns: 12
+              rows: 1
+          - *room_target_master
+          - <<: *room_boost_master_bathroom
+            grid_options:
+              columns: 12
+              rows: 1
+          - *room_target_guest
+          - <<: *room_boost_guest_bathroom
+            grid_options:
+              columns: 12
+              rows: 1
 
   # NeonPlan 3D model of the flat. It's drawn in NeonPlan's own editor and kept in its .storage, not in the repo
   - title: NeonPlan
@@ -522,130 +676,21 @@ views:
             icon: mdi:thermostat
           # How warm each room should be: the valves heat to it, the bathrooms switch floor and towel heat
           # (automations/room_targets.yaml). Boost runs 3 h at full heat, Heating pauses the room (May to October)
-          - &room_target
-            type: custom:mushroom-template-card
-            entity: input_number.room_target_living_room
-            primary: Living room
-            secondary: "{{ states(entity) | float(0) }} °C{{ ' · now ' ~ states('sensor.room_target_now_living_room') ~ ' °C' if is_state('binary_sensor.morning_warmup', 'on') }}{{ ' · heating' if is_state_attr('climate.living_room_balcony_trv', 'hvac_action', 'heating') or is_state_attr('climate.living_room_kitchen_trv', 'hvac_action', 'heating') }}"
-            icon: mdi:sofa
-            color: deep-orange
-            grid_options:
-              columns: 12
-              rows: 1
-            features_position: inline
-            features:
-              - type: numeric-input
-                style: buttons
-            tap_action:
-              action: more-info
-          - &room_boost_living_room
-            type: custom:mushroom-template-card
-            primary: Boost
-            icon: mdi:fire
-            grid_options:
-              columns: 6
-              rows: 1
-            hold_action:
-              action: more-info
-            entity: select.living_room_balcony_trv_temporary_mode_mode
-            secondary: "{{ 'On · tap to stop' if is_state(entity, 'boost') else '3 h at full heat' }}"
-            color: "{{ 'deep-orange' if is_state(entity, 'boost') else 'disabled' }}"
-            tap_action:
-              action: perform-action
-              perform_action: script.room_boost
-              data:
-                room: living_room
-          - &room_heating_living_room
-            type: custom:mushroom-template-card
-            entity: input_boolean.room_target_paused_living_room
-            primary: Heating
-            secondary: "{{ 'Paused' if is_state(entity, 'on') else 'Automatic' }}"
-            icon: "{{ 'mdi:radiator-off' if is_state(entity, 'on') else 'mdi:radiator' }}"
-            color: "{{ 'disabled' if is_state(entity, 'on') else 'green' }}"
-            grid_options:
-              columns: 6
-              rows: 1
-            tap_action:
-              action: toggle
-            hold_action:
-              action: more-info
-          - &room_target_bedroom
-            <<: *room_target
-            entity: input_number.room_target_bedroom
-            primary: Bedroom
-            secondary: "{{ states(entity) | float(0) }} °C{{ ' · now ' ~ states('sensor.room_target_now_bedroom') ~ ' °C' if is_state('binary_sensor.morning_warmup', 'on') }}{{ ' · heating' if is_state_attr('climate.bedroom_trv', 'hvac_action', 'heating') }}"
-            icon: mdi:bed
-          - &room_boost_bedroom
-            <<: *room_boost_living_room
-            entity: select.bedroom_trv_temporary_mode_mode
-            secondary: "{{ 'On · tap to stop' if is_state(entity, 'boost') else '3 h at full heat' }}"
-            color: "{{ 'deep-orange' if is_state(entity, 'boost') else 'disabled' }}"
-            tap_action:
-              action: perform-action
-              perform_action: script.room_boost
-              data:
-                room: bedroom
-          - &room_heating_bedroom
-            <<: *room_heating_living_room
-            entity: input_boolean.room_target_paused_bedroom
-          - &room_target_office
-            <<: *room_target
-            entity: input_number.room_target_office
-            primary: Office
-            secondary: "{{ states(entity) | float(0) }} °C{{ ' · now ' ~ states('sensor.room_target_now_office') ~ ' °C' if is_state('binary_sensor.morning_warmup', 'on') }}{{ ' · heating' if is_state_attr('climate.office_trv', 'hvac_action', 'heating') }}"
-            icon: mdi:chair-rolling
-          - &room_boost_office
-            <<: *room_boost_living_room
-            entity: select.office_trv_temporary_mode_mode
-            secondary: "{{ 'On · tap to stop' if is_state(entity, 'boost') else '3 h at full heat' }}"
-            color: "{{ 'deep-orange' if is_state(entity, 'boost') else 'disabled' }}"
-            tap_action:
-              action: perform-action
-              perform_action: script.room_boost
-              data:
-                room: office
-          - &room_heating_office
-            <<: *room_heating_living_room
-            entity: input_boolean.room_target_paused_office
-          - &room_target_master
-            <<: *room_target
-            entity: input_number.room_target_master_bathroom
-            primary: Master bath
-            secondary: "{{ states(entity) | float(0) }} °C{{ ' · now ' ~ states('sensor.room_target_now_master_bathroom') ~ ' °C' if is_state('binary_sensor.morning_warmup', 'on') }}{{ ' · floor' if is_state('binary_sensor.heat_off_floor_master', 'off') }}{{ ' · towel' if is_state('binary_sensor.heat_off_towel_master', 'off') }}"
-            icon: mdi:shower-head
-          - &room_boost_master_bathroom
-            <<: *room_boost_living_room
-            entity: timer.heat_floor_master
-            secondary: "{{ 'On · tap to stop' if is_state('timer.heat_floor_master', 'active') and is_state('timer.heat_towel_master', 'active') else '3 h at full heat' }}"
-            color: "{{ 'deep-orange' if is_state('timer.heat_floor_master', 'active') and is_state('timer.heat_towel_master', 'active') else 'disabled' }}"
-            tap_action:
-              action: perform-action
-              perform_action: script.room_boost
-              data:
-                room: master_bathroom
-          - &room_heating_master_bathroom
-            <<: *room_heating_living_room
-            entity: input_boolean.room_target_paused_master_bathroom
-          - &room_target_guest
-            <<: *room_target
-            entity: input_number.room_target_guest_bathroom
-            primary: Guest bath
-            secondary: "{{ states(entity) | float(0) }} °C{{ ' · now ' ~ states('sensor.room_target_now_guest_bathroom') ~ ' °C' if is_state('binary_sensor.morning_warmup', 'on') }}{{ ' · floor' if is_state('binary_sensor.heat_off_floor_guest', 'off') }}{{ ' · towel' if is_state('binary_sensor.heat_off_towel_guest', 'off') }}"
-            icon: mdi:shower
-
-          - &room_boost_guest_bathroom
-            <<: *room_boost_living_room
-            entity: timer.heat_floor_guest
-            secondary: "{{ 'On · tap to stop' if is_state('timer.heat_floor_guest', 'active') and is_state('timer.heat_towel_guest', 'active') else '3 h at full heat' }}"
-            color: "{{ 'deep-orange' if is_state('timer.heat_floor_guest', 'active') and is_state('timer.heat_towel_guest', 'active') else 'disabled' }}"
-            tap_action:
-              action: perform-action
-              perform_action: script.room_boost
-              data:
-                room: guest_bathroom
-          - &room_heating_guest_bathroom
-            <<: *room_heating_living_room
-            entity: input_boolean.room_target_paused_guest_bathroom
+          - *room_target
+          - *room_boost_living_room
+          - *room_heating_living_room
+          - *room_target_bedroom
+          - *room_boost_bedroom
+          - *room_heating_bedroom
+          - *room_target_office
+          - *room_boost_office
+          - *room_heating_office
+          - *room_target_master
+          - *room_boost_master_bathroom
+          - *room_heating_master_bathroom
+          - *room_target_guest
+          - *room_boost_guest_bathroom
+          - *room_heating_guest_bathroom
           - type: heading
             heading: Humidity
             icon: mdi:water-percent
@@ -6539,6 +6584,12 @@ views:
             grid_options:
               columns: 12
               rows: 1
+          - <<: *room_target
+            primary: Target
+          - <<: *room_boost_living_room
+            grid_options:
+              columns: 12
+              rows: 1
           - <<: *remote
             entity: script.blinds_full_close
             primary: Full close
@@ -6653,8 +6704,24 @@ views:
               action: none
 
           - type: heading
+            heading: Office
+            icon: mdi:chair-rolling
+          - <<: *room_target_office
+            primary: Target
+          - <<: *room_boost_office
+            grid_options:
+              columns: 12
+              rows: 1
+
+          - type: heading
             heading: Guest bathroom
             icon: mdi:shower
+          - <<: *room_target_guest
+            primary: Target
+          - <<: *room_boost_guest_bathroom
+            grid_options:
+              columns: 12
+              rows: 1
           - <<: *toggle
             entity: switch.guest_floor_warming
             primary: Floor warming
