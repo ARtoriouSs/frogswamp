@@ -4467,6 +4467,20 @@ views:
               tap_action:
                 action: url
                 url_path: https://console.cloud.google.com/apis/credentials
+          - type: custom:frog-hint-card
+            hint: |-
+              myAudi (vag_connect). The EU Data Act data sharing for the car on the VW Group data hub: the integration reads the car's data through it.
+              No known expiry
+            grid_options:
+              columns: 12
+              rows: 1
+            card:
+              <<: *link
+              primary: VW Group data sharing
+              icon: mdi:car-connected
+              tap_action:
+                action: url
+                url_path: https://eu-data-act.vwgroup-datahub.com/pl/pl/user.html
 
   # One tab per room. Printer and Hall cards are defined in Monitor and shown there too
   - title: Living room

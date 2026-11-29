@@ -37,6 +37,7 @@ Integrations and services whose key or app was made on the provider's website. T
 | Telegram bot (`modules/services/telegram-bot`) | the bot token | `@BotFather` | no expiry, unless it is revoked | sops `telegram/bot_token` |
 | nutrition-sync, Notion | an internal integration token | notion.so/profile/integrations | no expiry, unless it is revoked | sops `nutrition/notion_token` |
 | nutrition-sync, Google Health | an OAuth client in a published app; the login is made with `just nutrition-google-auth` | console.cloud.google.com → APIs & Services → Credentials | the login has no expiry, only after 6 months unused or a revoke (in Testing mode it would be 7 days) | sops `nutrition/google_refresh_token` |
+| myAudi (`vag_connect`) | the EU Data Act data sharing for the car | eu-data-act.vwgroup-datahub.com (user page) | no known expiry | the VW Group data hub; the integration keeps its identifiers |
 | Voice bridge | a Claude OAuth token from `claude setup-token` on the PC, no website | — | 1 year | sops `voice/claude_oauth_token` |
 
 
