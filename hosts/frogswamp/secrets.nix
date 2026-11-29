@@ -124,14 +124,16 @@
       ))
       (lib.mkIf config.frogswamp.telegram.enable (
         # voice/ha_token too: the bot reads it even when the voice module is off
-        lib.genAttrs [
-          "telegram/bot_token"
-          "telegram/owner_id"
-          "telegram/partner_id"
-          "voice/ha_token"
-        ] (_: {
-          restartUnits = [ "telegram-bot.service" ];
-        })
+        lib.genAttrs
+          [
+            "telegram/bot_token"
+            "telegram/owner_id"
+            "telegram/partner_id"
+            "voice/ha_token"
+          ]
+          (_: {
+            restartUnits = [ "telegram-bot.service" ];
+          })
       ))
       # Later tasks append blocks here, one per module:
       # (lib.mkIf config.frogswamp.<module>.enable { ... })
