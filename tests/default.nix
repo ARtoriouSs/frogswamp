@@ -24,6 +24,7 @@ in
   test-nutrition = call ./nutrition.nix;
   test-nutrition-service = call ./nutrition-service.nix;
   test-wellness-charts = call ./wellness-charts.nix;
+  test-notification-settings = call ./notification-settings.nix;
   test-football-unit = call ./football-unit.nix;
   test-voice-bridge-unit = call ./voice-bridge-unit.nix;
   test-telegram-bot-unit = call ./telegram-bot-unit.nix;

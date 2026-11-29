@@ -1,0 +1,54 @@
+// Tests for notification-settings.js: node --test notification-settings.test.mjs. The browser file runs in a vm with small stubs
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import vm from "node:vm";
+
+const source = readFileSync(new URL("./notification-settings.js", import.meta.url), "utf8");
+
+const load = () => {
+  class HTMLElement {}
+  const context = {
+    HTMLElement,
+    console,
+    Promise,
+    setTimeout: () => 0,
+    customElements: { whenDefined: () => new Promise(() => {}), get: () => null, define: () => {} },
+  };
+  context.window = { ...context, innerWidth: 1000, innerHeight: 800 };
+  vm.createContext(context);
+  vm.runInContext(`${source}\nglobalThis.t = { parseTokens, writeValue, usesDefault, TOKENS };`, context);
+  return context.t;
+};
+
+const t = load();
+// Values from the vm come from another realm, deepEqual wants plain ones
+const plain = (value) => JSON.parse(JSON.stringify(value));
+
+test("tokens are the six cells in order", () => {
+  assert.deepEqual(plain(t.TOKENS), ["push_admin", "push_partner", "push_guest", "telegram_admin", "telegram_partner", "telegram_guest"]);
+});
+
+test("parse keeps known tokens in order, any case and spacing", () => {
+  assert.deepEqual(plain(t.parseTokens(" Telegram_Admin,push_admin ,junk", "")), ["push_admin", "telegram_admin"]);
+});
+
+test("empty or unavailable uses the default, none is nobody", () => {
+  assert.deepEqual(plain(t.parseTokens("", "push_admin, telegram_admin")), ["push_admin", "telegram_admin"]);
+  assert.deepEqual(plain(t.parseTokens("unavailable", "push_admin")), ["push_admin"]);
+  assert.deepEqual(plain(t.parseTokens(undefined, "push_admin")), ["push_admin"]);
+  assert.deepEqual(plain(t.parseTokens("none", "push_admin")), []);
+});
+
+test("write orders tokens and writes none for an empty row", () => {
+  assert.equal(t.writeValue(["telegram_partner", "push_admin"]), "push_admin, telegram_partner");
+  assert.equal(t.writeValue([]), "none");
+});
+
+test("a value with no known token is the default, not nobody", () => {
+  assert.deepEqual(plain(t.parseTokens("push-admin, all", "push_admin, telegram_admin")), ["push_admin", "telegram_admin"]);
+  assert.equal(t.usesDefault("push-admin, all"), true);
+  assert.equal(t.usesDefault("Unknown"), true);
+  assert.equal(t.usesDefault("none"), false);
+  assert.equal(t.usesDefault("push_admin"), false);
+});
