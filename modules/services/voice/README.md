@@ -83,7 +83,7 @@ One named blind ("открой левые жалюзи", "open the left blind") 
 
 One-shot "do X when Y" by voice: "когда я вернусь, включи тёплые полы на 2 часа", "включи полотенцесушитель на час", "поставь таймер на 10 минут", "напомни через час…". Design: `docs/superpowers/specs/2026-11-19-voice-jobs-design.md`.
 
-- A job is JSON from Claude: `arm_when` (optional), `run_when`, `do`, `expires_in_min` (24 h by default, at most 30 days). Conditions: person, state, changed, numeric, time, time_window, room_presence. Actions: heat, turn_on (with `minutes` = a lease that turns it off), turn_off, set_temperature, notify, announce. A new type is one parser and one checker in `claude_bridge/jobs.py`, plus a line in the prompt
+- A job is JSON from Claude: `arm_when` (optional), `run_when`, `do`, `expires_in_min` (24 h by default, at most 30 days). Conditions: person, state, changed, numeric, time, time_window, room_presence. Actions: heat, turn_on (with `minutes` = a lease that turns it off), turn_off, set_temperature, notify, announce, coffee (one per job, through `script.coffee_order`). A new type is one parser and one checker in `claude_bridge/jobs.py`, plus a line in the prompt
 - "Когда вернусь" first waits for the person to be away for 10 min, so the current presence and the door opening on the way out don't count
 - The engine (`claude_bridge/scheduler.py`) keeps jobs and leases in HA's `.storage/claude_bridge.jobs`. After a restart, leases that ended meanwhile are turned off at once and old jobs expire. A job is marked done before its actions run, so it never runs twice
 - Heater runs go through `script.heat_lease` with `force` (like the button), so their end, retries and pushes are the timed-heat ones
@@ -91,6 +91,10 @@ One-shot "do X when Y" by voice: "когда я вернусь, включи т�
 - `announce` and `room_presence` are refused until a voice satellite and a presence sensor exist
 - Claude uses three scripts in `home-assistant/config/packages/voice_jobs.yaml`: *Add voice job*, *Voice jobs* (read only), *Cancel voice job*. They have to be exposed to Assist once, with aliases (Добавить задание, Задания, Отменить задание)
 - `sensor.voice_jobs`: active job count; attributes `jobs`, `recent`, `leases`. The Schedule tab shows them, with a tap to cancel
+
+## Coffee
+
+"Сделай флэт уайт", "большой капучино, поменьше молока", "в 7:30 сделай эспрессо". Claude uses two scripts from `home-assistant/config/scripts/coffee_machine.yaml`, exposed to Assist: *Make coffee* (`script.coffee_order`: drink, optional amount, milk 90/80/70 %, two cups) and the read-only *Coffee options* (a drink's amount range and milk choices, learned by `sensor.coffee_drink_options` when the drink was last selected on the machine). It names the choices when it asks, asks whether the cup is in place, and leaves out settings nobody asked for. *Make coffee* answers at once and the machine makes the drink in the background; a failure comes as the `coffee_order` notification. Strength and aroma can't be set (HA has no control for them). Guests may order drinks, not cleaning. Later or conditional coffee is a voice job with the `coffee` action.
 
 ## YouTube on the TV
 
