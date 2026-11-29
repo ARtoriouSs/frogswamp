@@ -40,6 +40,16 @@ const testCall = (item, child, tokens) => {
   return { id: item.id, ...(child ? { key: child.key } : {}), title: `[TEST] ${title}`, message: `[TEST] ${item.hint}` };
 };
 
+// The tooltip of a child row: the device's full name for device rows, the sensor's name for battery rows
+const childHint = (kind, key, hass) => {
+  if (kind === "device") {
+    const device = hass.devices?.[hass.entities?.[key]?.device_id];
+    return `Device: ${device ? device.name_by_user || device.name : "not found"}\n${key}`;
+  }
+  if (kind === "battery") return `Battery sensor: ${hass.states[key]?.attributes.friendly_name || "not found"}\n${key}`;
+  return "";
+};
+
 const slugify = (text) => String(text).toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_+|_+$/g, "");
 
 const escape = (text) =>
@@ -144,7 +154,7 @@ class FrogNotificationSettings extends HTMLElement {
       button:focus-visible { outline: 2px solid var(--primary-text-color); }
       .tip {
         display: none; position: fixed; z-index: 1000; box-sizing: border-box; padding: 10px 12px; border-radius: 8px;
-        max-width: min(${WIDTH}px, calc(100vw - ${2 * GAP}px)); font-size: 13px; line-height: 1.4;
+        max-width: min(${WIDTH}px, calc(100vw - ${2 * GAP}px)); font-size: 13px; line-height: 1.4; white-space: pre-line;
         color: var(--primary-text-color); background: var(--card-background-color, #222);
         border: 1px solid var(--divider-color); box-shadow: 0 4px 16px rgba(0, 0, 0, 0.4);
       }
@@ -187,7 +197,8 @@ class FrogNotificationSettings extends HTMLElement {
       : "";
     const ownBox = child ? `<label class="own"><input type="checkbox" ${data} data-own data-parent="${escape(writeValue(parentTokens))}"${own ? " checked" : ""}>Own</label>` : "";
     const label = child ? "" : usesDefault(value) ? '<span class="default">default</span>' : "";
-    const hint = child ? "" : `<button data-hint="${escape(item.hint)}" aria-label="About ${escape(title)}">?</button>`;
+    const hintText = child ? childHint(item.child_hint, child.key, this._hass) : item.hint;
+    const hint = hintText ? `<button data-hint="${escape(hintText)}" aria-label="About ${escape(title)}">?</button>` : "";
     const test =
       this.confirming === helper
         ? `<span class="ask">Send a test?</span><button class="answer" data-action="send" ${data} data-id="${escape(item.id)}" data-key="${escape(child?.key || "")}">Yes</button><button class="answer" data-action="cancel">No</button>`

@@ -415,6 +415,37 @@
         data:
           tag: "ink-{{ trigger.entity_id }}"
 
+# Same as the ink alert: only a real drop below 20% counts, so it comes once per drop and again only after a
+# new battery. The radiator valves have their own alert below. A new battery device goes here and under
+# Battery low in custom_templates/notifications.jinja (the test-notification-catalog check compares them)
+- id: repo_alert_battery_low
+  alias: "Alert: battery low"
+  description: A battery device's charge drops below 20%
+  mode: parallel
+  triggers:
+    - trigger: state
+      entity_id:
+        - sensor.leak_sensor_kitchen_battery
+        - sensor.leak_sensor_master_bathroom_battery
+        - sensor.living_room_temperature_screen_battery
+        - sensor.master_bathroom_temperature_sensor_battery
+        - sensor.balcony_temperature_sensor_battery
+        - sensor.office_switch_battery
+      not_from:
+        - unavailable
+        - unknown
+  conditions:
+    - "{{ trigger.from_state is not none and trigger.from_state.state | float(0) >= 20 and trigger.to_state.state | float(100) < 20 }}"
+  actions:
+    - action: script.send_notification
+      data:
+        id: battery_low
+        key: "{{ trigger.entity_id }}"
+        title: Battery low
+        message: "{{ trigger.to_state.name }}: {{ trigger.to_state.state }}%. Change the battery"
+        data:
+          tag: "battery-{{ trigger.entity_id }}"
+
 # Same as the ink alert: only a real drop below 20% counts. The valve shows Low battery then and wants
 # new batteries within a week; with flat ones it stays closed (Low battery valve state)
 - id: repo_alert_radiator_valve_battery

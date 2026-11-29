@@ -17,7 +17,7 @@ const load = () => {
   };
   context.window = { ...context, innerWidth: 1000, innerHeight: 800 };
   vm.createContext(context);
-  vm.runInContext(`${source}\nglobalThis.t = { parseTokens, writeValue, usesDefault, ownEnabled, ownStartValue, testCall, TOKENS, FrogNotificationSettings };`, context);
+  vm.runInContext(`${source}\nglobalThis.t = { parseTokens, writeValue, usesDefault, ownEnabled, ownStartValue, testCall, childHint, TOKENS, FrogNotificationSettings };`, context);
   return context.t;
 };
 
@@ -90,4 +90,26 @@ test("only a parent row has the show-children toggle", () => {
   const item = { id: "device_offline", title: "Device offline", hint: "h", default: "push_admin", children: [{ key: "switch.x", title: "X" }] };
   assert.match(card.row(item, null, ["push_admin"]), /data-action="toggle"/);
   assert.doesNotMatch(card.row(item, item.children[0], ["push_admin"]), /data-action="toggle"/);
+});
+
+test("a device row's tooltip names the device, a battery row's names the sensor", () => {
+  const hass = {
+    states: { "sensor.leak_battery": { attributes: { friendly_name: "Leak sensor kitchen Battery" } } },
+    entities: { "switch.plug": { device_id: "d1" }, "sensor.leak_battery": { device_id: "d2" } },
+    devices: { d1: { name: "SONOFF S60ZBTPF", name_by_user: "Dryer plug" }, d2: { name: "leak_sensor_kitchen", name_by_user: null } },
+  };
+  assert.equal(t.childHint("device", "switch.plug", hass), "Device: Dryer plug\nswitch.plug");
+  assert.equal(t.childHint("battery", "sensor.leak_battery", hass), "Battery sensor: Leak sensor kitchen Battery\nsensor.leak_battery");
+  assert.equal(t.childHint("device", "switch.gone", hass), "Device: not found\nswitch.gone");
+  assert.equal(t.childHint(undefined, "tuya", hass), "");
+});
+
+test("a child row gets a ? only when its parent names a kind", () => {
+  const card = new t.FrogNotificationSettings();
+  card.config = { catalog: "sensor.catalog" };
+  card.open = new Set();
+  card._hass = { states: {}, entities: {}, devices: {} };
+  const item = { id: "device_offline", title: "Device offline", hint: "h", default: "push_admin", child_hint: "device", children: [{ key: "switch.x", title: "X" }] };
+  assert.match(card.row(item, item.children[0], ["push_admin"]), /data-hint="Device: not found/);
+  assert.doesNotMatch(card.row({ ...item, child_hint: undefined }, item.children[0], ["push_admin"]), /data-hint=/);
 });

@@ -45,6 +45,27 @@ input_text:
   notification_fridge_filter:
     name: "Notify: Fridge filter"
     max: 255
+  notification_battery_low:
+    name: "Notify: Battery low"
+    max: 255
+  notification_battery_low_sensor_leak_sensor_kitchen_battery:
+    name: "Notify: Battery low: Leak sensor kitchen"
+    max: 255
+  notification_battery_low_sensor_leak_sensor_master_bathroom_battery:
+    name: "Notify: Battery low: Leak sensor master bathroom"
+    max: 255
+  notification_battery_low_sensor_living_room_temperature_screen_battery:
+    name: "Notify: Battery low: Living room temp. screen"
+    max: 255
+  notification_battery_low_sensor_master_bathroom_temperature_sensor_battery:
+    name: "Notify: Battery low: Master bathroom temp. sensor"
+    max: 255
+  notification_battery_low_sensor_balcony_temperature_sensor_battery:
+    name: "Notify: Battery low: Balcony temp. sensor"
+    max: 255
+  notification_battery_low_sensor_office_switch_battery:
+    name: "Notify: Battery low: Office switch"
+    max: 255
   notification_radiator_valve_battery:
     name: "Notify: Radiator valve battery low"
     max: 255
