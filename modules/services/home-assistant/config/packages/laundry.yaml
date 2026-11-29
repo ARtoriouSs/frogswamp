@@ -1,0 +1,30 @@
+# The washing machine's cycle from its plug's power (SONOFF S60). Running while it draws more than 10 W; it
+# ends after 10 min at low power, so the short pauses of a wash don't end it. A run of 15 min or more
+# (25 min with those 10) counts as a finished wash, see automations/laundry.yaml for the reminder
+template:
+  - binary_sensor:
+      - name: Washing machine running
+        unique_id: repo_washing_machine_running
+        default_entity_id: binary_sensor.washing_machine_running
+        device_class: running
+        icon: mdi:washing-machine
+        state: "{{ states('sensor.master_bathroom_washing_machine_smart_plug_power') | float(0) > 10 }}"
+        availability: "{{ has_value('switch.master_bathroom_washing_machine_smart_plug') }}"
+        delay_on: "00:00:30"
+        delay_off: "00:10:00"
+
+  # When the last wash ended (the power went low, so 10 min before running turned off). Kept over restarts
+  - triggers:
+      - trigger: state
+        entity_id: binary_sensor.washing_machine_running
+        from: "on"
+        to: "off"
+    conditions:
+      - "{{ trigger.to_state.last_changed - trigger.from_state.last_changed >= timedelta(minutes=25) }}"
+    sensor:
+      - name: Washing machine finished
+        unique_id: repo_washing_machine_finished
+        default_entity_id: sensor.washing_machine_finished
+        device_class: timestamp
+        icon: mdi:washing-machine-alert
+        state: "{{ (trigger.to_state.last_changed - timedelta(minutes=10)).isoformat() }}"

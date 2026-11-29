@@ -23,8 +23,27 @@ input_number:
     unit_of_measurement: zł/month
 
 input_select:
+  # The range picker of the Energy tab, one for all its graphs (the Wellness tab has its own)
+  energy_range:
+    name: Energy range
+    icon: mdi:calendar-range
+    options:
+      - Day
+      - Week
+      - Month
+      - 3 months
+      - Year
+    initial: Month
+  energy_power:
+    name: Power sensor
+    icon: mdi:flash
+    options:
+      - All
+      - Fridge
+      - Washing machine
+      - Dryer
   energy_compare:
-    name: Compare months
+    name: Compare devices
     icon: mdi:chart-bar
     options:
       - All

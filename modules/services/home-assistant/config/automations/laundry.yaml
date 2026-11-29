@@ -1,0 +1,50 @@
+# A finished wash (packages/laundry.yaml): push to both phones and Telegram to both, not to guests. Once more
+# after 1 h, unless a new wash has started by then
+- id: repo_laundry_washing_machine_finished
+  alias: "Laundry: washing machine finished"
+  description: Reminds to unload the washing machine, again after 1 hour
+  mode: restart
+  triggers:
+    - trigger: state
+      entity_id: sensor.washing_machine_finished
+  # Only a new finish, not the value restored after a restart
+  conditions:
+    - "{{ trigger.to_state.state | as_datetime(none) is not none and now() - (trigger.to_state.state | as_datetime) < timedelta(minutes=15) }}"
+  variables:
+    title: Washing machine finished
+  actions:
+    - repeat:
+        count: 2
+        sequence:
+          - variables:
+              message: >-
+                {{ 'Time to unload it' if repeat.first else 'Still waiting to be unloaded, it finished at '
+                   ~ as_local(as_datetime(states('sensor.washing_machine_finished'))).strftime('%H:%M') }}
+          - action: notify.mobile_app_pixel_7
+            continue_on_error: true
+            data:
+              title: "{{ title }}"
+              message: "{{ message }}"
+              data:
+                tag: washing-machine-finished
+          - action: notify.mobile_app_iphone
+            continue_on_error: true
+            data:
+              title: "{{ title }}"
+              message: "{{ message }}"
+          - action: script.telegram_alert
+            continue_on_error: true
+            data:
+              audience: home
+              title: "{{ title }}"
+              message: "{{ message }}"
+          - if: "{{ repeat.first }}"
+            then:
+              - wait_for_trigger:
+                  - trigger: state
+                    entity_id: binary_sensor.washing_machine_running
+                    to: "on"
+                timeout: "01:00:00"
+              - if: "{{ wait.trigger is not none }}"
+                then:
+                  - stop: A new wash started

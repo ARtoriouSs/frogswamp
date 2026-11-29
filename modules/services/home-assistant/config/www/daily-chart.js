@@ -1,12 +1,13 @@
-// The Wellness charts. Loaded by frontend.extra_module_url in configuration.yaml. All cards share one view: the range
-// from input_select.wellness_range and a back/forward offset kept in this browser. They also share the hover time,
-// so hovering one chart draws the same moment on all of them.
+// The Wellness and Energy charts. Loaded by frontend.extra_module_url in configuration.yaml. The cards with the same
+// `range` entity share one view: the range from that input_select and a back/forward offset kept in this browser.
+// All cards share the hover time, so hovering one chart draws the same moment on all of them.
 //
 // Periods are calendar ones: Day is a day from midnight, Week is Monday to Sunday, Month a calendar month,
 // 3 months three calendar months, Year a calendar year. Back goes one period further.
 //
 //   type: custom:frog-wellness-nav        the range buttons, ◀ period ▶ and Today. Pinned under the top bar once it
 //   range: input_select.wellness_range    scrolls away
+//   energy: true                          (optional, HA's own energy cards on this dashboard show the same period)
 //
 //   type: custom:frog-nutrition-total     a day's total against its goal, or the period's total against the sum of
 //   range: input_select.wellness_range    the full days' goals (today and not full days left out)
@@ -118,11 +119,14 @@ const EXERCISE_COLOR = "#f97316";
 
 const VIEW_EVENT = "frog-wellness-view";
 const HOVER_EVENT = "frog-wellness-hover";
-const view = { range: null, offset: 0, hover: null };
+// One view per range entity, so each tab keeps its own period
+const views = {};
+const viewOf = (entity) => (views[entity || ""] ??= { range: null, offset: 0 });
+let hover = null;
 const notify = (name) => window.dispatchEvent(new CustomEvent(name));
 
 // A new range starts again at the current period
-const setRange = (range) => {
+const setRange = (view, range) => {
   if (!range || range === view.range) return;
   view.range = range;
   view.offset = 0;
@@ -130,7 +134,7 @@ const setRange = (range) => {
 };
 
 const setHover = (time) => {
-  view.hover = time;
+  hover = time;
   notify(HOVER_EVENT);
 };
 
@@ -477,21 +481,25 @@ class WellnessCard extends HTMLElement {
     this.watchKey = null;
   }
 
+  get view() {
+    return viewOf(this.config.range);
+  }
+
   set hass(hass) {
     this._hass = hass;
-    if (this.config.range) setRange(hass.states[this.config.range]?.state);
+    if (this.config.range) setRange(this.view, hass.states[this.config.range]?.state);
     this.sync();
   }
 
   connectedCallback() {
     this.onView = () => this.sync();
-    this.onHover = () => this.showHover(view.hover);
+    this.onHover = () => this.showHover(hover);
     window.addEventListener(VIEW_EVENT, this.onView);
     window.addEventListener(HOVER_EVENT, this.onHover);
     this.resize = new ResizeObserver(() => this.render());
     this.resize.observe(this);
     // Today's lines end at now
-    this.timer = setInterval(() => view.offset === 0 && this.render(), 60 * 1000);
+    this.timer = setInterval(() => this.view.offset === 0 && this.render(), 60 * 1000);
   }
 
   disconnectedCallback() {
@@ -512,7 +520,7 @@ class WellnessCard extends HTMLElement {
   // A new period loads at once. The current one reads again now and then, and today also when a watched entity changes
   sync() {
     if (!this._hass || !this.config || !this.ready()) return;
-    const p = period(view.range, view.offset);
+    const p = period(this.view.range, this.view.offset);
     if (p.key !== this.period?.key) {
       this.period = p;
       this.data = null;
@@ -520,7 +528,7 @@ class WellnessCard extends HTMLElement {
       this.load(p);
       return;
     }
-    if (view.offset !== 0 || this.idle(p)) return;
+    if (this.view.offset !== 0 || this.idle(p)) return;
     const age = Date.now() - this.loaded;
     const key = this.watched(p).map((id) => this._hass.states[id]?.last_updated).join();
     if (age > (p.isDay ? FIVE_MINUTES_MS : CACHE_MS) || (key !== this.watchKey && age > LIVE_RELOAD_MS)) this.load(p);
@@ -570,7 +578,7 @@ class WellnessCard extends HTMLElement {
     svg.addEventListener("pointermove", move);
     svg.addEventListener("pointerdown", move);
     svg.addEventListener("pointerleave", (event) => event.pointerType === "mouse" && setHover(null));
-    this.showHover(view.hover);
+    this.showHover(hover);
   }
 
   // The dashed line and a box with the values at that time
@@ -698,9 +706,9 @@ class FrogDailyChart extends WellnessCard {
         })
       : Promise.resolve({});
     // Today's meals change all the time, older ones come from the shared cache
-    const meals = mealsUrl ? fetchCsv(mealsUrl, view.offset === 0 ? 0 : CACHE_MS) : Promise.resolve(null);
+    const meals = mealsUrl ? fetchCsv(mealsUrl, this.view.offset === 0 ? 0 : CACHE_MS) : Promise.resolve(null);
     const detail = series.some((line) => line.day?.health) ? loadHealthDay(p.start) : Promise.resolve(null);
-    const rows = rowsUrl ? fetchCsv(rowsUrl, view.offset === 0 ? LIVE_RELOAD_MS : CACHE_MS) : Promise.resolve([]);
+    const rows = rowsUrl ? fetchCsv(rowsUrl, this.view.offset === 0 ? LIVE_RELOAD_MS : CACHE_MS) : Promise.resolve([]);
     return Promise.all([stats, history, meals, this.loadSleep(p), detail, rows]).then(([stats, history, meals, activity, detail, rows]) => ({
       stats,
       history,
@@ -1190,13 +1198,13 @@ class FrogNutritionTotal extends WellnessCard {
   }
 
   watched(p) {
-    const live = p.isDay && view.offset === 0;
+    const live = p.isDay && this.view.offset === 0;
     return [this.config.sheet.updated, this.config.goal, live && this.config.today].filter(Boolean);
   }
 
   fetch() {
     // All the cards share one read; today's totals change, so they are read again after a short while
-    return fetchCsv(this._hass.states[this.config.sheet.source].attributes.url, view.offset === 0 ? LIVE_RELOAD_MS : CACHE_MS);
+    return fetchCsv(this._hass.states[this.config.sheet.source].attributes.url, this.view.offset === 0 ? LIVE_RELOAD_MS : CACHE_MS);
   }
 
   set hass(hass) {
@@ -1213,10 +1221,10 @@ class FrogNutritionTotal extends WellnessCard {
       this.config;
     const p = this.period;
     // Short, the range bar above says which period
-    const where = p.isDay ? (view.offset === 0 ? "today" : formatDay(p.start)) : view.range;
+    const where = p.isDay ? (this.view.offset === 0 ? "today" : formatDay(p.start)) : this.view.range;
     const daily = parseFloat(this._hass.states[goalId]?.state) || 0;
     let total = this.data ? nutritionTotal(this.data, p, { column, goalColumn, fallbackGoal: daily, keepColumn, skipZero }) : { value: null, days: 0, goal: 0 };
-    const liveToday = p.isDay && view.offset === 0 && today && this._hass.states[today];
+    const liveToday = p.isDay && this.view.offset === 0 && today && this._hass.states[today];
     if (liveToday && !isNaN(parseFloat(liveToday.state))) total = { value: parseFloat(liveToday.state), days: 1, goal: daily };
     const goal = total.goal;
     let text;
@@ -1321,7 +1329,7 @@ class FrogStandingTotal extends WellnessCard {
       const value = parseFloat(this._hass.states[id]?.state);
       return Number.isFinite(value) ? value : undefined;
     };
-    const where = p.isDay ? (view.offset === 0 ? "today" : formatDay(p.start)) : view.range;
+    const where = p.isDay ? (this.view.offset === 0 ? "today" : formatDay(p.start)) : this.view.range;
     let text;
     let percent = null;
     if (this.error) text = this.error;
@@ -1367,10 +1375,26 @@ class FrogWellnessNav extends HTMLElement {
     if (!this.shadowRoot) this.attachShadow({ mode: "open" });
   }
 
+  get view() {
+    return viewOf(this.config.range);
+  }
+
   set hass(hass) {
     this._hass = hass;
-    if (this.config.range) setRange(hass.states[this.config.range]?.state);
+    if (this.config.range) setRange(this.view, hass.states[this.config.range]?.state);
     this.render();
+  }
+
+  // HA's energy cards read one period per dashboard, from a collection they make when they load. Set again
+  // whenever it differs, so it also catches a collection made after this card or reset by HA
+  syncEnergy() {
+    if (!this.config.energy || !this._hass || !this.view.range) return;
+    const collection = Object.entries(this._hass.connection).find(([key]) => key.startsWith("_energy"))?.[1];
+    if (!collection?.setPeriod) return;
+    const p = period(this.view.range, this.view.offset);
+    if (collection.start?.getTime() === p.start && collection.end?.getTime() === p.end - 1) return;
+    collection.setPeriod(new Date(p.start), new Date(p.end - 1));
+    collection.refresh();
   }
 
   connectedCallback() {
@@ -1417,7 +1441,7 @@ class FrogWellnessNav extends HTMLElement {
   pick(range) {
     if (!this._hass || !this.config.range) return;
     this.keepScroll();
-    setRange(range);
+    setRange(this.view, range);
     this._hass.callService("input_select", "select_option", { entity_id: this.config.range, option: range });
   }
 
@@ -1431,7 +1455,7 @@ class FrogWellnessNav extends HTMLElement {
 
   move(offset) {
     this.keepScroll();
-    view.offset = Math.max(0, offset);
+    this.view.offset = Math.max(0, offset);
     notify(VIEW_EVENT);
   }
 
@@ -1470,19 +1494,21 @@ class FrogWellnessNav extends HTMLElement {
       if (!button || button.disabled) return;
       if (button.dataset.range) return this.pick(button.dataset.range);
       const move = button.dataset.move;
-      this.move(move === "back" ? view.offset + 1 : move === "forward" ? view.offset - 1 : 0);
+      this.move(move === "back" ? this.view.offset + 1 : move === "forward" ? this.view.offset - 1 : 0);
     });
   }
 
   render() {
     const root = this.shadowRoot;
+    const view = this.view;
     if (!root || !view.range) return;
-    const label = periodLabel(period(view.range, view.offset));
+    this.syncEnergy();
+    const label = periodLabel(period(this.view.range, this.view.offset));
     if (!root.innerHTML) this.build();
     // Only the text and the states change, so the button just tapped stays in place
     root.querySelectorAll(".label").forEach((node) => (node.textContent = label));
-    root.querySelectorAll("[data-range]").forEach((button) => button.classList.toggle("on", button.dataset.range === view.range));
-    root.querySelectorAll('[data-move="forward"], [data-move="today"]').forEach((button) => (button.disabled = view.offset === 0));
+    root.querySelectorAll("[data-range]").forEach((button) => button.classList.toggle("on", button.dataset.range === this.view.range));
+    root.querySelectorAll('[data-move="forward"], [data-move="today"]').forEach((button) => (button.disabled = this.view.offset === 0));
     this.place();
   }
 }
