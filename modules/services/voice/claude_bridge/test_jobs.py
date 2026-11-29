@@ -505,12 +505,12 @@ def test_coffee_only_once_per_job():
 
 def test_describe_coffee():
     action = {"type": "coffee", "drink": "Flat white", "amount_ml": 200, "milk": "80", "two_cups": True}
-    assert describe_action(action) == "сделал «Flat white», 200 мл, молоко 80 %, две чашки"
-    assert describe_action({"type": "coffee", "drink": "Espresso"}) == "сделал «Espresso»"
+    assert describe_action(action) == "заказал «Flat white», 200 мл, молоко 80 %, две чашки"
+    assert describe_action({"type": "coffee", "drink": "Espresso"}) == "заказал «Espresso»"
 
 
 def test_describe_coffee_amount_keyword():
-    assert describe_action({"type": "coffee", "drink": "Espresso", "amount_ml": "max"}) == "сделал «Espresso», большой"
+    assert describe_action({"type": "coffee", "drink": "Espresso", "amount_ml": "max"}) == "заказал «Espresso», большой"
 
 
 def test_coffee_milk_as_float():

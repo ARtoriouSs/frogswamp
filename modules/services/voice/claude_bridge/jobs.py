@@ -660,7 +660,7 @@ def describe_action(action: dict, name: str | None = None) -> str:
     if kind == "notify":
         return f"напомнил: {action['message']}"
     if kind == "coffee":
-        parts = [f"сделал «{action['drink']}»"]
+        parts = [f"заказал «{action['drink']}»"]
         if "amount_ml" in action:
             words = {"max": "большой", "min": "маленький"}
             parts.append(words.get(action["amount_ml"], f"{action['amount_ml']} мл"))
