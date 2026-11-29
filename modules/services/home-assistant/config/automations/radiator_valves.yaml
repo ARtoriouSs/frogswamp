@@ -1,0 +1,94 @@
+# The radiator valves (Sonoff TRV-ZBT) sit on the radiator, so their own sensor reads the radiator, not the room.
+# This sends a room sensor's temperature to them. A valve uses it only while its Temperature sensor is
+# remote_temperature, and goes back to its own sensor when the values stop coming, so they are also sent every
+# 15 min and when the valve is back online. The office has no room sensor, its valve uses its own
+- id: repo_radiator_valves_room_temperature
+  alias: "Radiator valves: send the room temperature"
+  description: The living room valves get the living room screen's temperature
+  mode: queued
+  max: 10
+  triggers:
+    - trigger: state
+      entity_id: sensor.living_room_temperature_screen_temperature
+      not_to:
+        - unavailable
+        - unknown
+    - trigger: state
+      entity_id:
+        - climate.living_room_balcony_trv
+        - climate.living_room_kitchen_trv
+      from: unavailable
+    - trigger: time_pattern
+      minutes: /15
+    - trigger: homeassistant
+      event: start
+  variables:
+    valves:
+      - valve: living_room_balcony_trv
+        source: sensor.living_room_temperature_screen_temperature
+      - valve: living_room_kitchen_trv
+        source: sensor.living_room_temperature_screen_temperature
+  actions:
+    - repeat:
+        for_each: "{{ valves }}"
+        sequence:
+          - variables:
+              temperature: "{{ states(repeat.item.source) | float(none) }}"
+              asked: >-
+                {{ trigger.platform != 'state'
+                   or trigger.entity_id in [repeat.item.source, 'climate.' ~ repeat.item.valve] }}
+          - if: "{{ asked and temperature is not none and 0 < temperature < 99.9 and not is_state('climate.' ~ repeat.item.valve, 'unavailable') }}"
+            then:
+              - action: number.set_value
+                continue_on_error: true
+                target:
+                  entity_id: "number.{{ repeat.item.valve }}_external_temperature_input"
+                data:
+                  value: "{{ temperature | round(1) }}"
+
+# The bedroom valve controls by the average of its own sensor and the master thermostat's air sensor by the
+# bathroom door (sensor.bedroom_temperature, whole degrees). With remote_temperature the valve reports the sent
+# value instead of its own, so it stays on its own sensor and gets half the gap as its calibration:
+# shown = own + (master - own) / 2
+- id: repo_radiator_valves_bedroom_average
+  alias: "Radiator valves: bedroom uses the average temperature"
+  description: The bedroom valve's calibration is half the gap between its own sensor and the master thermostat's
+  mode: queued
+  max: 5
+  triggers:
+    - trigger: state
+      entity_id:
+        - sensor.bedroom_temperature
+        - sensor.bedroom_trv_local_temperature
+      not_to:
+        - unavailable
+        - unknown
+    - trigger: homeassistant
+      event: start
+  variables:
+    local: sensor.bedroom_trv_local_temperature
+    calibration: number.bedroom_trv_local_temperature_calibration
+    master: "{{ states('sensor.bedroom_temperature') | float(none) }}"
+    shown: "{{ states(local) | float(none) }}"
+    offset: "{{ states(calibration) | float(none) }}"
+    # The shown temperature already has the calibration in it
+    wanted: >-
+      {% if master is not none and shown is not none and offset is not none %}
+        {{ ([-10, ((master - (shown - offset)) / 2 / 0.2) | round(0) * 0.2, 10] | sort)[1] | round(1) }}
+      {% endif %}
+  conditions:
+    - "{{ wanted | is_number }}"
+    - condition: state
+      entity_id: select.bedroom_trv_temperature_sensor_select
+      state: local_temperature
+    # After a new calibration the valve reports its temperature with it a bit later. Until then the shown
+    # temperature still has the old one, so this waits for that report
+    - "{{ states[local].last_reported > states[calibration].last_changed + timedelta(seconds=10) }}"
+    # Less battery: small changes are skipped
+    - "{{ (wanted | float - offset) | abs >= 0.4 }}"
+  actions:
+    - action: number.set_value
+      target:
+        entity_id: "{{ calibration }}"
+      data:
+        value: "{{ wanted }}"

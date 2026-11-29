@@ -177,6 +177,26 @@ template:
         device_class: connectivity
         state: "{{ not is_state('sensor.office_switch_battery', 'unavailable') }}"
         attributes: *uptime_attributes
+      - name: Living room balcony TRV online
+        unique_id: repo_uptime_living_room_balcony_trv
+        device_class: connectivity
+        state: "{{ not is_state('climate.living_room_balcony_trv', 'unavailable') }}"
+        attributes: *uptime_attributes
+      - name: Living room kitchen TRV online
+        unique_id: repo_uptime_living_room_kitchen_trv
+        device_class: connectivity
+        state: "{{ not is_state('climate.living_room_kitchen_trv', 'unavailable') }}"
+        attributes: *uptime_attributes
+      - name: Bedroom TRV online
+        unique_id: repo_uptime_bedroom_trv
+        device_class: connectivity
+        state: "{{ not is_state('climate.bedroom_trv', 'unavailable') }}"
+        attributes: *uptime_attributes
+      - name: Office TRV online
+        unique_id: repo_uptime_office_trv
+        device_class: connectivity
+        state: "{{ not is_state('climate.office_trv', 'unavailable') }}"
+        attributes: *uptime_attributes
       - name: Router online
         unique_id: repo_uptime_router
         device_class: connectivity
@@ -949,4 +969,108 @@ sensor:
     state: unavailable
     type: ratio
     start: "{{ max(now() - timedelta(hours=744), '2026-11-27T00:08:34+01:00' | as_datetime) }}"
+    end: *uptime_end
+  - platform: history_stats
+    name: Living room balcony TRV offline day
+    unique_id: repo_uptime_living_room_balcony_trv_offline_day
+    entity_id: climate.living_room_balcony_trv
+    state: unavailable
+    type: ratio
+    end: *uptime_end
+    duration:
+      hours: 24
+  - platform: history_stats
+    name: Living room balcony TRV offline week
+    unique_id: repo_uptime_living_room_balcony_trv_offline_week
+    entity_id: climate.living_room_balcony_trv
+    state: unavailable
+    type: ratio
+    end: *uptime_end
+    duration:
+      hours: 168
+  - platform: history_stats
+    name: Living room balcony TRV offline month
+    unique_id: repo_uptime_living_room_balcony_trv_offline_month
+    entity_id: climate.living_room_balcony_trv
+    state: unavailable
+    type: ratio
+    start: "{{ max(now() - timedelta(hours=744), '2026-11-29T17:02:27+01:00' | as_datetime) }}"
+    end: *uptime_end
+  - platform: history_stats
+    name: Living room kitchen TRV offline day
+    unique_id: repo_uptime_living_room_kitchen_trv_offline_day
+    entity_id: climate.living_room_kitchen_trv
+    state: unavailable
+    type: ratio
+    end: *uptime_end
+    duration:
+      hours: 24
+  - platform: history_stats
+    name: Living room kitchen TRV offline week
+    unique_id: repo_uptime_living_room_kitchen_trv_offline_week
+    entity_id: climate.living_room_kitchen_trv
+    state: unavailable
+    type: ratio
+    end: *uptime_end
+    duration:
+      hours: 168
+  - platform: history_stats
+    name: Living room kitchen TRV offline month
+    unique_id: repo_uptime_living_room_kitchen_trv_offline_month
+    entity_id: climate.living_room_kitchen_trv
+    state: unavailable
+    type: ratio
+    start: "{{ max(now() - timedelta(hours=744), '2026-11-29T17:10:11+01:00' | as_datetime) }}"
+    end: *uptime_end
+  - platform: history_stats
+    name: Bedroom TRV offline day
+    unique_id: repo_uptime_bedroom_trv_offline_day
+    entity_id: climate.bedroom_trv
+    state: unavailable
+    type: ratio
+    end: *uptime_end
+    duration:
+      hours: 24
+  - platform: history_stats
+    name: Bedroom TRV offline week
+    unique_id: repo_uptime_bedroom_trv_offline_week
+    entity_id: climate.bedroom_trv
+    state: unavailable
+    type: ratio
+    end: *uptime_end
+    duration:
+      hours: 168
+  - platform: history_stats
+    name: Bedroom TRV offline month
+    unique_id: repo_uptime_bedroom_trv_offline_month
+    entity_id: climate.bedroom_trv
+    state: unavailable
+    type: ratio
+    start: "{{ max(now() - timedelta(hours=744), '2026-11-29T17:38:22+01:00' | as_datetime) }}"
+    end: *uptime_end
+  - platform: history_stats
+    name: Office TRV offline day
+    unique_id: repo_uptime_office_trv_offline_day
+    entity_id: climate.office_trv
+    state: unavailable
+    type: ratio
+    end: *uptime_end
+    duration:
+      hours: 24
+  - platform: history_stats
+    name: Office TRV offline week
+    unique_id: repo_uptime_office_trv_offline_week
+    entity_id: climate.office_trv
+    state: unavailable
+    type: ratio
+    end: *uptime_end
+    duration:
+      hours: 168
+  - platform: history_stats
+    name: Office TRV offline month
+    unique_id: repo_uptime_office_trv_offline_month
+    entity_id: climate.office_trv
+    state: unavailable
+    type: ratio
+    start: "{{ max(now() - timedelta(hours=744), '2026-11-29T16:02:52+01:00' | as_datetime) }}"
     end: *uptime_end

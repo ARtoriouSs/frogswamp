@@ -151,6 +151,10 @@
         - sensor.master_bathroom_temperature_sensor_temperature
         - sensor.balcony_temperature_sensor_temperature
         - sensor.office_switch_battery
+        - climate.living_room_balcony_trv
+        - climate.living_room_kitchen_trv
+        - climate.bedroom_trv
+        - climate.office_trv
         - binary_sensor.workday_sensor_pl
       to: unavailable
       for: "01:00:00"
@@ -410,6 +414,40 @@
         message: "{{ trigger.to_state.name }}: {{ trigger.to_state.state }}%"
         data:
           tag: "ink-{{ trigger.entity_id }}"
+
+# Same as the ink alert: only a real drop below 20% counts. The valve shows Low battery then and wants
+# new batteries within a week; with flat ones it stays closed (Low battery valve state)
+- id: repo_alert_radiator_valve_battery
+  alias: "Alert: radiator valve battery low"
+  description: A radiator valve's battery drops below 20%
+  mode: parallel
+  triggers:
+    - trigger: state
+      entity_id:
+        - sensor.living_room_balcony_trv_battery
+        - sensor.living_room_kitchen_trv_battery
+        - sensor.bedroom_trv_battery
+        - sensor.office_trv_battery
+      not_from:
+        - unavailable
+        - unknown
+  conditions:
+    - "{{ trigger.from_state is not none and trigger.from_state.state | float(0) >= 20 and trigger.to_state.state | float(100) < 20 }}"
+  actions:
+    - variables:
+        names:
+          sensor.living_room_balcony_trv_battery: Living room, balcony side
+          sensor.living_room_kitchen_trv_battery: Living room, kitchen side
+          sensor.bedroom_trv_battery: Bedroom
+          sensor.office_trv_battery: Office
+    - action: script.send_notification
+      data:
+        id: radiator_valve_battery
+        key: "{{ trigger.entity_id }}"
+        title: Radiator valve battery low
+        message: "{{ names[trigger.entity_id] }}: {{ trigger.to_state.state }}%. Change the batteries within a week"
+        data:
+          tag: "battery-{{ trigger.entity_id }}"
 
 # Same as the ink alert: only a real drop below 5% counts
 - id: repo_alert_fridge_filter

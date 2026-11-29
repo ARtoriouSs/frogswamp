@@ -45,6 +45,21 @@ input_text:
   notification_fridge_filter:
     name: "Notify: Fridge filter"
     max: 255
+  notification_radiator_valve_battery:
+    name: "Notify: Radiator valve battery low"
+    max: 255
+  notification_radiator_valve_battery_sensor_living_room_balcony_trv_battery:
+    name: "Notify: Radiator valve battery low: Living room, balcony"
+    max: 255
+  notification_radiator_valve_battery_sensor_living_room_kitchen_trv_battery:
+    name: "Notify: Radiator valve battery low: Living room, kitchen"
+    max: 255
+  notification_radiator_valve_battery_sensor_bedroom_trv_battery:
+    name: "Notify: Radiator valve battery low: Bedroom"
+    max: 255
+  notification_radiator_valve_battery_sensor_office_trv_battery:
+    name: "Notify: Radiator valve battery low: Office"
+    max: 255
   notification_timed_heat:
     name: "Notify: Timed heat didn't turn off"
     max: 255
@@ -163,6 +178,18 @@ input_text:
     max: 255
   notification_device_offline_sensor_office_switch_battery:
     name: "Notify: Device offline: Office switch"
+    max: 255
+  notification_device_offline_climate_living_room_balcony_trv:
+    name: "Notify: Device offline: Radiator valve living room, balcony"
+    max: 255
+  notification_device_offline_climate_living_room_kitchen_trv:
+    name: "Notify: Device offline: Radiator valve living room, kitchen"
+    max: 255
+  notification_device_offline_climate_bedroom_trv:
+    name: "Notify: Device offline: Radiator valve bedroom"
+    max: 255
+  notification_device_offline_climate_office_trv:
+    name: "Notify: Device offline: Radiator valve office"
     max: 255
   notification_device_offline_binary_sensor_workday_sensor_pl:
     name: "Notify: Device offline: Workday calendar"
