@@ -56,7 +56,7 @@ coffee_calc_n_clean:
   sequence:
     - action: home_connect_alt.start_program
       data: &alt_program >-
-        {{ {'device_id': device_id('sensor.living_room_coffee_machine_strength'), 'program_key': program, 'validate': false} }}
+        {{ {'device_id': device_id('sensor.living_room_coffee_machine_strength_alt'), 'program_key': program, 'validate': false} }}
   variables:
     program: ConsumerProducts.CoffeeMaker.Program.CleaningModes.CalcNClean
 
