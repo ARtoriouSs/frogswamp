@@ -1,5 +1,5 @@
-# Critical alerts also go to the Telegram bot (modules/services/telegram-bot), next to the phone push.
-# "home" reaches the owner and the partner, "system" only the owner
+# Alerts to the Telegram bot (modules/services/telegram-bot). script.send_notification picks the audience from
+# the Notifications tab: admin, partner, guest or a list of them
 rest_command:
   telegram_alert:
     url: http://127.0.0.1:8132/notify
@@ -16,13 +16,10 @@ script:
     mode: parallel
     fields:
       audience:
-        description: home (owner and partner) or system (owner only)
+        description: admin, partner, guest or a list of them; home (owner and partner) and system (owner) still work
         required: true
         selector:
-          select:
-            options:
-              - home
-              - system
+          object:
       title:
         required: true
         selector:

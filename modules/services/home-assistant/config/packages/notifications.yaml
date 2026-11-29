@@ -1,0 +1,227 @@
+# Who gets each notification, set on the Notifications tab (owner only). The list of notifications, their
+# defaults and tooltips are in custom_templates/notifications.jinja. Each automation sends through
+# script.send_notification with its id
+template:
+  - sensor:
+      # Read by the card on the Notifications tab. The recorder skips it (configuration.yaml)
+      - name: Notification catalog
+        unique_id: repo_notification_catalog
+        default_entity_id: sensor.notification_catalog
+        icon: mdi:bell-cog
+        state: "{% from 'notifications.jinja' import notification_catalog %}{{ notification_catalog() | from_json | count }}"
+        attributes:
+          items: "{% from 'notifications.jinja' import notification_catalog %}{{ notification_catalog() | from_json }}"
+
+# A comma-separated list of push_admin, push_partner, push_guest, telegram_admin, telegram_partner, telegram_guest.
+# Empty is the default from the catalogue, none is nobody. No initial, so HA restores them after a restart
+input_text:
+  notification_water_leak:
+    name: "Notify: Water leak"
+    max: 255
+  notification_arm_mode:
+    name: "Notify: Arm mode alert"
+    max: 255
+  notification_fridge_door:
+    name: "Notify: Fridge door left open"
+    max: 255
+  notification_laundry_finished:
+    name: "Notify: Washing machine finished"
+    max: 255
+  notification_robot_vacuum_error:
+    name: "Notify: Robot vacuum error"
+    max: 255
+  notification_robot_vacuum_part:
+    name: "Notify: Robot vacuum part to change"
+    max: 255
+  notification_coffee_machine_care:
+    name: "Notify: Coffee machine needs care"
+    max: 255
+  notification_printer_ink:
+    name: "Notify: Printer ink low"
+    max: 255
+  notification_fridge_filter:
+    name: "Notify: Fridge filter"
+    max: 255
+  notification_timed_heat:
+    name: "Notify: Timed heat didn't turn off"
+    max: 255
+  notification_suggest_vacation:
+    name: "Notify: Suggest Vacation"
+    max: 255
+  notification_car_fuel:
+    name: "Notify: Car fuel low"
+    max: 255
+  notification_car_part:
+    name: "Notify: Car part due"
+    max: 255
+  notification_car_part_days:
+    name: "Notify: Car part due in a month"
+    max: 255
+  notification_adblue:
+    name: "Notify: AdBlue low"
+    max: 255
+  notification_nutrition_over_goal:
+    name: "Notify: Over the nutrition goal"
+    max: 255
+  notification_nutrition_reminder:
+    name: "Notify: Nutrition not logged yet"
+    max: 255
+  notification_work_alarm:
+    name: "Notify: Set the alarm"
+    max: 255
+  notification_battery_hot:
+    name: "Notify: Phone or watch battery hot"
+    max: 255
+  notification_phone_warm_charge:
+    name: "Notify: Phone charges while warm"
+    max: 255
+  notification_device_offline:
+    name: "Notify: Device offline"
+    max: 255
+  notification_integration_down:
+    name: "Notify: Integration down"
+    max: 255
+  notification_zigbee_bridge:
+    name: "Notify: Zigbee bridge down"
+    max: 255
+  notification_internet_down:
+    name: "Notify: Internet was down"
+    max: 255
+  notification_backup_old:
+    name: "Notify: Backup is old"
+    max: 255
+  notification_backup_disk:
+    name: "Notify: Backup disk missing"
+    max: 255
+  notification_server_disk:
+    name: "Notify: Server disk almost full"
+    max: 255
+  notification_server_cpu:
+    name: "Notify: Server CPU hot"
+    max: 255
+  notification_work_calendar:
+    name: "Notify: Work calendar is old"
+    max: 255
+  notification_nutrition_sync:
+    name: "Notify: Nutrition sync is old"
+    max: 255
+  notification_google_health:
+    name: "Notify: Google Health sync"
+    max: 255
+
+script:
+  send_notification:
+    alias: Send a notification
+    description: Sends one notification to the people and channels picked for it on the Notifications tab
+    icon: mdi:bell-ring
+    mode: parallel
+    max: 50
+    fields:
+      id:
+        description: The notification's id in custom_templates/notifications.jinja
+        required: true
+        selector:
+          text:
+      title:
+        required: true
+        selector:
+          text:
+      message:
+        required: true
+        selector:
+          text:
+      data:
+        description: Android push extras (tag, channel, importance, priority, ttl, clickAction)
+        selector:
+          object:
+    sequence:
+      - variables:
+          tokens: "{% from 'notifications.jinja' import notification_tokens %}{{ notification_tokens(id) }}"
+          known: >-
+            {% from 'notifications.jinja' import notification_catalog %}
+            {{ notification_catalog() | from_json | selectattr('id', 'eq', id) | list | count > 0 }}
+          roles: "{{ tokens | select('match', 'telegram_') | map('replace', 'telegram_', '') | list }}"
+          android: "{{ data if data is mapping else {} }}"
+          # iOS has no channels: the alarm channel and high priority become time-sensitive, clickAction becomes url
+          ios: >-
+            {% set ns = namespace(out={}) %}
+            {% if 'tag' in android %}{% set ns.out = dict(ns.out, tag=android.tag) %}{% endif %}
+            {% if 'clickAction' in android %}{% set ns.out = dict(ns.out, url=android.clickAction) %}{% endif %}
+            {% if android.get('channel') == 'alarm_stream' or android.get('priority') == 'high' %}
+              {% set ns.out = dict(ns.out, push={'interruption-level': 'time-sensitive'}) %}
+            {% endif %}
+            {{ ns.out }}
+      - if: "{{ not known }}"
+        then:
+          - action: system_log.write
+            data:
+              level: warning
+              logger: notifications
+              message: "Unknown notification id {{ id }}, sent to the owner"
+      - if: "{{ tokens | count == 0 }}"
+        then:
+          - stop: Nobody picked
+      # Each push runs as its own script started with turn_on, so a phone whose notify service is gone only logs
+      # an error there and can't stop the other channels or the caller (continue_on_error doesn't catch that)
+      - variables:
+          pushes: >-
+            {% set ns = namespace(list=[]) %}
+            {% if 'push_admin' in tokens %}{% set ns.list = ns.list + [{'service': 'notify.mobile_app_pixel_7', 'data': android}] %}{% endif %}
+            {% if 'push_partner' in tokens %}{% set ns.list = ns.list + [{'service': 'notify.mobile_app_iphone', 'data': ios}] %}{% endif %}
+            {% if 'push_guest' in tokens %}
+              {% from 'notifications.jinja' import notification_guest_phones %}
+              {% for phone in notification_guest_phones() | from_json %}
+                {% set ns.list = ns.list + [{'service': phone.service, 'data': ios if phone.ios else android}] %}
+              {% endfor %}
+            {% endif %}
+            {{ ns.list }}
+      - repeat:
+          for_each: "{{ pushes }}"
+          sequence:
+            - action: script.turn_on
+              target:
+                entity_id: script.notification_push
+              data:
+                variables:
+                  service: "{{ repeat.item.service }}"
+                  title: "{{ title }}"
+                  message: "{{ message }}"
+                  data: "{{ repeat.item.data }}"
+      - if: "{{ roles | count > 0 }}"
+        then:
+          - action: script.telegram_alert
+            continue_on_error: true
+            data:
+              audience: "{{ roles }}"
+              title: "{{ title }}"
+              message: "{{ message }}"
+
+  notification_push:
+    alias: Send one push
+    description: One push of script.send_notification, started on its own so a failure stays here
+    icon: mdi:cellphone-message
+    mode: parallel
+    max: 50
+    fields:
+      service:
+        description: e.g. notify.mobile_app_pixel_7
+        required: true
+        selector:
+          text:
+      title:
+        required: true
+        selector:
+          text:
+      message:
+        required: true
+        selector:
+          text:
+      data:
+        selector:
+          object:
+    sequence:
+      - action: "{{ service }}"
+        data:
+          title: "{{ title }}"
+          message: "{{ message }}"
+          data: "{{ data if data is mapping else {} }}"

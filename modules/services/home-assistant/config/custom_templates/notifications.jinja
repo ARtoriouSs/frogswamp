@@ -1,0 +1,109 @@
+{# Every notification HA sends, in the order of the Notifications tab. A setting is input_text.notification_<id>,
+   a new notification also needs that helper in packages/notifications.yaml. default is who gets it while the
+   setting is empty #}
+{% macro notification_catalog() -%}
+{{- [
+  {"id": "water_leak", "group": "Home", "title": "Water leak", "default": "push_admin, telegram_admin, telegram_partner",
+   "hint": "A leak sensor (kitchen under the sink, master bathroom by the washing machine) reports water. Sent at once, on the alarm channel"},
+  {"id": "arm_mode", "group": "Home", "title": "Arm mode alert", "default": "push_admin, telegram_admin, telegram_partner",
+   "hint": "While Arm mode is on: a fridge or freezer door opens, or a listed device (TV, thermostats, towel heat, blinds, curtains, coffee machine, robot vacuum…) changes state. 2 min after Arm mode starts"},
+  {"id": "fridge_door", "group": "Home", "title": "Fridge door left open", "default": "push_admin, telegram_admin, telegram_partner",
+   "hint": "The fridge door is open for 3 min or the freezer door for 1 min"},
+  {"id": "laundry_finished", "group": "Home", "title": "Washing machine finished", "default": "push_admin, push_partner, telegram_admin, telegram_partner",
+   "hint": "A wash of 15 min or more ended (the plug below 10 W for 10 min). Again after 1 h unless a new wash started"},
+  {"id": "robot_vacuum_error", "group": "Home", "title": "Robot vacuum error", "default": "push_admin, telegram_admin, telegram_partner",
+   "hint": "The robot or its dock reports a new error (stuck, brush jammed, dock water empty…)"},
+  {"id": "robot_vacuum_part", "group": "Home", "title": "Robot vacuum part to change", "default": "push_admin",
+   "hint": "A part drops below 10 % of a new one's hours. Once per drop"},
+  {"id": "coffee_machine_care", "group": "Home", "title": "Coffee machine needs care", "default": "push_admin",
+   "hint": "The machine asks for descaling, cleaning or Calc'n'Clean. Once per request"},
+  {"id": "printer_ink", "group": "Home", "title": "Printer ink low", "default": "push_admin",
+   "hint": "A cartridge drops below 15 %"},
+  {"id": "fridge_filter", "group": "Home", "title": "Fridge filter", "default": "push_admin",
+   "hint": "The fridge filter drops below 5 % of its 365 days"},
+  {"id": "timed_heat", "group": "Home", "title": "Timed heat didn't turn off", "default": "push_admin",
+   "hint": "A timed floor or towel heat run ended but the device isn't off after 30 min of tries, or after a day; also when it confirms late"},
+  {"id": "suggest_vacation", "group": "Home", "title": "Suggest Vacation", "default": "push_admin",
+   "hint": "Nobody has been home for 24 h and Vacation is off. A tap opens the Schedule tab"},
+  {"id": "car_fuel", "group": "Car", "title": "Car fuel low", "default": "push_admin",
+   "hint": "The fuel level drops below 10 %"},
+  {"id": "car_part", "group": "Car", "title": "Car part due", "default": "push_admin",
+   "hint": "A car part has less than 2000 km left"},
+  {"id": "car_part_days", "group": "Car", "title": "Car part due in a month", "default": "push_admin",
+   "hint": "A car part or the inspection has less than a month left"},
+  {"id": "adblue", "group": "Car", "title": "AdBlue low", "default": "push_admin",
+   "hint": "The AdBlue range drops below 2000 km"},
+  {"id": "nutrition_over_goal", "group": "Personal", "title": "Over the nutrition goal", "default": "push_admin",
+   "hint": "Eaten today crosses 115 % or 150 % of a daily goal (kcal, fat, protein, carbs)"},
+  {"id": "nutrition_reminder", "group": "Personal", "title": "Nutrition not logged yet", "default": "push_admin",
+   "hint": "At 22:00, eaten today is under 75 % of the calories goal"},
+  {"id": "work_alarm", "group": "Personal", "title": "Set the alarm", "default": "push_admin",
+   "hint": "At 22:30, when tomorrow's first meeting starts before the next phone alarm"},
+  {"id": "battery_hot", "group": "Personal", "title": "Phone or watch battery hot", "default": "push_admin",
+   "hint": "The phone's or the watch's battery is above 42 °C for 5 min"},
+  {"id": "phone_warm_charge", "group": "Personal", "title": "Phone charges while warm", "default": "push_admin",
+   "hint": "The phone charges above 80 % with the battery at 38 °C or more for 5 min"},
+  {"id": "device_offline", "group": "System", "title": "Device offline", "default": "push_admin",
+   "hint": "A listed device is unavailable for 1 h (battery Zigbee devices after about 26 h). Not while its whole integration is down"},
+  {"id": "integration_down", "group": "System", "title": "Integration down", "default": "push_admin, telegram_admin",
+   "hint": "An integration failed for 10 min: HA reloads it once, then says whether that helped"},
+  {"id": "zigbee_bridge", "group": "System", "title": "Zigbee bridge down", "default": "push_admin, telegram_admin",
+   "hint": "Zigbee2MQTT is disconnected for 10 min"},
+  {"id": "internet_down", "group": "System", "title": "Internet was down", "default": "push_admin",
+   "hint": "The router's internet was down for 1 min or more; sent when it is back, with when and how long"},
+  {"id": "backup_old", "group": "System", "title": "Backup is old", "default": "push_admin, telegram_admin",
+   "hint": "The newest snapshot is older than 48 h, or the backup repo can't be read"},
+  {"id": "backup_disk", "group": "System", "title": "Backup disk missing", "default": "push_admin, telegram_admin",
+   "hint": "The backup disk isn't mounted for 30 min"},
+  {"id": "server_disk", "group": "System", "title": "Server disk almost full", "default": "push_admin, telegram_admin",
+   "hint": "The server's disk is above 85 % for 10 min"},
+  {"id": "server_cpu", "group": "System", "title": "Server CPU hot", "default": "push_admin, telegram_admin",
+   "hint": "The server's CPU is above 85 °C for 10 min"},
+  {"id": "work_calendar", "group": "System", "title": "Work calendar is old", "default": "push_admin, telegram_admin",
+   "hint": "The work-calendar service hasn't read the calendar for 2 h (not on a day off)"},
+  {"id": "nutrition_sync", "group": "System", "title": "Nutrition sync is old", "default": "push_admin, telegram_admin",
+   "hint": "nutrition-sync hasn't read Notion for 1 h"},
+  {"id": "google_health", "group": "System", "title": "Google Health sync", "default": "push_admin",
+   "hint": "nutrition-sync can't write meals to Google Health for 1 h, or can't read wellness data for 30 min"},
+] | to_json -}}
+{%- endmacro %}
+
+{# The picked tokens of a setting, in the fixed order. none means nobody. A value with no known token (empty,
+   unavailable, a typo) means the default, so a broken setting never silences a notification #}
+{% macro notification_parse(value, default) -%}
+{%- set known = ['push_admin', 'push_partner', 'push_guest', 'telegram_admin', 'telegram_partner', 'telegram_guest'] -%}
+{%- set raw = (value or '') | string | trim | lower -%}
+{%- set picked = known | select('in', raw.split(',') | map('trim') | list) | list -%}
+{%- if raw != 'none' and picked | count == 0 -%}
+  {%- set picked = known | select('in', ((default or '') | string | lower).split(',') | map('trim') | list) | list -%}
+{%- endif -%}
+{{- picked | to_json -}}
+{%- endmacro %}
+
+{# Who gets a notification now. An id missing from the catalogue still reaches the owner #}
+{% macro notification_tokens(id) -%}
+{%- set item = notification_catalog() | from_json | selectattr('id', 'eq', id) | first -%}
+{%- if item is not defined or item is none -%}
+{{- ['push_admin', 'telegram_admin'] | to_json -}}
+{%- else -%}
+{{- notification_parse(states('input_text.notification_' ~ id), item.default) -}}
+{%- endif -%}
+{%- endmacro %}
+
+{# Companion app phones that are not the owner's or the partner's. The app names its notify service from the
+   device name it registered with, so the original name is used, not one changed in HA #}
+{% macro notification_guest_phones() -%}
+{%- set own = ['pixel_7', 'google_pixel_watch', 'iphone'] -%}
+{%- set ns = namespace(phones=[], seen=[]) -%}
+{%- for entity in integration_entities('mobile_app') -%}
+  {%- set device = device_id(entity) -%}
+  {%- if device and device not in ns.seen -%}
+    {%- set ns.seen = ns.seen + [device] -%}
+    {%- set slug = device_attr(device, 'name') | slugify -%}
+    {%- if slug and slug not in own -%}
+      {%- set ns.phones = ns.phones + [{'service': 'notify.mobile_app_' ~ slug, 'ios': device_attr(device, 'manufacturer') == 'Apple'}] -%}
+    {%- endif -%}
+  {%- endif -%}
+{%- endfor -%}
+{{- ns.phones | to_json -}}
+{%- endmacro %}
