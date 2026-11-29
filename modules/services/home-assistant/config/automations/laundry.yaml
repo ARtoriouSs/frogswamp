@@ -1,4 +1,4 @@
-# A finished wash (packages/laundry.yaml): push to both phones and Telegram to both, not to guests. Once more
+# A finished wash (packages/laundry.yaml). Who gets it is set on the Notifications tab. Once more
 # after 1 h, unless a new wash has started by then
 - id: repo_laundry_washing_machine_finished
   alias: "Laundry: washing machine finished"
@@ -20,24 +20,13 @@
               message: >-
                 {{ 'Time to unload it' if repeat.first else 'Still waiting to be unloaded, it finished at '
                    ~ as_local(as_datetime(states('sensor.washing_machine_finished'))).strftime('%H:%M') }}
-          - action: notify.mobile_app_pixel_7
-            continue_on_error: true
+          - action: script.send_notification
             data:
+              id: laundry_finished
               title: "{{ title }}"
               message: "{{ message }}"
               data:
                 tag: washing-machine-finished
-          - action: notify.mobile_app_iphone
-            continue_on_error: true
-            data:
-              title: "{{ title }}"
-              message: "{{ message }}"
-          - action: script.telegram_alert
-            continue_on_error: true
-            data:
-              audience: home
-              title: "{{ title }}"
-              message: "{{ message }}"
           - if: "{{ repeat.first }}"
             then:
               - wait_for_trigger:

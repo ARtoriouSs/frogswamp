@@ -21,18 +21,13 @@
         when: >-
           {% set t = as_timestamp(last, none) %}
           {{ t | timestamp_custom('%d.%m %H:%M') if t is not none else last }}
-    - action: notify.mobile_app_pixel_7
+    - action: script.send_notification
       data:
+        id: backup_old
         title: "Backup ({{ trigger.id }}) is old"
         message: "Last snapshot: {{ when }}. Check: just ssh systemctl status restic-backups-{{ trigger.id }}"
         data:
           tag: "backup-old-{{ trigger.id }}"
-    - action: script.telegram_alert
-      continue_on_error: true
-      data:
-        audience: system
-        title: "Backup ({{ trigger.id }}) is old"
-        message: "Last snapshot: {{ when }}. Check: just ssh systemctl status restic-backups-{{ trigger.id }}"
 
 - id: repo_alert_backup_disk
   alias: "Alert: backup disk missing"
@@ -43,18 +38,13 @@
       to: missing
       for: "00:30:00"
   actions:
-    - action: notify.mobile_app_pixel_7
+    - action: script.send_notification
       data:
+        id: backup_disk
         title: Backup disk missing
         message: The A400 isn't mounted. Re-plug its cable; it mounts by itself
         data:
           tag: backup-disk
-    - action: script.telegram_alert
-      continue_on_error: true
-      data:
-        audience: system
-        title: Backup disk missing
-        message: The A400 isn't mounted. Re-plug its cable; it mounts by itself
 
 - id: repo_alert_server_disk
   alias: "Alert: server disk almost full"
@@ -65,18 +55,13 @@
       above: 85
       for: "00:10:00"
   actions:
-    - action: notify.mobile_app_pixel_7
+    - action: script.send_notification
       data:
+        id: server_disk
         title: Server disk almost full
         message: "The disk is {{ states('sensor.system_monitor_disk_usage_config') }}% full. Check: just ssh df -h /"
         data:
           tag: server-disk
-    - action: script.telegram_alert
-      continue_on_error: true
-      data:
-        audience: system
-        title: Server disk almost full
-        message: "The disk is {{ states('sensor.system_monitor_disk_usage_config') }}% full. Check: just ssh df -h /"
 
 - id: repo_alert_server_temperature
   alias: "Alert: server CPU is hot"
@@ -87,18 +72,13 @@
       above: 85
       for: "00:10:00"
   actions:
-    - action: notify.mobile_app_pixel_7
+    - action: script.send_notification
       data:
+        id: server_cpu
         title: Server CPU is hot
         message: "The CPU is at {{ states('sensor.system_monitor_processor_temperature') }} °C. Check the airflow around the NUC"
         data:
           tag: server-temperature
-    - action: script.telegram_alert
-      continue_on_error: true
-      data:
-        audience: system
-        title: Server CPU is hot
-        message: "The CPU is at {{ states('sensor.system_monitor_processor_temperature') }} °C. Check the airflow around the NUC"
 
 - id: repo_alert_battery_temperature
   alias: "Alert: phone or watch battery is hot"
@@ -114,8 +94,9 @@
   actions:
     - variables:
         device: "{{ 'Phone' if 'pixel_7' in trigger.entity_id else 'Watch' }}"
-    - action: notify.mobile_app_pixel_7
+    - action: script.send_notification
       data:
+        id: battery_hot
         title: "{{ device }} battery is hot"
         message: "The battery is at {{ trigger.to_state.state }} °C. Stop charging or heavy use and let it cool down"
         data:
@@ -133,8 +114,9 @@
            and states('sensor.pixel_7_battery_temperature') | float(0) >= 38 }}
       for: "00:05:00"
   actions:
-    - action: notify.mobile_app_pixel_7
+    - action: script.send_notification
       data:
+        id: phone_warm_charge
         title: Phone charges to full while warm
         message: >-
           The battery is at {{ states('sensor.pixel_7_battery_level') }}% and
@@ -176,8 +158,9 @@
     # when the whole integration is down, "integration down" says it once instead of one message per device
     - "{{ config_entry_attr(config_entry_id(trigger.entity_id), 'state') | string == 'loaded' }}"
   actions:
-    - action: notify.mobile_app_pixel_7
+    - action: script.send_notification
       data:
+        id: device_offline
         title: "Offline: {{ trigger.to_state.name }}"
         message: "{{ trigger.entity_id }} is unavailable since {{ as_local(trigger.to_state.last_changed).strftime('%d.%m %H:%M') }}"
         data:
@@ -210,32 +193,22 @@
         fixed: "{{ failed | map(attribute='domain') | reject('in', still) | list }}"
     - if: "{{ still | count > 0 }}"
       then:
-        - action: notify.mobile_app_pixel_7
+        - action: script.send_notification
           data:
+            id: integration_down
             title: "Integration down: {{ still | join(', ') }}"
             message: "Reloading didn't help. Settings → Devices & services → {{ still | join(', ') }} → ⋮ → Reload"
             data:
               tag: integration-down
-        - action: script.telegram_alert
-          continue_on_error: true
-          data:
-            audience: system
-            title: "Integration down: {{ still | join(', ') }}"
-            message: "Reloading didn't help. Settings → Devices & services → {{ still | join(', ') }} → ⋮ → Reload"
     - if: "{{ fixed | count > 0 }}"
       then:
-        - action: notify.mobile_app_pixel_7
+        - action: script.send_notification
           data:
+            id: integration_down
             title: "Integration recovered: {{ fixed | join(', ') }}"
             message: "It failed for 10 min and was reloaded automatically"
             data:
               tag: integration-down
-        - action: script.telegram_alert
-          continue_on_error: true
-          data:
-            audience: system
-            title: "Integration recovered: {{ fixed | join(', ') }}"
-            message: "It failed for 10 min and was reloaded automatically"
 
 # The desk stops following new meetings without this, for example after the secret link was reset
 - id: repo_alert_work_calendar
@@ -248,18 +221,13 @@
         {{ is_state('input_boolean.day_off', 'off') and (t is none or now().timestamp() - t > 2 * 3600) }}
       for: "00:30:00"
   actions:
-    - action: notify.mobile_app_pixel_7
+    - action: script.send_notification
       data:
+        id: work_calendar
         title: Work calendar is old
         message: "New meetings don't reach the desk. Check: just ssh journalctl -u work-calendar"
         data:
           tag: work-calendar
-    - action: script.telegram_alert
-      continue_on_error: true
-      data:
-        audience: system
-        title: Work calendar is old
-        message: "New meetings don't reach the desk. Check: just ssh journalctl -u work-calendar"
 
 # Meals stop reaching the Wellness charts without this, for example after the Notion token was removed
 - id: repo_alert_nutrition_stale
@@ -272,18 +240,13 @@
         {{ t is none or now().timestamp() - t > 3600 }}
       for: "00:30:00"
   actions:
-    - action: notify.mobile_app_pixel_7
+    - action: script.send_notification
       data:
+        id: nutrition_sync
         title: Nutrition sync is old
         message: "Meals don't reach HA. Check: just ssh journalctl -u nutrition-sync"
         data:
           tag: nutrition
-    - action: script.telegram_alert
-      continue_on_error: true
-      data:
-        audience: system
-        title: Nutrition sync is old
-        message: "Meals don't reach HA. Check: just ssh journalctl -u nutrition-sync"
 
 # The Google login can expire, or Google can refuse a meal; meals still reach HA, only Google misses them
 - id: repo_alert_nutrition_google
@@ -299,8 +262,9 @@
       to: "off"
       for: "00:30:00"
   actions:
-    - action: notify.mobile_app_pixel_7
+    - action: script.send_notification
       data:
+        id: google_health
         title: Google Health sync
         message: >-
           {% set error = states('sensor.nutrition_google_error') if is_state('binary_sensor.nutrition_google_ok', 'off') else states('sensor.nutrition_health_error') %}
@@ -333,8 +297,9 @@
     - condition: template
       value_template: "{{ trigger.from_state.state not in ['unknown', 'unavailable'] }}"
   actions:
-    - action: notify.mobile_app_pixel_7
+    - action: script.send_notification
       data:
+        id: nutrition_over_goal
         title: >-
           {{ state_attr(trigger.entity_id, 'label') }} {{ 'way ' if trigger.id == 'wrong' }}over the goal
         message: >-
@@ -358,8 +323,9 @@
       entity_id: sensor.nutrition_kcal_of_goal
       below: 75
   actions:
-    - action: notify.mobile_app_pixel_7
+    - action: script.send_notification
       data:
+        id: nutrition_reminder
         title: Log today's food
         message: >-
           {% set e = 'sensor.nutrition_kcal_of_goal' %}
@@ -380,18 +346,13 @@
         - unavailable
       for: "00:10:00"
   actions:
-    - action: notify.mobile_app_pixel_7
+    - action: script.send_notification
       data:
+        id: zigbee_bridge
         title: Zigbee bridge down
         message: "Zigbee devices don't respond. Check the dongle, then: just ssh systemctl restart zigbee2mqtt"
         data:
           tag: zigbee-bridge
-    - action: script.telegram_alert
-      continue_on_error: true
-      data:
-        audience: system
-        title: Zigbee bridge down
-        message: "Zigbee devices don't respond. Check the dongle, then: just ssh systemctl restart zigbee2mqtt"
 
 # Fires when the internet is back, so the message can get out. Drops under 1 minute are ignored
 - id: repo_alert_internet_down
@@ -414,8 +375,9 @@
         name: Internet
         message: "was down {{ since }}–{{ until }} ({{ minutes }} min)"
         entity_id: binary_sensor.huawei_igd_wan_status
-    - action: notify.mobile_app_pixel_7
+    - action: script.send_notification
       data:
+        id: internet_down
         title: Internet was down
         message: "{{ since }}–{{ until }} ({{ minutes }} min)"
 
@@ -435,8 +397,9 @@
   conditions:
     - "{{ trigger.from_state is not none and trigger.from_state.state | float(0) >= 15 and trigger.to_state.state | float(100) < 15 }}"
   actions:
-    - action: notify.mobile_app_pixel_7
+    - action: script.send_notification
       data:
+        id: printer_ink
         title: Printer ink low
         message: "{{ trigger.to_state.name }}: {{ trigger.to_state.state }}%"
         data:
@@ -455,8 +418,9 @@
   conditions:
     - "{{ trigger.from_state is not none and trigger.from_state.state | float(0) >= 5 and trigger.to_state.state | float(100) < 5 }}"
   actions:
-    - action: notify.mobile_app_pixel_7
+    - action: script.send_notification
       data:
+        id: fridge_filter
         title: Time to change the fridge filter
         message: "Capacity: {{ trigger.to_state.state | float(0) | round(0) | int }}%. After changing it, tap the card on the Maintenance tab"
         data:
@@ -483,18 +447,13 @@
     title: "{{ 'Robot vacuum dock error' if 'dock' in trigger.entity_id else 'Robot vacuum error' }}"
     message: "{{ state_translated(trigger.entity_id) }}"
   actions:
-    - action: notify.mobile_app_pixel_7
+    - action: script.send_notification
       data:
+        id: robot_vacuum_error
         title: "{{ title }}"
         message: "{{ message }}"
         data:
           tag: "robot-vacuum-{{ trigger.entity_id }}"
-    - action: script.telegram_alert
-      continue_on_error: true
-      data:
-        audience: home
-        title: "{{ title }}"
-        message: "{{ message }}"
 
 # Same as the ink alert: only a real drop below 10% counts. The sensors are cleaned, the parts replaced
 - id: repo_alert_robot_vacuum_part
@@ -522,8 +481,9 @@
       sensor.robot_vacuum_sensors_left: Clean the sensors
       sensor.robot_vacuum_dock_strainer_left: Clean the dock strainer
   actions:
-    - action: notify.mobile_app_pixel_7
+    - action: script.send_notification
       data:
+        id: robot_vacuum_part
         title: Robot vacuum
         message: >-
           {{ tasks[trigger.entity_id] }}: {{ state_attr(trigger.entity_id, 'hours_left') }} h left.
@@ -561,8 +521,9 @@
       device_calc_n_clean_overdue: Calc'n'Clean is overdue
       device_calc_n_clean_blockage: Calc'n'Clean is overdue, the machine is blocked until it's done
   actions:
-    - action: notify.mobile_app_pixel_7
+    - action: script.send_notification
       data:
+        id: coffee_machine_care
         title: Coffee machine
         message: "{{ messages[trigger.entity_id | replace('sensor.living_room_coffee_machine_', '')] }}"
         data:
@@ -581,8 +542,9 @@
   conditions:
     - "{{ trigger.from_state is not none and trigger.from_state.state | float(0) >= 10 and trigger.to_state.state | float(100) < 10 }}"
   actions:
-    - action: notify.mobile_app_pixel_7
+    - action: script.send_notification
       data:
+        id: car_fuel
         title: Car fuel is low
         message: "Fuel: {{ trigger.to_state.state }}% · {{ states('sensor.garage_audi_a5_sportback_range') }} km"
         data:
@@ -607,8 +569,9 @@
     - "{{ trigger.from_state is not none and trigger.from_state.attributes.km_left is number and trigger.to_state.attributes.km_left is number }}"
     - "{{ trigger.from_state.attributes.km_left >= 2000 and trigger.to_state.attributes.km_left < 2000 }}"
   actions:
-    - action: notify.mobile_app_pixel_7
+    - action: script.send_notification
       data:
+        id: car_part
         title: "{{ trigger.to_state.name }} is due soon"
         message: "{{ trigger.to_state.attributes.km_left }} km left"
         data:
@@ -631,8 +594,9 @@
     - repeat:
         for_each: "{{ due }}"
         sequence:
-          - action: notify.mobile_app_pixel_7
+          - action: script.send_notification
             data:
+              id: car_part_days
               title: "{{ state_attr(repeat.item, 'friendly_name') }} is due soon"
               message: "{{ state_attr(repeat.item, 'days_left') }} days left"
               data:
@@ -651,8 +615,9 @@
   conditions:
     - "{{ trigger.from_state is not none and trigger.from_state.state | float(0) >= 2000 and trigger.to_state.state | float(99999) < 2000 }}"
   actions:
-    - action: notify.mobile_app_pixel_7
+    - action: script.send_notification
       data:
+        id: adblue
         title: AdBlue is low
         message: "{{ trigger.to_state.state }} km left"
         data:

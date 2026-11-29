@@ -98,8 +98,9 @@
           {% else %}
             turned {{ 'off' if trigger.to_state.state == 'off' else 'on' }}
           {% endif %}
-    - action: notify.mobile_app_pixel_7
+    - action: script.send_notification
       data:
+        id: arm_mode
         title: "🚨 ARM MODE: {{ trigger.to_state.name }}"
         message: "{{ change | trim | capitalize }} at {{ now().strftime('%H:%M') }}"
         data:
@@ -108,12 +109,6 @@
           importance: high
           priority: high
           ttl: 0
-    - action: script.telegram_alert
-      continue_on_error: true
-      data:
-        audience: home
-        title: "🚨 ARM MODE: {{ trigger.to_state.name }}"
-        message: "{{ change | trim | capitalize }} at {{ now().strftime('%H:%M') }}"
 
 # Works with or without Arm mode, and fires once each time a door stays open
 - id: repo_security_fridge_door_open
@@ -135,18 +130,13 @@
         door: Freezer
         minutes: "1 minute"
   actions:
-    - action: notify.mobile_app_pixel_7
+    - action: script.send_notification
       data:
+        id: fridge_door
         title: "{{ door }} door is open"
         message: "It has been open for {{ minutes }}"
         data:
           tag: "door-open-{{ door | lower }}"
-    - action: script.telegram_alert
-      continue_on_error: true
-      data:
-        audience: home
-        title: "{{ door }} door is open"
-        message: "It has been open for {{ minutes }}"
 
 # Works with or without Arm mode. The alarm_stream channel rings like an alarm, even in Do Not Disturb.
 # No "from": a leak that comes right after the sensor or HA was offline must ring too
@@ -167,8 +157,9 @@
         place: Master bathroom
         spot: by the washing machine
   actions:
-    - action: notify.mobile_app_pixel_7
+    - action: script.send_notification
       data:
+        id: water_leak
         title: "💧 Water leak - {{ place }}"
         message: "The sensor {{ spot }} found water at {{ now().strftime('%H:%M') }}"
         data:
@@ -177,9 +168,3 @@
           importance: high
           priority: high
           ttl: 0
-    - action: script.telegram_alert
-      continue_on_error: true
-      data:
-        audience: home
-        title: "💧 Water leak - {{ place }}"
-        message: "The sensor {{ spot }} found water at {{ now().strftime('%H:%M') }}"

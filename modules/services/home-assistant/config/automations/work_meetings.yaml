@@ -125,8 +125,9 @@
       value_template: >-
         {{ first_meeting is not none
            and (alarm is none or as_datetime(alarm) >= as_datetime(first_meeting.start)) }}
-    - action: notify.mobile_app_pixel_7
+    - action: script.send_notification
       data:
+        id: work_alarm
         title: Set the alarm
         message: >-
           {% set start = as_local(as_datetime(first_meeting.start)) %}

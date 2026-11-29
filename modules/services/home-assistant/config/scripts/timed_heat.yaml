@@ -151,8 +151,9 @@ heat_timed_off:
                   entity_id: "input_boolean.heat_run_{{ device }}"
               - if: "{{ repeat.index > 6 }}"
                 then:
-                  - action: notify.mobile_app_pixel_7
+                  - action: script.send_notification
                     data:
+                      id: timed_heat
                       title: "{{ label }} is off now"
                       message: The timed run ended earlier, the device confirmed only now
                       data:
@@ -160,14 +161,16 @@ heat_timed_off:
               - stop: Confirmed off
           - if: "{{ repeat.index == 6 }}"
             then:
-              - action: notify.mobile_app_pixel_7
+              - action: script.send_notification
                 data:
+                  id: timed_heat
                   title: "{{ label }} didn't turn off"
                   message: "Its timed run ended, but it's {{ 'offline' if states(confirmed) in ['unavailable', 'unknown'] else 'still on' }} after 30 min of tries. Still trying for a day, check it"
                   data:
                     tag: "heat-off-{{ device }}"
-    - action: notify.mobile_app_pixel_7
+    - action: script.send_notification
       data:
+        id: timed_heat
         title: "{{ label }} still not off"
         message: A day of tries didn't help, HA stopped trying. Turn it off by hand
         data:
