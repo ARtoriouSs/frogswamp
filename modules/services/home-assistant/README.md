@@ -164,9 +164,9 @@ The bathroom thermostats' air sensors hang outside, by the doors, so they measur
 
 ## Energy costs
 
-The Energy tab shows the cost of each device, Climate (floors + towel heaters), all devices and the fixed charge, from the 1st of the month. It's an estimate: only the devices in HA's Energy list, most of them calculated by Powercalc, not measured. The months stay in long-term statistics, the graphs under Compare months read them.
+The Energy tab shows the cost of each device, Climate (floors + towel heaters), all devices and the fixed charge, from the 1st of the month. It's an estimate: only the devices in HA's Energy list, most of them calculated by Powercalc, not measured. The fridge reports its own kWh, the washing machine and the dryer are measured by their SONOFF S60 plugs in the master bathroom (`sensor.washing_machine_energy` and `sensor.dryer_energy` copy the plugs' totals). The months stay in long-term statistics, the graphs under Compare months read them.
 
-The Per kWh and Fixed fields on that tab are the prices. Enter gross prices, from the invoice. HA restores them after a restart, and they are in the backup with the rest of `/var/lib/home-assistant`. A new Per kWh price counts from that moment on, a new Fixed amount from the next month, and neither changes what was already counted. The whole Fixed amount is added on the 1st. It works only with one flat price (G11), not with day/night tariffs. A new device goes to `packages/energy_cost.yaml` and `dashboards/main.yaml`.
+The Per kWh and Fixed fields on that tab are the prices. Enter gross prices, from the invoice. HA restores them after a restart, and they are in the backup with the rest of `/var/lib/home-assistant`. A new Per kWh price counts from that moment on, a new Fixed amount from the next month, and neither changes what was already counted. The whole Fixed amount is added on the 1st. It works only with one flat price (G11), not with day/night tariffs. A new device goes to `packages/energy_cost.yaml`, `dashboards/main.yaml`, the device list in `packages/voice_info.yaml` and HA's Energy list (Settings → Dashboards → Energy → Individual devices).
 
 ## Bluetooth recovery
 

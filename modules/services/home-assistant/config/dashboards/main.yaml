@@ -2498,6 +2498,10 @@ views:
                   name: "Leak sensor\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u200A\u200A\u200A\u200A\u200A"
                 - entity: binary_sensor.master_bathroom_temp_sensor_online
                   name: "Temp. sensor\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u200A\u200A\u200A"
+                - entity: binary_sensor.washing_machine_plug_online
+                  name: "Washer\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u200A\u200A\u200A\u200A"
+                - entity: binary_sensor.dryer_plug_online
+                  name: "Dryer\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u200A\u200A"
             grid_options:
               columns: full
           - type: conditional
@@ -2517,6 +2521,10 @@ views:
                   name: "Leak sensor\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u200A\u200A\u200A\u200A\u200A"
                 - entity: binary_sensor.master_bathroom_temp_sensor_online
                   name: "Temp. sensor\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u200A\u200A\u200A"
+                - entity: binary_sensor.washing_machine_plug_online
+                  name: "Washer\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u200A\u200A\u200A\u200A"
+                - entity: binary_sensor.dryer_plug_online
+                  name: "Dryer\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u200A\u200A"
             grid_options:
               columns: full
           - type: conditional
@@ -2536,6 +2544,10 @@ views:
                   name: "Leak sensor\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u200A\u200A\u200A\u200A\u200A"
                 - entity: binary_sensor.master_bathroom_temp_sensor_online
                   name: "Temp. sensor\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u200A\u200A\u200A"
+                - entity: binary_sensor.washing_machine_plug_online
+                  name: "Washer\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u200A\u200A\u200A\u200A"
+                - entity: binary_sensor.dryer_plug_online
+                  name: "Dryer\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u200A\u200A"
             grid_options:
               columns: full
           - type: heading
@@ -3013,6 +3025,34 @@ views:
               rows: 1
             tap_action:
               action: more-info
+          - type: custom:frog-bar-card
+            bar:
+              attribute: uptime
+              steps: {0: red, 95: amber, 99: green}
+            entity: binary_sensor.washing_machine_plug_online
+            primary: Washing machine plug
+            secondary: "{% set u = state_attr(entity, 'uptime') %}{{ (u ~ ' %') if u is not none else '—' }} · {{ 'online' if is_state(entity, 'on') else 'offline' }}"
+            icon: mdi:power-socket-eu
+            color: "{% set u = state_attr(entity, 'uptime') %}{{ 'red' if is_state(entity, 'off') else ('disabled' if u is none else ('green' if u >= 99 else ('amber' if u >= 95 else 'red'))) }}"
+            grid_options:
+              columns: 6
+              rows: 1
+            tap_action:
+              action: more-info
+          - type: custom:frog-bar-card
+            bar:
+              attribute: uptime
+              steps: {0: red, 95: amber, 99: green}
+            entity: binary_sensor.dryer_plug_online
+            primary: Dryer plug
+            secondary: "{% set u = state_attr(entity, 'uptime') %}{{ (u ~ ' %') if u is not none else '—' }} · {{ 'online' if is_state(entity, 'on') else 'offline' }}"
+            icon: mdi:power-socket-eu
+            color: "{% set u = state_attr(entity, 'uptime') %}{{ 'red' if is_state(entity, 'off') else ('disabled' if u is none else ('green' if u >= 99 else ('amber' if u >= 95 else 'red'))) }}"
+            grid_options:
+              columns: 6
+              rows: 1
+            tap_action:
+              action: more-info
           - type: heading
             heading: Balcony
             heading_style: subtitle
@@ -3110,7 +3150,10 @@ views:
             heading: Usage by device
             icon: mdi:chart-bar
             hint: |-
-              Measured by the device: Fridge
+              Measured by the device or its plug:
+              • Fridge
+              • Washing machine
+              • Dryer
 
               Estimated by Powercalc, not measured:
               • Master floor warming
@@ -3263,6 +3306,14 @@ views:
             entity: sensor.robot_vacuum_cost_month
             primary: Robot vacuum
             icon: mdi:robot-vacuum
+          - <<: *device_cost
+            entity: sensor.washing_machine_cost_month
+            primary: Washing machine
+            icon: mdi:washing-machine
+          - <<: *device_cost
+            entity: sensor.dryer_cost_month
+            primary: Dryer
+            icon: mdi:tumble-dryer
 
       - type: grid
         cards:
@@ -3656,6 +3707,44 @@ views:
                   entities:
                     - entity: sensor.robot_vacuum_cost_total
                       name: Robot vacuum
+            grid_options:
+              columns: full
+          - type: conditional
+            conditions:
+              - condition: state
+                entity: input_select.energy_compare
+                state: Washing machine
+            card:
+              type: vertical-stack
+              cards:
+                - <<: *month_graph
+                  title: Washing machine usage
+                  entities:
+                    - sensor.washing_machine_energy
+                - <<: *month_graph
+                  title: Washing machine cost
+                  entities:
+                    - entity: sensor.washing_machine_cost_total
+                      name: Washing machine
+            grid_options:
+              columns: full
+          - type: conditional
+            conditions:
+              - condition: state
+                entity: input_select.energy_compare
+                state: Dryer
+            card:
+              type: vertical-stack
+              cards:
+                - <<: *month_graph
+                  title: Dryer usage
+                  entities:
+                    - sensor.dryer_energy
+                - <<: *month_graph
+                  title: Dryer cost
+                  entities:
+                    - entity: sensor.dryer_cost_total
+                      name: Dryer
             grid_options:
               columns: full
 
@@ -5021,6 +5110,45 @@ views:
           - <<: *leak
             entity: binary_sensor.leak_sensor_master_bathroom_water_leak
             primary: Water leak
+          - type: heading
+            heading: Laundry
+            heading_style: subtitle
+          - <<: *toggle
+            entity: switch.master_bathroom_washing_machine_smart_plug
+            primary: Washing machine
+            secondary: >-
+              {% if is_state(entity, 'on') %}On · {{ states(entity | replace('switch.', 'sensor.') ~ '_power') }} W
+              {% elif is_state(entity, 'off') %}Off
+              {% else %}Unavailable
+              {% endif %}
+            icon: mdi:washing-machine
+            color: "{{ 'blue' if is_state(entity, 'on') else 'disabled' }}"
+            vertical: false
+            grid_options:
+              columns: 6
+              rows: 1
+            tap_action:
+              action: toggle
+              confirmation:
+                text: "Switch the washing machine plug?"
+          - <<: *toggle
+            entity: switch.master_bathroom_dryer_smart_plug
+            primary: Dryer
+            secondary: >-
+              {% if is_state(entity, 'on') %}On · {{ states(entity | replace('switch.', 'sensor.') ~ '_power') }} W
+              {% elif is_state(entity, 'off') %}Off
+              {% else %}Unavailable
+              {% endif %}
+            icon: mdi:tumble-dryer
+            color: "{{ 'blue' if is_state(entity, 'on') else 'disabled' }}"
+            vertical: false
+            grid_options:
+              columns: 6
+              rows: 1
+            tap_action:
+              action: toggle
+              confirmation:
+                text: "Switch the dryer plug?"
 
   - title: Guest bathroom
     path: guest-bathroom

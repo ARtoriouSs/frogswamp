@@ -145,6 +145,17 @@ template:
         device_class: connectivity
         state: "{{ not is_state('binary_sensor.leak_sensor_master_bathroom_water_leak', 'unavailable') }}"
         attributes: *uptime_attributes
+      # The plugs, not the machines: a plug switched off still counts as online
+      - name: Washing machine plug online
+        unique_id: repo_uptime_washing_machine_plug
+        device_class: connectivity
+        state: "{{ not is_state('switch.master_bathroom_washing_machine_smart_plug', 'unavailable') }}"
+        attributes: *uptime_attributes
+      - name: Dryer plug online
+        unique_id: repo_uptime_dryer_plug
+        device_class: connectivity
+        state: "{{ not is_state('switch.master_bathroom_dryer_smart_plug', 'unavailable') }}"
+        attributes: *uptime_attributes
       # These sleep between reports, so Z2M counts them offline only after 25 h without a message
       - name: Living room screen online
         unique_id: repo_uptime_living_room_screen
@@ -678,6 +689,54 @@ sensor:
     state: unavailable
     type: ratio
     start: "{{ max(now() - timedelta(hours=744), '2026-11-13T13:08:20+01:00' | as_datetime) }}"
+    end: *uptime_end
+  - platform: history_stats
+    name: Washing machine plug offline day
+    unique_id: repo_uptime_washing_machine_plug_offline_day
+    entity_id: switch.master_bathroom_washing_machine_smart_plug
+    state: unavailable
+    type: ratio
+    start: "{{ max(now() - timedelta(hours=24), '2026-11-29T13:36:32+01:00' | as_datetime) }}"
+    end: *uptime_end
+  - platform: history_stats
+    name: Washing machine plug offline week
+    unique_id: repo_uptime_washing_machine_plug_offline_week
+    entity_id: switch.master_bathroom_washing_machine_smart_plug
+    state: unavailable
+    type: ratio
+    start: "{{ max(now() - timedelta(hours=168), '2026-11-29T13:36:32+01:00' | as_datetime) }}"
+    end: *uptime_end
+  - platform: history_stats
+    name: Washing machine plug offline month
+    unique_id: repo_uptime_washing_machine_plug_offline_month
+    entity_id: switch.master_bathroom_washing_machine_smart_plug
+    state: unavailable
+    type: ratio
+    start: "{{ max(now() - timedelta(hours=744), '2026-11-29T13:36:32+01:00' | as_datetime) }}"
+    end: *uptime_end
+  - platform: history_stats
+    name: Dryer plug offline day
+    unique_id: repo_uptime_dryer_plug_offline_day
+    entity_id: switch.master_bathroom_dryer_smart_plug
+    state: unavailable
+    type: ratio
+    start: "{{ max(now() - timedelta(hours=24), '2026-11-29T13:34:11+01:00' | as_datetime) }}"
+    end: *uptime_end
+  - platform: history_stats
+    name: Dryer plug offline week
+    unique_id: repo_uptime_dryer_plug_offline_week
+    entity_id: switch.master_bathroom_dryer_smart_plug
+    state: unavailable
+    type: ratio
+    start: "{{ max(now() - timedelta(hours=168), '2026-11-29T13:34:11+01:00' | as_datetime) }}"
+    end: *uptime_end
+  - platform: history_stats
+    name: Dryer plug offline month
+    unique_id: repo_uptime_dryer_plug_offline_month
+    entity_id: switch.master_bathroom_dryer_smart_plug
+    state: unavailable
+    type: ratio
+    start: "{{ max(now() - timedelta(hours=744), '2026-11-29T13:34:11+01:00' | as_datetime) }}"
     end: *uptime_end
   - platform: history_stats
     name: Router offline day
