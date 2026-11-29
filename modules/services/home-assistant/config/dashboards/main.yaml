@@ -2600,6 +2600,8 @@ views:
                   name: "Router\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u200A\u200A\u200A\u200A\u200A\u200A"
                 - entity: binary_sensor.zigbee_bridge_online
                   name: "Zigbee bridge\u00A0\u00A0\u00A0\u200A\u200A\u200A\u200A\u200A\u200A\u200A"
+                - entity: binary_sensor.robot_vacuum_online
+                  name: "Robot vacuum\u00A0\u00A0\u00A0\u00A0\u200A"
             grid_options:
               columns: full
           - type: conditional
@@ -2615,6 +2617,8 @@ views:
                   name: "Router\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u200A\u200A\u200A\u200A\u200A\u200A"
                 - entity: binary_sensor.zigbee_bridge_online
                   name: "Zigbee bridge\u00A0\u00A0\u00A0\u200A\u200A\u200A\u200A\u200A\u200A\u200A"
+                - entity: binary_sensor.robot_vacuum_online
+                  name: "Robot vacuum\u00A0\u00A0\u00A0\u00A0\u200A"
             grid_options:
               columns: full
           - type: conditional
@@ -2630,6 +2634,8 @@ views:
                   name: "Router\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u200A\u200A\u200A\u200A\u200A\u200A"
                 - entity: binary_sensor.zigbee_bridge_online
                   name: "Zigbee bridge\u00A0\u00A0\u00A0\u200A\u200A\u200A\u200A\u200A\u200A\u200A"
+                - entity: binary_sensor.robot_vacuum_online
+                  name: "Robot vacuum\u00A0\u00A0\u00A0\u00A0\u200A"
             grid_options:
               columns: full
           - type: heading
@@ -3049,6 +3055,20 @@ views:
             primary: Zigbee bridge
             secondary: "{% set u = state_attr(entity, 'uptime') %}{{ (u ~ ' %') if u is not none else '—' }} · {{ 'online' if is_state(entity, 'on') else 'offline' }}"
             icon: mdi:zigbee
+            color: "{% set u = state_attr(entity, 'uptime') %}{{ 'red' if is_state(entity, 'off') else ('disabled' if u is none else ('green' if u >= 99 else ('amber' if u >= 95 else 'red'))) }}"
+            grid_options:
+              columns: 6
+              rows: 1
+            tap_action:
+              action: more-info
+          - type: custom:frog-bar-card
+            bar:
+              attribute: uptime
+              steps: {0: red, 95: amber, 99: green}
+            entity: binary_sensor.robot_vacuum_online
+            primary: Robot vacuum
+            secondary: "{% set u = state_attr(entity, 'uptime') %}{{ (u ~ ' %') if u is not none else '—' }} · {{ 'online' if is_state(entity, 'on') else 'offline' }}"
+            icon: mdi:robot-vacuum
             color: "{% set u = state_attr(entity, 'uptime') %}{{ 'red' if is_state(entity, 'off') else ('disabled' if u is none else ('green' if u >= 99 else ('amber' if u >= 95 else 'red'))) }}"
             grid_options:
               columns: 6
@@ -3807,6 +3827,116 @@ views:
             secondary: "{{ 'Unavailable' if not has_value(entity) else ('Keep it cool' if states(entity) in ['present', 'confirmed'] else 'OK') }}"
             icon: mdi:snowflake
             color: "{{ 'disabled' if not has_value(entity) else ('blue' if states(entity) in ['present', 'confirmed'] else 'green') }}"
+          # The bars are the share of a new part's hours, see packages/robot_vacuum.yaml. Tap one and confirm after
+          # the change: it resets the robot's own count
+          - type: heading
+            heading: Robot vacuum
+            icon: mdi:robot-vacuum
+          - &robot_part
+            type: custom:frog-bar-card
+            bar:
+              steps: {0: red, 10: yellow, 40: green}
+            entity: sensor.robot_vacuum_main_brush_left
+            primary: Main brush
+            secondary: "{{ 'Unavailable' if not has_value(entity) else states(entity) ~ '% · ' ~ state_attr(entity, 'hours_left') ~ ' h left' }}"
+            icon: mdi:brush
+            color: >-
+              {% set left = states(entity) | float(-1) %}
+              {{ 'disabled' if left < 0 else ('red' if left < 10 else ('yellow' if left < 40 else 'green')) }}
+            grid_options:
+              columns: 12
+              rows: 1
+            tap_action: &robot_part_reset
+              action: perform-action
+              perform_action: button.press
+              target:
+                entity_id: button.roborock_qrevo_5ae_reset_main_brush_consumable
+              confirmation:
+                text: Main brush replaced? This sets it back to 100%.
+            hold_action:
+              action: more-info
+          - <<: *robot_part
+            entity: sensor.robot_vacuum_side_brush_left
+            primary: Side brush
+            icon: mdi:brush-variant
+            tap_action:
+              <<: *robot_part_reset
+              target:
+                entity_id: button.roborock_qrevo_5ae_reset_side_brush_consumable
+              confirmation:
+                text: Side brush replaced? This sets it back to 100%.
+          - <<: *robot_part
+            entity: sensor.robot_vacuum_filter_left
+            primary: Filter
+            icon: mdi:air-filter
+            tap_action:
+              <<: *robot_part_reset
+              target:
+                entity_id: button.roborock_qrevo_5ae_reset_air_filter_consumable
+              confirmation:
+                text: Filter replaced? This sets it back to 100%.
+          - <<: *robot_part
+            entity: sensor.robot_vacuum_sensors_left
+            primary: Sensors
+            icon: mdi:eye-outline
+            tap_action:
+              <<: *robot_part_reset
+              target:
+                entity_id: button.roborock_qrevo_5ae_reset_sensor_consumable
+              confirmation:
+                text: Sensors cleaned? This sets it back to 100%.
+          - <<: *robot_part
+            entity: sensor.robot_vacuum_dock_strainer_left
+            primary: Dock strainer
+            icon: mdi:filter-variant
+            tap_action:
+              <<: *robot_part_reset
+              target:
+                entity_id: button.roborock_qrevo_5ae_dock_reset_strainer_consumable
+              confirmation:
+                text: Dock strainer cleaned? This sets it back to 100%.
+          # Errors and tanks as the robot reports them. The problem sensors are on when something needs doing
+          - &robot_state
+            type: custom:mushroom-template-card
+            entity: sensor.roborock_qrevo_5ae_vacuum_error
+            primary: Robot
+            secondary: "{{ 'Unavailable' if not has_value(entity) else ('OK' if states(entity) == 'none' else state_translated(entity)) }}"
+            icon: mdi:robot-vacuum-alert
+            color: "{{ 'disabled' if not has_value(entity) else ('green' if states(entity) == 'none' else 'red') }}"
+            grid_options:
+              columns: 6
+              rows: 1
+            tap_action:
+              action: more-info
+          - <<: *robot_state
+            entity: sensor.roborock_qrevo_5ae_dock_dock_error
+            primary: Dock
+            secondary: "{{ 'Unavailable' if not has_value(entity) else ('OK' if states(entity) == 'ok' else state_translated(entity)) }}"
+            icon: mdi:home-import-outline
+            color: "{{ 'disabled' if not has_value(entity) else ('green' if states(entity) == 'ok' else 'red') }}"
+          - &robot_problem
+            <<: *robot_state
+            entity: binary_sensor.roborock_qrevo_5ae_dock_clean_water_box
+            primary: Clean water
+            secondary: "{{ 'Unavailable' if not has_value(entity) else ('Refill' if is_state(entity, 'on') else 'OK') }}"
+            icon: mdi:cup-water
+            color: "{{ 'disabled' if not has_value(entity) else ('red' if is_state(entity, 'on') else 'green') }}"
+          - <<: *robot_problem
+            entity: binary_sensor.roborock_qrevo_5ae_dock_dirty_water_box
+            primary: Dirty water
+            secondary: "{{ 'Unavailable' if not has_value(entity) else ('Empty it' if is_state(entity, 'on') else 'OK') }}"
+            icon: mdi:water-off
+          - <<: *robot_problem
+            entity: binary_sensor.roborock_qrevo_5ae_water_shortage
+            primary: Robot water
+            secondary: "{{ 'Unavailable' if not has_value(entity) else ('Short' if is_state(entity, 'on') else 'OK') }}"
+            icon: mdi:water-alert
+          - <<: *robot_state
+            entity: binary_sensor.roborock_qrevo_5ae_mop_attached
+            primary: Mop
+            secondary: "{{ 'Unavailable' if not has_value(entity) else ('Attached' if is_state(entity, 'on') else 'Not attached') }}"
+            icon: mdi:spray
+            color: "{{ 'disabled' if not has_value(entity) else ('green' if is_state(entity, 'on') else 'amber') }}"
       # The Garage tab uses the same cards
       - type: grid
         cards:

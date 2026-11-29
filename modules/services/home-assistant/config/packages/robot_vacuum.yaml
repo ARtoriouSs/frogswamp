@@ -1,0 +1,45 @@
+# Roborock gives the hours left for each part. These turn them into the share of a new part, for the bars on the
+# Maintenance tab and the change alert. The divisor is a new part's hours (the Roborock app's numbers), button resets the count
+template:
+  - sensor:
+      - name: Robot vacuum main brush left
+        unique_id: repo_robot_vacuum_main_brush_left
+        unit_of_measurement: "%"
+        state: "{{ (states('sensor.roborock_qrevo_5ae_main_brush_time_left') | float / 300 * 100) | round(0) }}"
+        availability: "{{ has_value('sensor.roborock_qrevo_5ae_main_brush_time_left') }}"
+        attributes:
+          hours_left: "{{ states('sensor.roborock_qrevo_5ae_main_brush_time_left') | float(0) | round(0) | int }}"
+          button: button.roborock_qrevo_5ae_reset_main_brush_consumable
+      - name: Robot vacuum side brush left
+        unique_id: repo_robot_vacuum_side_brush_left
+        unit_of_measurement: "%"
+        state: "{{ (states('sensor.roborock_qrevo_5ae_side_brush_time_left') | float / 200 * 100) | round(0) }}"
+        availability: "{{ has_value('sensor.roborock_qrevo_5ae_side_brush_time_left') }}"
+        attributes:
+          hours_left: "{{ states('sensor.roborock_qrevo_5ae_side_brush_time_left') | float(0) | round(0) | int }}"
+          button: button.roborock_qrevo_5ae_reset_side_brush_consumable
+      - name: Robot vacuum filter left
+        unique_id: repo_robot_vacuum_filter_left
+        unit_of_measurement: "%"
+        state: "{{ (states('sensor.roborock_qrevo_5ae_filter_time_left') | float / 150 * 100) | round(0) }}"
+        availability: "{{ has_value('sensor.roborock_qrevo_5ae_filter_time_left') }}"
+        attributes:
+          hours_left: "{{ states('sensor.roborock_qrevo_5ae_filter_time_left') | float(0) | round(0) | int }}"
+          button: button.roborock_qrevo_5ae_reset_air_filter_consumable
+      # Not a part to buy: the sensors are cleaned, then reset
+      - name: Robot vacuum sensors left
+        unique_id: repo_robot_vacuum_sensors_left
+        unit_of_measurement: "%"
+        state: "{{ (states('sensor.roborock_qrevo_5ae_sensor_time_left') | float / 30 * 100) | round(0) }}"
+        availability: "{{ has_value('sensor.roborock_qrevo_5ae_sensor_time_left') }}"
+        attributes:
+          hours_left: "{{ states('sensor.roborock_qrevo_5ae_sensor_time_left') | float(0) | round(0) | int }}"
+          button: button.roborock_qrevo_5ae_reset_sensor_consumable
+      - name: Robot vacuum dock strainer left
+        unique_id: repo_robot_vacuum_dock_strainer_left
+        unit_of_measurement: "%"
+        state: "{{ (states('sensor.roborock_qrevo_5ae_dock_strainer_time_left') | float / 150 * 100) | round(0) }}"
+        availability: "{{ has_value('sensor.roborock_qrevo_5ae_dock_strainer_time_left') }}"
+        attributes:
+          hours_left: "{{ states('sensor.roborock_qrevo_5ae_dock_strainer_time_left') | float(0) | round(0) | int }}"
+          button: button.roborock_qrevo_5ae_dock_reset_strainer_consumable

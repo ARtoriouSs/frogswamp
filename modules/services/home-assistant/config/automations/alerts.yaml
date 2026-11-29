@@ -460,6 +460,75 @@
         data:
           tag: fridge-filter
 
+# Each new error sends once. Going back to none or ok and to the same error again sends it again
+- id: repo_alert_robot_vacuum_error
+  alias: "Alert: robot vacuum error"
+  description: The robot or its dock reports an error
+  mode: parallel
+  triggers:
+    - trigger: state
+      entity_id:
+        - sensor.roborock_qrevo_5ae_vacuum_error
+        - sensor.roborock_qrevo_5ae_dock_dock_error
+      not_to:
+        - none
+        - ok
+        - unavailable
+        - unknown
+  conditions:
+    - "{{ trigger.from_state is not none and trigger.from_state.state != trigger.to_state.state }}"
+  variables:
+    title: "{{ 'Robot vacuum dock error' if 'dock' in trigger.entity_id else 'Robot vacuum error' }}"
+    message: "{{ state_translated(trigger.entity_id) }}"
+  actions:
+    - action: notify.mobile_app_pixel_7
+      data:
+        title: "{{ title }}"
+        message: "{{ message }}"
+        data:
+          tag: "robot-vacuum-{{ trigger.entity_id }}"
+    - action: script.telegram_alert
+      continue_on_error: true
+      data:
+        audience: home
+        title: "{{ title }}"
+        message: "{{ message }}"
+
+# Same as the ink alert: only a real drop below 10% counts. The sensors are cleaned, the parts replaced
+- id: repo_alert_robot_vacuum_part
+  alias: "Alert: robot vacuum part to change"
+  description: A robot vacuum part drops below 10% of its hours
+  mode: parallel
+  triggers:
+    - trigger: state
+      entity_id:
+        - sensor.robot_vacuum_main_brush_left
+        - sensor.robot_vacuum_side_brush_left
+        - sensor.robot_vacuum_filter_left
+        - sensor.robot_vacuum_sensors_left
+        - sensor.robot_vacuum_dock_strainer_left
+      not_from:
+        - unavailable
+        - unknown
+  conditions:
+    - "{{ trigger.from_state is not none and trigger.from_state.state | float(0) >= 10 and trigger.to_state.state | float(100) < 10 }}"
+  variables:
+    tasks:
+      sensor.robot_vacuum_main_brush_left: Replace the main brush
+      sensor.robot_vacuum_side_brush_left: Replace the side brush
+      sensor.robot_vacuum_filter_left: Replace the filter
+      sensor.robot_vacuum_sensors_left: Clean the sensors
+      sensor.robot_vacuum_dock_strainer_left: Clean the dock strainer
+  actions:
+    - action: notify.mobile_app_pixel_7
+      data:
+        title: Robot vacuum
+        message: >-
+          {{ tasks[trigger.entity_id] }}: {{ state_attr(trigger.entity_id, 'hours_left') }} h left.
+          After that, tap its card on the Maintenance tab
+        data:
+          tag: "robot-vacuum-{{ trigger.entity_id }}"
+
 # Only care that is due, not the countdown (in 20, 15... cups) and not beans, water or the drip tray:
 # the machine shows those itself. From off only, so a confirm on the machine doesn't send it again
 - id: repo_alert_coffee_machine_care

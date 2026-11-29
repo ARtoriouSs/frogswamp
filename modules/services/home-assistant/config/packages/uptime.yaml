@@ -176,6 +176,11 @@ template:
         device_class: connectivity
         state: "{{ states('binary_sensor.zigbee2mqtt_bridge_connection_state') not in ['off', 'unavailable'] }}"
         attributes: *uptime_attributes
+      - name: Robot vacuum online
+        unique_id: repo_uptime_robot_vacuum
+        device_class: connectivity
+        state: "{{ not is_state('vacuum.roborock_qrevo_5ae', 'unavailable') }}"
+        attributes: *uptime_attributes
       - name: Audi online
         unique_id: repo_uptime_audi
         device_class: connectivity
@@ -731,6 +736,30 @@ sensor:
       - "unavailable"
     type: ratio
     start: "{{ max(now() - timedelta(hours=744), '2026-10-17T15:43:04+02:00' | as_datetime) }}"
+    end: *uptime_end
+  - platform: history_stats
+    name: Robot vacuum offline day
+    unique_id: repo_uptime_robot_vacuum_offline_day
+    entity_id: vacuum.roborock_qrevo_5ae
+    state: unavailable
+    type: ratio
+    start: "{{ max(now() - timedelta(hours=24), '2026-11-29T01:51:03+01:00' | as_datetime) }}"
+    end: *uptime_end
+  - platform: history_stats
+    name: Robot vacuum offline week
+    unique_id: repo_uptime_robot_vacuum_offline_week
+    entity_id: vacuum.roborock_qrevo_5ae
+    state: unavailable
+    type: ratio
+    start: "{{ max(now() - timedelta(hours=168), '2026-11-29T01:51:03+01:00' | as_datetime) }}"
+    end: *uptime_end
+  - platform: history_stats
+    name: Robot vacuum offline month
+    unique_id: repo_uptime_robot_vacuum_offline_month
+    entity_id: vacuum.roborock_qrevo_5ae
+    state: unavailable
+    type: ratio
+    start: "{{ max(now() - timedelta(hours=744), '2026-11-29T01:51:03+01:00' | as_datetime) }}"
     end: *uptime_end
   - platform: history_stats
     name: Audi offline day
