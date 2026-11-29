@@ -26,11 +26,9 @@ def _safe(function):
 
 def _ha_up(http, url):
     try:
-        with http(urllib.request.Request(f"{url}/api/"), timeout=5) as response:
+        # public file, so no token and no failed login in the HA log
+        with http(urllib.request.Request(f"{url}/manifest.json"), timeout=5) as response:
             return response.status == 200
-    except urllib.error.HTTPError as error:
-        # no token on purpose: 401 still proves HA answers
-        return error.code == 401
     except (urllib.error.URLError, HTTPException, OSError, ValueError):
         return False
 

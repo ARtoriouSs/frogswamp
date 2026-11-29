@@ -128,10 +128,9 @@ def cmd_watchdog(tg, owner, state_dir, ha_up, now, uptime, unit_state):
 
 def ha_is_up(ha_url, opener=urllib.request.urlopen):
     try:
-        with opener(urllib.request.Request(f"{ha_url}/api/"), timeout=5) as response:
-            return response.status in (200, 401)
-    except urllib.error.HTTPError as error:
-        return error.code == 401
+        # public file, so no token and no failed login in the HA log
+        with opener(urllib.request.Request(f"{ha_url}/manifest.json"), timeout=5) as response:
+            return response.status == 200
     except (urllib.error.URLError, http.client.HTTPException, OSError, ValueError):
         return False
 

@@ -207,7 +207,14 @@ def test_ha_up_statuses():
         def __exit__(self, *exc):
             return False
 
-    assert alert.ha_is_up("http://x", opener=lambda req, timeout: Resp(200))
+    urls = []
+
+    def ok(req, timeout):
+        urls.append(req.full_url)
+        return Resp(200)
+
+    assert alert.ha_is_up("http://x", opener=ok)
+    assert urls == ["http://x/manifest.json"]
 
     def unauthorized(req, timeout):
         raise urllib.error.HTTPError("http://x", 401, "no", {}, None)
@@ -218,7 +225,7 @@ def test_ha_up_statuses():
     def server_error(req, timeout):
         raise urllib.error.HTTPError("http://x", 502, "bad", {}, None)
 
-    assert alert.ha_is_up("http://x", opener=unauthorized)
+    assert not alert.ha_is_up("http://x", opener=unauthorized)
     assert not alert.ha_is_up("http://x", opener=broken)
     assert not alert.ha_is_up("http://x", opener=server_error)
 

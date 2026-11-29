@@ -1,5 +1,4 @@
 import http.client
-import io
 import os
 import subprocess
 import urllib.error
@@ -46,8 +45,19 @@ def fake_glob(pattern):
     return sorted(key for key in FILES if key.startswith("/sys/class/thermal/"))
 
 
-def http_401(request, timeout=None):
-    raise urllib.error.HTTPError(request.full_url, 401, "Unauthorized", {}, io.BytesIO(b""))
+class Response:
+    status = 200
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *exc):
+        return False
+
+
+def http_ok(request, timeout=None):
+    assert request.full_url.endswith("/manifest.json")
+    return Response()
 
 
 def http_down(request, timeout=None):
@@ -61,7 +71,7 @@ def collect(http):
 
 
 def test_collect_reads_fakes():
-    info = collect(http_401)
+    info = collect(http_ok)
     assert info["ha"] is True
     assert info["uptime"] == 273900.5
     assert info["load"] == [0.52, 0.40, 0.31]
@@ -111,7 +121,7 @@ def test_render_with_ha_down():
 
 
 def test_render_with_ha_up_and_no_failures():
-    info = collect(http_401)
+    info = collect(http_ok)
     info["failed"] = []
     text = status.render(info)
     assert text.startswith("Home Assistant: up")
@@ -153,7 +163,7 @@ def test_ha_down_without_readable_stamp():
 
 
 def test_ha_up_ignores_stale_down_stamp():
-    info = collect_with_down_since(str(NOW - 1800), http=http_401)
+    info = collect_with_down_since(str(NOW - 1800), http=http_ok)
     assert info["ha_down_since"] is None
     assert status.render(info).startswith("Home Assistant: up\n")
 
