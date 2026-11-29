@@ -112,6 +112,164 @@ input_text:
     name: "Notify: Google Health sync"
     max: 255
 
+  # Child rows: empty = Own settings off, the parent row applies
+  notification_device_offline_cover_blinds_left_door_local:
+    name: "Notify: Device offline: Blinds left / door"
+    max: 255
+  notification_device_offline_cover_blinds_middle_local:
+    name: "Notify: Device offline: Blinds middle"
+    max: 255
+  notification_device_offline_cover_blinds_right_local:
+    name: "Notify: Device offline: Blinds right"
+    max: 255
+  notification_device_offline_cover_curtains_local:
+    name: "Notify: Device offline: Curtains"
+    max: 255
+  notification_device_offline_climate_thermostat_guest_local:
+    name: "Notify: Device offline: Guest thermostat"
+    max: 255
+  notification_device_offline_climate_thermostat_master_local:
+    name: "Notify: Device offline: Master thermostat"
+    max: 255
+  notification_device_offline_climate_guest_bathroom_towel_heat_guest:
+    name: "Notify: Device offline: Guest towel heat"
+    max: 255
+  notification_device_offline_switch_master_bathroom_towel_heat_relay:
+    name: "Notify: Device offline: Master towel heat relay"
+    max: 255
+  notification_device_offline_switch_desk_child_lock:
+    name: "Notify: Device offline: Desk"
+    max: 255
+  notification_device_offline_binary_sensor_leak_sensor_kitchen_water_leak:
+    name: "Notify: Device offline: Leak sensor kitchen"
+    max: 255
+  notification_device_offline_binary_sensor_leak_sensor_master_bathroom_water_leak:
+    name: "Notify: Device offline: Leak sensor master bathroom"
+    max: 255
+  notification_device_offline_switch_master_bathroom_washing_machine_smart_plug:
+    name: "Notify: Device offline: Washing machine plug"
+    max: 255
+  notification_device_offline_switch_master_bathroom_dryer_smart_plug:
+    name: "Notify: Device offline: Dryer plug"
+    max: 255
+  notification_device_offline_sensor_living_room_temperature_screen_temperature:
+    name: "Notify: Device offline: Living room temp. screen"
+    max: 255
+  notification_device_offline_sensor_master_bathroom_temperature_sensor_temperature:
+    name: "Notify: Device offline: Master bathroom temp. sensor"
+    max: 255
+  notification_device_offline_sensor_balcony_temperature_sensor_temperature:
+    name: "Notify: Device offline: Balcony temp. sensor"
+    max: 255
+  notification_device_offline_sensor_office_switch_battery:
+    name: "Notify: Device offline: Office switch"
+    max: 255
+  notification_device_offline_binary_sensor_workday_sensor_pl:
+    name: "Notify: Device offline: Workday calendar"
+    max: 255
+  notification_integration_down_backup:
+    name: "Notify: Integration down: Backup"
+    max: 255
+  notification_integration_down_cast:
+    name: "Notify: Integration down: Google Cast"
+    max: 255
+  notification_integration_down_claude_bridge:
+    name: "Notify: Integration down: Claude bridge"
+    max: 255
+  notification_integration_down_cubematrix:
+    name: "Notify: Integration down: Cube Matrix"
+    max: 255
+  notification_integration_down_google_translate:
+    name: "Notify: Integration down: Google Translate TTS"
+    max: 255
+  notification_integration_down_hacs:
+    name: "Notify: Integration down: HACS"
+    max: 255
+  notification_integration_down_holiday:
+    name: "Notify: Integration down: Holidays"
+    max: 255
+  notification_integration_down_home_connect:
+    name: "Notify: Integration down: Home Connect"
+    max: 255
+  notification_integration_down_home_connect_alt:
+    name: "Notify: Integration down: Home Connect Alt"
+    max: 255
+  notification_integration_down_ipp:
+    name: "Notify: Integration down: Printer (IPP)"
+    max: 255
+  notification_integration_down_jellyfin:
+    name: "Notify: Integration down: Jellyfin"
+    max: 255
+  notification_integration_down_kodi:
+    name: "Notify: Integration down: Kodi"
+    max: 255
+  notification_integration_down_mobile_app:
+    name: "Notify: Integration down: Mobile app"
+    max: 255
+  notification_integration_down_mqtt:
+    name: "Notify: Integration down: MQTT"
+    max: 255
+  notification_integration_down_music_assistant:
+    name: "Notify: Integration down: Music Assistant"
+    max: 255
+  notification_integration_down_playstation_network:
+    name: "Notify: Integration down: PlayStation Network"
+    max: 255
+  notification_integration_down_qbittorrent:
+    name: "Notify: Integration down: qBittorrent"
+    max: 255
+  notification_integration_down_radarr:
+    name: "Notify: Integration down: Radarr"
+    max: 255
+  notification_integration_down_remote_calendar:
+    name: "Notify: Integration down: Remote calendar"
+    max: 255
+  notification_integration_down_roborock:
+    name: "Notify: Integration down: Roborock"
+    max: 255
+  notification_integration_down_shopping_list:
+    name: "Notify: Integration down: Shopping list"
+    max: 255
+  notification_integration_down_smartthings:
+    name: "Notify: Integration down: SmartThings"
+    max: 255
+  notification_integration_down_sonarr:
+    name: "Notify: Integration down: Sonarr"
+    max: 255
+  notification_integration_down_spotify:
+    name: "Notify: Integration down: Spotify"
+    max: 255
+  notification_integration_down_sun:
+    name: "Notify: Integration down: Sun"
+    max: 255
+  notification_integration_down_systemmonitor:
+    name: "Notify: Integration down: System Monitor"
+    max: 255
+  notification_integration_down_tailscale:
+    name: "Notify: Integration down: Tailscale"
+    max: 255
+  notification_integration_down_template:
+    name: "Notify: Integration down: Template"
+    max: 255
+  notification_integration_down_tuya:
+    name: "Notify: Integration down: Tuya (cloud)"
+    max: 255
+  notification_integration_down_tuya_local:
+    name: "Notify: Integration down: Tuya Local"
+    max: 255
+  notification_integration_down_vag_connect:
+    name: "Notify: Integration down: VW Group (car)"
+    max: 255
+  notification_integration_down_watchman:
+    name: "Notify: Integration down: Watchman"
+    max: 255
+  notification_integration_down_workday:
+    name: "Notify: Integration down: Workday"
+    max: 255
+  notification_integration_down_wyoming:
+    name: "Notify: Integration down: Wyoming (voice)"
+    max: 255
+
 script:
   send_notification:
     alias: Send a notification
@@ -133,13 +291,17 @@ script:
         required: true
         selector:
           text:
+      key:
+        description: A device's entity id or an integration's domain, for its own row under the notification
+        selector:
+          text:
       data:
         description: Android push extras (tag, channel, importance, priority, ttl, clickAction)
         selector:
           object:
     sequence:
       - variables:
-          tokens: "{% from 'notifications.jinja' import notification_tokens %}{{ notification_tokens(id) }}"
+          tokens: "{% from 'notifications.jinja' import notification_tokens %}{{ notification_tokens(id, key | default('')) }}"
           known: >-
             {% from 'notifications.jinja' import notification_catalog %}
             {{ notification_catalog() | from_json | selectattr('id', 'eq', id) | list | count > 0 }}

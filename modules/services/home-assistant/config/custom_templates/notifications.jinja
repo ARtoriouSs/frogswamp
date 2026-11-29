@@ -46,9 +46,63 @@
   {"id": "phone_warm_charge", "group": "Personal", "title": "Phone charges while warm", "default": "push_admin",
    "hint": "The phone charges above 80 % with the battery at 38 °C or more for 5 min"},
   {"id": "device_offline", "group": "System", "title": "Device offline", "default": "push_admin",
-   "hint": "A listed device is unavailable for 1 h (battery Zigbee devices after about 26 h). Not while its whole integration is down"},
+   "hint": "A listed device is unavailable for 1 h (battery Zigbee devices after about 26 h). Not while its whole integration is down",
+   "children": [
+     {"key": "cover.blinds_left_door_local", "title": "Blinds left / door"},
+     {"key": "cover.blinds_middle_local", "title": "Blinds middle"},
+     {"key": "cover.blinds_right_local", "title": "Blinds right"},
+     {"key": "cover.curtains_local", "title": "Curtains"},
+     {"key": "climate.thermostat_guest_local", "title": "Guest thermostat"},
+     {"key": "climate.thermostat_master_local", "title": "Master thermostat"},
+     {"key": "climate.guest_bathroom_towel_heat_guest", "title": "Guest towel heat"},
+     {"key": "switch.master_bathroom_towel_heat_relay", "title": "Master towel heat relay"},
+     {"key": "switch.desk_child_lock", "title": "Desk"},
+     {"key": "binary_sensor.leak_sensor_kitchen_water_leak", "title": "Leak sensor kitchen"},
+     {"key": "binary_sensor.leak_sensor_master_bathroom_water_leak", "title": "Leak sensor master bathroom"},
+     {"key": "switch.master_bathroom_washing_machine_smart_plug", "title": "Washing machine plug"},
+     {"key": "switch.master_bathroom_dryer_smart_plug", "title": "Dryer plug"},
+     {"key": "sensor.living_room_temperature_screen_temperature", "title": "Living room temp. screen"},
+     {"key": "sensor.master_bathroom_temperature_sensor_temperature", "title": "Master bathroom temp. sensor"},
+     {"key": "sensor.balcony_temperature_sensor_temperature", "title": "Balcony temp. sensor"},
+     {"key": "sensor.office_switch_battery", "title": "Office switch"},
+     {"key": "binary_sensor.workday_sensor_pl", "title": "Workday calendar"}]},
   {"id": "integration_down", "group": "System", "title": "Integration down", "default": "push_admin, telegram_admin",
-   "hint": "An integration failed for 10 min: HA reloads it once, then says whether that helped"},
+   "hint": "An integration failed for 10 min: HA reloads it once, then says whether that helped. One message per integration",
+   "children": [
+     {"key": "backup", "title": "Backup"},
+     {"key": "cast", "title": "Google Cast"},
+     {"key": "claude_bridge", "title": "Claude bridge"},
+     {"key": "cubematrix", "title": "Cube Matrix"},
+     {"key": "google_translate", "title": "Google Translate TTS"},
+     {"key": "hacs", "title": "HACS"},
+     {"key": "holiday", "title": "Holidays"},
+     {"key": "home_connect", "title": "Home Connect"},
+     {"key": "home_connect_alt", "title": "Home Connect Alt"},
+     {"key": "ipp", "title": "Printer (IPP)"},
+     {"key": "jellyfin", "title": "Jellyfin"},
+     {"key": "kodi", "title": "Kodi"},
+     {"key": "mobile_app", "title": "Mobile app"},
+     {"key": "mqtt", "title": "MQTT"},
+     {"key": "music_assistant", "title": "Music Assistant"},
+     {"key": "playstation_network", "title": "PlayStation Network"},
+     {"key": "qbittorrent", "title": "qBittorrent"},
+     {"key": "radarr", "title": "Radarr"},
+     {"key": "remote_calendar", "title": "Remote calendar"},
+     {"key": "roborock", "title": "Roborock"},
+     {"key": "shopping_list", "title": "Shopping list"},
+     {"key": "smartthings", "title": "SmartThings"},
+     {"key": "sonarr", "title": "Sonarr"},
+     {"key": "spotify", "title": "Spotify"},
+     {"key": "sun", "title": "Sun"},
+     {"key": "systemmonitor", "title": "System Monitor"},
+     {"key": "tailscale", "title": "Tailscale"},
+     {"key": "template", "title": "Template"},
+     {"key": "tuya", "title": "Tuya (cloud)"},
+     {"key": "tuya_local", "title": "Tuya Local"},
+     {"key": "vag_connect", "title": "VW Group (car)"},
+     {"key": "watchman", "title": "Watchman"},
+     {"key": "workday", "title": "Workday"},
+     {"key": "wyoming", "title": "Wyoming (voice)"}]},
   {"id": "zigbee_bridge", "group": "System", "title": "Zigbee bridge down", "default": "push_admin, telegram_admin",
    "hint": "Zigbee2MQTT is disconnected for 10 min"},
   {"id": "internet_down", "group": "System", "title": "Internet was down", "default": "push_admin",
@@ -82,13 +136,17 @@
 {{- picked | to_json -}}
 {%- endmacro %}
 
-{# Who gets a notification now. An id missing from the catalogue still reaches the owner #}
-{% macro notification_tokens(id) -%}
+{# Who gets a notification now. An id missing from the catalogue still reaches the owner. With a key (a device or
+   an integration) its child row applies while its Own settings is on: the value is none or has a known token #}
+{% macro notification_tokens(id, key='') -%}
 {%- set item = notification_catalog() | from_json | selectattr('id', 'eq', id) | first -%}
 {%- if item is not defined or item is none -%}
 {{- ['push_admin', 'telegram_admin'] | to_json -}}
 {%- else -%}
-{{- notification_parse(states('input_text.notification_' ~ id), item.default) -}}
+  {%- set child = (item.children or []) | selectattr('key', 'eq', key) | first if key else none -%}
+  {%- set own = states('input_text.notification_' ~ id ~ '_' ~ (key | slugify)) if child else '' -%}
+  {%- set own_on = own | trim | lower == 'none' or (notification_parse(own, '') | from_json | count > 0) -%}
+  {{- notification_parse(own, '') if own_on else notification_parse(states('input_text.notification_' ~ id), item.default) -}}
 {%- endif -%}
 {%- endmacro %}
 

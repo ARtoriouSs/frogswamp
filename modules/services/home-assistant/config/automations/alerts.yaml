@@ -161,6 +161,7 @@
     - action: script.send_notification
       data:
         id: device_offline
+        key: "{{ trigger.entity_id }}"
         title: "Offline: {{ trigger.to_state.name }}"
         message: "{{ trigger.entity_id }} is unavailable since {{ as_local(trigger.to_state.last_changed).strftime('%d.%m %H:%M') }}"
         data:
@@ -191,24 +192,29 @@
     - variables:
         still: "{{ (state_attr('sensor.failed_integrations', 'entries') or []) | map(attribute='domain') | list }}"
         fixed: "{{ failed | map(attribute='domain') | reject('in', still) | list }}"
-    - if: "{{ still | count > 0 }}"
-      then:
-        - action: script.send_notification
-          data:
-            id: integration_down
-            title: "Integration down: {{ still | join(', ') }}"
-            message: "Reloading didn't help. Settings → Devices & services → {{ still | join(', ') }} → ⋮ → Reload"
+    # One message per integration, as each one can go to different people (Notifications tab)
+    - repeat:
+        for_each: "{{ still | unique | list }}"
+        sequence:
+          - action: script.send_notification
             data:
-              tag: integration-down
-    - if: "{{ fixed | count > 0 }}"
-      then:
-        - action: script.send_notification
-          data:
-            id: integration_down
-            title: "Integration recovered: {{ fixed | join(', ') }}"
-            message: "It failed for 10 min and was reloaded automatically"
+              id: integration_down
+              key: "{{ repeat.item }}"
+              title: "Integration down: {{ repeat.item }}"
+              message: "Reloading didn't help. Settings → Devices & services → {{ repeat.item }} → ⋮ → Reload"
+              data:
+                tag: "integration-down-{{ repeat.item }}"
+    - repeat:
+        for_each: "{{ fixed | unique | list }}"
+        sequence:
+          - action: script.send_notification
             data:
-              tag: integration-down
+              id: integration_down
+              key: "{{ repeat.item }}"
+              title: "Integration recovered: {{ repeat.item }}"
+              message: "It failed for 10 min and was reloaded automatically"
+              data:
+                tag: "integration-down-{{ repeat.item }}"
 
 # The desk stops following new meetings without this, for example after the secret link was reset
 - id: repo_alert_work_calendar

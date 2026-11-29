@@ -17,7 +17,7 @@ const load = () => {
   };
   context.window = { ...context, innerWidth: 1000, innerHeight: 800 };
   vm.createContext(context);
-  vm.runInContext(`${source}\nglobalThis.t = { parseTokens, writeValue, usesDefault, TOKENS };`, context);
+  vm.runInContext(`${source}\nglobalThis.t = { parseTokens, writeValue, usesDefault, ownEnabled, ownStartValue, testCall, TOKENS };`, context);
   return context.t;
 };
 
@@ -51,4 +51,33 @@ test("a value with no known token is the default, not nobody", () => {
   assert.equal(t.usesDefault("Unknown"), true);
   assert.equal(t.usesDefault("none"), false);
   assert.equal(t.usesDefault("push_admin"), false);
+});
+
+test("own is on for none or a known token, off for empty or junk", () => {
+  assert.equal(t.ownEnabled("none"), true);
+  assert.equal(t.ownEnabled("telegram_admin"), true);
+  assert.equal(t.ownEnabled(""), false);
+  assert.equal(t.ownEnabled("junk"), false);
+  assert.equal(t.ownEnabled(undefined), false);
+});
+
+test("own starts from the parent, none when the parent has nobody", () => {
+  assert.equal(t.ownStartValue(["push_admin"]), "push_admin");
+  assert.equal(t.ownStartValue([]), "none");
+});
+
+test("test call prefixes [TEST] and carries the key", () => {
+  const item = { id: "device_offline", title: "Device offline", hint: "A listed device is unavailable for 1 h" };
+  assert.deepEqual(plain(t.testCall(item, null, ["push_admin"])), {
+    id: "device_offline",
+    title: "[TEST] Device offline",
+    message: "[TEST] A listed device is unavailable for 1 h",
+  });
+  assert.deepEqual(plain(t.testCall(item, { key: "switch.x", title: "Dryer plug" }, ["push_admin"])), {
+    id: "device_offline",
+    key: "switch.x",
+    title: "[TEST] Device offline: Dryer plug",
+    message: "[TEST] A listed device is unavailable for 1 h",
+  });
+  assert.equal(t.testCall(item, null, []), null);
 });

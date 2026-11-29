@@ -1,6 +1,7 @@
 // The Notifications tab: who gets each notification, by push and Telegram. Loaded by frontend.extra_module_url in
 // configuration.yaml. The rows come from sensor.notification_catalog (custom_templates/notifications.jinja), each
-// row writes its own input_text.notification_<id>. script.send_notification reads the same values
+// row writes its own input_text.notification_<id>, a child row (a device or an integration) its
+// input_text.notification_<id>_<key>. script.send_notification reads the same values. Test sends a [TEST] copy
 //   type: custom:frog-notification-settings
 //   catalog: sensor.notification_catalog
 const TOKENS = ["push_admin", "push_partner", "push_guest", "telegram_admin", "telegram_partner", "telegram_guest"];
@@ -27,6 +28,20 @@ const parseTokens = (value, fallback) => (usesDefault(value) ? known(fallback) :
 // An empty row is written as none, as an empty value would bring the default back
 const writeValue = (tokens) => TOKENS.filter((token) => tokens.includes(token)).join(", ") || "none";
 
+// A child row has its own settings while its value is none or has a known token, otherwise the parent applies
+const ownEnabled = (value) => String(value ?? "").trim().toLowerCase() === "none" || known(value).length > 0;
+
+const ownStartValue = (parentTokens) => writeValue(parentTokens);
+
+// The service data of a Test tap, or null when nobody would get it
+const testCall = (item, child, tokens) => {
+  if (!tokens.length) return null;
+  const title = child ? `${item.title}: ${child.title}` : item.title;
+  return { id: item.id, ...(child ? { key: child.key } : {}), title: `[TEST] ${title}`, message: `[TEST] ${item.hint}` };
+};
+
+const slugify = (text) => String(text).toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_+|_+$/g, "");
+
 const escape = (text) =>
   String(text).replace(/[&<>"]/g, (char) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[char]);
 
@@ -36,13 +51,17 @@ class FrogNotificationSettings extends HTMLElement {
     this.config = config;
     if (!this.shadowRoot) this.attachShadow({ mode: "open" });
     this.key = null;
+    this.open = new Set();
+    this.confirming = null;
+    this.notice = null;
   }
 
   set hass(hass) {
     this._hass = hass;
     // Only a change of the catalogue or of a setting draws again, so an open hint stays open
     const items = this.items();
-    const key = JSON.stringify([items, items.map((item) => hass.states[this.helper(item.id)]?.state)]);
+    const helpers = items.flatMap((item) => [this.helper(item.id), ...(item.children || []).map((child) => this.helper(item.id, child.key))]);
+    const key = JSON.stringify([items, helpers.map((helper) => hass.states[helper]?.state)]);
     if (key !== this.key) {
       this.key = key;
       this.render(items);
@@ -70,11 +89,15 @@ class FrogNotificationSettings extends HTMLElement {
     return this._hass?.states[this.config.catalog]?.attributes.items || [];
   }
 
-  helper(id) {
-    return `input_text.notification_${id}`;
+  helper(id, key) {
+    return `input_text.notification_${id}${key ? `_${slugify(key)}` : ""}`;
   }
 
-  render(items) {
+  value(helper) {
+    return this._hass.states[helper]?.state;
+  }
+
+  render(items = this.items()) {
     const root = this.shadowRoot;
     const head = (short) =>
       PEOPLE.map(([, name, letter]) => `<span class="person" title="${name}">${short ? letter : name}</span>`).join("");
@@ -82,7 +105,7 @@ class FrogNotificationSettings extends HTMLElement {
     const rows = groups
       .map((group) => {
         const list = items.filter((item) => item.group === group);
-        return `<div class="group">${escape(group)}</div>${list.map((item) => this.row(item)).join("")}`;
+        return `<div class="group">${escape(group)}</div>${list.map((item) => this.rows(item)).join("")}`;
       })
       .join("");
     root.innerHTML = `<style>
@@ -104,6 +127,15 @@ class FrogNotificationSettings extends HTMLElement {
       .default { font-size: 11px; color: var(--secondary-text-color); border: 1px solid var(--divider-color);
         border-radius: 8px; padding: 0 6px; }
       .cell { display: flex; justify-content: center; }
+      .child { padding-left: 22px; font-size: 13px; }
+      .own { font-size: 11px; color: var(--secondary-text-color); display: inline-flex; align-items: center; gap: 3px; }
+      .own input { width: 14px; height: 14px; }
+      input:disabled { cursor: default; opacity: 0.45; }
+      .toggle, .test, .answer { all: unset; cursor: pointer; font-size: 11px; padding: 1px 6px; border-radius: 8px;
+        border: 1px solid var(--divider-color); color: var(--secondary-text-color); }
+      .toggle { border: none; padding: 0 2px; font-size: 13px; }
+      .test:hover, .answer:hover, .toggle:hover { color: var(--primary-color); }
+      .ask, .note { font-size: 11px; color: var(--primary-color); }
       input { width: 18px; height: 18px; margin: 0; cursor: pointer; accent-color: var(--primary-color); }
       button {
         all: unset; width: 18px; height: 18px; flex: none; border-radius: 50%; text-align: center; font-size: 12px;
@@ -124,24 +156,81 @@ class FrogNotificationSettings extends HTMLElement {
       ${rows || `<div class="group">No notifications: ${escape(this.config.catalog)} is not loaded</div>`}
     </div></ha-card><div class="tip" role="tooltip"></div>`;
     root.querySelectorAll("button[data-hint]").forEach((button) => this.wireHint(button));
-    root.querySelectorAll("input[data-id]").forEach((box) => box.addEventListener("change", () => this.save(box.dataset.id)));
+    root.querySelectorAll("input[data-token]").forEach((box) => box.addEventListener("change", () => this.save(box.dataset.helper)));
+    root.querySelectorAll("input[data-own]").forEach((box) => box.addEventListener("change", () => this.setOwn(box)));
+    root.querySelectorAll("[data-action]").forEach((button) => button.addEventListener("click", () => this.act(button.dataset)));
     this.owner = null;
   }
 
-  row(item) {
-    const value = this._hass.states[this.helper(item.id)]?.state;
-    const tokens = parseTokens(value, item.default);
-    const box = (token) =>
-      `<span class="cell"><input type="checkbox" data-id="${escape(item.id)}" data-token="${token}"
-        aria-label="${escape(item.title)}: ${token.replace("_", " ")}"${tokens.includes(token) ? " checked" : ""}></span>`;
-    return `<span class="title">${escape(item.title)}<button data-hint="${escape(item.hint)}" aria-label="About ${escape(item.title)}">?</button>${
-      usesDefault(value) ? '<span class="default">default</span>' : ""
-    }</span>${TOKENS.slice(0, 3).map(box).join("")}<span></span>${TOKENS.slice(3).map(box).join("")}`;
+  // The parent row, then its children while it is open
+  rows(item) {
+    const parentTokens = parseTokens(this.value(this.helper(item.id)), item.default);
+    let html = this.row(item, null, parentTokens);
+    if (item.children?.length && this.open.has(item.id))
+      html += item.children.map((child) => this.row(item, child, parentTokens)).join("");
+    return html;
   }
 
-  save(id) {
-    const tokens = [...this.shadowRoot.querySelectorAll(`input[data-id="${id}"]`)].filter((box) => box.checked).map((box) => box.dataset.token);
-    this._hass.callService("input_text", "set_value", { entity_id: this.helper(id), value: writeValue(tokens) });
+  row(item, child, parentTokens) {
+    const helper = this.helper(item.id, child?.key);
+    const value = this.value(helper);
+    const own = child ? ownEnabled(value) : true;
+    const tokens = child ? (own ? known(value) : parentTokens) : parentTokens;
+    const title = child ? child.title : item.title;
+    const data = `data-helper="${escape(helper)}"`;
+    const box = (token) =>
+      `<span class="cell"><input type="checkbox" ${data} data-token="${token}" aria-label="${escape(title)}: ${token.replace("_", " ")}"${
+        tokens.includes(token) ? " checked" : ""
+      }${own ? "" : " disabled"}></span>`;
+    const toggle = item.children?.length
+      ? `<button class="toggle" data-action="toggle" data-id="${escape(item.id)}" aria-label="Show the rows of ${escape(title)}">${this.open.has(item.id) ? "▾" : "▸"}</button>`
+      : "";
+    const ownBox = child ? `<label class="own"><input type="checkbox" ${data} data-own data-parent="${escape(writeValue(parentTokens))}"${own ? " checked" : ""}>Own</label>` : "";
+    const label = child ? "" : usesDefault(value) ? '<span class="default">default</span>' : "";
+    const hint = child ? "" : `<button data-hint="${escape(item.hint)}" aria-label="About ${escape(title)}">?</button>`;
+    const test =
+      this.confirming === helper
+        ? `<span class="ask">Send a test?</span><button class="answer" data-action="send" ${data} data-id="${escape(item.id)}" data-key="${escape(child?.key || "")}">Yes</button><button class="answer" data-action="cancel">No</button>`
+        : this.notice === helper
+          ? '<span class="note">Nobody is picked</span>'
+          : `<button class="test" data-action="ask" ${data}>Test</button>`;
+    return `<span class="title${child ? " child" : ""}">${toggle}${ownBox}${escape(title)}${hint}${label}${test}</span>${TOKENS.slice(0, 3)
+      .map(box)
+      .join("")}<span></span>${TOKENS.slice(3).map(box).join("")}`;
+  }
+
+  save(helper) {
+    const tokens = [...this.shadowRoot.querySelectorAll(`input[data-token][data-helper="${helper}"]`)].filter((box) => box.checked).map((box) => box.dataset.token);
+    this._hass.callService("input_text", "set_value", { entity_id: helper, value: writeValue(tokens) });
+  }
+
+  // Own on starts from the parent's ticks, off writes empty so the parent applies again
+  setOwn(box) {
+    const value = box.checked ? ownStartValue(known(box.dataset.parent)) : "";
+    this._hass.callService("input_text", "set_value", { entity_id: box.dataset.helper, value });
+  }
+
+  act({ action, id, helper, key }) {
+    if (action === "toggle") this.open.has(id) ? this.open.delete(id) : this.open.add(id);
+    if (action === "ask") this.confirming = helper;
+    if (action === "cancel") this.confirming = null;
+    if (action === "send") {
+      this.confirming = null;
+      const item = this.items().find((entry) => entry.id === id);
+      const child = key ? item.children.find((entry) => entry.key === key) : null;
+      const parentTokens = parseTokens(this.value(this.helper(item.id)), item.default);
+      const own = child && ownEnabled(this.value(helper));
+      const call = testCall(item, child, own ? known(this.value(helper)) : parentTokens);
+      if (call) this._hass.callService("script", "send_notification", call);
+      else {
+        this.notice = helper;
+        setTimeout(() => {
+          this.notice = null;
+          this.render();
+        }, 3000);
+      }
+    }
+    this.render();
   }
 
   // Hover with a mouse, a tap on a touch screen (a second tap closes it), or keyboard focus
