@@ -38,6 +38,7 @@
       entity_id:
         - remote.living_room_philips_tv
         - switch.master_bathroom_towel_heat_relay
+        - switch.living_room_coffee_machine_power
       from:
         - "on"
         - "off"
@@ -56,6 +57,16 @@
       to:
         - "heat"
         - "off"
+    # Any move of the robot: cleaning, returning, docked, paused, error
+    - trigger: state
+      id: vacuum
+      entity_id: vacuum.roborock_qrevo_5ae
+      not_from:
+        - unavailable
+        - unknown
+      not_to:
+        - unavailable
+        - unknown
     # The position reports several values on the way, so wait until it stays the same
     - trigger: state
       id: position
@@ -82,6 +93,8 @@
             moved to {{ trigger.to_state.attributes.current_position }}%
           {% elif trigger.id == 'door' %}
             open
+          {% elif trigger.id == 'vacuum' %}
+            now {{ state_translated(trigger.entity_id) | lower }}
           {% else %}
             turned {{ 'off' if trigger.to_state.state == 'off' else 'on' }}
           {% endif %}
