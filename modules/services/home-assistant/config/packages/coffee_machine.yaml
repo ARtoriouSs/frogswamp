@@ -38,3 +38,33 @@ input_select:
       - Café cortado
       - Galão
       - Garoto
+
+# Each drink's amount range and milk choices, learned when the drink is selected on a machine that is on:
+# the machine reports them only for the selected drink. The voice assistant reads them with script.coffee_options.
+# The 10 s wait skips the moment after a selection, when the entities still show the old drink's range
+template:
+  - triggers:
+      - trigger: state
+        entity_id:
+          - select.living_room_coffee_machine_selected_program
+          - number.living_room_coffee_machine_fill_quantity
+          - select.living_room_coffee_machine_coffee_milk_ratio
+          - switch.living_room_coffee_machine_multiple_beverages
+        for: "00:00:10"
+    sensor:
+      - name: Coffee drink options
+        unique_id: repo_coffee_drink_options
+        icon: mdi:coffee-outline
+        state: "{{ (this.attributes.get('drinks') or {}) | count }}"
+        attributes:
+          drinks: >-
+            {% from 'coffee_machine.jinja' import selected_options %}
+            {% set drinks = this.attributes.get('drinks') or {} %}
+            {% set program = states('select.living_room_coffee_machine_selected_program') %}
+            {% if is_state('switch.living_room_coffee_machine_power', 'on')
+                  and is_state('sensor.living_room_coffee_machine_operation_state', 'ready')
+                  and program.startswith('consumer_products_coffee_maker_program_') %}
+              {{ dict(drinks.items() | list + [(program, selected_options() | from_json)]) }}
+            {% else %}
+              {{ drinks }}
+            {% endif %}

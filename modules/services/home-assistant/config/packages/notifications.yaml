@@ -36,6 +36,9 @@ input_text:
   notification_coffee_machine_care:
     name: "Notify: Coffee machine needs care"
     max: 255
+  notification_coffee_order:
+    name: "Notify: Coffee not made"
+    max: 255
   notification_printer_ink:
     name: "Notify: Printer ink low"
     max: 255

@@ -61,3 +61,43 @@
 } -%}
 {{- 'consumer_products_coffee_maker_program_' ~ programs[name] if name in programs else '' -}}
 {%- endmacro %}
+
+{# The machine's milk option for 90, 80 or 70 (percent of milk), or nothing for another value #}
+{% macro milk_option(percent) -%}
+{{- 'consumer_products_coffee_maker_enum_type_coffee_milk_ratio_' ~ percent ~ '_percent' if percent | string in ['90', '80', '70'] else '' -}}
+{%- endmacro %}
+
+{# What the drink selected on the machine offers right now, as JSON: amount range, milk choices, two cups.
+   null for an option the drink doesn't have #}
+{% macro selected_options() -%}
+{%- set amount = 'number.living_room_coffee_machine_fill_quantity' -%}
+{%- set milk = 'select.living_room_coffee_machine_coffee_milk_ratio' -%}
+{%- set two = 'switch.living_room_coffee_machine_multiple_beverages' -%}
+{{- {
+  'amount': {'min': state_attr(amount, 'min') | int, 'max': state_attr(amount, 'max') | int, 'step': state_attr(amount, 'step') | int}
+            if has_value(amount) else none,
+  'milk': (state_attr(milk, 'options') or []) | map('regex_findall_index', '(\\d+)_percent') | list if has_value(milk) else none,
+  'two_cups': has_value(two),
+} | to_json -}}
+{%- endmacro %}
+
+{# A drink's options as JSON: live when the machine has it selected, else what sensor.coffee_drink_options learned
+   the last time it was selected. known is false for a drink never selected while the machine was on #}
+{% macro drink_options(program) -%}
+{%- if is_state('switch.living_room_coffee_machine_power', 'on')
+      and is_state('select.living_room_coffee_machine_selected_program', program) -%}
+  {{- dict(selected_options() | from_json, known=true) | to_json -}}
+{%- else -%}
+  {%- set learned = (state_attr('sensor.coffee_drink_options', 'drinks') or {}).get(program) -%}
+  {{- dict(learned, known=true) | to_json if learned else {'known': false} | to_json -}}
+{%- endif -%}
+{%- endmacro %}
+
+{# The drink name as in input_select.coffee_beverage for any letter case, or nothing #}
+{% macro drink_name(text) -%}
+{%- set ns = namespace(name='') -%}
+{%- for name in state_attr('input_select.coffee_beverage', 'options') or [] if name | lower == text | string | trim | lower -%}
+  {%- set ns.name = name -%}
+{%- endfor -%}
+{{- ns.name -}}
+{%- endmacro %}
