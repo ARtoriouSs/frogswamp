@@ -36,6 +36,9 @@ let
       api_base = cfg.apiBase;
       stt_uri = cfg.sttUri;
       ffmpeg = "${pkgs.ffmpeg-headless}/bin/ffmpeg";
+      lp = if fs.printing.enable then "${pkgs.cups}/bin/lp" else null;
+      printer = if fs.printing.enable then fs.printing.queue else null;
+      printer_entity = if fs.printing.enable then "sensor.office_printer" else null;
     }
   );
   # relative paths: the alert units run in their own credentials folder (WorkingDirectory = %d),
@@ -202,8 +205,16 @@ in
             description = "Private Telegram bot: chat with the assistant, files, alerts";
             wantedBy = [ "multi-user.target" ];
             # soft: while Whisper is down the bot only says speech recognition is unavailable
-            after = [ "network-online.target" ] ++ lib.optionals fs.voice.enable voiceUnits;
-            wants = [ "network-online.target" ] ++ lib.optionals fs.voice.enable voiceUnits;
+            after = [
+              "network-online.target"
+            ]
+            ++ lib.optionals fs.voice.enable voiceUnits
+            ++ lib.optional fs.printing.enable "cups.socket";
+            wants = [
+              "network-online.target"
+            ]
+            ++ lib.optionals fs.voice.enable voiceUnits
+            ++ lib.optional fs.printing.enable "cups.socket";
             serviceConfig = {
               ExecStart = "${python} ${source}/bot.py --config ${botConfig}";
               Restart = "on-failure";

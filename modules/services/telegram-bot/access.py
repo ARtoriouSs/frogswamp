@@ -14,8 +14,8 @@ HOUR = 3600
 log = logging.getLogger("telegram-bot.access")
 
 PERMISSIONS = {
-    "owner": {"chat", "file", "status", "guests"},
-    "partner": {"chat", "file", "status"},
+    "owner": {"chat", "file", "status", "guests", "print"},
+    "partner": {"chat", "file", "status", "print"},
     "guest": {"chat"},
 }
 

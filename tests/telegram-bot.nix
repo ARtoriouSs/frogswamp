@@ -5,6 +5,37 @@ let
   voiceOgg = pkgs.runCommand "voice.oga" { nativeBuildInputs = [ pkgs.ffmpeg-headless ]; } ''
     ffmpeg -loglevel error -f lavfi -i sine=duration=1 -c:a libopus -f ogg $out
   '';
+  photo = "${pkgs.cups}/share/cups/ipptool/color.jpg";
+  # asks CUPS which color mode the bot's job got
+  jobColor = pkgs.writeText "job-color.test" ''
+    {
+      NAME "color mode of job 1"
+      OPERATION Get-Job-Attributes
+      GROUP operation-attributes-tag
+      ATTR charset attributes-charset utf-8
+      ATTR naturalLanguage attributes-natural-language en
+      ATTR uri printer-uri $uri
+      ATTR integer job-id 1
+      ATTR name requesting-user-name root
+      ATTR keyword requested-attributes print-color-mode
+      STATUS successful-ok
+      DISPLAY print-color-mode
+    }
+  '';
+  # asks CUPS what the queue does with a job when the printer doesn't answer
+  errorPolicy = pkgs.writeText "error-policy.test" ''
+    {
+      NAME "error policy of the queue"
+      OPERATION Get-Printer-Attributes
+      GROUP operation-attributes-tag
+      ATTR charset attributes-charset utf-8
+      ATTR naturalLanguage attributes-natural-language en
+      ATTR uri printer-uri $uri
+      ATTR keyword requested-attributes printer-error-policy
+      STATUS successful-ok
+      EXPECT printer-error-policy WITH-VALUE abort-job
+    }
+  '';
   # stands in for Whisper: counts the audio bytes it got and always hears the same phrase
   fakeWyoming = pkgs.writeText "fake-wyoming.py" ''
     import json
@@ -49,6 +80,9 @@ let
         def do_GET(self):
             if self.path == "/file/bot${token}/docs/note.txt":
                 return self.answer(None, b"hello")
+            if self.path == "/file/bot${token}/docs/page.jpg":
+                with open("${photo}", "rb") as page:
+                    return self.answer(None, page.read())
             if self.path == "/file/bot${token}/voice/v.oga":
                 with open("${voiceOgg}", "rb") as voice:
                     return self.answer(None, voice.read())
@@ -70,6 +104,8 @@ let
                 if not ready:
                     time.sleep(1)
                 return self.answer(ready)
+            if method == "getFile" and body["file_id"] == "img":
+                return self.answer({"file_id": "img", "file_path": "docs/page.jpg"})
             if method == "getFile" and body["file_id"] == "v":
                 return self.answer({"file_id": "v", "file_path": "voice/v.oga"})
             if method == "getFile":
@@ -112,6 +148,10 @@ pkgs.testers.runNixOSTest {
           haTokenFile = toString (pkgs.writeText "ha-token" "ha-secret");
           silero.enable = false;
         };
+        printing = {
+          enable = true;
+          uri = "ipp://127.0.0.1:8631/ipp/print";
+        };
         mediaJanitor = {
           enable = true;
           qbittorrentPasswordFile = "/dev/null";
@@ -136,6 +176,17 @@ pkgs.testers.runNixOSTest {
               StateDirectory = "fake-wyoming";
             };
           };
+          # stands in for the Tango: an IPP Everywhere printer that keeps every job it gets
+          fake-printer = {
+            wantedBy = [ "multi-user.target" ];
+            before = [ "ensure-printers.service" ];
+            serviceConfig = {
+              ExecStart = "${pkgs.cups}/bin/ippeveprinter -p 8631 -r off -k -d /var/lib/fake-printer -f image/jpeg,image/pwg-raster,application/pdf -v \"Fake Tango\"";
+              StateDirectory = "fake-printer";
+            };
+          };
+          # the fake printer may come up a moment after the first try
+          ensure-printers.serviceConfig.RestartSec = lib.mkForce "2s";
           fake-telegram = {
             wantedBy = [ "multi-user.target" ];
             before = [ "telegram-bot.service" ];
@@ -281,6 +332,25 @@ pkgs.testers.runNixOSTest {
         assert sent[-1]["text"].startswith("Сохранено: inbox/"), sent
         saved = server.succeed("ls /srv/media/inbox/*/file-*.oga").strip()
         assert server.succeed(f"stat -c %G {saved}").strip() == "media"
+
+    with subtest("/print sends a monochrome job to the queue"):
+        server.wait_for_unit("ensure-printers.service", timeout=120)
+        assert "ipp://127.0.0.1:8631/ipp/print?contimeout=120" in server.succeed("lpstat -v tango")
+        server.succeed("${pkgs.cups}/bin/ipptool -t ipp://localhost/printers/tango ${errorPolicy}")
+        before = len(calls())
+        push({"message": {"chat": {"id": ${owner}, "type": "private"}, "from": {"id": ${owner}}, "caption": "/print",
+              "photo": [{"file_id": "img", "width": 64, "height": 64}]}})
+        sent = wait_messages(before + 1)
+        assert sent[-1]["text"] == "На печать: photo.jpg, ч/б", sent
+        server.wait_until_succeeds("find /var/lib/fake-printer -type f | grep -q .", timeout=120)
+        mode = server.succeed("${pkgs.cups}/bin/ipptool -t ipp://localhost/printers/tango ${jobColor}")
+        assert "monochrome" in mode, mode
+
+    with subtest("CUPS is local only and keeps no documents"):
+        server.fail("iptables -S nixos-fw | grep -q 631")
+        listening = [line.split()[3] for line in server.succeed("ss -ltnH").splitlines() if line.split()[3].endswith(":631")]
+        assert listening and all(addr.startswith(("127.0.0.1:", "[::1]:")) for addr in listening), listening
+        server.succeed("grep -q '^PreserveJobFiles No' /etc/cups/cupsd.conf")
 
     with subtest("no open port, no token in the journal"):
         server.fail("iptables -S nixos-fw | grep -q 8132")

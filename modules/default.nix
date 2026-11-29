@@ -12,6 +12,7 @@
     ./services/media-provision
     ./services/media-janitor
     ./services/samba.nix
+    ./services/printing.nix
     ./services/homepage.nix
     ./services/acestream
     ./services/football

@@ -76,10 +76,28 @@ class FakeHa:
     def __init__(self, answer=None):
         self.answer = answer
         self.asked = []
+        self.states = {}
+        self.state_asked = []
 
     def local(self, text, language):
         self.asked.append((text, language))
         return self.answer
+
+    def state(self, entity_id):
+        self.state_asked.append(entity_id)
+        return self.states.get(entity_id)
+
+
+class FakePrinter:
+    def __init__(self, error=None):
+        self.error = error
+        self.jobs = []
+
+    def submit(self, data, title, color):
+        if self.error:
+            raise self.error
+        self.jobs.append((data, title, color))
+        return "tango-1"
 
 
 class FakeStt:
@@ -122,7 +140,17 @@ def parts(tmp_path, access):
     inbox = tmp_path / "inbox"
     inbox.mkdir()
     telegram, ha, bridge = FakeTg(), FakeHa(), FakeBridge()
-    the_bot = bot.Bot(telegram, access, ha, bridge, inbox, clock=lambda: NOW, stt=FakeStt())
+    the_bot = bot.Bot(
+        telegram,
+        access,
+        ha,
+        bridge,
+        inbox,
+        clock=lambda: NOW,
+        stt=FakeStt(),
+        printer=FakePrinter(),
+        printer_entity="sensor.office_printer",
+    )
     return the_bot, telegram, ha, bridge, inbox
 
 
@@ -887,3 +915,266 @@ def test_language_follows_the_text(parts, text, app_language, expected):
 
 def test_guest_rights_text():
     assert bot.TEXT_GUEST_RIGHTS == "Гость сможет: свет, жалюзи, ТВ, PS5, музыку, YouTube, температуру, погоду, таймеры до суток"
+
+
+MB = 1024 * 1024
+
+
+def album_document(user_id, update_id, file_id, caption=None, group="g1"):
+    extra = {
+        "document": {"file_id": file_id, "file_name": f"{file_id}.pdf", "mime_type": "application/pdf"},
+        "media_group_id": group,
+    }
+    if caption is not None:
+        extra["caption"] = caption
+    return message(user_id, **extra) | {"update_id": update_id}
+
+
+def test_print_document_monochrome(parts):
+    the_bot, telegram, _, bridge, _ = parts
+    telegram.files["doc"] = (b"%PDF-1", "documents/file_1.pdf")
+    the_bot.handle(document_message(OWNER, "счёт.pdf", "application/pdf", caption="/print"))
+    assert the_bot.printer.jobs == [(b"%PDF-1", "счёт.pdf", False)]
+    assert telegram.texts_to(OWNER) == ["На печать: счёт.pdf, ч/б"]
+    assert telegram.downloads == [("doc", 20 * MB)]
+    assert bridge.calls == []
+
+
+@pytest.mark.parametrize("command", ["/print_color", "/print-color", "/print_color@frog_bot"])
+def test_print_color_photo(parts, command):
+    the_bot, telegram, _, _, _ = parts
+    telegram.files["big"] = (b"jpeg", "photos/file_2.jpg")
+    the_bot.handle(photo_message(PARTNER, caption=command))
+    assert the_bot.printer.jobs == [(b"jpeg", "photo.jpg", True)]
+    assert telegram.texts_to(PARTNER) == ["На печать: photo.jpg, цвет"]
+
+
+def test_print_refused_for_guest(parts):
+    the_bot, telegram, _, bridge, _ = parts
+    telegram.files["doc"] = (b"x", "documents/a.pdf")
+    the_bot.handle(document_message(GUEST, "a.pdf", "application/pdf", caption="/print"))
+    assert telegram.texts_to(GUEST) == ["Эта команда недоступна"]
+    assert telegram.downloads == [] and bridge.calls == []
+    assert the_bot.printer.jobs == []
+
+
+def test_print_without_file_hints(parts):
+    the_bot, telegram, ha, bridge, _ = parts
+    the_bot.handle(message(OWNER, "/print"))
+    assert telegram.texts_to(OWNER) == [bot.TEXT_PRINT_HINT]
+    assert ha.asked == [] and bridge.calls == []
+
+
+def test_print_reply_prints_replied_file(parts):
+    the_bot, telegram, _, _, _ = parts
+    telegram.files["doc"] = (b"%PDF", "documents/a.pdf")
+    replied = document_message(OWNER, "a.pdf", "application/pdf")["message"]
+    the_bot.handle(message(OWNER, "/print_color", reply_to_message=replied))
+    assert the_bot.printer.jobs == [(b"%PDF", "a.pdf", True)]
+
+
+def test_print_reply_to_other_users_file_hints(parts):
+    the_bot, telegram, _, _, _ = parts
+    replied = document_message(PARTNER, "a.pdf", "application/pdf")["message"]
+    the_bot.handle(message(OWNER, "/print", reply_to_message=replied))
+    assert telegram.texts_to(OWNER) == [bot.TEXT_PRINT_HINT]
+    assert telegram.downloads == []
+
+
+@pytest.mark.parametrize("name, mime", [("a.PDF", "application/octet-stream"), ("scan.png", None)])
+def test_print_type_by_extension(parts, name, mime):
+    the_bot, telegram, _, _, _ = parts
+    telegram.files["doc"] = (b"data", "documents/x")
+    the_bot.handle(document_message(OWNER, name, mime, caption="/print"))
+    assert the_bot.printer.jobs == [(b"data", name, False)]
+
+
+@pytest.mark.parametrize(
+    "update",
+    [
+        document_message(
+            OWNER, "a.docx", "application/vnd.openxmlformats-officedocument.wordprocessingml.document", caption="/print"
+        ),
+        message(OWNER, voice={"file_id": "v", "duration": 3, "mime_type": "audio/ogg"}, caption="/print"),
+    ],
+)
+def test_print_wrong_type(parts, update):
+    the_bot, telegram, _, bridge, _ = parts
+    the_bot.handle(update)
+    assert telegram.texts_to(OWNER) == [bot.TEXT_PRINT_TYPES]
+    assert telegram.downloads == [] and bridge.calls == []
+
+
+def test_print_printer_offline(parts):
+    the_bot, telegram, ha, _, _ = parts
+    ha.states["sensor.office_printer"] = "unavailable"
+    telegram.files["doc"] = (b"%PDF", "documents/a.pdf")
+    the_bot.handle(document_message(OWNER, "a.pdf", "application/pdf", caption="/print"))
+    assert telegram.texts_to(OWNER) == [bot.TEXT_PRINTER_OFFLINE]
+    assert telegram.downloads == [] and the_bot.printer.jobs == []
+
+
+def test_print_ha_down_still_prints(parts):
+    the_bot, telegram, ha, _, _ = parts
+    telegram.files["doc"] = (b"%PDF", "documents/a.pdf")
+    the_bot.handle(document_message(OWNER, "a.pdf", "application/pdf", caption="/print"))
+    assert ha.state_asked == ["sensor.office_printer"]
+    assert len(the_bot.printer.jobs) == 1
+
+
+def test_print_failure_replies(parts):
+    the_bot, telegram, _, _, _ = parts
+    the_bot.printer.error = bot.PrintError("x")
+    telegram.files["doc"] = (b"%PDF", "documents/a.pdf")
+    the_bot.handle(document_message(OWNER, "a.pdf", "application/pdf", caption="/print"))
+    assert telegram.texts_to(OWNER) == [bot.TEXT_PRINT_FAILED]
+
+
+def test_print_too_big(parts):
+    the_bot, telegram, _, _, _ = parts
+    the_bot.handle(document_message(OWNER, "a.pdf", "application/pdf", caption="/print", size=21 * MB))
+    assert telegram.texts_to(OWNER) == ["Файл больше 20 МБ"]
+    assert the_bot.printer.jobs == []
+
+
+def test_print_without_printer(tmp_path, access):
+    telegram = FakeTg()
+    the_bot = bot.Bot(telegram, access, FakeHa(), FakeBridge(), tmp_path)
+    the_bot.handle(document_message(OWNER, "a.pdf", "application/pdf", caption="/print"))
+    assert telegram.texts_to(OWNER) == [bot.TEXT_PRINT_OFF]
+    assert telegram.downloads == []
+
+
+def test_print_album_caption_on_last(parts):
+    the_bot, telegram, _, bridge, _ = parts
+    for file_id in ("d1", "d2", "d3"):
+        telegram.files[file_id] = (file_id.encode(), f"documents/{file_id}.pdf")
+    telegram.updates = [
+        [album_document(OWNER, 20, "d1"), album_document(OWNER, 21, "d2")],
+        [album_document(OWNER, 22, "d3", caption="/print")],
+        [],
+        Stop(),
+    ]
+    with pytest.raises(Stop):
+        the_bot.poll_forever(sleep=lambda seconds: None)
+    assert [job[1] for job in the_bot.printer.jobs] == ["d1.pdf", "d2.pdf", "d3.pdf"]
+    assert bridge.calls == []
+    assert telegram.offsets == [0, 22, 23, 23]
+
+
+def test_print_album_caption_on_first(parts):
+    the_bot, telegram, _, _, _ = parts
+    for file_id in ("d1", "d2", "d3"):
+        telegram.files[file_id] = (file_id.encode(), f"documents/{file_id}.pdf")
+    telegram.updates = [
+        [
+            album_document(OWNER, 20, "d1", caption="/print_color"),
+            album_document(OWNER, 21, "d2"),
+            album_document(OWNER, 22, "d3"),
+        ],
+        [],
+        Stop(),
+    ]
+    with pytest.raises(Stop):
+        the_bot.poll_forever(sleep=lambda seconds: None)
+    assert [job[2] for job in the_bot.printer.jobs] == [True, True, True]
+
+
+def test_print_album_memory_expires(tmp_path, access):
+    now = [NOW]
+    telegram, ha, bridge = FakeTg(), FakeHa(), FakeBridge()
+    the_bot = bot.Bot(telegram, access, ha, bridge, tmp_path, clock=lambda: now[0], printer=FakePrinter())
+    telegram.files["d2"] = (b"%PDF", "documents/d2.pdf")
+    the_bot._remember_groups([album_document(OWNER, 20, "d1", caption="/print")])
+    now[0] = NOW + 61
+    the_bot.handle(album_document(OWNER, 21, "d2"))
+    assert the_bot.printer.jobs == []
+    assert len(bridge.calls) == 1
+
+
+@pytest.mark.parametrize(
+    "name, media_type, expected",
+    [
+        ("../x\n.pdf", "application/pdf", "x.pdf"),
+        (None, "image/jpeg", "photo.jpg"),
+        ("", "image/png", "file.png"),
+        (None, "application/pdf", "file.pdf"),
+    ],
+)
+def test_print_title_is_safe(name, media_type, expected):
+    assert bot.print_title(name, media_type) == expected
+
+
+def test_print_title_is_capped():
+    title = bot.print_title("a" * 300 + ".pdf", "application/pdf")
+    assert len(title) <= bot.MAX_NAME and title.endswith(".pdf")
+
+
+def test_start_help_lists_print(parts):
+    the_bot, telegram, _, _, _ = parts
+    for user_id in (OWNER, PARTNER, GUEST):
+        the_bot.handle(message(user_id, "/start"))
+    owner, partner, guest = (telegram.texts_to(user_id)[0] for user_id in (OWNER, PARTNER, GUEST))
+    assert "/print_color" in owner and "/print_color" in partner
+    assert "/print" not in guest
+
+
+class FakeResponse:
+    def __init__(self, body):
+        self.body = body
+
+    def read(self):
+        return self.body
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *args):
+        return False
+
+
+def test_ha_state_reads_entity():
+    requests = []
+
+    def opener(request, timeout):
+        requests.append((request, timeout))
+        return FakeResponse(json.dumps({"entity_id": "sensor.office_printer", "state": "idle"}).encode())
+
+    ha = bot.HomeAssistant("http://ha:8123/", "secret", opener=opener)
+    assert ha.state("sensor.office_printer") == "idle"
+    request, timeout = requests[0]
+    assert request.full_url == "http://ha:8123/api/states/sensor.office_printer"
+    assert request.get_method() == "GET"
+    assert request.get_header("Authorization") == "Bearer secret"
+    assert timeout == 10
+
+
+def test_ha_state_error_is_none():
+    def opener(request, timeout):
+        raise OSError("down")
+
+    assert bot.HomeAssistant("http://ha:8123", "secret", opener=opener).state("sensor.office_printer") is None
+
+
+def test_print_album_split_over_three_polls(parts):
+    the_bot, telegram, _, bridge, _ = parts
+    for file_id in ("d1", "d2", "d3"):
+        telegram.files[file_id] = (file_id.encode(), f"documents/{file_id}.pdf")
+    telegram.updates = [
+        [album_document(OWNER, 20, "d1")],
+        [album_document(OWNER, 21, "d2")],
+        [album_document(OWNER, 22, "d3", caption="/print")],
+        [],
+        Stop(),
+    ]
+    with pytest.raises(Stop):
+        the_bot.poll_forever(sleep=lambda seconds: None)
+    assert [job[1] for job in the_bot.printer.jobs] == ["d1.pdf", "d2.pdf", "d3.pdf"]
+    assert bridge.calls == []
+
+
+def test_print_caption_on_video_answers(parts):
+    the_bot, telegram, _, bridge, _ = parts
+    the_bot.handle(message(OWNER, video={"file_id": "vid", "mime_type": "video/mp4"}, caption="/print"))
+    assert telegram.texts_to(OWNER) == [bot.TEXT_PRINT_TYPES]
+    assert bridge.calls == []

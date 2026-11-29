@@ -50,9 +50,9 @@ def test_roles(access):
 @pytest.mark.parametrize(
     "role, expected",
     [
-        ("owner", {"chat": True, "file": True, "status": True, "guests": True}),
-        ("partner", {"chat": True, "file": True, "status": True, "guests": False}),
-        ("guest", {"chat": True, "file": False, "status": False, "guests": False}),
+        ("owner", {"chat": True, "file": True, "status": True, "guests": True, "print": True}),
+        ("partner", {"chat": True, "file": True, "status": True, "guests": False, "print": True}),
+        ("guest", {"chat": True, "file": False, "status": False, "guests": False, "print": False}),
     ],
 )
 def test_permissions_table(access, role, expected):
@@ -67,7 +67,7 @@ def test_strangers_and_banned_can_do_nothing(access):
     access.request(user(60), "hi")
     access.decide(OWNER, 60, False)
     for user_id in (99, 60):
-        for action in ("chat", "file", "status", "guests"):
+        for action in ("chat", "file", "status", "guests", "print"):
             assert access.can(user_id, action) is False
 
 

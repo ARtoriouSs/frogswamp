@@ -80,6 +80,11 @@
     nutrition.enable = true;
     jellyfin.enable = true;
     samba.enable = true;
+    # The HP Tango X in the office, for the Telegram bot's /print
+    printing = {
+      enable = true;
+      uri = "ipp://192.168.101.103/ipp/print";
+    };
     homepage.enable = true;
     qbittorrent = {
       enable = true;

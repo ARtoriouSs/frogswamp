@@ -12,6 +12,7 @@ Each module does one thing and is switched on in `hosts/frogswamp/default.nix` (
 | `services/mqtt.nix` | Mosquitto (localhost) + Zigbee2MQTT | 8080 |
 | `services/jellyfin.nix` | Jellyfin, QuickSync, `/srv/media` folders | 8096 |
 | `services/samba.nix` | `media` network share | 445 |
+| `services/printing.nix` | CUPS on localhost with an IPP Everywhere queue for the HP Tango X, used by the Telegram bot's `/print`. The queue is made at deploy by asking the printer, so a sleeping printer makes `ensure-printers` fail and retry every 10 min | 631 (localhost) |
 | `services/work-calendar/` | Accepted work meetings from a secret calendar link, for HA | 8129 (localhost) |
 | `services/nutrition/` | Meals from the Notion log (written by Claude) for the Wellness charts and Google Health ([README](services/nutrition/README.md)) | 8131 (localhost) |
 | `services/homepage.nix` | Start page with links and widgets | 8082 |

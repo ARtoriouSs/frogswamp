@@ -1,4 +1,4 @@
-"""Telegram bot: assistant chat, files, /file, /status, /guests and alerts from HA"""
+"""Telegram bot: assistant chat, files, /file, /print, /status, /guests and alerts from HA"""
 
 import argparse
 import base64
@@ -16,6 +16,7 @@ from pathlib import Path
 
 import status
 from access import Access
+from printer import Printer, PrintError
 from stt import Stt, SttError
 from tg import Telegram, TelegramError, TooBig
 
@@ -29,6 +30,12 @@ MAX_NAME = 120
 MAX_NOTIFY_BODY = 64 * 1024
 VOICE_MAX_SECONDS = 120
 FILE_KINDS = ("photo", "document", "voice", "audio")
+# value: color. Telegram allows no "-" in command names, the typed /print-color still works
+PRINT_COMMANDS = {"/print": False, "/print_color": True, "/print-color": True}
+PRINT_TYPES = {"application/pdf", "image/jpeg", "image/png"}
+PRINT_EXTENSIONS = (".pdf", ".jpg", ".jpeg", ".png")
+PRINT_FALLBACK_NAMES = {"image/jpeg": "photo.jpg", "image/png": "file.png", "application/pdf": "file.pdf"}
+GROUP_SECONDS = 60
 
 TEXT_ASK_OWNER = "Доступ нужно одобрить, я спросил владельца"
 TEXT_APPROVED = "Доступ открыт на 3 дня"
@@ -41,10 +48,19 @@ TEXT_VOICE_TOO_LONG = "Голосовое длиннее 2 минут"
 TEXT_VOICE_EMPTY = "Не разобрал, повторите"
 TEXT_STT_DOWN = "Распознавание речи сейчас недоступно"
 TEXT_FILE_HINT = "Пришлите файл с подписью /file или ответьте /file на сообщение с файлом"
+TEXT_PRINT_HINT = (
+    "Пришлите PDF, JPG или PNG с подписью /print или /print_color, или ответьте командой на сообщение с файлом"
+)
+TEXT_PRINT_TYPES = "Печатаю только PDF, JPG и PNG"
+TEXT_PRINTER_OFFLINE = "Принтер не в сети"
+TEXT_PRINT_FAILED = "Не получилось отправить на печать"
+TEXT_PRINT_OFF = "Печать не настроена"
 TEXT_HELP_HOME = (
     "Пишите вопрос или команду для дома, можно прислать фото или PDF. Можно прислать голосовое.\n"
     "/status — состояние сервера\n"
-    "/file — подпись к файлу или ответ на сообщение с файлом, чтобы сохранить его в inbox"
+    "/file — подпись к файлу или ответ на сообщение с файлом, чтобы сохранить его в inbox\n"
+    "/print — подпись к PDF, JPG или PNG или ответ на сообщение с файлом: печать ч/б\n"
+    "/print_color — то же в цвете"
 )
 TEXT_HELP_OWNER = TEXT_HELP_HOME + "\n/guests — гости и баны"
 TEXT_HELP_GUEST = "Пишите вопрос, я отвечу. Можно прислать фото или PDF, вопрос — в подписи. Можно прислать голосовое."
@@ -56,6 +72,8 @@ COMMANDS = [
     {"command": "status", "description": "Состояние сервера"},
     {"command": "guests", "description": "Гости и баны"},
     {"command": "file", "description": "Сохранить файл (подпись к файлу)"},
+    {"command": "print", "description": "Печать ч/б (подпись к файлу)"},
+    {"command": "print_color", "description": "Печать в цвете (подпись к файлу)"},
 ]
 
 
@@ -81,6 +99,17 @@ class HomeAssistant:
             return answer["speech"]["plain"]["speech"] or None
         except Exception as error:
             log.warning("HA conversation failed: %s", type(error).__name__)
+            return None
+
+    def state(self, entity_id):
+        request = urllib.request.Request(
+            f"{self.url}/api/states/{entity_id}", headers={"Authorization": f"Bearer {self.token}"}, method="GET"
+        )
+        try:
+            with self.opener(request, timeout=10) as response:
+                return json.loads(response.read())["state"]
+        except Exception as error:
+            log.warning("HA state failed: %s", type(error).__name__)
             return None
 
 
@@ -124,6 +153,20 @@ def inbox_path(inbox, name, today, suffix=""):
     return candidate
 
 
+def print_title(name, media_type):
+    name = "".join(letter for letter in (name or "") if letter.isprintable())
+    name = name.replace("\\", "/").split("/")[-1].strip()
+    if not name:
+        return PRINT_FALLBACK_NAMES.get(media_type, "file")
+    stem, extension = os.path.splitext(name)
+    extension = extension[:20]
+    return stem[: MAX_NAME - len(extension)] + extension
+
+
+def _printable(media_type, name):
+    return media_type in PRINT_TYPES or (name or "").lower().endswith(PRINT_EXTENSIONS)
+
+
 def read_id(path):
     try:
         return int(Path(path).read_text().strip())
@@ -151,7 +194,20 @@ def _command(text):
 
 
 class Bot:
-    def __init__(self, tg, access, ha, bridge, inbox, debug_log=False, clock=time.time, status_options=None, stt=None):
+    def __init__(
+        self,
+        tg,
+        access,
+        ha,
+        bridge,
+        inbox,
+        debug_log=False,
+        clock=time.time,
+        status_options=None,
+        stt=None,
+        printer=None,
+        printer_entity=None,
+    ):
         self.tg = tg
         self.access = access
         self.ha = ha
@@ -161,6 +217,10 @@ class Bot:
         self.clock = clock
         self.status_options = status_options or {}
         self.stt = stt
+        self.printer = printer
+        self.printer_entity = printer_entity
+        # media group id → (print command, until): an album's caption is on one item only
+        self.groups = {}
         self.lock = threading.Lock()
 
     def _access(self, method, *args):
@@ -205,8 +265,10 @@ class Bot:
             self._join(user, chat_id, msg.get("text") or msg.get("caption") or "")
             return
         text = msg.get("text")
-        command = _command(text if text is not None else msg.get("caption"))
-        if text is not None and command in ("/start", "/status", "/guests"):
+        command = _command(text if text is not None else msg.get("caption")) or self._group_command(msg)
+        if command in PRINT_COMMANDS:
+            self._print_message(msg, text, command, user_id, chat_id)
+        elif text is not None and command in ("/start", "/status", "/guests"):
             self._command(command, user_id, chat_id, role)
         elif text is not None and command == "/file":
             replied = msg.get("reply_to_message") or {}
@@ -226,6 +288,81 @@ class Bot:
             self._chat(text, user, chat_id, role)
         else:
             self.tg.send(chat_id, TEXT_CANT_READ)
+
+    def _rest_of_albums(self, updates, offset, tries=3):
+        # the rest of an album often comes a moment later, in more than one batch.
+        # Asking with the next offset confirms the batch before it is handled, a restart now can lose it
+        batch = updates
+        for _ in range(tries):
+            if not any("media_group_id" in (update.get("message") or {}) for update in batch):
+                break
+            later = max(update.get("update_id", 0) for update in updates) + 1
+            try:
+                batch = self.tg.get_updates(max(offset, later), timeout=1)
+            except Exception as error:
+                log.warning("getUpdates for an album failed: %s", type(error).__name__)
+                break
+            updates = updates + batch
+        return updates
+
+    def _group_command(self, msg):
+        remembered = self.groups.get(msg.get("media_group_id"))
+        if remembered and remembered[1] > self.clock():
+            return remembered[0]
+        return None
+
+    def _remember_groups(self, updates):
+        now = self.clock()
+        self.groups = {group: entry for group, entry in self.groups.items() if entry[1] > now}
+        for update in updates:
+            msg = update.get("message") or {}
+            command = _command(msg.get("caption"))
+            if msg.get("media_group_id") and command in PRINT_COMMANDS:
+                self.groups[msg["media_group_id"]] = (command, now + GROUP_SECONDS)
+
+    def _print_message(self, msg, text, command, user_id, chat_id):
+        color = PRINT_COMMANDS[command]
+        if text is None:
+            if _has_file(msg):
+                self._print(msg, user_id, chat_id, color)
+            else:
+                self.tg.send(chat_id, TEXT_PRINT_TYPES)
+            return
+        replied = msg.get("reply_to_message") or {}
+        if _has_file(replied) and replied.get("from", {}).get("id") == user_id:
+            self._print(replied, user_id, chat_id, color)
+        else:
+            self.tg.send(chat_id, TEXT_PRINT_HINT)
+
+    def _print(self, msg, user_id, chat_id, color):
+        if not self._access("can", user_id, "print"):
+            self.tg.send(chat_id, TEXT_REFUSED)
+            return
+        if self.printer is None:
+            self.tg.send(chat_id, TEXT_PRINT_OFF)
+            return
+        item, name, media_type = self._file_of(msg)
+        if "voice" in msg or "audio" in msg or not _printable(media_type, name):
+            self.tg.send(chat_id, TEXT_PRINT_TYPES)
+            return
+        if self.printer_entity and self.ha.state(self.printer_entity) == "unavailable":
+            self.tg.send(chat_id, TEXT_PRINTER_OFFLINE)
+            return
+        fetched = self._fetch(chat_id, item, FILE_MAX, "Не получилось скачать файл")
+        if fetched is None:
+            return
+        self._typing(chat_id)
+        title = print_title(name, media_type)
+        if self.debug_log:
+            log.info("print: %s", title)
+        try:
+            self.printer.submit(fetched[0], title, color)
+        except PrintError as error:
+            log.warning("print failed: %s", error)
+            self.tg.send(chat_id, TEXT_PRINT_FAILED)
+            return
+        log.info("print job sent")
+        self.tg.send(chat_id, f"На печать: {title}, {'цвет' if color else 'ч/б'}")
 
     def _join(self, user, chat_id, text):
         owners = self._access("audience", "system")
@@ -435,6 +572,8 @@ class Bot:
                 delay = min(delay * 2, 60)
                 continue
             delay = 1
+            updates = self._rest_of_albums(updates, offset)
+            self._remember_groups(updates)
             for update in updates:
                 offset = max(offset, update.get("update_id", 0) + 1)
                 try:
@@ -512,6 +651,8 @@ def main():
         debug_log=debug_log,
         status_options={"ha_url": ha_url},
         stt=Stt(config["stt_uri"], config.get("ffmpeg", "ffmpeg")) if config.get("stt_uri") else None,
+        printer=Printer(config["lp"], config["printer"]) if config.get("lp") and config.get("printer") else None,
+        printer_entity=config.get("printer_entity"),
     )
 
     try:
