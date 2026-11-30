@@ -292,6 +292,25 @@ card_templates:
   - &room_heating_guest_bathroom
     <<: *room_heating_living_room
     entity: input_boolean.room_target_paused_guest_bathroom
+  # The bathroom thermostats with their hint, on the bathroom tabs
+  - &thermostat_master_hinted
+    type: custom:frog-hint-card
+    hint: |-
+      Its sensor hangs outside, by the bathroom door, so it measures the air in the bedroom, not in the bathroom.
+      The bathroom itself has its own sensor, shown as Master bath
+    grid_options:
+      columns: 12
+      rows: 2
+    card: *thermostat
+  - &thermostat_guest_hinted
+    type: custom:frog-hint-card
+    hint: Its sensor hangs outside, by the bathroom door, so it measures the air in the hall, not in the bathroom
+    grid_options:
+      columns: 12
+      rows: 2
+    card:
+      <<: *thermostat
+      entity: climate.thermostat_guest_local
 # Views are shown by user ID (Settings → People → the user, or the auth list). Guest sees only the Guest view
 views:
   # Phone remote: the Quick access buttons, big, one column even on a wide screen
@@ -473,10 +492,10 @@ views:
             primary: Day
             icon: mdi:calendar-today
             color: "{{ 'primary' if is_state(entity, 'Day') else 'disabled' }}"
-            vertical: true
+            vertical: false
             grid_options:
               columns: 3
-              rows: 2
+              rows: 1
             tap_action:
               action: perform-action
               perform_action: input_select.select_option
@@ -489,10 +508,10 @@ views:
             primary: Week
             icon: mdi:calendar-week
             color: "{{ 'primary' if is_state(entity, 'Week') else 'disabled' }}"
-            vertical: true
+            vertical: false
             grid_options:
               columns: 3
-              rows: 2
+              rows: 1
             tap_action:
               action: perform-action
               perform_action: input_select.select_option
@@ -505,10 +524,10 @@ views:
             primary: Month
             icon: mdi:calendar-month
             color: "{{ 'primary' if is_state(entity, 'Month') else 'disabled' }}"
-            vertical: true
+            vertical: false
             grid_options:
               columns: 3
-              rows: 2
+              rows: 1
             tap_action:
               action: perform-action
               perform_action: input_select.select_option
@@ -521,10 +540,10 @@ views:
             primary: Year
             icon: mdi:calendar-blank-multiple
             color: "{{ 'primary' if is_state(entity, 'Year') else 'disabled' }}"
-            vertical: true
+            vertical: false
             grid_options:
               columns: 3
-              rows: 2
+              rows: 1
             tap_action:
               action: perform-action
               perform_action: input_select.select_option
@@ -682,27 +701,74 @@ views:
                   name: Outside
             grid_options:
               columns: full
-
           - type: heading
             heading: Targets
             icon: mdi:thermostat
+          - type: heading
+            heading: Living room
+            heading_style: subtitle
           # How warm each room should be: the valves heat to it, the bathrooms switch floor and towel heat
           # (automations/room_targets.yaml). Boost runs 3 h at full heat, Heating pauses the room (May to October)
-          - *room_target
-          - *room_boost_living_room
+          - <<: *room_target
+            grid_options:
+              columns: 6
+              rows: 1
+          - <<: *room_boost_living_room
+            grid_options:
+              columns: 6
+              rows: 1
           - *room_heating_living_room
-          - *room_target_bedroom
-          - *room_boost_bedroom
+          - type: heading
+            heading: Bedroom
+            heading_style: subtitle
+          - <<: *room_target_bedroom
+            grid_options:
+              columns: 6
+              rows: 1
+          - <<: *room_boost_bedroom
+            grid_options:
+              columns: 6
+              rows: 1
           - *room_heating_bedroom
-          - *room_target_office
-          - *room_boost_office
+          - type: heading
+            heading: Office
+            heading_style: subtitle
+          - <<: *room_target_office
+            grid_options:
+              columns: 6
+              rows: 1
+          - <<: *room_boost_office
+            grid_options:
+              columns: 6
+              rows: 1
           - *room_heating_office
-          - *room_target_master
-          - *room_boost_master_bathroom
+          - type: heading
+            heading: Master bathroom
+            heading_style: subtitle
+          - <<: *room_target_master
+            grid_options:
+              columns: 6
+              rows: 1
+          - <<: *room_boost_master_bathroom
+            grid_options:
+              columns: 6
+              rows: 1
           - *room_heating_master_bathroom
-          - *room_target_guest
-          - *room_boost_guest_bathroom
+          - type: heading
+            heading: Guest bathroom
+            heading_style: subtitle
+          - <<: *room_target_guest
+            grid_options:
+              columns: 6
+              rows: 1
+          - <<: *room_boost_guest_bathroom
+            grid_options:
+              columns: 6
+              rows: 1
           - *room_heating_guest_bathroom
+
+      - type: grid
+        cards:
           - type: heading
             heading: Humidity
             icon: mdi:water-percent
@@ -804,7 +870,6 @@ views:
                   name: Outside
             grid_options:
               columns: full
-
           - type: heading
             heading: Weather
             heading_style: subtitle
@@ -860,7 +925,6 @@ views:
               {{ time.strftime('%H:%M') }}{{ ' tomorrow' if time.date() != now().date() }}
             icon: mdi:weather-sunset-down
             color: deep-orange
-
           - type: heading
             heading: Air · GIOŚ Grochowska
             heading_style: subtitle
@@ -922,15 +986,6 @@ views:
           - type: heading
             heading: Master bathroom
             icon: mdi:shower-head
-          - &thermostat_master_hinted
-            type: custom:frog-hint-card
-            hint: |-
-              Its sensor hangs outside, by the bathroom door, so it measures the air in the bedroom, not in the bathroom.
-              The bathroom itself has its own sensor, shown as Master bath
-            grid_options:
-              columns: 12
-              rows: 2
-            card: *thermostat
           # Climate entities have no long-term statistics, so Year shows only the air sensor of this thermostat
           - type: conditional
             conditions:
@@ -990,33 +1045,24 @@ views:
             icon: mdi:heating-coil
             color: "{{ 'deep-orange' if is_state(entity, 'on') else 'disabled' }}"
             grid_options:
-              columns: 4
-              rows: 2
-          - <<: *toggle
-            entity: automation.floor_warming_master_schedule
-            primary: Floor schedule
-            icon: mdi:calendar-clock
+              columns: 6
+              rows: 3
+          - <<: *timed_floor_master
             grid_options:
-              columns: 4
-              rows: 2
-          - *timed_floor_master
+              columns: 6
+              rows: 3
           - <<: *toggle
             entity: switch.master_bathroom_towel_heat_relay
             primary: Towel heat
             icon: mdi:radiator
             color: "{{ 'deep-orange' if is_state(entity, 'on') else 'disabled' }}"
             grid_options:
-              columns: 4
-              rows: 2
-          - <<: *toggle
-            entity: automation.towel_heat_master_schedule
-            primary: Towel schedule
-            icon: mdi:calendar-clock
+              columns: 6
+              rows: 3
+          - <<: *timed_towel_master_row
             grid_options:
-              columns: 4
-              rows: 2
-          - *timed_towel_master_row
-
+              columns: 6
+              rows: 3
           # empty heading: a gap before the next room
           - type: heading
             heading: ""
@@ -1098,15 +1144,6 @@ views:
           - type: heading
             heading: Guest bathroom
             icon: mdi:shower
-          - &thermostat_guest_hinted
-            type: custom:frog-hint-card
-            hint: Its sensor hangs outside, by the bathroom door, so it measures the air in the hall, not in the bathroom
-            grid_options:
-              columns: 12
-              rows: 2
-            card:
-              <<: *thermostat
-              entity: climate.thermostat_guest_local
           # Climate entities have no long-term statistics, so Year shows only the air sensor of this thermostat
           - type: conditional
             conditions:
@@ -1166,53 +1203,27 @@ views:
             icon: mdi:heating-coil
             color: "{{ 'deep-orange' if is_state(entity, 'on') else 'disabled' }}"
             grid_options:
-              columns: 4
-              rows: 2
-          - <<: *toggle
-            entity: automation.floor_warming_guest_schedule
-            primary: Floor schedule
-            icon: mdi:calendar-clock
-            grid_options:
-              columns: 4
-              rows: 2
-          - *timed_floor_guest
-          - &towel_guest
-            <<: *thermostat
-            entity: climate.guest_bathroom_towel_heat_guest
-            primary: Towel heat
-            icon: mdi:radiator
-            tap_action:
-              action: toggle
-            hold_action:
-              action: more-info
-          # Runs only while a guests mode is on, living room or office
-          - &towel_guest_schedule
-            <<: *toggle
-            entity: automation.towel_heat_guest_schedule
-            primary: Towel schedule
-            secondary: >-
-              {{ 'Off' if is_state(entity, 'off')
-                 else ('On' if is_state('input_boolean.guests_in_living_room', 'on')
-                               or is_state('input_boolean.guests_in_office', 'on') else 'Waits for guests') }}
-            # frog-bar-card for its hint, no bar
-            type: custom:frog-bar-card
-            bar: null
-            hint: |-
-              Works only when a guests mode is on: in the living room, in the office, or both.
-              Then it heats the guest towels like the master schedule: 3 h from 1 h before bedtime
-            icon: mdi:calendar-clock
+              columns: 6
+              rows: 3
+          - <<: *timed_floor_guest
             grid_options:
               columns: 6
-              rows: 2
+              rows: 3
+          - <<: *toggle
+            entity: switch.guest_towel_heat
+            primary: Towel heat
+            icon: mdi:radiator
+            color: "{{ 'deep-orange' if is_state(entity, 'on') else 'disabled' }}"
+            grid_options:
+              columns: 6
+              rows: 3
           - &timed_towel_guest_row
             <<: *timed_towel_guest
             grid_options:
               columns: 6
               rows: 3
-
-
-      - type: grid
-        cards:
+          - type: heading
+            heading: ""
           - type: heading
             heading: Garage
             icon: mdi:car
@@ -1242,8 +1253,8 @@ views:
             grid_options:
               columns: 12
               rows: 1
-
   # Lights and players. The Cube Matrix is the only smart light for now
+
   - title: Light & media
     path: light-media
     visible:
@@ -6690,26 +6701,6 @@ views:
           - *coffee_button
           - *coffee_stop
           - *coffee_rinse_milk
-          - type: heading
-            heading: Robot vacuum
-            heading_style: subtitle
-          - type: custom:mushroom-template-card
-            entity: vacuum.roborock_qrevo_5ae
-            primary: Robot vacuum
-            secondary: "{{ state_translated('sensor.roborock_qrevo_5ae_status') if has_value(entity) else 'Unavailable' }}"
-            icon: mdi:robot-vacuum
-            color: "{{ 'green' if is_state('binary_sensor.roborock_qrevo_5ae_cleaning', 'on') else 'blue' }}"
-            features_position: bottom
-            features:
-              - type: vacuum-commands
-                commands:
-                  - stop
-                  - return_home
-            grid_options:
-              columns: 12
-              rows: 2
-            tap_action:
-              action: none
 
       - type: grid
         cards:
@@ -6779,6 +6770,26 @@ views:
             grid_options:
               columns: 12
               rows: 3
+          - type: heading
+            heading: Hall
+            icon: mdi:wardrobe-outline
+          - type: custom:mushroom-template-card
+            entity: vacuum.roborock_qrevo_5ae
+            primary: Robot vacuum
+            secondary: "{{ state_translated('sensor.roborock_qrevo_5ae_status') if has_value(entity) else 'Unavailable' }}"
+            icon: mdi:robot-vacuum
+            color: "{{ 'green' if is_state('binary_sensor.roborock_qrevo_5ae_cleaning', 'on') else 'blue' }}"
+            features_position: bottom
+            features:
+              - type: vacuum-commands
+                commands:
+                  - stop
+                  - return_home
+            grid_options:
+              columns: 12
+              rows: 2
+            tap_action:
+              action: none
 
       - type: grid
         cards:
