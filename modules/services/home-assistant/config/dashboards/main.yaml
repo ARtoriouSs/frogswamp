@@ -374,7 +374,6 @@ views:
               perform_action: script.turn_on
               target:
                 entity_id: script.blinds_slats_close
-
           - type: heading
             heading: Master Bedroom
             icon: mdi:bed
@@ -408,36 +407,49 @@ views:
               perform_action: script.turn_on
               target:
                 entity_id: script.in_bed
-
           - type: heading
             heading: Heating
             icon: mdi:thermostat
-          - *room_target
+          - <<: *room_target
+            grid_options:
+              columns: 6
+              rows: 1
           - <<: *room_boost_living_room
             grid_options:
-              columns: 12
+              columns: 6
               rows: 1
-          - *room_target_bedroom
+          - <<: *room_target_bedroom
+            grid_options:
+              columns: 6
+              rows: 1
           - <<: *room_boost_bedroom
             grid_options:
-              columns: 12
+              columns: 6
               rows: 1
-          - *room_target_office
+          - <<: *room_target_office
+            grid_options:
+              columns: 6
+              rows: 1
           - <<: *room_boost_office
             grid_options:
-              columns: 12
+              columns: 6
               rows: 1
-          - *room_target_master
+          - <<: *room_target_master
+            grid_options:
+              columns: 6
+              rows: 1
           - <<: *room_boost_master_bathroom
             grid_options:
-              columns: 12
+              columns: 6
               rows: 1
-          - *room_target_guest
+          - <<: *room_target_guest
+            grid_options:
+              columns: 6
+              rows: 1
           - <<: *room_boost_guest_bathroom
             grid_options:
-              columns: 12
+              columns: 6
               rows: 1
-
   # NeonPlan 3D model of the flat. It's drawn in NeonPlan's own editor and kept in its .storage, not in the repo
           - <<: *timed_towel_master
             primary: "Master towel {{ states(entity) | int(2) }} h"
