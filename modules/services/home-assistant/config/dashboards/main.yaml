@@ -803,7 +803,7 @@ views:
       - type: grid
         cards:
           - type: heading
-            heading: Targets
+            heading: Controls
             icon: mdi:thermostat
           - type: heading
             heading: Living room
@@ -819,6 +819,16 @@ views:
               columns: 6
               rows: 1
           - *room_heating_living_room
+          - *fridge
+          - <<: *fridge
+            entity: number.living_room_refrigerator_freezer_temperature
+            primary: >-
+              Freezer
+              {{- ' · door open' if is_state('binary_sensor.living_room_refrigerator_freezer_door', 'on')
+                  else (' · door closed' if is_state('binary_sensor.living_room_refrigerator_freezer_door', 'off')) }}
+            secondary: "{{ states('sensor.living_room_refrigerator_freezer_temperature') }} °C · target {{ states(entity) }} °C"
+            icon: mdi:fridge-top
+            color: "{{ 'red' if is_state('binary_sensor.living_room_refrigerator_freezer_door', 'on') else 'blue' }}"
           - type: heading
             heading: Bedroom
             heading_style: subtitle
@@ -910,123 +920,6 @@ views:
               rows: 1
             vertical: false
             features_position: inline
-
-      - type: grid
-        cards:
-          - type: heading
-            heading: Master bathroom
-            icon: mdi:shower-head
-          # Climate entities have no long-term statistics, so Year shows only the air sensor of this thermostat
-          - type: conditional
-            conditions:
-              - condition: state
-                entity: input_select.climate_range
-                state: Day
-            card: &climate_master_graph
-              type: history-graph
-              hours_to_show: 24
-              entities:
-                - entity: climate.thermostat_master_local
-                  name: Thermostat
-            grid_options:
-              columns: full
-          - type: conditional
-            conditions:
-              - condition: state
-                entity: input_select.climate_range
-                state: Week
-            card:
-              <<: *climate_master_graph
-              hours_to_show: 168
-            grid_options:
-              columns: full
-          - type: conditional
-            conditions:
-              - condition: state
-                entity: input_select.climate_range
-                state: Month
-            card:
-              <<: *climate_master_graph
-              hours_to_show: 744
-            grid_options:
-              columns: full
-          - type: conditional
-            conditions:
-              - condition: state
-                entity: input_select.climate_range
-                state: Year
-            card:
-              type: statistics-graph
-              period: day
-              days_to_show: 365
-              chart_type: line
-              stat_types:
-                - mean
-                - min
-                - max
-              entities:
-                - entity: sensor.bedroom_temperature
-                  name: Air
-            grid_options:
-              columns: full
-          - type: heading
-            heading: ""
-          - type: heading
-            heading: Guest bathroom
-            icon: mdi:shower
-          # Climate entities have no long-term statistics, so Year shows only the air sensor of this thermostat
-          - type: conditional
-            conditions:
-              - condition: state
-                entity: input_select.climate_range
-                state: Day
-            card: &climate_guest_graph
-              type: history-graph
-              hours_to_show: 24
-              entities:
-                - entity: climate.thermostat_guest_local
-                  name: Thermostat
-            grid_options:
-              columns: full
-          - type: conditional
-            conditions:
-              - condition: state
-                entity: input_select.climate_range
-                state: Week
-            card:
-              <<: *climate_guest_graph
-              hours_to_show: 168
-            grid_options:
-              columns: full
-          - type: conditional
-            conditions:
-              - condition: state
-                entity: input_select.climate_range
-                state: Month
-            card:
-              <<: *climate_guest_graph
-              hours_to_show: 744
-            grid_options:
-              columns: full
-          - type: conditional
-            conditions:
-              - condition: state
-                entity: input_select.climate_range
-                state: Year
-            card:
-              type: statistics-graph
-              period: day
-              days_to_show: 365
-              chart_type: line
-              stat_types:
-                - mean
-                - min
-                - max
-              entities:
-                - entity: sensor.hall_temperature
-                  name: Air
-            grid_options:
-              columns: full
           - type: heading
             heading: ""
           - type: heading
@@ -1059,6 +952,196 @@ views:
               columns: 12
               rows: 1
   # Lights and players. The Cube Matrix is the only smart light for now
+
+      - type: grid
+        cards:
+          - type: heading
+            heading: Charts
+            icon: mdi:chart-line
+          - type: heading
+            heading: Master bathroom
+            icon: mdi:shower-head
+          # The thermostats measure the air outside the bathroom, so the charts show the room's own sensor and the
+          # target. The target sensor has no long-term statistics, so Year shows only the room
+          - type: conditional
+            conditions:
+              - condition: state
+                entity: input_select.climate_range
+                state: Day
+            card: &climate_master_graph
+              type: history-graph
+              hours_to_show: 24
+              entities:
+                - entity: sensor.master_bathroom_temperature_sensor_temperature
+                  name: Room
+                - entity: sensor.room_target_now_master_bathroom
+                  name: Target
+            grid_options:
+              columns: full
+          - type: conditional
+            conditions:
+              - condition: state
+                entity: input_select.climate_range
+                state: Week
+            card:
+              <<: *climate_master_graph
+              hours_to_show: 168
+            grid_options:
+              columns: full
+          - type: conditional
+            conditions:
+              - condition: state
+                entity: input_select.climate_range
+                state: Month
+            card:
+              <<: *climate_master_graph
+              hours_to_show: 744
+            grid_options:
+              columns: full
+          - type: conditional
+            conditions:
+              - condition: state
+                entity: input_select.climate_range
+                state: Year
+            card:
+              type: statistics-graph
+              period: day
+              days_to_show: 365
+              chart_type: line
+              stat_types:
+                - mean
+                - min
+                - max
+              entities:
+                - entity: sensor.master_bathroom_temperature_sensor_temperature
+                  name: Room
+            grid_options:
+              columns: full
+          - type: heading
+            heading: ""
+          - type: heading
+            heading: Guest bathroom
+            icon: mdi:shower
+          # The thermostats measure the air outside the bathroom, so the charts show the room's own sensor and the
+          # target. The target sensor has no long-term statistics, so Year shows only the room
+          - type: conditional
+            conditions:
+              - condition: state
+                entity: input_select.climate_range
+                state: Day
+            card: &climate_guest_graph
+              type: history-graph
+              hours_to_show: 24
+              entities:
+                - entity: sensor.guest_bathroom_temperature
+                  name: Room
+                - entity: sensor.room_target_now_guest_bathroom
+                  name: Target
+            grid_options:
+              columns: full
+          - type: conditional
+            conditions:
+              - condition: state
+                entity: input_select.climate_range
+                state: Week
+            card:
+              <<: *climate_guest_graph
+              hours_to_show: 168
+            grid_options:
+              columns: full
+          - type: conditional
+            conditions:
+              - condition: state
+                entity: input_select.climate_range
+                state: Month
+            card:
+              <<: *climate_guest_graph
+              hours_to_show: 744
+            grid_options:
+              columns: full
+          - type: conditional
+            conditions:
+              - condition: state
+                entity: input_select.climate_range
+                state: Year
+            card:
+              type: statistics-graph
+              period: day
+              days_to_show: 365
+              chart_type: line
+              stat_types:
+                - mean
+                - min
+                - max
+              entities:
+                - entity: sensor.guest_bathroom_temperature
+                  name: Room
+            grid_options:
+              columns: full
+          - type: heading
+            heading: ""
+          - type: heading
+            heading: Living room
+            icon: mdi:sofa
+          - type: conditional
+            conditions:
+              - condition: state
+                entity: input_select.climate_range
+                state: Day
+            card: &climate_fridge_graph
+              type: history-graph
+              hours_to_show: 24
+              entities:
+                - entity: sensor.living_room_refrigerator_fridge_temperature
+                  name: Fridge
+                - entity: number.living_room_refrigerator_fridge_temperature
+                  name: Fridge target
+                - entity: sensor.living_room_refrigerator_freezer_temperature
+                  name: Freezer
+                - entity: number.living_room_refrigerator_freezer_temperature
+                  name: Freezer target
+            grid_options:
+              columns: full
+          - type: conditional
+            conditions:
+              - condition: state
+                entity: input_select.climate_range
+                state: Week
+            card:
+              <<: *climate_fridge_graph
+              hours_to_show: 168
+            grid_options:
+              columns: full
+          - type: conditional
+            conditions:
+              - condition: state
+                entity: input_select.climate_range
+                state: Month
+            card:
+              <<: *climate_fridge_graph
+              hours_to_show: 744
+            grid_options:
+              columns: full
+          # Targets have no long-term statistics, so Year shows only the two temperatures
+          - type: conditional
+            conditions:
+              - condition: state
+                entity: input_select.climate_range
+                state: Year
+            card:
+              type: statistics-graph
+              period: day
+              days_to_show: 365
+              chart_type: line
+              stat_types:
+                - mean
+              entities:
+                - entity: sensor.living_room_refrigerator_fridge_temperature
+                  name: Fridge
+                - entity: sensor.living_room_refrigerator_freezer_temperature
+                  name: Freezer
+            grid_options:
+              columns: full
 
       - type: grid
         cards:
@@ -1172,80 +1255,6 @@ views:
               rows: 1
             tap_action:
               action: more-info
-          - type: heading
-            heading: ""
-          - type: heading
-            heading: Living room
-            icon: mdi:sofa
-          - *fridge
-          - <<: *fridge
-            entity: number.living_room_refrigerator_freezer_temperature
-            primary: >-
-              Freezer
-              {{- ' · door open' if is_state('binary_sensor.living_room_refrigerator_freezer_door', 'on')
-                  else (' · door closed' if is_state('binary_sensor.living_room_refrigerator_freezer_door', 'off')) }}
-            secondary: "{{ states('sensor.living_room_refrigerator_freezer_temperature') }} °C · target {{ states(entity) }} °C"
-            icon: mdi:fridge-top
-            color: "{{ 'red' if is_state('binary_sensor.living_room_refrigerator_freezer_door', 'on') else 'blue' }}"
-          - type: conditional
-            conditions:
-              - condition: state
-                entity: input_select.climate_range
-                state: Day
-            card: &climate_fridge_graph
-              type: history-graph
-              hours_to_show: 24
-              entities:
-                - entity: sensor.living_room_refrigerator_fridge_temperature
-                  name: Fridge
-                - entity: number.living_room_refrigerator_fridge_temperature
-                  name: Fridge target
-                - entity: sensor.living_room_refrigerator_freezer_temperature
-                  name: Freezer
-                - entity: number.living_room_refrigerator_freezer_temperature
-                  name: Freezer target
-            grid_options:
-              columns: full
-          - type: conditional
-            conditions:
-              - condition: state
-                entity: input_select.climate_range
-                state: Week
-            card:
-              <<: *climate_fridge_graph
-              hours_to_show: 168
-            grid_options:
-              columns: full
-          - type: conditional
-            conditions:
-              - condition: state
-                entity: input_select.climate_range
-                state: Month
-            card:
-              <<: *climate_fridge_graph
-              hours_to_show: 744
-            grid_options:
-              columns: full
-          # Targets have no long-term statistics, so Year shows only the two temperatures
-          - type: conditional
-            conditions:
-              - condition: state
-                entity: input_select.climate_range
-                state: Year
-            card:
-              type: statistics-graph
-              period: day
-              days_to_show: 365
-              chart_type: line
-              stat_types:
-                - mean
-              entities:
-                - entity: sensor.living_room_refrigerator_fridge_temperature
-                  name: Fridge
-                - entity: sensor.living_room_refrigerator_freezer_temperature
-                  name: Freezer
-            grid_options:
-              columns: full
 
   - title: Light & media
     path: light-media
@@ -5176,6 +5185,8 @@ views:
               action: toggle
               confirmation:
                 text: "Switch Guests mode?"
+          - <<: *leak
+            primary: Water leak
           - type: heading
             heading: Climate
             heading_style: subtitle
@@ -5497,8 +5508,6 @@ views:
               action: toggle
               confirmation:
                 text: "Switch ice cubes?"
-          - <<: *leak
-            primary: Water leak
 
       - type: grid
         cards:
@@ -5742,6 +5751,9 @@ views:
           - type: heading
             heading: Master bathroom
             icon: mdi:shower-head
+          - <<: *leak
+            entity: binary_sensor.leak_sensor_master_bathroom_water_leak
+            primary: Water leak
           - type: heading
             heading: Climate
             heading_style: subtitle
@@ -5782,9 +5794,6 @@ views:
 
       - type: grid
         cards:
-          - <<: *leak
-            entity: binary_sensor.leak_sensor_master_bathroom_water_leak
-            primary: Water leak
           - type: heading
             heading: Laundry
             heading_style: subtitle
