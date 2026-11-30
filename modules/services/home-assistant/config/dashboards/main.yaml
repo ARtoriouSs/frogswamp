@@ -886,6 +886,22 @@ views:
               rows: 1
             vertical: false
             features_position: inline
+          - <<: *toggle
+            entity: automation.floor_warming_master_schedule
+            primary: Floor schedule
+            icon: mdi:calendar-clock
+            vertical: false
+            grid_options:
+              columns: 6
+              rows: 1
+          - <<: *toggle
+            entity: automation.towel_heat_master_schedule
+            primary: Towel schedule
+            icon: mdi:calendar-clock
+            vertical: false
+            grid_options:
+              columns: 6
+              rows: 1
           - type: heading
             heading: Guest bathroom
             heading_style: subtitle
@@ -920,6 +936,22 @@ views:
               rows: 1
             vertical: false
             features_position: inline
+          - <<: *toggle
+            entity: automation.floor_warming_guest_schedule
+            primary: Floor schedule
+            icon: mdi:calendar-clock
+            vertical: false
+            grid_options:
+              columns: 6
+              rows: 1
+          - <<: *toggle
+            entity: automation.towel_heat_guest_schedule
+            primary: Towel schedule
+            icon: mdi:calendar-clock
+            vertical: false
+            grid_options:
+              columns: 6
+              rows: 1
           - type: heading
             heading: ""
           - type: heading

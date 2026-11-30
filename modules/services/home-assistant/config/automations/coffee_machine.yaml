@@ -1,12 +1,16 @@
-# A drink or a rinse that is running is let finish, then the machine gets 1 min before it turns off.
-# Someone coming back in that time keeps it on. After 1 h of waiting it turns off anyway, the state
-# can stay on run when the cloud misses an update
+# Off when the last person leaves and when Vacation starts. A drink or a rinse that is running is let finish,
+# then the machine gets 1 min before it turns off. Someone coming back (or Vacation ending) in that time keeps
+# it on. After 1 h of waiting it turns off anyway, the state can stay on run when the cloud misses an update
 - id: repo_coffee_machine_off_when_away
   alias: "Coffee machine: off when nobody is home"
+  description: Turns the machine off when nobody is home or Vacation starts, after a running drink ends
   mode: single
   triggers:
     - trigger: state
       entity_id: input_boolean.nobody_home
+      to: "on"
+    - trigger: state
+      entity_id: input_boolean.vacation
       to: "on"
   conditions:
     - condition: state
@@ -26,9 +30,8 @@
             {{ states('sensor.living_room_coffee_machine_operation_state') not in ['run', 'pause', 'delayedstart', 'aborting'] }}
           timeout: "01:00:00"
         - delay: "00:01:00"
-    - condition: state
-      entity_id: input_boolean.nobody_home
-      state: "on"
+    - condition: template
+      value_template: "{{ is_state(trigger.entity_id, 'on') }}"
     - action: switch.turn_off
       target:
         entity_id: switch.living_room_coffee_machine_power
