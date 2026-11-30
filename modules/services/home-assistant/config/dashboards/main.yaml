@@ -5740,15 +5740,21 @@ views:
           - type: heading
             heading: Master bathroom
             icon: mdi:shower-head
+          - type: heading
+            heading: Climate
+            heading_style: subtitle
           - <<: *room_now_temperature
             entity: sensor.master_bathroom_temperature_sensor_temperature
           - <<: *room_now_humidity
             entity: sensor.master_bathroom_temperature_sensor_humidity
           - <<: *room_target_master
             primary: Target
+            grid_options:
+              columns: 6
+              rows: 1
           - <<: *room_boost_master_bathroom
             grid_options:
-              columns: 12
+              columns: 6
               rows: 1
           - *thermostat_master_hinted
           - <<: *toggle
@@ -5757,32 +5763,19 @@ views:
             icon: mdi:heating-coil
             color: "{{ 'deep-orange' if is_state(entity, 'on') else 'disabled' }}"
             grid_options:
-              columns: 4
+              columns: 6
               rows: 2
-          - <<: *toggle
-            entity: automation.floor_warming_master_schedule
-            primary: Floor schedule
-            icon: mdi:calendar-clock
+          - <<: *timed_floor_master
             grid_options:
-              columns: 4
+              columns: 6
               rows: 2
-          - *timed_floor_master
-          - <<: *toggle
-            entity: switch.master_bathroom_towel_heat_relay
-            primary: Towel heat
-            icon: mdi:radiator
-            color: "{{ 'deep-orange' if is_state(entity, 'on') else 'disabled' }}"
+          - <<: *timed_towel_master_row
             grid_options:
-              columns: 4
-              rows: 2
-          - <<: *toggle
-            entity: automation.towel_heat_master_schedule
-            primary: Towel schedule
-            icon: mdi:calendar-clock
-            grid_options:
-              columns: 4
-              rows: 2
-          - *timed_towel_master_row
+              columns: 12
+              rows: 3
+
+      - type: grid
+        cards:
           - <<: *leak
             entity: binary_sensor.leak_sensor_master_bathroom_water_leak
             primary: Water leak
@@ -5860,9 +5853,12 @@ views:
               action: more-info
           - <<: *room_target_guest
             primary: Target
+            grid_options:
+              columns: 6
+              rows: 1
           - <<: *room_boost_guest_bathroom
             grid_options:
-              columns: 12
+              columns: 6
               rows: 1
           - *thermostat_guest_hinted
           - <<: *toggle
@@ -5871,19 +5867,16 @@ views:
             icon: mdi:heating-coil
             color: "{{ 'deep-orange' if is_state(entity, 'on') else 'disabled' }}"
             grid_options:
-              columns: 4
+              columns: 6
               rows: 2
-          - <<: *toggle
-            entity: automation.floor_warming_guest_schedule
-            primary: Floor schedule
-            icon: mdi:calendar-clock
+          - <<: *timed_floor_guest
             grid_options:
-              columns: 4
+              columns: 6
               rows: 2
-          - *timed_floor_guest
-          - *towel_guest
-          - *towel_guest_schedule
-          - *timed_towel_guest_row
+          - <<: *timed_towel_guest_row
+            grid_options:
+              columns: 12
+              rows: 3
 
   - title: Hall
     path: hall
@@ -5899,15 +5892,22 @@ views:
           - type: heading
             heading: Hall
             icon: mdi:wardrobe-outline
+          - type: heading
+            heading: Climate
+            heading_style: subtitle
           - <<: *temperature
             entity: sensor.hall_temperature
             primary: Temperature
             secondary: "{{ 'Unavailable' if states(entity) in ['unavailable', 'unknown'] else states(entity) ~ ' °C' }}"
             icon: mdi:thermometer
+          - type: heading
+            heading: Network
+            heading_style: subtitle
           - *hall_qbittorrent
           - *hall_slow_downloads
           - *hall_zigbee_pairing
           - *hall_restart_bridge
+
       - type: grid
         cards:
           - type: heading
@@ -6008,6 +6008,9 @@ views:
           - type: heading
             heading: Balcony
             icon: mdi:balcony
+          - type: heading
+            heading: Climate
+            heading_style: subtitle
           - <<: *room_now_temperature
             entity: sensor.balcony_temperature_sensor_temperature
           - <<: *room_now_humidity
@@ -6027,12 +6030,18 @@ views:
           - type: heading
             heading: Garage
             icon: mdi:car
+          - type: heading
+            heading: Climate
+            heading_style: subtitle
           - <<: *temperature
             entity: sensor.garage_audi_a5_sportback_outside_temperature
             primary: Outside
             secondary: "{{ 'Unavailable' if states(entity) in ['unavailable', 'unknown'] else states(entity) ~ ' °C' }}"
             icon: mdi:thermometer
             color: light-blue
+          - type: heading
+            heading: Car
+            heading_style: subtitle
           - <<: *info
             entity: binary_sensor.garage_audi_a5_sportback_doors_open
             primary: Audi A5
