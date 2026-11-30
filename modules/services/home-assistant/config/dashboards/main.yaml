@@ -818,10 +818,23 @@ views:
             heading: Controls
             icon: mdi:thermostat
           - type: heading
+            heading: General
+            heading_style: subtitle
+          # The monthly calibration of the radiator valves in summer, so their pins don't stick
+          - <<: *toggle
+            entity: automation.radiator_valves_summer_pin_exercise
+            primary: Valve pin exercise
+            secondary: "{{ 'On · May to Sep, last day of the month' if is_state(entity, 'on') else 'Off' }}"
+            icon: mdi:valve
+            vertical: false
+            grid_options:
+              columns: 12
+              rows: 1
+          - type: heading
             heading: Living room
             heading_style: subtitle
           # How warm each room should be: the valves heat to it, the bathrooms switch floor and towel heat
-          # (automations/room_targets.yaml). Boost runs 3 h at full heat, Heating pauses the room (May to October)
+          # (automations/room_targets.yaml). Boost runs at full heat (2 h by default), Heating pauses the room (May to October)
           - <<: *room_target
             grid_options:
               columns: 6
@@ -2240,6 +2253,12 @@ views:
               Works only when a guests mode is on: in the living room, in the office, or both.
               Then it heats the guest towels like the master schedule: 3 h from 1 h before bedtime
             icon: mdi:radiator
+          # The monthly calibration of the radiator valves in summer, so their pins don't stick
+          - <<: *sched_toggle
+            entity: automation.radiator_valves_summer_pin_exercise
+            primary: Valve pin exercise
+            secondary: "{{ 'On · May to Sep, last day' if is_state(entity, 'on') else 'Off' }}"
+            icon: mdi:valve
           - type: heading
             heading: Curtains and blinds
             heading_style: subtitle

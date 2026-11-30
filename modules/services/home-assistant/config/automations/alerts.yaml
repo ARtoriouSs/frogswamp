@@ -446,6 +446,45 @@
         data:
           tag: "battery-{{ trigger.entity_id }}"
 
+# A radiator valve reports a fault, or its last calibration didn't succeed (it isn't seated well on the radiator
+# valve). 15 min, so the states during a calibration don't count
+- id: repo_alert_radiator_valve_problem
+  alias: "Alert: radiator valve problem"
+  description: A radiator valve reports a fault or a failed calibration for 15 minutes
+  mode: parallel
+  triggers:
+    - trigger: state
+      entity_id:
+        - sensor.living_room_balcony_trv_fault_status
+        - sensor.living_room_kitchen_trv_fault_status
+        - sensor.bedroom_trv_fault_status
+        - sensor.office_trv_fault_status
+        - sensor.living_room_balcony_trv_motor_travel_calibration_status
+        - sensor.living_room_kitchen_trv_motor_travel_calibration_status
+        - sensor.bedroom_trv_motor_travel_calibration_status
+        - sensor.office_trv_motor_travel_calibration_status
+      for: "00:15:00"
+  conditions:
+    - "{{ trigger.to_state.state not in ['none', 'success', 'unknown', 'unavailable', ''] }}"
+  actions:
+    - variables:
+        valve: "{{ trigger.entity_id.split('.')[1].split('_trv_')[0] ~ '_trv' }}"
+        names:
+          living_room_balcony_trv: Living room, balcony side
+          living_room_kitchen_trv: Living room, kitchen side
+          bedroom_trv: Bedroom
+          office_trv: Office
+        what: "{{ 'Calibration' if 'calibration' in trigger.entity_id else 'Fault' }}"
+    - action: script.send_notification
+      data:
+        id: radiator_valve_problem
+        title: Radiator valve problem
+        message: >-
+          {{ names.get(valve, valve) }}: {{ what | lower }} {{ trigger.to_state.state }}. Check that the valve sits tight,
+          then press Valve travel calibration on its device page
+        data:
+          tag: "valve-problem-{{ valve }}"
+
 # Same as the ink alert: only a real drop below 20% counts. The valve shows Low battery then and wants
 # new batteries within a week; with flat ones it stays closed (Low battery valve state)
 - id: repo_alert_radiator_valve_battery

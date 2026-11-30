@@ -78,6 +78,9 @@ input_text:
   notification_battery_low_sensor_office_trv_battery:
     name: "Notify: Battery low: Radiator valve office"
     max: 255
+  notification_radiator_valve_problem:
+    name: "Notify: Radiator valve problem"
+    max: 255
   notification_timed_heat:
     name: "Notify: Timed heat didn't turn off"
     max: 255
