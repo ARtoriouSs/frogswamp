@@ -5472,6 +5472,34 @@ views:
               perform_action: script.coffee_rinse_milk
               confirmation:
                 text: "Rinse the milk system? Put a cup under the spout"
+          - type: heading
+            heading: Fridge
+            heading_style: subtitle
+          # Tap opens the target, so it can be changed
+          - *fridge
+          - <<: *fridge
+            entity: number.living_room_refrigerator_freezer_temperature
+            primary: >-
+              Freezer
+              {{- ' · door open' if is_state('binary_sensor.living_room_refrigerator_freezer_door', 'on')
+                  else (' · door closed' if is_state('binary_sensor.living_room_refrigerator_freezer_door', 'off')) }}
+            secondary: "{{ states('sensor.living_room_refrigerator_freezer_temperature') }} °C · target {{ states(entity) }} °C"
+            icon: mdi:fridge-top
+            color: "{{ 'red' if is_state('binary_sensor.living_room_refrigerator_freezer_door', 'on') else 'blue' }}"
+          - <<: *toggle
+            entity: switch.living_room_refrigerator_cubed_ice
+            primary: Ice cubes
+            icon: mdi:cube-outline
+            vertical: false
+            grid_options:
+              columns: 12
+              rows: 1
+            tap_action:
+              action: toggle
+              confirmation:
+                text: "Switch ice cubes?"
+          - <<: *leak
+            primary: Water leak
 
       - type: grid
         cards:
@@ -5502,34 +5530,6 @@ views:
               rows: 1
             tap_action:
               action: more-info
-          - type: heading
-            heading: Fridge
-            heading_style: subtitle
-          # Tap opens the target, so it can be changed
-          - *fridge
-          - <<: *fridge
-            entity: number.living_room_refrigerator_freezer_temperature
-            primary: >-
-              Freezer
-              {{- ' · door open' if is_state('binary_sensor.living_room_refrigerator_freezer_door', 'on')
-                  else (' · door closed' if is_state('binary_sensor.living_room_refrigerator_freezer_door', 'off')) }}
-            secondary: "{{ states('sensor.living_room_refrigerator_freezer_temperature') }} °C · target {{ states(entity) }} °C"
-            icon: mdi:fridge-top
-            color: "{{ 'red' if is_state('binary_sensor.living_room_refrigerator_freezer_door', 'on') else 'blue' }}"
-          - <<: *toggle
-            entity: switch.living_room_refrigerator_cubed_ice
-            primary: Ice cubes
-            icon: mdi:cube-outline
-            vertical: false
-            grid_options:
-              columns: 12
-              rows: 1
-            tap_action:
-              action: toggle
-              confirmation:
-                text: "Switch ice cubes?"
-          - <<: *leak
-            primary: Water leak
 
   - title: Bedroom
     path: bedroom
@@ -5623,6 +5623,9 @@ views:
 
       - type: grid
         cards:
+          - type: heading
+            heading: Desk
+            icon: mdi:desk
           - <<: *run
             entity: script.desk_up
             primary: Desk up
@@ -5837,6 +5840,9 @@ views:
           - type: heading
             heading: Guest bathroom
             icon: mdi:shower
+          - type: heading
+            heading: Climate
+            heading_style: subtitle
           # From the towel heater's sensor, see packages/room_temperature.yaml
           - type: custom:mushroom-template-card
             entity: sensor.guest_bathroom_temperature
@@ -6580,7 +6586,7 @@ views:
     path: guest
     icon: mdi:account-heart
     type: sections
-    max_columns: 2
+    max_columns: 3
     visible:
       - user: 5333ed0a26804633b953d9786352922d # Guest
       - user: 276c6c52cb474dd9bdf6dac5ca4fad31 # Aleksander
@@ -6590,25 +6596,22 @@ views:
           - type: heading
             heading: Living room
             icon: mdi:sofa
-          # The guest mode pauses the living room schedules
-          - <<: *toggle
-            entity: input_boolean.guests_in_living_room
-            primary: Guest mode
-            icon: mdi:account-multiple
-            vertical: false
-            grid_options:
-              columns: 12
-              rows: 1
+          - type: heading
+            heading: Climate
+            heading_style: subtitle
+          - *room_now_temperature
+          - *room_now_humidity
           - <<: *room_target
             primary: Target
+            grid_options:
+              columns: 6
+              rows: 1
           - <<: *room_boost_living_room
             grid_options:
-              columns: 12
+              columns: 6
               rows: 1
-          - <<: *remote
-            entity: script.blinds_full_close
-            primary: Full close
-          - <<: *remote
+          - *scene
+          - <<: *scene
             entity: script.blinds_full_close_open
             primary: Open/Reset
             icon: mdi:roller-shade
@@ -6617,7 +6620,7 @@ views:
               perform_action: script.turn_on
               target:
                 entity_id: script.blinds_full_close_open
-          - <<: *remote
+          - <<: *scene
             entity: script.blinds_balcony_toggle
             primary: Toggle balcony
             icon: mdi:door-open
@@ -6627,7 +6630,7 @@ views:
               perform_action: script.turn_on
               target:
                 entity_id: script.blinds_balcony_toggle
-          - <<: *remote
+          - <<: *scene
             entity: script.blinds_stop
             primary: Stop
             icon: mdi:stop
@@ -6637,27 +6640,24 @@ views:
               perform_action: script.turn_on
               target:
                 entity_id: script.blinds_stop
-          - <<: *remote
+          - <<: *scene
             entity: script.blinds_slats_open
-            primary: Blinds ↑
+            primary: Blinds ^
             icon: mdi:blinds-open
-            color: cyan
             tap_action:
               action: perform-action
               perform_action: script.turn_on
               target:
                 entity_id: script.blinds_slats_open
-          - <<: *remote
+          - <<: *scene
             entity: script.blinds_slats_close
-            primary: Blinds ↓
+            primary: Blinds v
             icon: mdi:blinds
-            color: cyan
             tap_action:
               action: perform-action
               perform_action: script.turn_on
               target:
                 entity_id: script.blinds_slats_close
-
           - type: heading
             heading: TV
             heading_style: subtitle
@@ -6675,14 +6675,12 @@ views:
               perform_action: script.turn_on
               target:
                 entity_id: script.tv_mode
-
           - type: heading
             heading: PS5
             heading_style: subtitle
           - *ps5_power
           - *ps5_game
           - *game_mode
-
           # The same cards as on the Living room tab, without Calc'n'Clean
           - type: heading
             heading: Coffee machine
@@ -6696,7 +6694,6 @@ views:
           - *coffee_button
           - *coffee_stop
           - *coffee_rinse_milk
-
           - type: heading
             heading: Robot vacuum
             heading_style: subtitle
@@ -6718,24 +6715,57 @@ views:
             tap_action:
               action: none
 
+      - type: grid
+        cards:
           - type: heading
             heading: Office
             icon: mdi:chair-rolling
+          - type: heading
+            heading: Climate
+            heading_style: subtitle
+          # No room sensor here, so the radiator valve's own
+          - <<: *temperature
+            entity: sensor.office_trv_local_temperature
+            primary: Temperature
+            secondary: "{{ 'Unavailable' if states(entity) in ['unavailable', 'unknown'] else states(entity) ~ ' °C · by the radiator' }}"
+            icon: mdi:thermometer
           - <<: *room_target_office
             primary: Target
+            grid_options:
+              columns: 6
+              rows: 1
           - <<: *room_boost_office
             grid_options:
-              columns: 12
+              columns: 6
               rows: 1
-
           - type: heading
             heading: Guest bathroom
             icon: mdi:shower
-          - <<: *room_target_guest
-            primary: Target
-          - <<: *room_boost_guest_bathroom
+          - type: heading
+            heading: Climate
+            heading_style: subtitle
+          # From the towel heater's sensor, see packages/room_temperature.yaml
+          - type: custom:mushroom-template-card
+            entity: sensor.guest_bathroom_temperature
+            primary: Temperature
+            secondary: "{{ 'Unavailable' if states(entity) in ['unavailable', 'unknown'] else states(entity) ~ ' °C' }}"
+            icon: mdi:thermometer
+            color: >-
+              {% set value = states(entity) | float(none) %}
+              {{ 'disabled' if value is none else ('blue' if value < 18 else ('green' if value <= 24 else 'orange')) }}
             grid_options:
               columns: 12
+              rows: 1
+            tap_action:
+              action: more-info
+          - <<: *room_target_guest
+            primary: Target
+            grid_options:
+              columns: 6
+              rows: 1
+          - <<: *room_boost_guest_bathroom
+            grid_options:
+              columns: 6
               rows: 1
           - <<: *toggle
             entity: switch.guest_floor_warming
@@ -6749,17 +6779,9 @@ views:
             grid_options:
               columns: 6
               rows: 2
-          - <<: *toggle
-            entity: switch.guest_towel_heat
-            primary: Towel heat
-            icon: mdi:radiator
-            color: "{{ 'deep-orange' if is_state(entity, 'on') else 'disabled' }}"
-            grid_options:
-              columns: 6
-              rows: 2
           - <<: *timed_towel_guest
             grid_options:
-              columns: 6
+              columns: 12
               rows: 3
 
       - type: grid
@@ -6780,27 +6802,6 @@ views:
               {{ time.strftime('%H:%M') }}{{ ' tomorrow' if time.date() != now().date() }}
             icon: mdi:weather-sunset-down
             color: deep-orange
-
-          - type: heading
-            heading: Temperature
-            heading_style: subtitle
-          - *temperature
-          - *room_temperature
-          - <<: *room_temperature
-            entity: sensor.hall_temperature
-            primary: Hall
-            icon: mdi:wardrobe-outline
-          - <<: *room_temperature
-            entity: sensor.guest_bathroom_temperature
-            primary: Guest bath
-            icon: mdi:shower
-          - <<: *room_temperature
-            entity: weather.forecast_home_assistant
-            primary: Outside
-            secondary: "{{ state_attr(entity, 'temperature') }} °C"
-            icon: mdi:weather-partly-cloudy
-            color: light-blue
-
           - type: heading
             heading: Air · GIOŚ Grochowska
             heading_style: subtitle
@@ -6814,3 +6815,20 @@ views:
             entity: sensor.air_quality_nitrogen_dioxide
             primary: NO₂
             icon: mdi:car-side
+          - type: heading
+            heading: Temperature
+            heading_style: subtitle
+          - <<: *temperature
+            grid_options:
+              columns: 6
+              rows: 1
+          - <<: *room_temperature
+            entity: weather.forecast_home_assistant
+            primary: Outside
+            vertical: false
+            secondary: "{{ state_attr(entity, 'temperature') }} °C"
+            icon: mdi:weather-partly-cloudy
+            color: light-blue
+            grid_options:
+              columns: 6
+              rows: 1
