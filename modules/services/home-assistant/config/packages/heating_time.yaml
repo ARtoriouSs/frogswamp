@@ -1,0 +1,143 @@
+# How long the heaters really heat, for the Climate tab's charts. A valve heats while it is open (hvac_action
+# heating), a floor while its thermostat heats, a towel heater while it is on. The hours of today count up from
+# midnight; the "total" copies let the statistics add them up per hour, day or month
+template:
+  - binary_sensor:
+      - name: Living room balcony valve heating
+        unique_id: repo_heating_living_room_balcony_trv
+        default_entity_id: binary_sensor.heating_living_room_balcony_trv
+        device_class: heat
+        state: "{{ is_state_attr('climate.living_room_balcony_trv', 'hvac_action', 'heating') }}"
+      - name: Living room kitchen valve heating
+        unique_id: repo_heating_living_room_kitchen_trv
+        default_entity_id: binary_sensor.heating_living_room_kitchen_trv
+        device_class: heat
+        state: "{{ is_state_attr('climate.living_room_kitchen_trv', 'hvac_action', 'heating') }}"
+      - name: Bedroom valve heating
+        unique_id: repo_heating_bedroom_trv
+        default_entity_id: binary_sensor.heating_bedroom_trv
+        device_class: heat
+        state: "{{ is_state_attr('climate.bedroom_trv', 'hvac_action', 'heating') }}"
+      - name: Office valve heating
+        unique_id: repo_heating_office_trv
+        default_entity_id: binary_sensor.heating_office_trv
+        device_class: heat
+        state: "{{ is_state_attr('climate.office_trv', 'hvac_action', 'heating') }}"
+      - name: Master floor heating
+        unique_id: repo_heating_floor_master
+        default_entity_id: binary_sensor.heating_floor_master
+        device_class: heat
+        state: "{{ is_state_attr('climate.thermostat_master_local', 'hvac_action', 'heating') }}"
+      - name: Guest floor heating
+        unique_id: repo_heating_floor_guest
+        default_entity_id: binary_sensor.heating_floor_guest
+        device_class: heat
+        state: "{{ is_state_attr('climate.thermostat_guest_local', 'hvac_action', 'heating') }}"
+      - name: Master towel heating
+        unique_id: repo_heating_towel_master
+        default_entity_id: binary_sensor.heating_towel_master
+        device_class: heat
+        state: "{{ is_state('switch.master_bathroom_towel_heat_relay', 'on') }}"
+      - name: Guest towel heating
+        unique_id: repo_heating_towel_guest
+        default_entity_id: binary_sensor.heating_towel_guest
+        device_class: heat
+        state: "{{ is_state('switch.guest_towel_heat', 'on') }}"
+  - sensor:
+      # The floor thermostats' set temperature (30 °C is floor warming on, 18 off), for the bathroom charts
+      - name: Master floor target
+        unique_id: repo_floor_target_master
+        default_entity_id: sensor.floor_target_master
+        device_class: temperature
+        unit_of_measurement: "°C"
+        state: "{{ state_attr('climate.thermostat_master_local', 'temperature') }}"
+        availability: "{{ state_attr('climate.thermostat_master_local', 'temperature') is number }}"
+      - name: Guest floor target
+        unique_id: repo_floor_target_guest
+        default_entity_id: sensor.floor_target_guest
+        device_class: temperature
+        unit_of_measurement: "°C"
+        state: "{{ state_attr('climate.thermostat_guest_local', 'temperature') }}"
+        availability: "{{ state_attr('climate.thermostat_guest_local', 'temperature') is number }}"
+      - &heating_total
+        name: Living room balcony valve heating total
+        unique_id: repo_heating_total_living_room_balcony_trv
+        default_entity_id: sensor.heating_total_living_room_balcony_trv
+        device_class: duration
+        state_class: total_increasing
+        unit_of_measurement: h
+        state: "{{ states('sensor.living_room_balcony_valve_heating_today') | float(0) }}"
+      - <<: *heating_total
+        name: Living room kitchen valve heating total
+        unique_id: repo_heating_total_living_room_kitchen_trv
+        default_entity_id: sensor.heating_total_living_room_kitchen_trv
+        state: "{{ states('sensor.living_room_kitchen_valve_heating_today') | float(0) }}"
+      - <<: *heating_total
+        name: Bedroom valve heating total
+        unique_id: repo_heating_total_bedroom_trv
+        default_entity_id: sensor.heating_total_bedroom_trv
+        state: "{{ states('sensor.bedroom_valve_heating_today') | float(0) }}"
+      - <<: *heating_total
+        name: Office valve heating total
+        unique_id: repo_heating_total_office_trv
+        default_entity_id: sensor.heating_total_office_trv
+        state: "{{ states('sensor.office_valve_heating_today') | float(0) }}"
+      - <<: *heating_total
+        name: Master floor heating total
+        unique_id: repo_heating_total_floor_master
+        default_entity_id: sensor.heating_total_floor_master
+        state: "{{ states('sensor.master_floor_heating_today') | float(0) }}"
+      - <<: *heating_total
+        name: Guest floor heating total
+        unique_id: repo_heating_total_floor_guest
+        default_entity_id: sensor.heating_total_floor_guest
+        state: "{{ states('sensor.guest_floor_heating_today') | float(0) }}"
+      - <<: *heating_total
+        name: Master towel heating total
+        unique_id: repo_heating_total_towel_master
+        default_entity_id: sensor.heating_total_towel_master
+        state: "{{ states('sensor.master_towel_heating_today') | float(0) }}"
+      - <<: *heating_total
+        name: Guest towel heating total
+        unique_id: repo_heating_total_towel_guest
+        default_entity_id: sensor.heating_total_towel_guest
+        state: "{{ states('sensor.guest_towel_heating_today') | float(0) }}"
+
+sensor:
+  - &heating_today
+    platform: history_stats
+    name: Living room balcony valve heating today
+    unique_id: repo_heating_today_living_room_balcony_trv
+    entity_id: binary_sensor.heating_living_room_balcony_trv
+    state: "on"
+    type: time
+    start: "{{ today_at() }}"
+    end: "{{ now() }}"
+  - <<: *heating_today
+    name: Living room kitchen valve heating today
+    unique_id: repo_heating_today_living_room_kitchen_trv
+    entity_id: binary_sensor.heating_living_room_kitchen_trv
+  - <<: *heating_today
+    name: Bedroom valve heating today
+    unique_id: repo_heating_today_bedroom_trv
+    entity_id: binary_sensor.heating_bedroom_trv
+  - <<: *heating_today
+    name: Office valve heating today
+    unique_id: repo_heating_today_office_trv
+    entity_id: binary_sensor.heating_office_trv
+  - <<: *heating_today
+    name: Master floor heating today
+    unique_id: repo_heating_today_floor_master
+    entity_id: binary_sensor.heating_floor_master
+  - <<: *heating_today
+    name: Guest floor heating today
+    unique_id: repo_heating_today_floor_guest
+    entity_id: binary_sensor.heating_floor_guest
+  - <<: *heating_today
+    name: Master towel heating today
+    unique_id: repo_heating_today_towel_master
+    entity_id: binary_sensor.heating_towel_master
+  - <<: *heating_today
+    name: Guest towel heating today
+    unique_id: repo_heating_today_towel_guest
+    entity_id: binary_sensor.heating_towel_guest
