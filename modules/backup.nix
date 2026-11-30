@@ -101,6 +101,8 @@ let
       "/var/lib/home-assistant/deps"
       "/var/lib/home-assistant/tts"
       "/var/lib/home-assistant/*.log*"
+      # HA's own daily backups: encrypted tars that restic can't dedupe, and restic already has the same state
+      "/var/lib/home-assistant/backups"
       "/var/lib/jellyfin/transcodes"
       # Arr caches and their own backups: re-creatable, often large
       "/var/lib/radarr/.config/Radarr/MediaCover"
@@ -131,9 +133,11 @@ let
     initialize = true;
     createWrapper = true;
     pruneOpts = [
-      "--keep-daily 7"
-      "--keep-weekly 4"
-      "--keep-monthly 6"
+      # one retention for all snapshots, not one per path set: the paths change when a service is added
+      "--group-by host"
+      "--keep-daily 5"
+      "--keep-weekly 2"
+      "--keep-monthly 3"
     ];
     timerConfig = {
       OnCalendar = "03:30";
