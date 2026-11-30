@@ -47,6 +47,8 @@ in
           "script__fridge_filter_reset"
           "script__car_part_reset"
           "script__maintenance_status"
+          "script__coffee_rinse_milk"
+          "script__coffee_calc_n_clean"
           "script__energy_history"
           "script__in_bed"
           "intent_script__FrogBalconyDoorOpen"

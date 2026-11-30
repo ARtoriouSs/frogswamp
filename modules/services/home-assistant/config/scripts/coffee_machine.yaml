@@ -269,11 +269,52 @@ coffee_options:
     - stop: Done
       response_variable: result
 
+# For the voice assistant: picks a drink without making it, like the dashboard picker. The automation
+# "select the picked drink" puts it on the machine once the machine is on and ready
+coffee_select:
+  alias: "Select coffee drink"
+  description: >-
+    Selects one drink on the coffee machine without making it: drink is its English name, a wrong name returns
+    the list. A machine that is off gets it once it's turned on. To make a drink now use "Make coffee" instead.
+    Answers with selected and the drink, or selected false and an error to say
+  icon: mdi:coffee-to-go-outline
+  mode: queued
+  fields:
+    drink:
+      required: true
+      selector:
+        text:
+  sequence:
+    - variables:
+        name: "{% from 'coffee_machine.jinja' import drink_name %}{{ drink_name(drink | default('')) }}"
+    - if: "{{ not name }}"
+      then:
+        - variables:
+            result:
+              selected: false
+              error: "Нет напитка «{{ drink }}». Есть: {{ state_attr('input_select.coffee_beverage', 'options') | join(', ') }}"
+        - stop: Unknown drink
+          response_variable: result
+    - action: input_select.select_option
+      target:
+        entity_id: input_select.coffee_beverage
+      data:
+        option: "{{ name }}"
+    - variables:
+        result:
+          selected: true
+          drink: "{{ name }}"
+    - stop: Done
+      response_variable: result
+
 # The official integration can't start cleaning programs (the machine lists only drinks), Home Connect Alt can
 # with validate off. Its actions want the device, looked up from one of its entities, so no random ID in git.
 # The machine then guides on its display: tablet, water, the milk tube
 coffee_calc_n_clean:
   alias: "Coffee machine Calc'n'Clean"
+  description: >-
+    Starts the full Calc'n'Clean of the coffee machine (descaling and cleaning, it takes long). The machine then
+    asks on its display for a cleaning tablet, descaler and water. Only when the speaker asks for it by name
   icon: mdi:shimmer
   mode: single
   sequence:
@@ -285,6 +326,8 @@ coffee_calc_n_clean:
 
 coffee_rinse_milk:
   alias: "Coffee machine milk system rinse"
+  description: >-
+    Rinses the coffee machine's milk system. A cup goes under the spout first
   icon: mdi:cup-water
   mode: single
   sequence:

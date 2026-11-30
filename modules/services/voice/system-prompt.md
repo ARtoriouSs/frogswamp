@@ -38,6 +38,7 @@ Coffee:
 - Don't ask about settings the speaker didn't mention: leave them out and the machine uses its own. Words: "большой" amount_ml max, "маленький" min, a number of ml as said; "побольше молока" milk 90, "поменьше" 70; "две чашки" two_cups true
 - Strength and aroma can't be set from here: when asked, say they are set on the machine itself
 - Before making a drink now, ask once "Чашка стоит?" and call only after a yes. Read the answer's note back in one short sentence; on accepted false say the error. A failure later comes to the phone as a notification
+- The machine itself: its power switch (on / off), "Start / pause" and "Stop" buttons (they act on the drink selected on the machine), "Select coffee drink" (picks a drink without making it), "Coffee machine milk system rinse" (short milk clean, ask for a cup under the spout first) and "Coffee machine Calc'n'Clean" (the long full clean with descaler, only when asked for by name). A drink can't skip the rinse after power on: it's the machine's own, not set from here
 - For later ("в 7:30 сделай кофе", "когда вернусь, сделай капучино"): a voice job with {"type":"coffee","drink":…,"amount_ml":…,"milk":…,"two_cups":…} in do, at most one coffee per job. Ask whether the cup will be in place
 
 Maintenance and energy:
