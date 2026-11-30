@@ -316,11 +316,11 @@
           - input_boolean.room_target_paused_master_bathroom
           - input_boolean.room_target_paused_guest_bathroom
 
-# A Boost or towel heat length changed while it runs: its end moves by the change, so the run lasts the new length
+# A Boost, towel heat or floor warming length changed while it runs: its end moves by the change, so the run lasts the new length
 # from its start. An end that is already past ends it now. Before a start the length is only kept for it
 - id: repo_room_targets_lease_length
-  alias: "Room targets: Boost and towel heat length changed"
-  description: Moves the end of a running Boost or towel heat when its hours change
+  alias: "Room targets: Boost and timed heat length changed"
+  description: Moves the end of a running Boost, towel heat or floor warming when its hours change
   mode: queued
   triggers:
     - trigger: state
@@ -332,6 +332,8 @@
         - input_number.boost_hours_guest_bathroom
         - input_number.heat_hours_towel_master
         - input_number.heat_hours_towel_guest
+        - input_number.heat_hours_floor_master
+        - input_number.heat_hours_floor_guest
       not_from:
         - unavailable
         - unknown
@@ -347,7 +349,9 @@
           'boost_hours_master_bathroom': ['timer.heat_floor_master', 'timer.heat_towel_master'],
           'boost_hours_guest_bathroom': ['timer.heat_floor_guest', 'timer.heat_towel_guest'],
           'heat_hours_towel_master': ['timer.heat_towel_master'],
-          'heat_hours_towel_guest': ['timer.heat_towel_guest']}[name] }}
+          'heat_hours_towel_guest': ['timer.heat_towel_guest'],
+          'heat_hours_floor_master': ['timer.heat_floor_master'],
+          'heat_hours_floor_guest': ['timer.heat_floor_guest']}[name] }}
     valves: >-
       {{ {'living_room': ['living_room_balcony_trv', 'living_room_kitchen_trv'],
           'bedroom': ['bedroom_trv'], 'office': ['office_trv']}.get(room, []) }}
@@ -407,8 +411,8 @@
       {{ {'timer.room_boost_living_room': 'input_number.boost_hours_living_room',
           'timer.room_boost_bedroom': 'input_number.boost_hours_bedroom',
           'timer.room_boost_office': 'input_number.boost_hours_office',
-          'timer.heat_floor_master': 'input_number.boost_hours_master_bathroom',
-          'timer.heat_floor_guest': 'input_number.boost_hours_guest_bathroom',
+          'timer.heat_floor_master': ['input_number.boost_hours_master_bathroom', 'input_number.heat_hours_floor_master'],
+          'timer.heat_floor_guest': ['input_number.boost_hours_guest_bathroom', 'input_number.heat_hours_floor_guest'],
           'timer.heat_towel_master': 'input_number.heat_hours_towel_master',
           'timer.heat_towel_guest': 'input_number.heat_hours_towel_guest'}[trigger.entity_id] }}
   conditions:

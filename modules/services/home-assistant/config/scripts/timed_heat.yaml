@@ -111,7 +111,7 @@ heat_timed_press:
                   'towel_guest': 'switch.guest_towel_heat',
                   'floor_master': 'switch.master_floor_warming',
                   'floor_guest': 'switch.guest_floor_warming'}[device] }}
-        # The towel heaters run as long as their hours setting (packages/room_targets.yaml), the floors 3 h
+        # As long as the heater's hours setting (packages/room_targets.yaml)
         - action: timer.start
           target:
             entity_id: "timer.heat_{{ device }}"

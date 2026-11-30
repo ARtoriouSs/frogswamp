@@ -79,12 +79,12 @@ card_templates:
       rows: 2
     tap_action:
       action: more-info
-  # Towel cards: the entity is the hours setting (− / + before the start or to move the end), the timer comes
-  # from it. The floor cards use their timer and have no buttons
+  # Towel and floor cards: the entity is the hours setting (− / + before the start or to move the end), the
+  # timer comes from it
   - &timed_towel_master
     type: custom:mushroom-template-card
     entity: input_number.heat_hours_towel_master
-    primary: "Towel {{ states(entity) | int(2) }} h"
+    primary: "{{ 'Floor' if 'floor' in entity else 'Towel' }} {{ states(entity) | int(2) }} h"
     secondary: >-
       {% set timer = entity | replace('input_number.heat_hours_', 'timer.heat_') %}
       {% set off = 'binary_sensor.heat_off_' ~ timer | replace('timer.heat_', '') %}
@@ -112,12 +112,10 @@ card_templates:
       action: more-info
   - &timed_floor_master
     <<: *timed_towel_master
-    entity: timer.heat_floor_master
-    primary: Floor 3 h
-    features: []
+    entity: input_number.heat_hours_floor_master
     grid_options:
       columns: 4
-      rows: 2
+      rows: 3
     tap_action:
       action: perform-action
       perform_action: script.heat_timed_press
@@ -130,12 +128,10 @@ card_templates:
       rows: 3
   - &timed_floor_guest
     <<: *timed_towel_master
-    entity: timer.heat_floor_guest
-    primary: Floor 3 h
-    features: []
+    entity: input_number.heat_hours_floor_guest
     grid_options:
       columns: 4
-      rows: 2
+      rows: 3
     tap_action:
       action: perform-action
       perform_action: script.heat_timed_press
@@ -5767,11 +5763,11 @@ views:
             color: "{{ 'deep-orange' if is_state(entity, 'on') else 'disabled' }}"
             grid_options:
               columns: 6
-              rows: 2
+              rows: 3
           - <<: *timed_floor_master
             grid_options:
               columns: 6
-              rows: 2
+              rows: 3
           - <<: *timed_towel_master_row
             grid_options:
               columns: 12
@@ -5874,11 +5870,11 @@ views:
             color: "{{ 'deep-orange' if is_state(entity, 'on') else 'disabled' }}"
             grid_options:
               columns: 6
-              rows: 2
+              rows: 3
           - <<: *timed_floor_guest
             grid_options:
               columns: 6
-              rows: 2
+              rows: 3
           - <<: *timed_towel_guest_row
             grid_options:
               columns: 12
@@ -6774,11 +6770,11 @@ views:
             color: "{{ 'deep-orange' if is_state(entity, 'on') else 'disabled' }}"
             grid_options:
               columns: 6
-              rows: 2
+              rows: 3
           - <<: *timed_floor_guest
             grid_options:
               columns: 6
-              rows: 2
+              rows: 3
           - <<: *timed_towel_guest
             grid_options:
               columns: 12
