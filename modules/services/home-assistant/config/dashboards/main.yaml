@@ -5638,6 +5638,31 @@ views:
               rows: 2
             tap_action:
               action: more-info
+          # Read only (Home Connect Alt): the API refuses to set them, change them on the machine or in the app.
+          # They belong to the drink selected on the machine
+          - &coffee_taste
+            type: conditional
+            conditions:
+              - condition: state
+                entity: sensor.living_room_coffee_machine_strength_alt
+                state_not:
+                  - unavailable
+                  - unknown
+            card:
+              type: custom:mushroom-template-card
+              entity: sensor.living_room_coffee_machine_strength_alt
+              primary: Strength · aroma
+              secondary: >-
+                {{ states(entity) | regex_findall_index('(\\d+)$') }} of 5
+                {%- set aroma = states('sensor.living_room_coffee_machine_aroma_alt') %}
+                {%- if has_value('sensor.living_room_coffee_machine_aroma_alt') %} · {{ aroma.split('.')[-1] | capitalize }}{% endif %}
+              icon: mdi:coffee-maker-outline
+              color: brown
+              tap_action:
+                action: none
+            grid_options:
+              columns: 12
+              rows: 1
           # The machine's own options for the selected drink, so they show only while it is on and the drink has them:
           # milk only for milk drinks, the amount range is the drink's. Picking another drink resets them
           - &coffee_amount
@@ -6991,6 +7016,7 @@ views:
             heading_style: subtitle
           - *coffee_power
           - *coffee_drink
+          - *coffee_taste
           - *coffee_amount
           - *coffee_milk
           - *coffee_two_cups
