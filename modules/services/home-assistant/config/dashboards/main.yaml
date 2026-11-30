@@ -292,25 +292,6 @@ card_templates:
   - &room_heating_guest_bathroom
     <<: *room_heating_living_room
     entity: input_boolean.room_target_paused_guest_bathroom
-  # The bathroom thermostats with their hint, on the bathroom tabs
-  - &thermostat_master_hinted
-    type: custom:frog-hint-card
-    hint: |-
-      Its sensor hangs outside, by the bathroom door, so it measures the air in the bedroom, not in the bathroom.
-      The bathroom itself has its own sensor, shown as Master bath
-    grid_options:
-      columns: 12
-      rows: 2
-    card: *thermostat
-  - &thermostat_guest_hinted
-    type: custom:frog-hint-card
-    hint: Its sensor hangs outside, by the bathroom door, so it measures the air in the hall, not in the bathroom
-    grid_options:
-      columns: 12
-      rows: 2
-    card:
-      <<: *thermostat
-      entity: climate.thermostat_guest_local
 # Views are shown by user ID (Settings → People → the user, or the auth list). Guest sees only the Guest view
 views:
   # Phone remote: the Quick access buttons, big, one column even on a wide screen
@@ -458,6 +439,17 @@ views:
               rows: 1
 
   # NeonPlan 3D model of the flat. It's drawn in NeonPlan's own editor and kept in its .storage, not in the repo
+          - <<: *timed_towel_master
+            primary: "Master towel {{ states(entity) | int(2) }} h"
+            grid_options:
+              columns: 6
+              rows: 3
+          - <<: *timed_towel_guest
+            primary: "Guest towel {{ states(entity) | int(2) }} h"
+            grid_options:
+              columns: 6
+              rows: 3
+
   - title: NeonPlan
     path: neonplan
     visible:
@@ -492,10 +484,10 @@ views:
             primary: Day
             icon: mdi:calendar-today
             color: "{{ 'primary' if is_state(entity, 'Day') else 'disabled' }}"
-            vertical: false
+            vertical: true
             grid_options:
               columns: 3
-              rows: 1
+              rows: 2
             tap_action:
               action: perform-action
               perform_action: input_select.select_option
@@ -508,10 +500,10 @@ views:
             primary: Week
             icon: mdi:calendar-week
             color: "{{ 'primary' if is_state(entity, 'Week') else 'disabled' }}"
-            vertical: false
+            vertical: true
             grid_options:
               columns: 3
-              rows: 1
+              rows: 2
             tap_action:
               action: perform-action
               perform_action: input_select.select_option
@@ -524,10 +516,10 @@ views:
             primary: Month
             icon: mdi:calendar-month
             color: "{{ 'primary' if is_state(entity, 'Month') else 'disabled' }}"
-            vertical: false
+            vertical: true
             grid_options:
               columns: 3
-              rows: 1
+              rows: 2
             tap_action:
               action: perform-action
               perform_action: input_select.select_option
@@ -540,10 +532,10 @@ views:
             primary: Year
             icon: mdi:calendar-blank-multiple
             color: "{{ 'primary' if is_state(entity, 'Year') else 'disabled' }}"
-            vertical: false
+            vertical: true
             grid_options:
               columns: 3
-              rows: 1
+              rows: 2
             tap_action:
               action: perform-action
               perform_action: input_select.select_option
@@ -585,6 +577,11 @@ views:
             entity: sensor.living_room_temperature_screen_temperature
             primary: Living room
             icon: mdi:sofa
+          # No room sensor in the office, the radiator valve's own
+          - <<: *room_temperature
+            entity: sensor.office_trv_local_temperature
+            primary: Office
+            icon: mdi:chair-rolling
           - <<: *room_temperature
             entity: sensor.hall_temperature
             primary: Hall
@@ -608,7 +605,7 @@ views:
             icon: mdi:car
             color: light-blue
             grid_options:
-              columns: 6
+              columns: 4
               rows: 2
           - <<: *room_temperature
             entity: weather.forecast_home_assistant
@@ -617,7 +614,7 @@ views:
             icon: mdi:weather-partly-cloudy
             color: light-blue
             grid_options:
-              columns: 6
+              columns: 4
               rows: 2
           - type: conditional
             conditions:
@@ -701,74 +698,6 @@ views:
                   name: Outside
             grid_options:
               columns: full
-          - type: heading
-            heading: Targets
-            icon: mdi:thermostat
-          - type: heading
-            heading: Living room
-            heading_style: subtitle
-          # How warm each room should be: the valves heat to it, the bathrooms switch floor and towel heat
-          # (automations/room_targets.yaml). Boost runs 3 h at full heat, Heating pauses the room (May to October)
-          - <<: *room_target
-            grid_options:
-              columns: 6
-              rows: 1
-          - <<: *room_boost_living_room
-            grid_options:
-              columns: 6
-              rows: 1
-          - *room_heating_living_room
-          - type: heading
-            heading: Bedroom
-            heading_style: subtitle
-          - <<: *room_target_bedroom
-            grid_options:
-              columns: 6
-              rows: 1
-          - <<: *room_boost_bedroom
-            grid_options:
-              columns: 6
-              rows: 1
-          - *room_heating_bedroom
-          - type: heading
-            heading: Office
-            heading_style: subtitle
-          - <<: *room_target_office
-            grid_options:
-              columns: 6
-              rows: 1
-          - <<: *room_boost_office
-            grid_options:
-              columns: 6
-              rows: 1
-          - *room_heating_office
-          - type: heading
-            heading: Master bathroom
-            heading_style: subtitle
-          - <<: *room_target_master
-            grid_options:
-              columns: 6
-              rows: 1
-          - <<: *room_boost_master_bathroom
-            grid_options:
-              columns: 6
-              rows: 1
-          - *room_heating_master_bathroom
-          - type: heading
-            heading: Guest bathroom
-            heading_style: subtitle
-          - <<: *room_target_guest
-            grid_options:
-              columns: 6
-              rows: 1
-          - <<: *room_boost_guest_bathroom
-            grid_options:
-              columns: 6
-              rows: 1
-          - *room_heating_guest_bathroom
-
-      - type: grid
-        cards:
           - type: heading
             heading: Humidity
             icon: mdi:water-percent
@@ -870,6 +799,317 @@ views:
                   name: Outside
             grid_options:
               columns: full
+
+      - type: grid
+        cards:
+          - type: heading
+            heading: Targets
+            icon: mdi:thermostat
+          - type: heading
+            heading: Living room
+            heading_style: subtitle
+          # How warm each room should be: the valves heat to it, the bathrooms switch floor and towel heat
+          # (automations/room_targets.yaml). Boost runs 3 h at full heat, Heating pauses the room (May to October)
+          - <<: *room_target
+            grid_options:
+              columns: 6
+              rows: 1
+          - <<: *room_boost_living_room
+            grid_options:
+              columns: 6
+              rows: 1
+          - *room_heating_living_room
+          - type: heading
+            heading: Bedroom
+            heading_style: subtitle
+          - <<: *room_target_bedroom
+            grid_options:
+              columns: 6
+              rows: 1
+          - <<: *room_boost_bedroom
+            grid_options:
+              columns: 6
+              rows: 1
+          - *room_heating_bedroom
+          - type: heading
+            heading: Office
+            heading_style: subtitle
+          - <<: *room_target_office
+            grid_options:
+              columns: 6
+              rows: 1
+          - <<: *room_boost_office
+            grid_options:
+              columns: 6
+              rows: 1
+          - *room_heating_office
+          - type: heading
+            heading: Master bathroom
+            heading_style: subtitle
+          - <<: *room_target_master
+            grid_options:
+              columns: 6
+              rows: 1
+          - <<: *room_boost_master_bathroom
+            grid_options:
+              columns: 6
+              rows: 1
+          - *room_heating_master_bathroom
+          - type: heading
+            heading: Guest bathroom
+            heading_style: subtitle
+          - <<: *room_target_guest
+            grid_options:
+              columns: 6
+              rows: 1
+          - <<: *room_boost_guest_bathroom
+            grid_options:
+              columns: 6
+              rows: 1
+          - *room_heating_guest_bathroom
+          - type: heading
+            heading: ""
+          - type: heading
+            heading: Master bathroom
+            icon: mdi:shower-head
+          # Climate entities have no long-term statistics, so Year shows only the air sensor of this thermostat
+          - type: conditional
+            conditions:
+              - condition: state
+                entity: input_select.climate_range
+                state: Day
+            card: &climate_master_graph
+              type: history-graph
+              hours_to_show: 24
+              entities:
+                - entity: climate.thermostat_master_local
+                  name: Thermostat
+            grid_options:
+              columns: full
+          - type: conditional
+            conditions:
+              - condition: state
+                entity: input_select.climate_range
+                state: Week
+            card:
+              <<: *climate_master_graph
+              hours_to_show: 168
+            grid_options:
+              columns: full
+          - type: conditional
+            conditions:
+              - condition: state
+                entity: input_select.climate_range
+                state: Month
+            card:
+              <<: *climate_master_graph
+              hours_to_show: 744
+            grid_options:
+              columns: full
+          - type: conditional
+            conditions:
+              - condition: state
+                entity: input_select.climate_range
+                state: Year
+            card:
+              type: statistics-graph
+              period: day
+              days_to_show: 365
+              chart_type: line
+              stat_types:
+                - mean
+                - min
+                - max
+              entities:
+                - entity: sensor.bedroom_temperature
+                  name: Air
+            grid_options:
+              columns: full
+          - <<: *toggle
+            entity: switch.master_floor_warming
+            primary: Floor warming
+            icon: mdi:heating-coil
+            color: "{{ 'deep-orange' if is_state(entity, 'on') else 'disabled' }}"
+            grid_options:
+              columns: 6
+              rows: 3
+          - <<: *timed_floor_master
+            grid_options:
+              columns: 6
+              rows: 3
+          - <<: *toggle
+            entity: switch.master_bathroom_towel_heat_relay
+            primary: Towel heat
+            icon: mdi:radiator
+            color: "{{ 'deep-orange' if is_state(entity, 'on') else 'disabled' }}"
+            grid_options:
+              columns: 6
+              rows: 3
+          - <<: *timed_towel_master_row
+            grid_options:
+              columns: 6
+              rows: 3
+          - type: heading
+            heading: ""
+          - type: heading
+            heading: Guest bathroom
+            icon: mdi:shower
+          # Climate entities have no long-term statistics, so Year shows only the air sensor of this thermostat
+          - type: conditional
+            conditions:
+              - condition: state
+                entity: input_select.climate_range
+                state: Day
+            card: &climate_guest_graph
+              type: history-graph
+              hours_to_show: 24
+              entities:
+                - entity: climate.thermostat_guest_local
+                  name: Thermostat
+            grid_options:
+              columns: full
+          - type: conditional
+            conditions:
+              - condition: state
+                entity: input_select.climate_range
+                state: Week
+            card:
+              <<: *climate_guest_graph
+              hours_to_show: 168
+            grid_options:
+              columns: full
+          - type: conditional
+            conditions:
+              - condition: state
+                entity: input_select.climate_range
+                state: Month
+            card:
+              <<: *climate_guest_graph
+              hours_to_show: 744
+            grid_options:
+              columns: full
+          - type: conditional
+            conditions:
+              - condition: state
+                entity: input_select.climate_range
+                state: Year
+            card:
+              type: statistics-graph
+              period: day
+              days_to_show: 365
+              chart_type: line
+              stat_types:
+                - mean
+                - min
+                - max
+              entities:
+                - entity: sensor.hall_temperature
+                  name: Air
+            grid_options:
+              columns: full
+          - <<: *toggle
+            entity: switch.guest_floor_warming
+            primary: Floor warming
+            icon: mdi:heating-coil
+            color: "{{ 'deep-orange' if is_state(entity, 'on') else 'disabled' }}"
+            grid_options:
+              columns: 6
+              rows: 3
+          - <<: *timed_floor_guest
+            grid_options:
+              columns: 6
+              rows: 3
+          - <<: *toggle
+            entity: switch.guest_towel_heat
+            primary: Towel heat
+            icon: mdi:radiator
+            color: "{{ 'deep-orange' if is_state(entity, 'on') else 'disabled' }}"
+            grid_options:
+              columns: 6
+              rows: 3
+          - &timed_towel_guest_row
+            <<: *timed_towel_guest
+            grid_options:
+              columns: 6
+              rows: 3
+          # empty heading: a gap before the next room
+          - type: heading
+            heading: ""
+          - type: heading
+            heading: Living room
+            icon: mdi:sofa
+          - *fridge
+          - <<: *fridge
+            entity: number.living_room_refrigerator_freezer_temperature
+            primary: >-
+              Freezer
+              {{- ' · door open' if is_state('binary_sensor.living_room_refrigerator_freezer_door', 'on')
+                  else (' · door closed' if is_state('binary_sensor.living_room_refrigerator_freezer_door', 'off')) }}
+            secondary: "{{ states('sensor.living_room_refrigerator_freezer_temperature') }} °C · target {{ states(entity) }} °C"
+            icon: mdi:fridge-top
+            color: "{{ 'red' if is_state('binary_sensor.living_room_refrigerator_freezer_door', 'on') else 'blue' }}"
+          - type: conditional
+            conditions:
+              - condition: state
+                entity: input_select.climate_range
+                state: Day
+            card: &climate_fridge_graph
+              type: history-graph
+              hours_to_show: 24
+              entities:
+                - entity: sensor.living_room_refrigerator_fridge_temperature
+                  name: Fridge
+                - entity: number.living_room_refrigerator_fridge_temperature
+                  name: Fridge target
+                - entity: sensor.living_room_refrigerator_freezer_temperature
+                  name: Freezer
+                - entity: number.living_room_refrigerator_freezer_temperature
+                  name: Freezer target
+            grid_options:
+              columns: full
+          - type: conditional
+            conditions:
+              - condition: state
+                entity: input_select.climate_range
+                state: Week
+            card:
+              <<: *climate_fridge_graph
+              hours_to_show: 168
+            grid_options:
+              columns: full
+          - type: conditional
+            conditions:
+              - condition: state
+                entity: input_select.climate_range
+                state: Month
+            card:
+              <<: *climate_fridge_graph
+              hours_to_show: 744
+            grid_options:
+              columns: full
+          # Targets have no long-term statistics, so Year shows only the two temperatures
+          - type: conditional
+            conditions:
+              - condition: state
+                entity: input_select.climate_range
+                state: Year
+            card:
+              type: statistics-graph
+              period: day
+              days_to_show: 365
+              chart_type: line
+              stat_types:
+                - mean
+              entities:
+                - entity: sensor.living_room_refrigerator_fridge_temperature
+                  name: Fridge
+                - entity: sensor.living_room_refrigerator_freezer_temperature
+                  name: Freezer
+            grid_options:
+              columns: full
+
+      - type: grid
+        cards:
           - type: heading
             heading: Weather
             heading_style: subtitle
@@ -983,247 +1223,6 @@ views:
 
       - type: grid
         cards:
-          - type: heading
-            heading: Master bathroom
-            icon: mdi:shower-head
-          # Climate entities have no long-term statistics, so Year shows only the air sensor of this thermostat
-          - type: conditional
-            conditions:
-              - condition: state
-                entity: input_select.climate_range
-                state: Day
-            card: &climate_master_graph
-              type: history-graph
-              hours_to_show: 24
-              entities:
-                - entity: climate.thermostat_master_local
-                  name: Thermostat
-            grid_options:
-              columns: full
-          - type: conditional
-            conditions:
-              - condition: state
-                entity: input_select.climate_range
-                state: Week
-            card:
-              <<: *climate_master_graph
-              hours_to_show: 168
-            grid_options:
-              columns: full
-          - type: conditional
-            conditions:
-              - condition: state
-                entity: input_select.climate_range
-                state: Month
-            card:
-              <<: *climate_master_graph
-              hours_to_show: 744
-            grid_options:
-              columns: full
-          - type: conditional
-            conditions:
-              - condition: state
-                entity: input_select.climate_range
-                state: Year
-            card:
-              type: statistics-graph
-              period: day
-              days_to_show: 365
-              chart_type: line
-              stat_types:
-                - mean
-                - min
-                - max
-              entities:
-                - entity: sensor.bedroom_temperature
-                  name: Air
-            grid_options:
-              columns: full
-          - <<: *toggle
-            entity: switch.master_floor_warming
-            primary: Floor warming
-            icon: mdi:heating-coil
-            color: "{{ 'deep-orange' if is_state(entity, 'on') else 'disabled' }}"
-            grid_options:
-              columns: 6
-              rows: 3
-          - <<: *timed_floor_master
-            grid_options:
-              columns: 6
-              rows: 3
-          - <<: *toggle
-            entity: switch.master_bathroom_towel_heat_relay
-            primary: Towel heat
-            icon: mdi:radiator
-            color: "{{ 'deep-orange' if is_state(entity, 'on') else 'disabled' }}"
-            grid_options:
-              columns: 6
-              rows: 3
-          - <<: *timed_towel_master_row
-            grid_options:
-              columns: 6
-              rows: 3
-          # empty heading: a gap before the next room
-          - type: heading
-            heading: ""
-          - type: heading
-            heading: Living room
-            icon: mdi:sofa
-          - *fridge
-          - <<: *fridge
-            entity: number.living_room_refrigerator_freezer_temperature
-            primary: >-
-              Freezer
-              {{- ' · door open' if is_state('binary_sensor.living_room_refrigerator_freezer_door', 'on')
-                  else (' · door closed' if is_state('binary_sensor.living_room_refrigerator_freezer_door', 'off')) }}
-            secondary: "{{ states('sensor.living_room_refrigerator_freezer_temperature') }} °C · target {{ states(entity) }} °C"
-            icon: mdi:fridge-top
-            color: "{{ 'red' if is_state('binary_sensor.living_room_refrigerator_freezer_door', 'on') else 'blue' }}"
-          - type: conditional
-            conditions:
-              - condition: state
-                entity: input_select.climate_range
-                state: Day
-            card: &climate_fridge_graph
-              type: history-graph
-              hours_to_show: 24
-              entities:
-                - entity: sensor.living_room_refrigerator_fridge_temperature
-                  name: Fridge
-                - entity: number.living_room_refrigerator_fridge_temperature
-                  name: Fridge target
-                - entity: sensor.living_room_refrigerator_freezer_temperature
-                  name: Freezer
-                - entity: number.living_room_refrigerator_freezer_temperature
-                  name: Freezer target
-            grid_options:
-              columns: full
-          - type: conditional
-            conditions:
-              - condition: state
-                entity: input_select.climate_range
-                state: Week
-            card:
-              <<: *climate_fridge_graph
-              hours_to_show: 168
-            grid_options:
-              columns: full
-          - type: conditional
-            conditions:
-              - condition: state
-                entity: input_select.climate_range
-                state: Month
-            card:
-              <<: *climate_fridge_graph
-              hours_to_show: 744
-            grid_options:
-              columns: full
-          # Targets have no long-term statistics, so Year shows only the two temperatures
-          - type: conditional
-            conditions:
-              - condition: state
-                entity: input_select.climate_range
-                state: Year
-            card:
-              type: statistics-graph
-              period: day
-              days_to_show: 365
-              chart_type: line
-              stat_types:
-                - mean
-              entities:
-                - entity: sensor.living_room_refrigerator_fridge_temperature
-                  name: Fridge
-                - entity: sensor.living_room_refrigerator_freezer_temperature
-                  name: Freezer
-            grid_options:
-              columns: full
-
-      - type: grid
-        cards:
-          - type: heading
-            heading: Guest bathroom
-            icon: mdi:shower
-          # Climate entities have no long-term statistics, so Year shows only the air sensor of this thermostat
-          - type: conditional
-            conditions:
-              - condition: state
-                entity: input_select.climate_range
-                state: Day
-            card: &climate_guest_graph
-              type: history-graph
-              hours_to_show: 24
-              entities:
-                - entity: climate.thermostat_guest_local
-                  name: Thermostat
-            grid_options:
-              columns: full
-          - type: conditional
-            conditions:
-              - condition: state
-                entity: input_select.climate_range
-                state: Week
-            card:
-              <<: *climate_guest_graph
-              hours_to_show: 168
-            grid_options:
-              columns: full
-          - type: conditional
-            conditions:
-              - condition: state
-                entity: input_select.climate_range
-                state: Month
-            card:
-              <<: *climate_guest_graph
-              hours_to_show: 744
-            grid_options:
-              columns: full
-          - type: conditional
-            conditions:
-              - condition: state
-                entity: input_select.climate_range
-                state: Year
-            card:
-              type: statistics-graph
-              period: day
-              days_to_show: 365
-              chart_type: line
-              stat_types:
-                - mean
-                - min
-                - max
-              entities:
-                - entity: sensor.hall_temperature
-                  name: Air
-            grid_options:
-              columns: full
-          - <<: *toggle
-            entity: switch.guest_floor_warming
-            primary: Floor warming
-            icon: mdi:heating-coil
-            color: "{{ 'deep-orange' if is_state(entity, 'on') else 'disabled' }}"
-            grid_options:
-              columns: 6
-              rows: 3
-          - <<: *timed_floor_guest
-            grid_options:
-              columns: 6
-              rows: 3
-          - <<: *toggle
-            entity: switch.guest_towel_heat
-            primary: Towel heat
-            icon: mdi:radiator
-            color: "{{ 'deep-orange' if is_state(entity, 'on') else 'disabled' }}"
-            grid_options:
-              columns: 6
-              rows: 3
-          - &timed_towel_guest_row
-            <<: *timed_towel_guest
-            grid_options:
-              columns: 6
-              rows: 3
-          - type: heading
-            heading: ""
           - type: heading
             heading: Garage
             icon: mdi:car
@@ -5766,7 +5765,6 @@ views:
             grid_options:
               columns: 6
               rows: 1
-          - *thermostat_master_hinted
           - <<: *toggle
             entity: switch.master_floor_warming
             primary: Floor warming
@@ -5873,7 +5871,6 @@ views:
             grid_options:
               columns: 6
               rows: 1
-          - *thermostat_guest_hinted
           - <<: *toggle
             entity: switch.guest_floor_warming
             primary: Floor warming
