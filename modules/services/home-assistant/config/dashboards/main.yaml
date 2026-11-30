@@ -397,17 +397,6 @@ views:
             grid_options:
               columns: 12
               rows: 2
-          - <<: *remote_toggle
-            entity: switch.master_bathroom_towel_heat_relay
-            primary: Towel heat
-            secondary: "{{ 'On' if is_state(entity, 'on') else 'Off' }}"
-            icon: mdi:radiator
-            color: "{{ 'deep-orange' if is_state(entity, 'on') else 'disabled' }}"
-            grid_options:
-              columns: 6
-              rows: 2
-          # The timed buttons: 3 h on, a tap while it runs ends it (scripts/timed_heat.yaml)
-          - *timed_towel_master
           # Floors off, towel lease 1 h at most, TV and PS5 off, cube quiet, curtains closed (scripts/in_bed.yaml)
           - &in_bed
             <<: *remote
@@ -5169,13 +5158,28 @@ views:
       - user: 06ec04272df9426db1d4322dfc5bda92 # Natallia
     icon: mdi:sofa
     type: sections
-    max_columns: 2
+    max_columns: 3
     sections:
       - type: grid
         cards:
           - type: heading
             heading: Living room
             icon: mdi:sofa
+          - <<: *toggle
+            entity: input_boolean.guests_in_living_room
+            primary: Guests
+            icon: mdi:account-multiple
+            vertical: false
+            grid_options:
+              columns: 12
+              rows: 1
+            tap_action:
+              action: toggle
+              confirmation:
+                text: "Switch Guests mode?"
+          - type: heading
+            heading: Climate
+            heading_style: subtitle
           - &room_now_temperature
             <<: *temperature
             entity: sensor.living_room_temperature_screen_temperature
@@ -5202,22 +5206,13 @@ views:
               action: more-info
           - <<: *room_target
             primary: Target
+            grid_options:
+              columns: 6
+              rows: 1
           - <<: *room_boost_living_room
             grid_options:
-              columns: 12
+              columns: 6
               rows: 1
-          - <<: *toggle
-            entity: input_boolean.guests_in_living_room
-            primary: Guests
-            icon: mdi:account-multiple
-            vertical: false
-            grid_options:
-              columns: 12
-              rows: 1
-            tap_action:
-              action: toggle
-              confirmation:
-                text: "Switch Guests mode?"
           - type: heading
             heading: Blinds
             heading_style: subtitle
@@ -5303,81 +5298,9 @@ views:
               perform_action: script.turn_on
               target:
                 entity_id: script.blinds_slats_close
-          - <<: *toggle
-            entity: automation.blinds_full_close_2_h_after_sunset
-            primary: Close
-            secondary: sunset + 2 h
-            icon: mdi:weather-sunset-down
-          - <<: *toggle
-            entity: automation.blinds_full_close_at_01_00
-            primary: Close
-            secondary: at 02:00
-            icon: mdi:clock-outline
-          - <<: *toggle
-            entity: automation.blinds_open_2_h_after_sunrise
-            primary: Open
-            secondary: sunrise + 2 h
-            icon: mdi:weather-sunset-up
 
       - type: grid
         cards:
-          # The same cards as on the Light & media tab
-          - type: heading
-            heading: TV
-            heading_style: subtitle
-          - *player
-          - *tv_cast
-          - *movie_mode
-          - type: heading
-            heading: PS5
-            heading_style: subtitle
-          - *ps5_power
-          - *ps5_game
-          - *game_mode
-          - type: heading
-            heading: Laptop
-            heading_style: subtitle
-          - type: custom:mushroom-template-card
-            entity: binary_sensor.laptop_online
-            primary: Laptop
-            secondary: "{{ 'Online' if is_state(entity, 'on') else 'Offline' }}"
-            icon: mdi:laptop
-            color: "{{ 'green' if is_state(entity, 'on') else 'disabled' }}"
-            grid_options:
-              columns: 12
-              rows: 1
-            tap_action:
-              action: more-info
-
-          - type: heading
-            heading: Fridge
-            heading_style: subtitle
-          # Tap opens the target, so it can be changed
-          - *fridge
-          - <<: *fridge
-            entity: number.living_room_refrigerator_freezer_temperature
-            primary: >-
-              Freezer
-              {{- ' · door open' if is_state('binary_sensor.living_room_refrigerator_freezer_door', 'on')
-                  else (' · door closed' if is_state('binary_sensor.living_room_refrigerator_freezer_door', 'off')) }}
-            secondary: "{{ states('sensor.living_room_refrigerator_freezer_temperature') }} °C · target {{ states(entity) }} °C"
-            icon: mdi:fridge-top
-            color: "{{ 'red' if is_state('binary_sensor.living_room_refrigerator_freezer_door', 'on') else 'blue' }}"
-          - <<: *toggle
-            entity: switch.living_room_refrigerator_cubed_ice
-            primary: Ice cubes
-            icon: mdi:cube-outline
-            vertical: false
-            grid_options:
-              columns: 12
-              rows: 1
-            tap_action:
-              action: toggle
-              confirmation:
-                text: "Switch ice cubes?"
-          - <<: *leak
-            primary: Water leak
-
           - type: heading
             heading: Coffee machine
             heading_style: subtitle
@@ -5550,6 +5473,64 @@ views:
               confirmation:
                 text: "Rinse the milk system? Put a cup under the spout"
 
+      - type: grid
+        cards:
+          # The same cards as on the Light & media tab
+          - type: heading
+            heading: TV
+            heading_style: subtitle
+          - *player
+          - *tv_cast
+          - *movie_mode
+          - type: heading
+            heading: PS5
+            heading_style: subtitle
+          - *ps5_power
+          - *ps5_game
+          - *game_mode
+          - type: heading
+            heading: Laptop
+            heading_style: subtitle
+          - type: custom:mushroom-template-card
+            entity: binary_sensor.laptop_online
+            primary: Laptop
+            secondary: "{{ 'Online' if is_state(entity, 'on') else 'Offline' }}"
+            icon: mdi:laptop
+            color: "{{ 'green' if is_state(entity, 'on') else 'disabled' }}"
+            grid_options:
+              columns: 12
+              rows: 1
+            tap_action:
+              action: more-info
+          - type: heading
+            heading: Fridge
+            heading_style: subtitle
+          # Tap opens the target, so it can be changed
+          - *fridge
+          - <<: *fridge
+            entity: number.living_room_refrigerator_freezer_temperature
+            primary: >-
+              Freezer
+              {{- ' · door open' if is_state('binary_sensor.living_room_refrigerator_freezer_door', 'on')
+                  else (' · door closed' if is_state('binary_sensor.living_room_refrigerator_freezer_door', 'off')) }}
+            secondary: "{{ states('sensor.living_room_refrigerator_freezer_temperature') }} °C · target {{ states(entity) }} °C"
+            icon: mdi:fridge-top
+            color: "{{ 'red' if is_state('binary_sensor.living_room_refrigerator_freezer_door', 'on') else 'blue' }}"
+          - <<: *toggle
+            entity: switch.living_room_refrigerator_cubed_ice
+            primary: Ice cubes
+            icon: mdi:cube-outline
+            vertical: false
+            grid_options:
+              columns: 12
+              rows: 1
+            tap_action:
+              action: toggle
+              confirmation:
+                text: "Switch ice cubes?"
+          - <<: *leak
+            primary: Water leak
+
   - title: Bedroom
     path: bedroom
     visible:
@@ -5564,6 +5545,14 @@ views:
           - type: heading
             heading: Bedroom
             icon: mdi:bed
+          - <<: *in_bed
+            vertical: false
+            grid_options:
+              columns: 12
+              rows: 1
+          - type: heading
+            heading: Climate
+            heading_style: subtitle
           # The master thermostat's air sensor, and the average with the valve's own sensor that the valve heats by
           # (automations/radiator_valves.yaml)
           - <<: *temperature
@@ -5575,27 +5564,23 @@ views:
             icon: mdi:thermometer
           - <<: *room_target_bedroom
             primary: Target
+            grid_options:
+              columns: 6
+              rows: 1
           - <<: *room_boost_bedroom
             grid_options:
-              columns: 12
+              columns: 6
               rows: 1
+
+      - type: grid
+        cards:
+          - type: heading
+            heading: Curtains
+            icon: mdi:curtains
           - <<: *cover
             entity: cover.bedroom_curtains_local
             primary: Curtains
             icon: mdi:curtains
-          - <<: *toggle
-            entity: automation.curtains_close_at_sunset
-            primary: Close at sunset
-            icon: mdi:weather-sunset-down
-            vertical: false
-            grid_options:
-              columns: 12
-              rows: 1
-          - <<: *in_bed
-            vertical: false
-            grid_options:
-              columns: 12
-              rows: 1
 
   - title: Office
     path: office
@@ -5611,6 +5596,15 @@ views:
           - type: heading
             heading: Office
             icon: mdi:chair-rolling
+          - <<: *guests_office
+            primary: Guests
+            vertical: false
+            grid_options:
+              columns: 12
+              rows: 1
+          - type: heading
+            heading: Climate
+            heading_style: subtitle
           # No room sensor here, so the radiator valve's own
           - <<: *temperature
             entity: sensor.office_trv_local_temperature
@@ -5619,34 +5613,16 @@ views:
             icon: mdi:thermometer
           - <<: *room_target_office
             primary: Target
+            grid_options:
+              columns: 6
+              rows: 1
           - <<: *room_boost_office
             grid_options:
-              columns: 12
+              columns: 6
               rows: 1
-          - <<: *guests_office
-            primary: Guests
-            vertical: false
-            grid_options:
-              columns: 12
-              rows: 1
-          - <<: *toggle
-            entity: automation.desk_schedule
-            primary: Desk schedule
-            secondary: >-
-              {% if is_state(entity, 'off') %}Off
-              {% elif is_state('input_boolean.day_off', 'on') %}Paused by Day off
-              {% elif is_state('binary_sensor.desk_automations_allowed', 'off') %}Paused, away
-              {% else %}On{% endif %}
-            icon: mdi:desk
-            vertical: false
-            grid_options:
-              columns: 12
-              rows: 1
-          - <<: *desk_location
-            vertical: false
-            grid_options:
-              columns: 12
-              rows: 1
+
+      - type: grid
+        cards:
           - <<: *run
             entity: script.desk_up
             primary: Desk up
@@ -5657,6 +5633,9 @@ views:
               perform_action: script.turn_on
               target:
                 entity_id: script.desk_up
+            grid_options:
+              columns: 6
+              rows: 1
           - <<: *run
             entity: script.desk_down
             primary: Desk down
@@ -5667,29 +5646,9 @@ views:
               perform_action: script.turn_on
               target:
                 entity_id: script.desk_down
-          - type: heading
-            heading: Printer
-            heading_style: subtitle
-          - *ink
-          - *printer_black
-          - *printer_colour
-          - type: heading
-            heading: PC
-            heading_style: subtitle
-          - type: custom:mushroom-template-card
-            entity: binary_sensor.pc_online
-            primary: PC
-            secondary: "{{ 'Online' if is_state(entity, 'on') else 'Offline' }}"
-            icon: mdi:desktop-tower-monitor
-            color: "{{ 'green' if is_state(entity, 'on') else 'disabled' }}"
             grid_options:
-              columns: 12
+              columns: 6
               rows: 1
-            tap_action:
-              action: more-info
-
-      - type: grid
-        cards:
           - type: heading
             heading: Cube Matrix
             heading_style: subtitle
@@ -5746,6 +5705,26 @@ views:
             grid_options:
               columns: 6
               rows: 2
+          - type: heading
+            heading: Printer
+            heading_style: subtitle
+          - *ink
+          - *printer_black
+          - *printer_colour
+          - type: heading
+            heading: PC
+            heading_style: subtitle
+          - type: custom:mushroom-template-card
+            entity: binary_sensor.pc_online
+            primary: PC
+            secondary: "{{ 'Online' if is_state(entity, 'on') else 'Offline' }}"
+            icon: mdi:desktop-tower-monitor
+            color: "{{ 'green' if is_state(entity, 'on') else 'disabled' }}"
+            grid_options:
+              columns: 12
+              rows: 1
+            tap_action:
+              action: more-info
 
   - title: Master bathroom
     path: master-bathroom
