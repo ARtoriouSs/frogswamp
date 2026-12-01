@@ -24,6 +24,12 @@ input_text:
   notification_fridge_door:
     name: "Notify: Fridge door left open"
     max: 255
+  notification_window_open_heating:
+    name: "Notify: Window open while heating"
+    max: 255
+  notification_window_open_temperature:
+    name: "Notify: Room temperature changed, window open"
+    max: 255
   notification_laundry_finished:
     name: "Notify: Washing machine finished"
     max: 255

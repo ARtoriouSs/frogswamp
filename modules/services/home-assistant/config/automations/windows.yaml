@@ -1,0 +1,110 @@
+# Window alerts. Each window uses its room's sensor: the living room screen, the master thermostat's air sensor in
+# the bedroom, and the radiator valve in the office (it has no room sensor)
+
+# Once per opening: open for 1 min while a valve of the room is in heat mode and it is colder outside than inside
+- id: repo_window_open_heating
+  alias: "Windows: open while the heating is on"
+  mode: parallel
+  triggers:
+    - trigger: state
+      entity_id: binary_sensor.living_room_balcony_window_sensor_contact
+      to: "on"
+      for: "00:01:00"
+      variables: &window_living_room_balcony
+        window: Living room balcony window
+        temperature: sensor.living_room_temperature_screen_temperature
+        valves:
+          - climate.living_room_balcony_trv
+          - climate.living_room_kitchen_trv
+    - trigger: state
+      entity_id: binary_sensor.living_room_kitchen_window_sensor_contact
+      to: "on"
+      for: "00:01:00"
+      variables: &window_living_room_kitchen
+        window: Living room kitchen window
+        temperature: sensor.living_room_temperature_screen_temperature
+        valves:
+          - climate.living_room_balcony_trv
+          - climate.living_room_kitchen_trv
+    - trigger: state
+      entity_id: binary_sensor.bedroom_window_sensor_contact
+      to: "on"
+      for: "00:01:00"
+      variables: &window_bedroom
+        window: Bedroom window
+        temperature: sensor.bedroom_temperature
+        valves:
+          - climate.bedroom_trv
+    - trigger: state
+      entity_id: binary_sensor.office_window_sensor_contact
+      to: "on"
+      for: "00:01:00"
+      variables: &window_office
+        window: Office window
+        temperature: sensor.office_trv_local_temperature
+        valves:
+          - climate.office_trv
+  variables:
+    inside: "{{ states(temperature) | float(none) }}"
+    outside: "{{ states('sensor.outside_temperature') | float(none) }}"
+  conditions:
+    - "{{ valves | select('is_state', 'heat') | list | count > 0 }}"
+    - "{{ inside is not none and outside is not none and outside < inside }}"
+  actions:
+    - action: script.send_notification
+      data:
+        id: window_open_heating
+        title: "{{ window }} is open"
+        message: "The heating is on. It is {{ outside }} °C outside and {{ inside }} °C inside"
+        data:
+          tag: "window-heating-{{ trigger.entity_id }}"
+
+# Once per opening: the window is open for at least 10 min and the room is more than 2 °C warmer or colder than
+# when it opened. The run waits until then and ends when the window closes
+- id: repo_window_open_temperature
+  alias: "Windows: room temperature changed while open"
+  mode: parallel
+  max: 10
+  triggers:
+    - trigger: state
+      entity_id: binary_sensor.living_room_balcony_window_sensor_contact
+      to: "on"
+      variables: *window_living_room_balcony
+    - trigger: state
+      entity_id: binary_sensor.living_room_kitchen_window_sensor_contact
+      to: "on"
+      variables: *window_living_room_kitchen
+    - trigger: state
+      entity_id: binary_sensor.bedroom_window_sensor_contact
+      to: "on"
+      variables: *window_bedroom
+    - trigger: state
+      entity_id: binary_sensor.office_window_sensor_contact
+      to: "on"
+      variables: *window_office
+  variables:
+    sensor: "{{ trigger.entity_id }}"
+    start: "{{ states(temperature) | float(none) }}"
+    opened: "{{ as_timestamp(now()) }}"
+  conditions:
+    - "{{ start is not none }}"
+  actions:
+    # now() makes the template check again every minute
+    - wait_template: >-
+        {{ not is_state(sensor, 'on')
+           or (as_timestamp(now()) - opened >= 600 and (states(temperature) | float(start) - start) | abs > 2) }}
+      timeout: "12:00:00"
+      continue_on_timeout: false
+    - condition: "{{ is_state(sensor, 'on') }}"
+    - variables:
+        now_temperature: "{{ states(temperature) | float }}"
+        minutes: "{{ ((as_timestamp(now()) - opened) / 60) | round }}"
+    - action: script.send_notification
+      data:
+        id: window_open_temperature
+        title: "{{ window }} is open"
+        message: >-
+          The room got {{ 'colder' if now_temperature < start else 'warmer' }}: {{ start }} °C → {{ now_temperature }} °C
+          in {{ minutes }} min
+        data:
+          tag: "window-temperature-{{ sensor }}"

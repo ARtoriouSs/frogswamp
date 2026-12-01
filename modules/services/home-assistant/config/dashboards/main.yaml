@@ -6339,18 +6339,18 @@ views:
             entity: select.roborock_qrevo_5ae_mop_intensity
             primary: Mop water
             icon: mdi:water
-          # The map entity is named after the map in the Roborock app ("Home"). A new or renamed map makes a new entity:
-          # rename it to image.hall_roborock_qrevo_5ae_home so this card finds it
+          # A new or renamed map in the Roborock app makes a new image entity:
+          # rename it to image.roborock_qrevo_5ae_map so this card finds it
           - type: conditional
             conditions:
               - condition: state
-                entity: image.hall_roborock_qrevo_5ae_home
+                entity: image.roborock_qrevo_5ae_map
                 state_not:
                   - unknown
                   - unavailable
             card:
               type: picture-entity
-              entity: image.hall_roborock_qrevo_5ae_home
+              entity: image.roborock_qrevo_5ae_map
               show_name: false
               show_state: false
             grid_options:
@@ -6358,7 +6358,7 @@ views:
           - type: conditional
             conditions:
               - condition: state
-                entity: image.hall_roborock_qrevo_5ae_home
+                entity: image.roborock_qrevo_5ae_map
                 state:
                   - unknown
                   - unavailable
