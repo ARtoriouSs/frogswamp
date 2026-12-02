@@ -69,56 +69,52 @@
       data:
         option: "{{ program }}"
 
-# Every drink and every rinse (power on, power off, milk) is a run. Two cups count as two. The official sensor is used
-# only while Home Connect Local is unavailable, so a run isn't counted twice
+# Only rinses count (power on, power off, milk), the drinks go into the cup. A skipped power on rinse shows for 2 s,
+# a real one for about 40 s, so it has to last 10 s. Home Connect Alt's phase counts only a rinse Local doesn't show
 - id: repo_coffee_machine_drip_tray_count
-  alias: "Coffee machine: count for the drip tray"
-  description: Counts drinks and rinses since the tray was out and warns once when the limit is reached
+  alias: "Coffee machine: count rinses for the drip tray"
+  description: Counts rinses since the tray was out and warns once when the limit is reached
   mode: queued
   triggers:
     - trigger: state
-      entity_id:
-        - sensor.living_room_coffee_machine_local_operation_state
-        - sensor.living_room_coffee_machine_operation_state
-      to: run
-      not_from:
-        - unavailable
-        - unknown
-        # a paused drink going on is the same run
-        - pause
-        - actionrequired
+      id: local
+      entity_id: sensor.living_room_coffee_machine_local_active_program
+      to: &tray_rinses
+        - consumerproducts_coffeemaker_program_cleaningmodes_applianceonrinsing
+        - consumerproducts_coffeemaker_program_cleaningmodes_applianceoffrinsing
+        - consumerproducts_coffeemaker_program_cleaningmodes_rinsemilksystem
+      not_from: unavailable
+      for: "00:00:10"
+    - trigger: state
+      id: alt
+      entity_id: sensor.living_room_coffee_machine_process_phase_alt
+      to:
+        - ConsumerProducts.CoffeeMaker.EnumType.ProcessPhase.RinsePhase
+        - ConsumerProducts.CoffeeMaker.EnumType.ProcessPhase.CleaningMilkSystem
+      for: "00:00:10"
   conditions:
-    - condition: template
-      value_template: >-
-        {{ trigger.entity_id == 'sensor.living_room_coffee_machine_local_operation_state'
-           or not has_value('sensor.living_room_coffee_machine_local_operation_state') }}
+    - condition: or
+      conditions:
+        - condition: trigger
+          id: local
+        - condition: not
+          conditions:
+            - condition: state
+              entity_id: sensor.living_room_coffee_machine_local_active_program
+              state: *tray_rinses
   actions:
-    # the active program comes a moment after the run
-    - delay: "00:00:03"
     - variables:
-        program: >-
-          {{ states('sensor.living_room_coffee_machine_local_active_program')
-             if has_value('sensor.living_room_coffee_machine_local_active_program')
-             else states('select.living_room_coffee_machine_active_program') }}
-        two: >-
-          {{ ('_beverage_' in program or 'coffeeworld' in program or 'coffee_world' in program)
-             and (is_state('switch.living_room_coffee_machine_local_multiple_beverages', 'on')
-                  or is_state('switch.living_room_coffee_machine_multiple_beverages', 'on')) }}
-        before: "{{ states('counter.coffee_drip_tray') | int(0) }}"
-        after: "{{ before + (2 if two else 1) }}"
-        limit: "{{ states('input_number.coffee_drip_tray_limit') | int(7) }}"
-    - action: counter.set_value
+        after: "{{ states('counter.coffee_drip_tray') | int(0) + 1 }}"
+    - action: counter.increment
       target:
         entity_id: counter.coffee_drip_tray
-      data:
-        value: "{{ after }}"
-    - if: "{{ before < limit <= after }}"
+    - if: "{{ after == states('input_number.coffee_drip_tray_limit') | int(3) }}"
       then:
         - action: script.send_notification
           data:
             id: coffee_drip_tray
             title: Coffee machine
-            message: "Empty the drip tray soon: {{ after }} drinks and rinses since it was last out"
+            message: "Empty the drip tray soon: {{ after }} rinses since it was last out"
             data:
               tag: coffee-drip-tray
 
@@ -150,4 +146,4 @@
       target:
         entity_id: input_number.coffee_drip_tray_limit
       data:
-        value: 7
+        value: 3

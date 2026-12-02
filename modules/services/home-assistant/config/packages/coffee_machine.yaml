@@ -39,7 +39,7 @@ input_select:
       - Galão
       - Garoto
 
-# Drinks and rinses since the drip tray was last out, see automations/coffee_machine.yaml. The machine reports only a
+# Rinses since the drip tray was last out, see automations/coffee_machine.yaml. The machine reports only a
 # full tray, which is too late to empty it without a spill
 counter:
   coffee_drip_tray:
@@ -48,13 +48,13 @@ counter:
     restore: true
 
 # No initial value, so it keeps what is set on the Maintenance tab. A new one starts at the minimum, the automation
-# "drip tray limit default" makes it 7: the one full tray measured took 10
+# "drip tray limit default" makes it 3: the one full tray measured took 4 rinses
 input_number:
   coffee_drip_tray_limit:
     name: Drip tray warning
     icon: mdi:tray-alert
     min: 1
-    max: 30
+    max: 6
     step: 1
     mode: box
 
