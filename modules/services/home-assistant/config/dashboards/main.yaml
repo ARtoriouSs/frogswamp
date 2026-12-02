@@ -323,6 +323,79 @@ card_templates:
   - &window_office
     <<: *window_bedroom
     entity: binary_sensor.office_window_sensor_contact
+  # Robot vacuum, one room (scripts/robot_vacuum.yaml), on the Hall tab and at the top of each room tab. It uses the cleaning
+  # mode, mop route and water set on the Hall tab. room is the room's name in the Roborock app
+  - &robot_room_living_room
+    type: custom:mushroom-template-card
+    entity: vacuum.roborock_qrevo_5ae
+    primary: Living room
+    icon: mdi:sofa
+    color: "{{ 'blue' if has_value(entity) else 'disabled' }}"
+    grid_options:
+      columns: 6
+      rows: 1
+    tap_action:
+      action: perform-action
+      perform_action: script.robot_clean_room
+      data:
+        room: Living room
+      confirmation:
+        text: "Clean: Living room?"
+  - &robot_room_bedroom
+    <<: *robot_room_living_room
+    primary: Bedroom
+    icon: mdi:bed
+    tap_action:
+      action: perform-action
+      perform_action: script.robot_clean_room
+      data:
+        room: Bedroom
+      confirmation:
+        text: "Clean: Bedroom?"
+  - &robot_room_office
+    <<: *robot_room_living_room
+    primary: Office
+    icon: mdi:chair-rolling
+    tap_action:
+      action: perform-action
+      perform_action: script.robot_clean_room
+      data:
+        room: Office
+      confirmation:
+        text: "Clean: Office?"
+  - &robot_room_hall
+    <<: *robot_room_living_room
+    primary: Hall
+    icon: mdi:wardrobe-outline
+    tap_action:
+      action: perform-action
+      perform_action: script.robot_clean_room
+      data:
+        room: Hall
+      confirmation:
+        text: "Clean: Hall?"
+  - &robot_room_master_bathroom
+    <<: *robot_room_living_room
+    primary: Master bathroom
+    icon: mdi:shower-head
+    tap_action:
+      action: perform-action
+      perform_action: script.robot_clean_room
+      data:
+        room: Master bathroom
+      confirmation:
+        text: "Clean: Master bathroom?"
+  - &robot_room_guest_bathroom
+    <<: *robot_room_living_room
+    primary: Guest bathroom
+    icon: mdi:shower
+    tap_action:
+      action: perform-action
+      perform_action: script.robot_clean_room
+      data:
+        room: Guest bathroom
+      confirmation:
+        text: "Clean: Guest bathroom?"
 # Views are shown by user ID (Settings → People → the user, or the auth list). Guest sees only the Guest view
 views:
   # Phone remote: the Quick access buttons, big, one column even on a wide screen
@@ -5496,6 +5569,12 @@ views:
           - type: heading
             heading: Living room
             icon: mdi:sofa
+          - <<: *robot_room_living_room
+            primary: Clean room
+            icon: mdi:robot-vacuum
+            grid_options:
+              columns: 12
+              rows: 1
           - <<: *toggle
             entity: input_boolean.guests_in_living_room
             primary: Guests
@@ -5903,6 +5982,12 @@ views:
           - type: heading
             heading: Bedroom
             icon: mdi:bed
+          - <<: *robot_room_bedroom
+            primary: Clean room
+            icon: mdi:robot-vacuum
+            grid_options:
+              columns: 12
+              rows: 1
           - <<: *in_bed
             vertical: false
             grid_options:
@@ -5955,6 +6040,12 @@ views:
           - type: heading
             heading: Office
             icon: mdi:chair-rolling
+          - <<: *robot_room_office
+            primary: Clean room
+            icon: mdi:robot-vacuum
+            grid_options:
+              columns: 12
+              rows: 1
           - <<: *guests_office
             primary: Guests
             vertical: false
@@ -6103,6 +6194,12 @@ views:
           - type: heading
             heading: Master bathroom
             icon: mdi:shower-head
+          - <<: *robot_room_master_bathroom
+            primary: Clean room
+            icon: mdi:robot-vacuum
+            grid_options:
+              columns: 12
+              rows: 1
           - <<: *leak
             entity: binary_sensor.leak_sensor_master_bathroom_water_leak
             primary: Water leak
@@ -6204,6 +6301,12 @@ views:
           - type: heading
             heading: Guest bathroom
             icon: mdi:shower
+          - <<: *robot_room_guest_bathroom
+            primary: Clean room
+            icon: mdi:robot-vacuum
+            grid_options:
+              columns: 12
+              rows: 1
           - type: heading
             heading: Climate
             heading_style: subtitle
@@ -6266,6 +6369,12 @@ views:
           - type: heading
             heading: Hall
             icon: mdi:wardrobe-outline
+          - <<: *robot_room_hall
+            primary: Clean room
+            icon: mdi:robot-vacuum
+            grid_options:
+              columns: 12
+              rows: 1
           - type: heading
             heading: Climate
             heading_style: subtitle
@@ -6327,14 +6436,10 @@ views:
             features:
               - type: select-options
             grid_options:
-              columns: 12
+              columns: 6
               rows: 2
             tap_action:
               action: more-info
-          - <<: *robot_mode
-            entity: select.roborock_qrevo_5ae_mop_mode
-            primary: Mop route
-            icon: mdi:vector-polyline
           - <<: *robot_mode
             entity: select.roborock_qrevo_5ae_mop_intensity
             primary: Mop water
@@ -6342,73 +6447,12 @@ views:
           - type: heading
             heading: Clean a room
             heading_style: subtitle
-          # With the cleaning mode, mop route and water set above. The names are the rooms' names in the Roborock app
-          - &robot_room
-            type: custom:mushroom-template-card
-            entity: vacuum.roborock_qrevo_5ae
-            primary: Living room
-            icon: mdi:sofa
-            color: "{{ 'blue' if has_value(entity) else 'disabled' }}"
-            grid_options:
-              columns: 6
-              rows: 1
-            tap_action:
-              action: perform-action
-              perform_action: script.robot_clean_room
-              data:
-                room: Living room
-              confirmation:
-                text: "Clean: Living room?"
-          - <<: *robot_room
-            primary: Bedroom
-            icon: mdi:bed
-            tap_action:
-              action: perform-action
-              perform_action: script.robot_clean_room
-              data:
-                room: Bedroom
-              confirmation:
-                text: "Clean: Bedroom?"
-          - <<: *robot_room
-            primary: Office
-            icon: mdi:chair-rolling
-            tap_action:
-              action: perform-action
-              perform_action: script.robot_clean_room
-              data:
-                room: Office
-              confirmation:
-                text: "Clean: Office?"
-          - <<: *robot_room
-            primary: Hall
-            icon: mdi:wardrobe-outline
-            tap_action:
-              action: perform-action
-              perform_action: script.robot_clean_room
-              data:
-                room: Hall
-              confirmation:
-                text: "Clean: Hall?"
-          - <<: *robot_room
-            primary: Master bathroom
-            icon: mdi:shower-head
-            tap_action:
-              action: perform-action
-              perform_action: script.robot_clean_room
-              data:
-                room: Master bathroom
-              confirmation:
-                text: "Clean: Master bathroom?"
-          - <<: *robot_room
-            primary: Guest bathroom
-            icon: mdi:shower
-            tap_action:
-              action: perform-action
-              perform_action: script.robot_clean_room
-              data:
-                room: Guest bathroom
-              confirmation:
-                text: "Clean: Guest bathroom?"
+          - *robot_room_living_room
+          - *robot_room_bedroom
+          - *robot_room_office
+          - *robot_room_hall
+          - *robot_room_master_bathroom
+          - *robot_room_guest_bathroom
           - type: heading
             heading: Map
             heading_style: subtitle
@@ -6440,6 +6484,13 @@ views:
               content: "**No map yet.** It shows up here after the first mapping run in the Roborock app"
             grid_options:
               columns: full
+          - <<: *robot_mode
+            entity: select.roborock_qrevo_5ae_mop_mode
+            primary: Mop route
+            icon: mdi:vector-polyline
+            grid_options:
+              columns: 12
+              rows: 2
 
   - title: Balcony
     path: balcony
