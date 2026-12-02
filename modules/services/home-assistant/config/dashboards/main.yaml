@@ -5917,7 +5917,7 @@ views:
               entity: sensor.living_room_coffee_machine_strength_alt
               primary: Strength · aroma
               secondary: >-
-                {{ states(entity) | regex_findall_index('(\\d+)$') }} of 5
+                {{ states(entity) | regex_findall('(\\d+)$') | first | default('?') }} of 5
                 {%- set aroma = states('sensor.living_room_coffee_machine_aroma_alt') %}
                 {%- if has_value('sensor.living_room_coffee_machine_aroma_alt') %} · {{ aroma.split('.')[-1] | capitalize }}{% endif %}
               icon: mdi:coffee-maker-outline

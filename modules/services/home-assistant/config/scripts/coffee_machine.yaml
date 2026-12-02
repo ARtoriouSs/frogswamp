@@ -450,31 +450,60 @@ coffee_taste:
     - stop: Done
       response_variable: result
 
-# The official integration can't start cleaning programs (the machine lists only drinks), Home Connect Alt can
-# with validate off. Its actions want the device, looked up from one of its entities, so no random ID in git.
-# The machine then guides on its display: tablet, water, the milk tube
+# Cleaning programs go through Home Connect Local: the official integration lists only drinks and the cloud answers
+# Alt with Unsupported operation. The machine then shows each step itself: tablet, water, the milk tube
 coffee_calc_n_clean:
   alias: "Coffee machine Calc'n'Clean"
   description: >-
-    Starts the full Calc'n'Clean of the coffee machine (descaling and cleaning, it takes long). The machine then
-    asks on its display for a cleaning tablet, descaler and water. Only when the speaker asks for it by name
+    Starts the full Calc'n'Clean of the coffee machine (descaling and cleaning, about 30 min, can't be interrupted). The
+    machine then asks for a cleaning tablet, descaler and water. Only when the speaker asks for it by name
   icon: mdi:shimmer
   mode: single
-  sequence:
-    - action: home_connect_alt.start_program
-      data: &alt_program >-
-        {{ {'device_id': device_id('sensor.living_room_coffee_machine_strength_alt'), 'program_key': program, 'validate': false} }}
   variables:
-    program: ConsumerProducts.CoffeeMaker.Program.CleaningModes.CalcNClean
+    program: consumerproducts_coffeemaker_program_cleaningmodes_calcnclean
+  sequence: &cleaning_run
+    - if: >-
+        {{ not is_state('sensor.living_room_coffee_machine_local_operation_state', 'ready')
+           or is_state('script.coffee_order_run', 'on') }}
+      then:
+        - stop: Кофемашина выключена, занята или не на связи
+          error: true
+    - action: select.select_option
+      target:
+        entity_id: select.living_room_coffee_machine_local_selected_program
+      data:
+        option: "{{ program }}"
+    # Local starts a start-only program right away on select
+    - wait_template: >-
+        {{ is_state('select.living_room_coffee_machine_local_selected_program', program)
+           or states('sensor.living_room_coffee_machine_local_operation_state') in ['run', 'pause', 'actionrequired'] }}
+      timeout: "00:00:10"
+    - if: "{{ not wait.completed }}"
+      then:
+        - stop: Кофемашина не выбрала программу очистки
+          error: true
+    # The start button runs whatever is selected, so never press it on another program: that could be a drink
+    - if: >-
+        {{ is_state('select.living_room_coffee_machine_local_selected_program', program)
+           and is_state('sensor.living_room_coffee_machine_local_operation_state', 'ready') }}
+      then:
+        - action: button.press
+          target:
+            entity_id: button.living_room_coffee_machine_local_start
+    - wait_template: "{{ states('sensor.living_room_coffee_machine_local_operation_state') in ['run', 'pause', 'actionrequired'] }}"
+      timeout: "00:00:20"
+    - if: "{{ not wait.completed }}"
+      then:
+        - stop: Кофемашина не запустила очистку
+          error: true
 
 coffee_rinse_milk:
   alias: "Coffee machine milk system rinse"
   description: >-
-    Rinses the coffee machine's milk system. A cup goes under the spout first
+    Rinses the coffee machine's milk system, about 3 min. First the milk tube goes to its locked position and a cup
+    under the spout
   icon: mdi:cup-water
   mode: single
-  sequence:
-    - action: home_connect_alt.start_program
-      data: *alt_program
   variables:
-    program: ConsumerProducts.CoffeeMaker.Program.CleaningModes.RinseMilkSystem
+    program: consumerproducts_coffeemaker_program_cleaningmodes_rinsemilksystem
+  sequence: *cleaning_run
