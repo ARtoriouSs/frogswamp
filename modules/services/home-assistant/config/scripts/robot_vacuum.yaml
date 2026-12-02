@@ -72,10 +72,21 @@ robot_control:
 robot_settings:
   alias: "Robot vacuum: settings"
   description: >-
-    Sets the robot vacuum's cleaning mode, mop water and mop route. Pass only what should change
+    Sets the robot vacuum's suction, cleaning mode, mop water and mop route. Pass only what should change
   icon: mdi:tune
   mode: queued
   fields:
+    suction:
+      description: Suction power
+      selector:
+        select:
+          options:
+            - Quiet
+            - Balanced
+            - Turbo
+            - Max
+            - Max+
+            - SmartPlan
     cleaning_mode:
       description: vac_and_mop is both, smart_mode lets the robot decide
       selector:
@@ -114,6 +125,9 @@ robot_settings:
             option: "{{ mop_water | default('') }}"
           - select: select.roborock_qrevo_5ae_mop_mode
             option: "{{ mop_route | default('') }}"
+          # Last: a new cleaning mode can change the suction
+          - select: select.robot_vacuum_suction
+            option: "{{ suction | default('') }}"
         sequence:
           - if: "{{ repeat.item.option | string | length > 0 }}"
             then:

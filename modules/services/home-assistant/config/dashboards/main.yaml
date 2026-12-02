@@ -5791,6 +5791,7 @@ views:
           - type: heading
             heading: Coffee machine
             heading_style: subtitle
+          # Two cards, one shown at a time: only turning off asks first
           - &coffee_power
             <<: *toggle
             entity: switch.living_room_coffee_machine_power
@@ -5808,10 +5809,28 @@ views:
             grid_options:
               columns: 12
               rows: 1
+            visibility:
+              - condition: state
+                entity: switch.living_room_coffee_machine_power
+                state: "on"
             tap_action:
-              action: toggle
+              action: perform-action
+              perform_action: switch.turn_off
+              target:
+                entity_id: switch.living_room_coffee_machine_power
               confirmation:
-                text: "Switch the coffee machine?"
+                text: "Turn off the coffee machine?"
+          - &coffee_power_on
+            <<: *coffee_power
+            visibility:
+              - condition: state
+                entity: switch.living_room_coffee_machine_power
+                state_not: "on"
+            tap_action:
+              action: perform-action
+              perform_action: switch.turn_on
+              target:
+                entity_id: switch.living_room_coffee_machine_power
           - &coffee_drink
             type: custom:mushroom-template-card
             entity: input_select.coffee_beverage
@@ -7260,6 +7279,7 @@ views:
             heading: Coffee machine
             heading_style: subtitle
           - *coffee_power
+          - *coffee_power_on
           - *coffee_drink
           - *coffee_taste
           - *coffee_amount
