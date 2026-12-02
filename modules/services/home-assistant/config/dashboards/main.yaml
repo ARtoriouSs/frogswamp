@@ -4952,35 +4952,22 @@ views:
               rows: 1
             tap_action:
               action: more-info
-          # Each care card sums up its event sensors (countdown, due, overdue, blocked), see
-          # custom_templates/coffee_machine.jinja. The tap opens the Due sensor
+          # Sums up its event sensors (countdown, due, overdue, blocked), see custom_templates/coffee_machine.jinja.
+          # This machine has one combined program, so no Descaling and Cleaning cards. The tap opens the Due sensor
           - type: heading
             heading: Coffee machine
             icon: mdi:coffee-maker
-          - &coffee_care
-            type: custom:mushroom-template-card
-            entity: sensor.living_room_coffee_machine_device_should_be_descaled
-            primary: Descaling
-            secondary: "{% from 'coffee_machine.jinja' import care %}{{ care('descaling', 'descaled') }}"
-            icon: mdi:water-sync
-            color: "{% from 'coffee_machine.jinja' import care, care_color %}{{ care_color(care('descaling', 'descaled')) }}"
-            grid_options:
-              columns: 12
-              rows: 1
-            tap_action:
-              action: more-info
-          - <<: *coffee_care
-            entity: sensor.living_room_coffee_machine_device_should_be_cleaned
-            primary: Cleaning
-            secondary: "{% from 'coffee_machine.jinja' import care %}{{ care('cleaning', 'cleaned') }}"
-            icon: mdi:spray-bottle
-            color: "{% from 'coffee_machine.jinja' import care, care_color %}{{ care_color(care('cleaning', 'cleaned')) }}"
-          - <<: *coffee_care
+          - type: custom:mushroom-template-card
             entity: sensor.living_room_coffee_machine_device_should_be_calc_n_cleaned
             primary: Calc'n'Clean
             secondary: "{% from 'coffee_machine.jinja' import care %}{{ care('calc_n_clean', 'calc_n_cleaned') }}"
             icon: mdi:shimmer
             color: "{% from 'coffee_machine.jinja' import care, care_color %}{{ care_color(care('calc_n_clean', 'calc_n_cleaned')) }}"
+            grid_options:
+              columns: 12
+              rows: 1
+            tap_action:
+              action: more-info
           # Present or confirmed (seen on the machine) both mean it still needs doing
           - &coffee_supply
             type: custom:mushroom-template-card
@@ -5023,12 +5010,6 @@ views:
             secondary: "After {{ states(entity) | int(3) }} rinses"
             icon: mdi:tray-alert
             color: grey
-          - <<: *coffee_supply
-            entity: sensor.living_room_coffee_machine_keep_milk_tank_cool
-            primary: Milk
-            secondary: "{{ 'Unavailable' if not has_value(entity) else ('Keep it cool' if states(entity) in ['present', 'confirmed'] else 'OK') }}"
-            icon: mdi:snowflake
-            color: "{{ 'disabled' if not has_value(entity) else ('blue' if states(entity) in ['present', 'confirmed'] else 'green') }}"
           # The bars are the share of a new part's hours, see packages/robot_vacuum.yaml. Tap one and confirm after
           # the change: it resets the robot's own count
           - type: heading
