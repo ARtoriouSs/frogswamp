@@ -36,6 +36,9 @@
       not_to:
         - unavailable
         - unknown
+    # Sends again what a valve missed, only when its setpoint differs
+    - trigger: time_pattern
+      minutes: /15
     - trigger: homeassistant
       event: start
   variables:
@@ -98,9 +101,34 @@
                       temperature: "{{ target }}"
                       hvac_mode: heat
 
+# An input_number without initial starts at its minimum, so the first start sets no change at night and +1.5 °C in the morning
+- id: repo_room_targets_change_first_values
+  alias: "Room targets: first night and morning changes"
+  triggers:
+    - trigger: homeassistant
+      event: start
+  conditions:
+    - condition: state
+      entity_id: input_boolean.room_target_changes_ready
+      state: "off"
+  actions:
+    - action: input_number.set_value
+      target:
+        entity_id: input_number.room_target_change_night
+      data:
+        value: 0
+    - action: input_number.set_value
+      target:
+        entity_id: input_number.room_target_change_morning
+      data:
+        value: 1.5
+    - action: input_boolean.turn_on
+      target:
+        entity_id: input_boolean.room_target_changes_ready
+
 # The knob on a valve sets the room's target, so the other valve in the room follows. Only a change in heat mode
 # counts, none in the 2 min after the target or a Boost changed (that is the valve taking it), and none in a paused
-# room. In the morning warm-up the input gets the knob's value without the 1.5 °C
+# room. At night and in the morning the input gets the knob's value without the change
 - id: repo_room_targets_valve_knob
   alias: "Room targets: a valve's knob sets the target"
   description: A setpoint turned on the valve becomes the room's target

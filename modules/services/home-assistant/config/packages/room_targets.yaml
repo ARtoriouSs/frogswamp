@@ -42,6 +42,24 @@ input_number:
     mode: box
     unit_of_measurement: "°C"
 
+  # Added to every room's target at night and in the morning. The first start sets 0 and +1.5
+  room_target_change_night:
+    name: Night target change
+    icon: mdi:weather-night
+    min: -5
+    max: 5
+    step: 0.5
+    mode: box
+    unit_of_measurement: "°C"
+  room_target_change_morning:
+    name: Morning target change
+    icon: mdi:weather-sunset-up
+    min: -5
+    max: 5
+    step: 0.5
+    mode: box
+    unit_of_measurement: "°C"
+
   # How long a Boost, a towel heat or a floor warming button runs. Set before the start, or while it runs to move its end.
   # Back to 2 h when the run ends (automations/room_targets.yaml)
   boost_hours_living_room:
@@ -131,6 +149,10 @@ input_boolean:
   room_targets_ready:
     name: Room targets set up
     icon: mdi:check
+  # Off only before the first start, when the night and morning changes get their values
+  room_target_changes_ready:
+    name: Night and morning changes set up
+    icon: mdi:check
   # On = the room's heating automation is off: its valves are off, the bathroom target doesn't heat. May 1st
   # pauses every room, October 1st starts them again (automations/room_targets.yaml). Leases and Boost still work
   room_target_paused_living_room:
@@ -181,46 +203,105 @@ input_text:
     name: Room targets before Vacation
     max: 255
 
-# The targets the heating works to: the set ones, 1.5 °C warmer from 1 h before the wakeup to 30 min after it.
-# Not on Vacation. The inputs keep the set targets
+# The targets the heating works to: the set ones plus the night or the morning change. The inputs keep the set targets.
+# Morning: 1 h before the first wakeup to 1 h after it. Night: 2 h after bedtime to the start of the morning.
+# Not on Vacation
 template:
+  # sensor.wakeup moves on to a second alarm of the same morning, this one keeps the first that has passed
+  - triggers:
+      - trigger: state
+        entity_id: sensor.wakeup
+      - trigger: homeassistant
+        event: start
+      - trigger: event
+        event_type: event_template_reloaded
+    sensor:
+      - name: First wakeup
+        unique_id: repo_first_wakeup
+        default_entity_id: sensor.first_wakeup
+        icon: mdi:weather-sunset-up
+        device_class: timestamp
+        state: >-
+          {% set next = as_datetime(states('sensor.wakeup'), none) %}
+          {% set current = as_datetime(this.state, none) %}
+          {# 1 minute of margin, like in sensor.wakeup #}
+          {% if next is none or (current is not none and as_local(current).date() == as_local(next).date()
+                                 and current <= now() + timedelta(minutes=1)) %}
+            {{ current.isoformat() if current is not none else none }}
+          {% else %}
+            {{ next.isoformat() }}
+          {% endif %}
+  - sensor:
+      # binary_sensor.day_off_next_day also knows weekends and holidays. A bedtime before noon is after midnight,
+      # so it belongs to the next date
+      - name: Night heating start
+        unique_id: repo_night_heating_start
+        default_entity_id: sensor.night_heating_start
+        icon: mdi:weather-night
+        device_class: timestamp
+        state: >-
+          {% set bedtime = states('input_datetime.bedtime_weekend' if is_state('binary_sensor.day_off_next_day', 'on')
+                                  else 'input_datetime.bedtime_workday') %}
+          {% set evening = (now() - timedelta(hours=12)).date() %}
+          {% set date = evening + timedelta(days=1 if bedtime[:2] | int < 12 else 0) %}
+          {{ (as_local(as_datetime(date ~ ' ' ~ bedtime)) + timedelta(hours=2)).isoformat() }}
+        availability: "{{ has_value('input_datetime.bedtime_weekend') and has_value('input_datetime.bedtime_workday') }}"
+      # Until the first values are set (automations/room_targets.yaml) the inputs are at their minimum, so they don't count
+      - name: Room target change
+        unique_id: repo_room_target_change
+        default_entity_id: sensor.room_target_change
+        icon: mdi:thermometer-plus
+        unit_of_measurement: "°C"
+        state: >-
+          {% set ready = is_state('input_boolean.room_target_changes_ready', 'on') %}
+          {% if ready and is_state('binary_sensor.morning_warmup', 'on') %}{{ states('input_number.room_target_change_morning') | float(0) }}
+          {% elif ready and is_state('binary_sensor.night_heating', 'on') %}{{ states('input_number.room_target_change_night') | float(0) }}
+          {% else %}0.0{% endif %}
+      - name: Living room target now
+        unique_id: repo_room_target_now_living_room
+        default_entity_id: sensor.room_target_now_living_room
+        device_class: temperature
+        unit_of_measurement: "°C"
+        state: "{{ ([5, states('input_number.room_target_living_room') | float(22) + states('sensor.room_target_change') | float(0), 30] | sort)[1] | round(1) }}"
+      - name: Bedroom target now
+        unique_id: repo_room_target_now_bedroom
+        default_entity_id: sensor.room_target_now_bedroom
+        device_class: temperature
+        unit_of_measurement: "°C"
+        state: "{{ ([5, states('input_number.room_target_bedroom') | float(22) + states('sensor.room_target_change') | float(0), 30] | sort)[1] | round(1) }}"
+      - name: Office target now
+        unique_id: repo_room_target_now_office
+        default_entity_id: sensor.room_target_now_office
+        device_class: temperature
+        unit_of_measurement: "°C"
+        state: "{{ ([5, states('input_number.room_target_office') | float(22) + states('sensor.room_target_change') | float(0), 30] | sort)[1] | round(1) }}"
+      - name: Master bathroom target now
+        unique_id: repo_room_target_now_master_bathroom
+        default_entity_id: sensor.room_target_now_master_bathroom
+        device_class: temperature
+        unit_of_measurement: "°C"
+        state: "{{ ([5, states('input_number.room_target_master_bathroom') | float(22) + states('sensor.room_target_change') | float(0), 30] | sort)[1] | round(1) }}"
+      - name: Guest bathroom target now
+        unique_id: repo_room_target_now_guest_bathroom
+        default_entity_id: sensor.room_target_now_guest_bathroom
+        device_class: temperature
+        unit_of_measurement: "°C"
+        state: "{{ ([5, states('input_number.room_target_guest_bathroom') | float(22) + states('sensor.room_target_change') | float(0), 30] | sort)[1] | round(1) }}"
   - binary_sensor:
       - name: Morning warm-up
         unique_id: repo_morning_warmup
         default_entity_id: binary_sensor.morning_warmup
         icon: mdi:weather-sunset-up
         state: >-
-          {% set wakeup = as_datetime(states('sensor.wakeup'), none) %}
+          {% set wakeup = as_datetime(states('sensor.first_wakeup'), none) %}
           {{ wakeup is not none and is_state('input_boolean.vacation', 'off')
-             and wakeup - timedelta(hours=1) <= now() < wakeup + timedelta(minutes=30) }}
-  - sensor:
-      - name: Living room target now
-        unique_id: repo_room_target_now_living_room
-        default_entity_id: sensor.room_target_now_living_room
-        device_class: temperature
-        unit_of_measurement: "°C"
-        state: "{{ (states('input_number.room_target_living_room') | float(22) + (1.5 if is_state('binary_sensor.morning_warmup', 'on') else 0)) | round(1) }}"
-      - name: Bedroom target now
-        unique_id: repo_room_target_now_bedroom
-        default_entity_id: sensor.room_target_now_bedroom
-        device_class: temperature
-        unit_of_measurement: "°C"
-        state: "{{ (states('input_number.room_target_bedroom') | float(22) + (1.5 if is_state('binary_sensor.morning_warmup', 'on') else 0)) | round(1) }}"
-      - name: Office target now
-        unique_id: repo_room_target_now_office
-        default_entity_id: sensor.room_target_now_office
-        device_class: temperature
-        unit_of_measurement: "°C"
-        state: "{{ (states('input_number.room_target_office') | float(22) + (1.5 if is_state('binary_sensor.morning_warmup', 'on') else 0)) | round(1) }}"
-      - name: Master bathroom target now
-        unique_id: repo_room_target_now_master_bathroom
-        default_entity_id: sensor.room_target_now_master_bathroom
-        device_class: temperature
-        unit_of_measurement: "°C"
-        state: "{{ (states('input_number.room_target_master_bathroom') | float(22) + (1.5 if is_state('binary_sensor.morning_warmup', 'on') else 0)) | round(1) }}"
-      - name: Guest bathroom target now
-        unique_id: repo_room_target_now_guest_bathroom
-        default_entity_id: sensor.room_target_now_guest_bathroom
-        device_class: temperature
-        unit_of_measurement: "°C"
-        state: "{{ (states('input_number.room_target_guest_bathroom') | float(22) + (1.5 if is_state('binary_sensor.morning_warmup', 'on') else 0)) | round(1) }}"
+             and wakeup - timedelta(hours=1) <= now() < wakeup + timedelta(hours=1) }}
+      - name: Night heating
+        unique_id: repo_night_heating
+        default_entity_id: binary_sensor.night_heating
+        icon: mdi:weather-night
+        state: >-
+          {% set wakeup = as_datetime(states('sensor.first_wakeup'), none) %}
+          {% set start = as_datetime(states('sensor.night_heating_start'), none) %}
+          {{ wakeup is not none and start is not none and is_state('input_boolean.vacation', 'off')
+             and start <= now() < wakeup - timedelta(hours=1) }}
