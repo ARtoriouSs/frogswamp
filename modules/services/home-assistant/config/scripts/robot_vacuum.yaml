@@ -1,0 +1,38 @@
+# The room number is looked up by name on each run: a new map or an edit of the rooms in the Roborock app can change it
+robot_clean_room:
+  alias: "Robot vacuum: clean a room"
+  icon: mdi:robot-vacuum
+  mode: single
+  fields:
+    room:
+      description: The room's name in the Roborock app
+      required: true
+      example: Office
+      selector:
+        text:
+  sequence:
+    - action: roborock.get_maps
+      target:
+        entity_id: vacuum.roborock_qrevo_5ae
+      response_variable: found
+    - variables:
+        segments: >-
+          {% set ns = namespace(ids=[]) %}
+          {% for map in found['vacuum.roborock_qrevo_5ae'].maps %}
+            {% for id, name in map.rooms.items() if name | lower == room | lower %}
+              {% set ns.ids = ns.ids + [id | int] %}
+            {% endfor %}
+          {% endfor %}
+          {{ ns.ids[:1] }}
+    - if: "{{ segments | count == 0 }}"
+      then:
+        - stop: "The Roborock map has no room with this name"
+          error: true
+    - action: vacuum.send_command
+      target:
+        entity_id: vacuum.roborock_qrevo_5ae
+      data:
+        command: app_segment_clean
+        params:
+          - segments: "{{ segments }}"
+            repeat: 1

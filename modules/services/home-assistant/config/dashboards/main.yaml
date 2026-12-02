@@ -6339,6 +6339,79 @@ views:
             entity: select.roborock_qrevo_5ae_mop_intensity
             primary: Mop water
             icon: mdi:water
+          - type: heading
+            heading: Clean a room
+            heading_style: subtitle
+          # With the cleaning mode, mop route and water set above. The names are the rooms' names in the Roborock app
+          - &robot_room
+            type: custom:mushroom-template-card
+            entity: vacuum.roborock_qrevo_5ae
+            primary: Living room
+            icon: mdi:sofa
+            color: "{{ 'blue' if has_value(entity) else 'disabled' }}"
+            grid_options:
+              columns: 6
+              rows: 1
+            tap_action:
+              action: perform-action
+              perform_action: script.robot_clean_room
+              data:
+                room: Living room
+              confirmation:
+                text: "Clean: Living room?"
+          - <<: *robot_room
+            primary: Bedroom
+            icon: mdi:bed
+            tap_action:
+              action: perform-action
+              perform_action: script.robot_clean_room
+              data:
+                room: Bedroom
+              confirmation:
+                text: "Clean: Bedroom?"
+          - <<: *robot_room
+            primary: Office
+            icon: mdi:chair-rolling
+            tap_action:
+              action: perform-action
+              perform_action: script.robot_clean_room
+              data:
+                room: Office
+              confirmation:
+                text: "Clean: Office?"
+          - <<: *robot_room
+            primary: Hall
+            icon: mdi:wardrobe-outline
+            tap_action:
+              action: perform-action
+              perform_action: script.robot_clean_room
+              data:
+                room: Hall
+              confirmation:
+                text: "Clean: Hall?"
+          - <<: *robot_room
+            primary: Master bathroom
+            icon: mdi:shower-head
+            tap_action:
+              action: perform-action
+              perform_action: script.robot_clean_room
+              data:
+                room: Master bathroom
+              confirmation:
+                text: "Clean: Master bathroom?"
+          - <<: *robot_room
+            primary: Guest bathroom
+            icon: mdi:shower
+            tap_action:
+              action: perform-action
+              perform_action: script.robot_clean_room
+              data:
+                room: Guest bathroom
+              confirmation:
+                text: "Clean: Guest bathroom?"
+          - type: heading
+            heading: Map
+            heading_style: subtitle
           # A new or renamed map in the Roborock app makes a new image entity:
           # rename it to image.roborock_qrevo_5ae_map so this card finds it
           - type: conditional
