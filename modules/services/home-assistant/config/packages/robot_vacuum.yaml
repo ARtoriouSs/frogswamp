@@ -88,5 +88,5 @@ input_boolean:
 timer:
   robot_blinds_close:
     name: Blinds close after the robot vacuum
-    duration: "00:10:00"
+    duration: "00:15:00"
     restore: true

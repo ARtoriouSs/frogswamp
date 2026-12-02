@@ -1,6 +1,6 @@
-# The living room blinds go up a bit while the robot vacuum cleans there, and down again 10 min after it left or stopped.
-# Back within the 10 min (a mop wash takes about 5) they stay up. A fully open door blind is left alone both ways.
-# Night is when the blinds are closed by automations/blinds.yaml: 2 h after sunset to 2 h after sunrise
+# The living room blinds go up a bit while the robot vacuum cleans there, and down again 15 min after it left or stopped.
+# Back within the 15 min (a mop wash takes about 5) they stay up. A fully open door blind is left alone both ways.
+# Works on Vacation too, unlike the scheduled moves. Night is when the blinds are closed by automations/blinds.yaml: 2 h after sunset to 2 h after sunrise
 - id: repo_robot_blinds
   alias: "Blinds: up while the robot cleans the living room"
   mode: queued
@@ -33,8 +33,7 @@
             - action: timer.cancel
               target:
                 entity_id: timer.robot_blinds_close
-            # Vacation stops the blinds' automations, this one too
-            - if: "{{ not raised and is_state('input_boolean.vacation', 'off') }}"
+            - if: "{{ not raised }}"
               then:
                 - action: input_boolean.turn_on
                   target:
