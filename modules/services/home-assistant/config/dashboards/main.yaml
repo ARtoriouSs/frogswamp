@@ -5846,11 +5846,63 @@ views:
               rows: 2
             tap_action:
               action: more-info
-          # Read only (Home Connect Alt): the API refuses to set them, change them on the machine or in the app.
-          # They belong to the drink selected on the machine
+          # Set through Home Connect Local, the cloud API refuses. They belong to the drink selected on the machine,
+          # not every drink has an aroma
+          - &coffee_strength
+            type: conditional
+            conditions:
+              - condition: state
+                entity: select.living_room_coffee_machine_local_coffee_strength
+                state_not:
+                  - unavailable
+                  - unknown
+            card:
+              type: custom:mushroom-template-card
+              entity: select.living_room_coffee_machine_local_coffee_strength
+              primary: Strength
+              secondary: "{{ state_translated(entity) }}"
+              icon: mdi:coffee-maker-outline
+              color: brown
+              features_position: bottom
+              features:
+                - type: select-options
+              tap_action:
+                action: more-info
+            grid_options:
+              columns: 12
+              rows: 2
+          - &coffee_aroma
+            type: conditional
+            conditions:
+              - condition: state
+                entity: select.living_room_coffee_machine_local_aroma_select
+                state_not:
+                  - unavailable
+                  - unknown
+            card:
+              type: custom:mushroom-template-card
+              entity: select.living_room_coffee_machine_local_aroma_select
+              primary: Aroma
+              secondary: "{{ state_translated(entity) }}"
+              icon: mdi:scent
+              color: brown
+              features_position: bottom
+              features:
+                - type: select-options
+              tap_action:
+                action: more-info
+            grid_options:
+              columns: 12
+              rows: 2
+          # Read only (Home Connect Alt), shown only while Home Connect Local is down
           - &coffee_taste
             type: conditional
             conditions:
+              - condition: state
+                entity: select.living_room_coffee_machine_local_coffee_strength
+                state:
+                  - unavailable
+                  - unknown
               - condition: state
                 entity: sensor.living_room_coffee_machine_strength_alt
                 state_not:
@@ -7281,6 +7333,8 @@ views:
           - *coffee_power
           - *coffee_power_on
           - *coffee_drink
+          - *coffee_strength
+          - *coffee_aroma
           - *coffee_taste
           - *coffee_amount
           - *coffee_milk

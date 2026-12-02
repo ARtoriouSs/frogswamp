@@ -104,6 +104,8 @@
   'amount_ml': states(amount) | int if has_value(amount) else none,
   'milk_percent': (states(milk) | regex_findall('(\\d+)_percent') | first | default(none)) if has_value(milk) else none,
   'two_cups': is_state('switch.living_room_coffee_machine_multiple_beverages', 'on'),
+  'strength': states('select.living_room_coffee_machine_local_coffee_strength') | replace('strength', '') if has_value('select.living_room_coffee_machine_local_coffee_strength') else none,
+  'aroma': states('select.living_room_coffee_machine_local_aroma_select') if has_value('select.living_room_coffee_machine_local_aroma_select') else none,
   'machine': states('sensor.living_room_coffee_machine_operation_state'),
   'order_running': is_state('script.coffee_order_run', 'on'),
 } | to_json if selected else 'null' -}}
