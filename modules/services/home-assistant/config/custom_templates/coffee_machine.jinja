@@ -22,6 +22,28 @@
 {{- 'green' if label == 'OK' else ('disabled' if label == 'Unavailable' else ('yellow' if label.startswith('In ') else 'red')) -}}
 {%- endmacro %}
 
+{# Water tank and drip tray on the Maintenance tab. Home Connect Local also knows not inserted and nearly empty,
+   the official event sensor (present or confirmed) is the fallback while Local is unavailable #}
+{% macro supply(local, official, official_label) -%}
+{%- set labels = {
+  'sensor.living_room_coffee_machine_local_water_tank':
+    {'empty': 'Empty', 'nearly_empty': 'Nearly empty', 'not_inserted': 'Not inserted', 'full': 'OK'},
+  'sensor.living_room_coffee_machine_local_drip_tray':
+    {'full': 'Full', 'not_inserted': 'Not inserted', 'ok': 'OK'},
+}[local] -%}
+{%- if states(local) in labels -%}
+  {{- labels[states(local)] -}}
+{%- elif has_value(official) -%}
+  {{- official_label if states(official) in ['present', 'confirmed'] else 'OK' -}}
+{%- else -%}
+  Unavailable
+{%- endif -%}
+{%- endmacro %}
+
+{% macro supply_color(label) -%}
+{{- {'OK': 'green', 'Unavailable': 'disabled', 'Nearly empty': 'yellow'}.get(label, 'red') -}}
+{%- endmacro %}
+
 {# The machine's program for a drink name of input_select.coffee_beverage, or nothing for an unknown name.
    A new drink goes here and in packages/coffee_machine.yaml #}
 {% macro program(name) -%}

@@ -40,6 +40,8 @@ MAX_EXPIRY_MIN = 43200
 COFFEE_DRINKS = "input_select.coffee_beverage"
 COFFEE_MILK = ("90", "80", "70")
 COFFEE_ML = (10, 500)
+COFFEE_STRENGTH = ("1", "2", "3", "4", "5")
+COFFEE_AROMA = {"fine": "мягкий", "balanced": "сбалансированный", "distinctive": "выразительный"}
 DEFAULT_EXPIRY_MIN = 1440
 KEEP_FINISHED = timedelta(hours=24)
 
@@ -295,6 +297,13 @@ def _parse_coffee(spec, home):
         if not isinstance(spec["two_cups"], bool):
             raise JobError("coffee: two_cups must be true or false")
         out["two_cups"] = spec["two_cups"]
+    if spec.get("strength") is not None:
+        strength = str(spec["strength"]).strip().removesuffix(".0")
+        out["strength"] = _choice(dict(spec, strength=strength), "strength", COFFEE_STRENGTH)
+        if strength == "5" and out.get("two_cups"):
+            raise JobError("coffee: strength 5 can't be made in two cups")
+    if spec.get("aroma") is not None:
+        out["aroma"] = _choice(dict(spec, aroma=str(spec["aroma"]).strip().lower()), "aroma", COFFEE_AROMA)
     return out
 
 
@@ -668,6 +677,10 @@ def describe_action(action: dict, name: str | None = None) -> str:
             parts.append(f"молоко {action['milk']} %")
         if action.get("two_cups"):
             parts.append("две чашки")
+        if "strength" in action:
+            parts.append(f"крепость {action['strength']}")
+        if "aroma" in action:
+            parts.append(f"аромат {COFFEE_AROMA[action['aroma']]}")
         return ", ".join(parts)
     return f"объявил: {action['message']}"
 

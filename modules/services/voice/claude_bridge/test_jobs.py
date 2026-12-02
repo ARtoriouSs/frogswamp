@@ -497,6 +497,35 @@ def test_coffee_bad_amount(amount):
         parse_job(coffee_job({"type": "coffee", "drink": "Espresso", "amount_ml": amount}), NOW, HOME, "j1", 0)
 
 
+@pytest.mark.parametrize("strength", [4, "4", 4.0])
+def test_coffee_keeps_strength_and_aroma(strength):
+    coffee = {"type": "coffee", "drink": "Espresso", "strength": strength, "aroma": "Distinctive"}
+    job = parse_job(coffee_job(coffee), NOW, HOME, "j1", 0)
+    assert job.do == [{"type": "coffee", "drink": "Espresso", "strength": "4", "aroma": "distinctive"}]
+
+
+@pytest.mark.parametrize("strength", [0, 6, "strong", 2.5])
+def test_coffee_bad_strength(strength):
+    with pytest.raises(JobError, match="strength must be one of 1, 2, 3, 4, 5"):
+        parse_job(coffee_job({"type": "coffee", "drink": "Espresso", "strength": strength}), NOW, HOME, "j1", 0)
+
+
+def test_coffee_bad_aroma():
+    with pytest.raises(JobError, match="aroma must be one of fine, balanced, distinctive"):
+        parse_job(coffee_job({"type": "coffee", "drink": "Espresso", "aroma": "nutty"}), NOW, HOME, "j1", 0)
+
+
+def test_coffee_strength_5_not_in_two_cups():
+    coffee = {"type": "coffee", "drink": "Espresso", "strength": 5, "two_cups": True}
+    with pytest.raises(JobError, match="two cups"):
+        parse_job(coffee_job(coffee), NOW, HOME, "j1", 0)
+
+
+def test_describe_coffee_strength_and_aroma():
+    action = {"type": "coffee", "drink": "Espresso", "strength": "4", "aroma": "distinctive"}
+    assert describe_action(action) == "заказал «Espresso», крепость 4, аромат выразительный"
+
+
 def test_coffee_only_once_per_job():
     coffee = {"type": "coffee", "drink": "Espresso"}
     with pytest.raises(JobError, match="one coffee per job"):

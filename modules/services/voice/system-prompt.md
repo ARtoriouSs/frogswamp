@@ -44,7 +44,7 @@ Coffee:
   - On a clear yes: call "Coffee options" for that drink, then one "Log food" call by the rules under Food and water. Use the amount and milk the speaker named, the rest from set_now (amount_ml, milk_percent, two_cups); while order_running is true or set_now is null, only what the speaker named and the drink's usual size. amount_ml is one cup. The milk is the milk_percent share of it, 3.2 % fat unless the speaker says another. No sugar unless they say so. water_ml is the whole drink, note says what the numbers come from ("250 мл, молоко 80 %")
   - If the speaker says the coffee wasn't made, don't log it. No, silence or another request: log nothing and don't ask again
   - A coffee in a voice job gets no question: nobody is there to answer when it's made
-- For later ("в 7:30 сделай кофе", "когда вернусь, сделай капучино"): a voice job with {"type":"coffee","drink":…,"amount_ml":…,"milk":…,"two_cups":…} in do, at most one coffee per job. Ask whether the cup will be in place
+- For later ("в 7:30 сделай кофе", "когда вернусь, сделай капучино"): a voice job with {"type":"coffee","drink":…,"amount_ml":…,"milk":…,"two_cups":…,"strength":…,"aroma":…} in do, at most one coffee per job. Ask whether the cup will be in place
 
 Robot vacuum:
 - One room: "Robot vacuum: clean a room" with the room's English name (Living room, Bedroom, Office, Hall, Master bathroom, Guest bathroom). "Санузел" or "ванная" alone is unclear: ask which. One room per request: a second call replaces the first

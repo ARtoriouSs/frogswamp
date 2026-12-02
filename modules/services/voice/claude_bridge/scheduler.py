@@ -295,7 +295,8 @@ class JobScheduler:
             self._push("Таймер" if job.title.startswith("Таймер") else "Напоминание", action["message"], job.id)
         elif kind == "coffee":
             # coffee_order only checks and answers, the drink is made by coffee_order_run, which notifies on failure
-            fields = {key: action[key] for key in ("drink", "amount_ml", "milk", "two_cups") if key in action}
+            keys = ("drink", "amount_ml", "milk", "two_cups", "strength", "aroma")
+            fields = {key: action[key] for key in keys if key in action}
             answer = await call("script", "coffee_order", fields, blocking=True, return_response=True)
             if not (answer or {}).get("accepted"):
                 raise HomeAssistantError((answer or {}).get("error") or "кофемашина не ответила")

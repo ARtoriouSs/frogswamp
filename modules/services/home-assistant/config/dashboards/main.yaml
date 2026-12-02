@@ -4994,15 +4994,19 @@ views:
               rows: 1
             tap_action:
               action: more-info
+          # Home Connect Local, or the official sensor while Local is unavailable
           - <<: *coffee_supply
-            entity: sensor.living_room_coffee_machine_water_tank_empty
+            entity: sensor.living_room_coffee_machine_local_water_tank
             primary: Water tank
+            secondary: "{% from 'coffee_machine.jinja' import supply %}{{ supply(entity, 'sensor.living_room_coffee_machine_water_tank_empty', 'Empty') }}"
             icon: mdi:cup-water
+            color: "{% from 'coffee_machine.jinja' import supply, supply_color %}{{ supply_color(supply(entity, 'sensor.living_room_coffee_machine_water_tank_empty', 'Empty')) }}"
           - <<: *coffee_supply
-            entity: sensor.living_room_coffee_machine_drip_tray_full
+            entity: sensor.living_room_coffee_machine_local_drip_tray
             primary: Drip tray
-            secondary: "{{ 'Unavailable' if not has_value(entity) else ('Full' if states(entity) in ['present', 'confirmed'] else 'OK') }}"
+            secondary: "{% from 'coffee_machine.jinja' import supply %}{{ supply(entity, 'sensor.living_room_coffee_machine_drip_tray_full', 'Full') }}"
             icon: mdi:tray-full
+            color: "{% from 'coffee_machine.jinja' import supply, supply_color %}{{ supply_color(supply(entity, 'sensor.living_room_coffee_machine_drip_tray_full', 'Full')) }}"
           - <<: *coffee_supply
             entity: sensor.living_room_coffee_machine_keep_milk_tank_cool
             primary: Milk
