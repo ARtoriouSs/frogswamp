@@ -246,7 +246,8 @@ coffee_options:
   description: >-
     Read only. For one drink (its English name): the amount range in mL (min, max, step), the milk choices in
     percent of milk, and whether it can be made in two cups. known false means the drink was never selected on
-    the machine while it was on, so its range isn't known yet: the machine checks it when making it. Strength
+    the machine while it was on, so its range isn't known yet: the machine checks it when making it. set_now is
+    what the machine is set to for this drink now (null when it isn't selected), for logging a made coffee. Strength
     and aroma can't be set from here. When asking the speaker about a setting, always name its choices
     ("Сколько молока? Можно 90, 80 или 70 %")
   icon: mdi:coffee-outline
@@ -260,9 +261,9 @@ coffee_options:
     - variables:
         name: "{% from 'coffee_machine.jinja' import drink_name %}{{ drink_name(drink | default('')) }}"
         result: >-
-          {% from 'coffee_machine.jinja' import program, drink_options %}
+          {% from 'coffee_machine.jinja' import program, drink_options, drink_settings %}
           {% if name %}
-            {{ dict(drink_options(program(name)) | from_json, drink=name) }}
+            {{ dict(drink_options(program(name)) | from_json, drink=name, set_now=drink_settings(program(name)) | from_json) }}
           {% else %}
             {{ {'error': 'Нет напитка «' ~ drink ~ '». Есть: ' ~ state_attr('input_select.coffee_beverage', 'options') | join(', ')} }}
           {% endif %}
