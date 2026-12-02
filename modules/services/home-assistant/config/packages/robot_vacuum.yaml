@@ -70,3 +70,23 @@ template:
         icon: mdi:robot-vacuum
         state: "{{ is_state('sensor.roborock_qrevo_5ae_current_room', 'Living room') }}"
         availability: "{{ has_value('sensor.roborock_qrevo_5ae_current_room') }}"
+      # Off when paused, stopped, in error, washing the mop or offline
+      - name: Robot vacuum cleaning the living room
+        unique_id: repo_robot_vacuum_cleaning_living_room
+        default_entity_id: binary_sensor.robot_vacuum_cleaning_the_living_room
+        icon: mdi:robot-vacuum
+        state: >-
+          {{ is_state('vacuum.roborock_qrevo_5ae', 'cleaning')
+             and is_state('sensor.roborock_qrevo_5ae_current_room', 'Living room') }}
+
+# For automations/robot_blinds.yaml
+input_boolean:
+  # On from the raise to the close after it
+  robot_blinds_raised:
+    name: Blinds raised for the robot vacuum
+    icon: mdi:blinds
+timer:
+  robot_blinds_close:
+    name: Blinds close after the robot vacuum
+    duration: "00:10:00"
+    restore: true

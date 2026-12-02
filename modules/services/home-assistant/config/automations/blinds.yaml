@@ -1,5 +1,7 @@
 # Curtains and blinds on a schedule, through the scripts in scripts/blinds.yaml (Tuya Local).
 # Vacation stops all of them; Guests in the living room stops the morning opening
+# While the blinds are up for the robot vacuum the blinds' ones are skipped: robot_blinds.yaml closes them after it,
+# with the move that fits the time
 - id: repo_curtains_close_sunset
   alias: "Curtains: close at sunset"
   triggers:
@@ -20,7 +22,9 @@
       offset: "02:00:00"
   conditions:
     - condition: state
-      entity_id: input_boolean.vacation
+      entity_id:
+        - input_boolean.vacation
+        - input_boolean.robot_blinds_raised
       state: "off"
   actions:
     - action: script.blinds_full_close
@@ -33,7 +37,9 @@
       at: "02:00:00"
   conditions:
     - condition: state
-      entity_id: input_boolean.vacation
+      entity_id:
+        - input_boolean.vacation
+        - input_boolean.robot_blinds_raised
       state: "off"
   actions:
     - action: script.blinds_full_close
@@ -49,6 +55,7 @@
       entity_id:
         - input_boolean.vacation
         - input_boolean.guests_in_living_room
+        - input_boolean.robot_blinds_raised
       state: "off"
   actions:
     - action: script.blinds_full_close_open

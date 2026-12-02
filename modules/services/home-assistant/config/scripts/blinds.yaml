@@ -12,12 +12,19 @@ blinds_run:
   mode: parallel
   fields:
     move:
-      description: full_close, open, full_close_open, open_door, close_door, slats_open, slats_close or stop
+      description: full_close, open, full_close_open, open_door, close_door, slats_open, slats_close, slats_reset, raise, raise_reset or stop
       required: true
       example: full_close
+    keep_open_door:
+      description: Leaves the door blind alone when it is fully open
+      selector:
+        boolean:
   sequence:
     - repeat:
-        for_each: "{{ ['left_door'] if move in ['open_door', 'close_door'] else ['left_door', 'middle', 'right'] }}"
+        for_each: >-
+          {% set door_open = state_attr('cover.blinds_left_door_local', 'current_position') | int(0) >= 95 %}
+          {{ ['left_door'] if move in ['open_door', 'close_door']
+             else (['middle', 'right'] if keep_open_door | default(false) and door_open else ['left_door', 'middle', 'right']) }}
         sequence:
           - action: script.turn_on
             target:
@@ -60,16 +67,26 @@ blind_run_left_door:
                 - action: cover.close_cover
                   target:
                     entity_id: "{{ blind }}"
-            # Open: five slat steps, 1 s apart
-            - if: "{{ move in ['open', 'full_close_open'] }}"
+        # A bit off the floor for the robot vacuum: 20 here is 80% in the Tuya app. A blind that is higher stays there.
+        # The slat step first is for the same reason as in open_door
+        - conditions: "{{ move in ['raise', 'raise_reset'] }}"
+          sequence:
+            - variables:
+                start: "{{ state_attr(blind, 'current_position') | int(0) }}"
+            - if: "{{ start >= 20 }}"
               then:
-                - repeat:
-                    count: 5
-                    sequence:
-                      - delay: "00:00:01"
-                      - action: cover.open_cover
-                        target:
-                          entity_id: "{{ blind }}"
+                - stop: Already up
+            - action: cover.open_cover
+              target:
+                entity_id: "{{ blind }}"
+            - delay: "00:00:02"
+            - action: cover.set_cover_position
+              target:
+                entity_id: "{{ blind }}"
+              data:
+                position: 20
+            - delay:
+                milliseconds: "{{ 3000 + (20 - start) * 470 }}"
         # Nothing follows the wait yet: the script just stays running for the time the run needs
         - conditions: "{{ move == 'open_door' }}"
           sequence:
@@ -99,6 +116,16 @@ blind_run_left_door:
             - action: "cover.{{ 'open' if move == 'slats_open' else 'close' }}_cover"
               target:
                 entity_id: "{{ blind }}"
+    # Slats reset: five slat steps, 1 s apart. On its own, or as the end of a move that leaves the slats open
+    - if: "{{ move in ['slats_reset', 'open', 'full_close_open', 'raise_reset'] }}"
+      then:
+        - repeat:
+            count: 5
+            sequence:
+              - delay: "00:00:01"
+              - action: cover.open_cover
+                target:
+                  entity_id: "{{ blind }}"
 
 blind_run_middle:
   alias: "Blinds: run a move on middle"
@@ -243,6 +270,17 @@ blinds_slats_open:
       data:
         variables:
           move: slats_open
+
+blinds_slats_reset:
+  alias: "Blinds: slats reset"
+  icon: mdi:blinds-open
+  sequence:
+    - action: script.turn_on
+      target:
+        entity_id: script.blinds_run
+      data:
+        variables:
+          move: slats_reset
 
 blinds_slats_close:
   alias: "Blinds: slats v"
