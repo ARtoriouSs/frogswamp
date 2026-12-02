@@ -1,4 +1,5 @@
-# The living room blinds go up a bit while the robot vacuum cleans there, and down again 15 min after it left or stopped.
+# The living room blinds go up a bit while the robot vacuum cleans there, and down again 15 min after it left or stopped,
+# or at once when the whole job is done and it's docked. A mop wash in the middle is docked too, but the job is still on.
 # Back within the 15 min (a mop wash takes about 5) they stay up. A fully open door blind is left alone both ways.
 # Works on Vacation too, unlike the scheduled moves. Night is when the blinds are closed by automations/blinds.yaml: 2 h after sunset to 2 h after sunrise
 - id: repo_robot_blinds
@@ -15,10 +16,14 @@
       event_data:
         entity_id: timer.robot_blinds_close
       id: close
+    - trigger: template
+      value_template: "{{ is_state('vacuum.roborock_qrevo_5ae', 'docked') and is_state('binary_sensor.roborock_qrevo_5ae_cleaning', 'off') }}"
+      for: "00:00:05"
     - trigger: homeassistant
       event: start
   variables:
     cleaning: "{{ is_state('binary_sensor.robot_vacuum_cleaning_the_living_room', 'on') }}"
+    done: "{{ is_state('vacuum.roborock_qrevo_5ae', 'docked') and is_state('binary_sensor.roborock_qrevo_5ae_cleaning', 'off') }}"
     raised: "{{ is_state('input_boolean.robot_blinds_raised', 'on') }}"
   actions:
     - variables:
@@ -45,8 +50,11 @@
                     variables:
                       move: "{{ 'raise' if night else 'raise_reset' }}"
                       keep_open_door: true
-        - conditions: "{{ raised and trigger.id == 'close' }}"
+        - conditions: "{{ raised and (done or trigger.id == 'close') }}"
           sequence:
+            - action: timer.cancel
+              target:
+                entity_id: timer.robot_blinds_close
             - action: input_boolean.turn_off
               target:
                 entity_id: input_boolean.robot_blinds_raised
