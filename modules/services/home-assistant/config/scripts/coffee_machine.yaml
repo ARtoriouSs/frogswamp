@@ -500,8 +500,8 @@ coffee_calc_n_clean:
 coffee_rinse_milk:
   alias: "Coffee machine milk system rinse"
   description: >-
-    Rinses the coffee machine's milk system, about 3 min. First the milk tube goes to its locked position and a cup
-    under the spout
+    Rinses the coffee machine's milk system, about 3 min. First the milk tube goes to its locked
+    position
   icon: mdi:cup-water
   mode: single
   variables:

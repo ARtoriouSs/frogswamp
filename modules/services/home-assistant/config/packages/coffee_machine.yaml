@@ -39,6 +39,25 @@ input_select:
       - Galão
       - Garoto
 
+# Drinks and rinses since the drip tray was last out, see automations/coffee_machine.yaml. The machine reports only a
+# full tray, which is too late to empty it without a spill
+counter:
+  coffee_drip_tray:
+    name: Coffee machine drip tray
+    icon: mdi:tray
+    restore: true
+
+# No initial value, so it keeps what is set on the Maintenance tab. A new one starts at the minimum, the automation
+# "drip tray limit default" makes it 7: the one full tray measured took 10
+input_number:
+  coffee_drip_tray_limit:
+    name: Drip tray warning
+    icon: mdi:tray-alert
+    min: 1
+    max: 30
+    step: 1
+    mode: box
+
 # Each drink's amount range and milk choices, learned when the drink is selected on a machine that is on:
 # the machine reports them only for the selected drink. The voice assistant reads them with script.coffee_options.
 # The 10 s wait skips the moment after a selection, when the entities still show the old drink's range

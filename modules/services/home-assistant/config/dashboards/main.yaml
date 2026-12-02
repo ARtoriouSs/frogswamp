@@ -5004,9 +5004,25 @@ views:
           - <<: *coffee_supply
             entity: sensor.living_room_coffee_machine_local_drip_tray
             primary: Drip tray
-            secondary: "{% from 'coffee_machine.jinja' import supply %}{{ supply(entity, 'sensor.living_room_coffee_machine_drip_tray_full', 'Full') }}"
+            secondary: "{% from 'coffee_machine.jinja' import tray %}{{ tray() }} · {{ states('counter.coffee_drip_tray') }} of {{ states('input_number.coffee_drip_tray_limit') | int(7) }}"
             icon: mdi:tray-full
-            color: "{% from 'coffee_machine.jinja' import supply, supply_color %}{{ supply_color(supply(entity, 'sensor.living_room_coffee_machine_drip_tray_full', 'Full')) }}"
+            color: "{% from 'coffee_machine.jinja' import tray, supply_color %}{{ supply_color(tray()) }}"
+            # Taking the tray out for 5 s resets the count too
+            tap_action:
+              action: perform-action
+              perform_action: counter.reset
+              target:
+                entity_id: counter.coffee_drip_tray
+              confirmation:
+                text: "Drip tray emptied? This sets its count back to 0."
+            hold_action:
+              action: more-info
+          - <<: *coffee_supply
+            entity: input_number.coffee_drip_tray_limit
+            primary: Tray warning
+            secondary: "After {{ states(entity) | int(7) }} drinks and rinses"
+            icon: mdi:tray-alert
+            color: grey
           - <<: *coffee_supply
             entity: sensor.living_room_coffee_machine_keep_milk_tank_cool
             primary: Milk
@@ -6058,7 +6074,7 @@ views:
               action: perform-action
               perform_action: script.coffee_rinse_milk
               confirmation:
-                text: "Rinse the milk system? Put a cup under the spout"
+                text: "Rinse the milk system? Lock the milk tube first"
           - type: heading
             heading: Fridge
             heading_style: subtitle
