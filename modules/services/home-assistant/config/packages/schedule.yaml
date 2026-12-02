@@ -6,7 +6,7 @@
 # a workday, a late one before a weekend day or a holiday. A day off, by switch or calendar, counts as a weekend day.
 # Work is only on workdays
 #
-# Automations use sensor.wakeup below for wakeup, the two wakeup helpers are only its fallback
+# Automations use sensor.first_wakeup below for wakeup. It follows sensor.wakeup, the two wakeup helpers are only its fallback
 input_datetime:
   wakeup_workday:
     name: Fallback wakeup on workdays
@@ -87,4 +87,29 @@ template:
             {{ current.isoformat() }}
           {% else %}
             {{ as_local(as_datetime(morning ~ ' ' ~ fallback)).isoformat() }}
+          {% endif %}
+
+  # The wakeup for everything: sensor.wakeup moves on to a second alarm of the same morning, this one keeps the first that has passed
+  - triggers:
+      - trigger: state
+        entity_id: sensor.wakeup
+      - trigger: homeassistant
+        event: start
+      - trigger: event
+        event_type: event_template_reloaded
+    sensor:
+      - name: First wakeup
+        unique_id: repo_first_wakeup
+        default_entity_id: sensor.first_wakeup
+        icon: mdi:weather-sunset-up
+        device_class: timestamp
+        state: >-
+          {% set next = as_datetime(states('sensor.wakeup'), none) %}
+          {% set current = as_datetime(this.state, none) %}
+          {# 1 minute of margin, like in sensor.wakeup #}
+          {% if next is none or (current is not none and as_local(current).date() == as_local(next).date()
+                                 and current <= now() + timedelta(minutes=1)) %}
+            {{ current.isoformat() if current is not none else none }}
+          {% else %}
+            {{ next.isoformat() }}
           {% endif %}

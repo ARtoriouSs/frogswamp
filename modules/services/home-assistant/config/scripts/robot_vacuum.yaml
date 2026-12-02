@@ -1,6 +1,9 @@
 # The room number is looked up by name on each run: a new map or an edit of the rooms in the Roborock app can change it
 robot_clean_room:
   alias: "Robot vacuum: clean a room"
+  description: >-
+    Sends the robot vacuum to clean one room now, with the current cleaning mode, mop route and mop water.
+    room is one of: Living room, Bedroom, Office, Hall, Master bathroom, Guest bathroom
   icon: mdi:robot-vacuum
   mode: single
   fields:
@@ -36,3 +39,84 @@ robot_clean_room:
         params:
           - segments: "{{ segments }}"
             repeat: 1
+
+# For the voice assistant, which has no tools for selects and no vacuum stop
+robot_control:
+  alias: "Robot vacuum: control"
+  description: >-
+    Controls the robot vacuum. command: start cleans the whole apartment, or goes on after a pause; pause; stop
+    ends the cleaning and the robot stays where it is; return_to_base sends it to the dock
+  icon: mdi:robot-vacuum
+  mode: queued
+  fields:
+    command:
+      required: true
+      selector:
+        select:
+          options:
+            - start
+            - pause
+            - stop
+            - return_to_base
+  sequence:
+    - if: "{{ command not in ['start', 'pause', 'stop', 'return_to_base'] }}"
+      then:
+        - stop: "Unknown command"
+          error: true
+    - action: "vacuum.{{ command }}"
+      target:
+        entity_id: vacuum.roborock_qrevo_5ae
+
+robot_settings:
+  alias: "Robot vacuum: settings"
+  description: >-
+    Sets the robot vacuum's cleaning mode, mop water and mop route. Pass only what should change
+  icon: mdi:tune
+  mode: queued
+  fields:
+    cleaning_mode:
+      description: vac_and_mop is both, smart_mode lets the robot decide
+      selector:
+        select:
+          options:
+            - vacuum
+            - vac_and_mop
+            - mop
+            - smart_mode
+    mop_water:
+      description: How wet the mop is
+      selector:
+        select:
+          options:
+            - "off"
+            - low
+            - medium
+            - high
+            - smart_mode
+    mop_route:
+      description: How thoroughly it mops, from fast to deep_plus
+      selector:
+        select:
+          options:
+            - fast
+            - standard
+            - deep
+            - deep_plus
+            - smart_mode
+  sequence:
+    - repeat:
+        for_each:
+          - select: select.roborock_qrevo_5ae_cleaning_mode
+            option: "{{ cleaning_mode | default('') }}"
+          - select: select.roborock_qrevo_5ae_mop_intensity
+            option: "{{ mop_water | default('') }}"
+          - select: select.roborock_qrevo_5ae_mop_mode
+            option: "{{ mop_route | default('') }}"
+        sequence:
+          - if: "{{ repeat.item.option | string | length > 0 }}"
+            then:
+              - action: select.select_option
+                target:
+                  entity_id: "{{ repeat.item.select }}"
+                data:
+                  option: "{{ repeat.item.option }}"

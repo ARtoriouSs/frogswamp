@@ -6,7 +6,7 @@
     - trigger: time
       id: wakeup
       at:
-        entity_id: sensor.wakeup
+        entity_id: sensor.first_wakeup
     - trigger: time
       id: night_workday
       at:

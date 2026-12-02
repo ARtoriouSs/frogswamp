@@ -934,17 +934,31 @@ views:
               {% set wakeup = as_timestamp(states('sensor.first_wakeup'), none) %}
               {{ '%+.1f' | format(states(entity) | float(0)) }} °C
               {%- if start and wakeup %} · {{ start | timestamp_custom('%H:%M') }}–{{ (wakeup - 3600) | timestamp_custom('%H:%M') }}{% endif %}
-              {{- ' · on' if is_state('binary_sensor.night_heating', 'on') }}
+              {{- ' · on' if is_state('binary_sensor.night_heating', 'on') and is_state('input_boolean.room_target_change_night_paused', 'off') }}
             icon: mdi:weather-night
-            color: "{{ 'indigo' if is_state('binary_sensor.night_heating', 'on') else 'disabled' }}"
+            color: "{{ 'indigo' if is_state('binary_sensor.night_heating', 'on') and is_state('input_boolean.room_target_change_night_paused', 'off') else 'disabled' }}"
             grid_options:
-              columns: 12
-              rows: 1
-            features_position: inline
+              columns: 8
+              rows: 2
+            features_position: bottom
             features:
               - type: numeric-input
                 style: buttons
             tap_action:
+              action: more-info
+          - type: custom:mushroom-template-card
+            entity: input_boolean.room_target_change_night_paused
+            primary: Night
+            secondary: "{{ 'Off' if is_state(entity, 'on') else 'On' }}"
+            icon: mdi:weather-night
+            color: "{{ 'disabled' if is_state(entity, 'on') else 'indigo' }}"
+            vertical: true
+            grid_options:
+              columns: 4
+              rows: 2
+            tap_action:
+              action: toggle
+            hold_action:
               action: more-info
           - <<: *target_change_night
             entity: input_number.room_target_change_morning
@@ -953,9 +967,23 @@ views:
               {% set wakeup = as_timestamp(states('sensor.first_wakeup'), none) %}
               {{ '%+.1f' | format(states(entity) | float(0)) }} °C
               {%- if wakeup %} · {{ (wakeup - 3600) | timestamp_custom('%H:%M') }}–{{ (wakeup + 3600) | timestamp_custom('%H:%M') }}{% endif %}
-              {{- ' · on' if is_state('binary_sensor.morning_warmup', 'on') }}
+              {{- ' · on' if is_state('binary_sensor.morning_warmup', 'on') and is_state('input_boolean.room_target_change_morning_paused', 'off') }}
             icon: mdi:weather-sunset-up
-            color: "{{ 'amber' if is_state('binary_sensor.morning_warmup', 'on') else 'disabled' }}"
+            color: "{{ 'amber' if is_state('binary_sensor.morning_warmup', 'on') and is_state('input_boolean.room_target_change_morning_paused', 'off') else 'disabled' }}"
+          - type: custom:mushroom-template-card
+            entity: input_boolean.room_target_change_morning_paused
+            primary: Morning
+            secondary: "{{ 'Off' if is_state(entity, 'on') else 'On' }}"
+            icon: mdi:weather-sunset-up
+            color: "{{ 'disabled' if is_state(entity, 'on') else 'amber' }}"
+            vertical: true
+            grid_options:
+              columns: 4
+              rows: 2
+            tap_action:
+              action: toggle
+            hold_action:
+              action: more-info
           # The monthly calibration of the radiator valves in summer, so their pins don't stick
           - <<: *toggle
             entity: automation.radiator_valves_summer_pin_exercise
@@ -2043,7 +2071,7 @@ views:
             heading: Wakeup
             icon: mdi:weather-sunset-up
           - type: custom:mushroom-template-card
-            entity: sensor.wakeup
+            entity: sensor.first_wakeup
             primary: Next wakeup
             secondary: >-
               {% set t = as_timestamp(states(entity), none) %}
@@ -2393,6 +2421,19 @@ views:
               Works only when a guests mode is on: in the living room, in the office, or both.
               Then it heats the guest towels like the master schedule: 3 h from 1 h before bedtime
             icon: mdi:radiator
+          # Off = the night or morning change of the room targets isn't used, the degrees are on the Climate tab
+          - <<: *sched_toggle
+            entity: input_boolean.room_target_change_night_paused
+            primary: Night target
+            secondary: "{{ 'Off' if is_state(entity, 'on') else 'On · %+.1f °C' | format(states('input_number.room_target_change_night') | float(0)) }}"
+            icon: mdi:weather-night
+            color: "{{ 'disabled' if is_state(entity, 'on') else 'green' }}"
+          - <<: *sched_toggle
+            entity: input_boolean.room_target_change_morning_paused
+            primary: Morning target
+            secondary: "{{ 'Off' if is_state(entity, 'on') else 'On · %+.1f °C' | format(states('input_number.room_target_change_morning') | float(0)) }}"
+            icon: mdi:weather-sunset-up
+            color: "{{ 'disabled' if is_state(entity, 'on') else 'green' }}"
           # The monthly calibration of the radiator valves in summer, so their pins don't stick
           - <<: *sched_toggle
             entity: automation.radiator_valves_summer_pin_exercise

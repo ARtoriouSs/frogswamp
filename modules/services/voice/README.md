@@ -64,7 +64,7 @@ Every exposed entity has Russian aliases, often also English ones (*Settings →
 | открой дверь / проход на балкон | open the balcony door | script *Blinds: open door* |
 | закрой дверь / проход на балкон | close the balcony door | script *Blinds: close door, slats open* |
 | балкон / дверь | balcony / door | script *Blinds: toggle balcony*, like the button |
-| жалюзи | blinds | script *Blinds: full close at night, Reset by day*: Full close from 2 h after sunset to this morning's wakeup (`sensor.wakeup`), Reset (full close + open) the rest of the day |
+| жалюзи | blinds | script *Blinds: full close at night, Reset by day*: Full close from 2 h after sunset to this morning's wakeup (`sensor.first_wakeup`), Reset (full close + open) the rest of the day |
 | открой / закрой шторы | open / close the curtains | scenes *Curtains - open / close* |
 | включи / выключи тёплый пол в гостевом санузле … | turn on / off the floor heating in the guest bathroom … | the guest or master thermostat |
 | включи / выключи полотенцесушитель в … | turn on / off the towel heater in the … | guest towel heat or master relay |
@@ -97,6 +97,10 @@ One-shot "do X when Y" by voice: "когда я вернусь, включи т�
 "Сделай флэт уайт", "большой капучино, поменьше молока", "в 7:30 сделай эспрессо". Claude uses two scripts from `home-assistant/config/scripts/coffee_machine.yaml`, exposed to Assist: *Make coffee* (`script.coffee_order`: drink, optional amount, milk 90/80/70 %, two cups) and the read-only *Coffee options* (a drink's amount range and milk choices, learned by `sensor.coffee_drink_options` when the drink was last selected on the machine). It names the choices when it asks, asks whether the cup is in place, and leaves out settings nobody asked for. *Make coffee* answers at once and the machine makes the drink in the background; a failure comes as the `coffee_order` notification. Strength and aroma can't be set (HA has no control for them). Guests may order drinks, not cleaning.
 
 Also exposed: `switch.living_room_coffee_machine_power`, `button.living_room_coffee_machine_start_pause_alt` and `button.living_room_coffee_machine_stop_program` (act on the drink selected on the machine), *Select coffee drink* (`script.coffee_select`, sets the picker, the machine gets it once on and ready), *Coffee machine milk system rinse* and *Coffee machine Calc'n'Clean* (both in the guest `deny` of `scopes.nix`). The rinse after power on can't be skipped: the Home Connect API has no setting or option for it (Home Connect Alt sees only power state and child lock as settings). Later or conditional coffee is a voice job with the `coffee` action.
+
+## Robot vacuum
+
+"Пропылесось офис", "убери квартиру", "робот, на базу", "поставь больше воды", "где пылесос?". Three scripts from `home-assistant/config/scripts/robot_vacuum.yaml`, exposed to Assist: *Robot vacuum: clean a room*, *Robot vacuum: control* (start, pause, stop, return_to_base) and *Robot vacuum: settings* (cleaning mode, mop water, mop route). All three are in the guest `deny` of `scopes.nix`. The info sensors (status, room, battery, progress, errors, tanks, parts) and the three selects are exposed for reading. `vacuum.roborock_qrevo_5ae` itself isn't: it would add HA's own vacuum tools, which `web_guard.py` blocks.
 
 ## YouTube on the TV
 

@@ -153,6 +153,13 @@ input_boolean:
   room_target_changes_ready:
     name: Night and morning changes set up
     icon: mdi:check
+  # On = the night or the morning change isn't used. Off after a fresh install, so both work
+  room_target_change_night_paused:
+    name: Night target paused
+    icon: mdi:weather-night
+  room_target_change_morning_paused:
+    name: Morning target paused
+    icon: mdi:weather-sunset-up
   # On = the room's heating automation is off: its valves are off, the bathroom target doesn't heat. May 1st
   # pauses every room, October 1st starts them again (automations/room_targets.yaml). Leases and Boost still work
   room_target_paused_living_room:
@@ -207,30 +214,6 @@ input_text:
 # Morning: 1 h before the first wakeup to 1 h after it. Night: 2 h after bedtime to the start of the morning.
 # Not on Vacation
 template:
-  # sensor.wakeup moves on to a second alarm of the same morning, this one keeps the first that has passed
-  - triggers:
-      - trigger: state
-        entity_id: sensor.wakeup
-      - trigger: homeassistant
-        event: start
-      - trigger: event
-        event_type: event_template_reloaded
-    sensor:
-      - name: First wakeup
-        unique_id: repo_first_wakeup
-        default_entity_id: sensor.first_wakeup
-        icon: mdi:weather-sunset-up
-        device_class: timestamp
-        state: >-
-          {% set next = as_datetime(states('sensor.wakeup'), none) %}
-          {% set current = as_datetime(this.state, none) %}
-          {# 1 minute of margin, like in sensor.wakeup #}
-          {% if next is none or (current is not none and as_local(current).date() == as_local(next).date()
-                                 and current <= now() + timedelta(minutes=1)) %}
-            {{ current.isoformat() if current is not none else none }}
-          {% else %}
-            {{ next.isoformat() }}
-          {% endif %}
   - sensor:
       # binary_sensor.day_off_next_day also knows weekends and holidays. A bedtime before noon is after midnight,
       # so it belongs to the next date
@@ -254,8 +237,8 @@ template:
         unit_of_measurement: "°C"
         state: >-
           {% set ready = is_state('input_boolean.room_target_changes_ready', 'on') %}
-          {% if ready and is_state('binary_sensor.morning_warmup', 'on') %}{{ states('input_number.room_target_change_morning') | float(0) }}
-          {% elif ready and is_state('binary_sensor.night_heating', 'on') %}{{ states('input_number.room_target_change_night') | float(0) }}
+          {% if ready and is_state('binary_sensor.morning_warmup', 'on') and is_state('input_boolean.room_target_change_morning_paused', 'off') %}{{ states('input_number.room_target_change_morning') | float(0) }}
+          {% elif ready and is_state('binary_sensor.night_heating', 'on') and is_state('input_boolean.room_target_change_night_paused', 'off') %}{{ states('input_number.room_target_change_night') | float(0) }}
           {% else %}0.0{% endif %}
       - name: Living room target now
         unique_id: repo_room_target_now_living_room

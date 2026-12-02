@@ -21,7 +21,7 @@
       at: input_datetime.bedtime_weekend
     - trigger: time
       id: night_end
-      at: sensor.wakeup
+      at: sensor.first_wakeup
     # Cube night also by hand, e.g. after a missed wakeup
     - trigger: state
       id: mode

@@ -1,7 +1,7 @@
 # Both bathroom floors, through script.floor_warming_set (Tuya Local). Timings come from packages/schedule.yaml:
 # from 1 h before wakeup and from 1 h before bedtime, 3 h each. The schedule only asks for a lease (script.heat_lease)
 # and never turns the floor off, the end of the lease does.
-# sensor.wakeup already knows its day. Night timings are picked by the Workday integration, so holidays get the weekend ones.
+# sensor.first_wakeup already knows its day. Night timings are picked by the Workday integration, so holidays get the weekend ones.
 # Vacation stops it. One automation per bathroom (each has its own area),
 # the second one reuses the first one's schedule
 - id: repo_floor_warming_guest_schedule
@@ -12,7 +12,7 @@
     - trigger: time
       id: on_morning
       at:
-        entity_id: sensor.wakeup
+        entity_id: sensor.first_wakeup
         offset: "-01:00:00"
     - trigger: time
       id: on_night_workday

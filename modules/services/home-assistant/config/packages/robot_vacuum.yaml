@@ -43,3 +43,11 @@ template:
         attributes:
           hours_left: "{{ states('sensor.roborock_qrevo_5ae_dock_strainer_time_left') | float(0) | round(0) | int }}"
           button: button.roborock_qrevo_5ae_dock_reset_strainer_consumable
+  # The robot reports its room about every minute while it moves
+  - binary_sensor:
+      - name: Robot vacuum in the living room
+        unique_id: repo_robot_vacuum_in_living_room
+        default_entity_id: binary_sensor.robot_vacuum_in_the_living_room
+        icon: mdi:robot-vacuum
+        state: "{{ is_state('sensor.roborock_qrevo_5ae_current_room', 'Living room') }}"
+        availability: "{{ has_value('sensor.roborock_qrevo_5ae_current_room') }}"
