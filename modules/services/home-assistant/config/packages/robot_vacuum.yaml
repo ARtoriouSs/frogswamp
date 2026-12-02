@@ -43,6 +43,25 @@ template:
         attributes:
           hours_left: "{{ states('sensor.roborock_qrevo_5ae_dock_strainer_time_left') | float(0) | round(0) | int }}"
           button: button.roborock_qrevo_5ae_dock_reset_strainer_consumable
+  # The suction as a select, for the Hall tab: the vacuum entity has it only as fan_speed
+  - select:
+      - name: Robot vacuum suction
+        unique_id: repo_robot_vacuum_suction
+        default_entity_id: select.robot_vacuum_suction
+        icon: mdi:fan
+        options: "{{ ['Quiet', 'Balanced', 'Turbo', 'Max', 'Max+', 'Off', 'SmartPlan', 'Custom'] }}"
+        state: >-
+          {{ {'quiet': 'Quiet', 'balanced': 'Balanced', 'turbo': 'Turbo', 'max': 'Max', 'max_plus': 'Max+', 'off': 'Off',
+              'smart_mode': 'SmartPlan', 'custom': 'Custom'}.get(state_attr('vacuum.roborock_qrevo_5ae', 'fan_speed')) }}
+        availability: "{{ state_attr('vacuum.roborock_qrevo_5ae', 'fan_speed') is not none }}"
+        select_option:
+          - action: vacuum.set_fan_speed
+            target:
+              entity_id: vacuum.roborock_qrevo_5ae
+            data:
+              fan_speed: >-
+                {{ {'Quiet': 'quiet', 'Balanced': 'balanced', 'Turbo': 'turbo', 'Max': 'max', 'Max+': 'max_plus', 'Off': 'off',
+                    'SmartPlan': 'smart_mode', 'Custom': 'custom'}[option] }}
   # The robot reports its room about every minute while it moves
   - binary_sensor:
       - name: Robot vacuum in the living room

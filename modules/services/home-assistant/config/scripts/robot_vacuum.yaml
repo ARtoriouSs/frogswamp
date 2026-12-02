@@ -45,7 +45,8 @@ robot_control:
   alias: "Robot vacuum: control"
   description: >-
     Controls the robot vacuum. command: start cleans the whole apartment, or goes on after a pause; pause; stop
-    ends the cleaning and the robot stays where it is; return_to_base sends it to the dock
+    ends the cleaning and the robot stays where it is; return_to_base sends it to the dock; locate makes it
+    play a sound so it can be found
   icon: mdi:robot-vacuum
   mode: queued
   fields:
@@ -58,8 +59,9 @@ robot_control:
             - pause
             - stop
             - return_to_base
+            - locate
   sequence:
-    - if: "{{ command not in ['start', 'pause', 'stop', 'return_to_base'] }}"
+    - if: "{{ command not in ['start', 'pause', 'stop', 'return_to_base', 'locate'] }}"
       then:
         - stop: "Unknown command"
           error: true

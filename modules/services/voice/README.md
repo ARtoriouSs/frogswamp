@@ -100,7 +100,7 @@ Also exposed: `switch.living_room_coffee_machine_power`, `button.living_room_cof
 
 ## Robot vacuum
 
-"Пропылесось офис", "убери квартиру", "робот, на базу", "поставь больше воды", "где пылесос?". Three scripts from `home-assistant/config/scripts/robot_vacuum.yaml`, exposed to Assist: *Robot vacuum: clean a room*, *Robot vacuum: control* (start, pause, stop, return_to_base) and *Robot vacuum: settings* (cleaning mode, mop water, mop route). All three are in the guest `deny` of `scopes.nix`. The info sensors (status, room, battery, progress, errors, tanks, parts) and the three selects are exposed for reading. `vacuum.roborock_qrevo_5ae` itself isn't: it would add HA's own vacuum tools, which `web_guard.py` blocks.
+"Пропылесось офис", "убери квартиру", "робот, на базу", "поставь больше воды", "где пылесос?". Three scripts from `home-assistant/config/scripts/robot_vacuum.yaml`, exposed to Assist: *Robot vacuum: clean a room*, *Robot vacuum: control* (start, pause, stop, return_to_base, locate) and *Robot vacuum: settings* (cleaning mode, mop water, mop route). All three are in the guest `deny` of `scopes.nix`. The info sensors (status, room, battery, progress, errors, tanks, parts) and the three selects are exposed for reading. `vacuum.roborock_qrevo_5ae` itself isn't: it would add HA's own vacuum tools, which `web_guard.py` blocks.
 
 ## YouTube on the TV
 

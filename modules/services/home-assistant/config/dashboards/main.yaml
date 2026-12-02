@@ -6497,26 +6497,35 @@ views:
               rows: 2
             tap_action:
               action: more-info
-          # Suction power is in the more-info of the card above
           - &robot_mode
             type: custom:mushroom-template-card
-            entity: select.roborock_qrevo_5ae_cleaning_mode
-            primary: Cleaning
+            entity: select.robot_vacuum_suction
+            primary: Suction
             secondary: "{{ state_translated(entity) }}"
-            icon: mdi:broom
+            icon: mdi:fan
             color: blue
             features_position: bottom
             features:
               - type: select-options
             grid_options:
-              columns: 6
+              columns: 12
               rows: 2
             tap_action:
               action: more-info
           - <<: *robot_mode
+            entity: select.roborock_qrevo_5ae_cleaning_mode
+            primary: Cleaning
+            icon: mdi:broom
+            grid_options:
+              columns: 6
+              rows: 2
+          - <<: *robot_mode
             entity: select.roborock_qrevo_5ae_mop_intensity
             primary: Mop water
             icon: mdi:water
+            grid_options:
+              columns: 6
+              rows: 2
           - type: heading
             heading: Clean a room
             heading_style: subtitle

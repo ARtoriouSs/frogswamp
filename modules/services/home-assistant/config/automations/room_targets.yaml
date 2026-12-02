@@ -132,7 +132,7 @@
 - id: repo_room_targets_valve_knob
   alias: "Room targets: a valve's knob sets the target"
   description: A setpoint turned on the valve becomes the room's target
-  mode: queued
+  mode: parallel
   triggers:
     - trigger: state
       entity_id:
@@ -158,6 +158,13 @@
       {{ now() - [states[now_entity].last_changed, states[target_entity].last_changed,
                   states[boost_entity].last_changed] | max > timedelta(minutes=2) }}
   actions:
+    # A valve that goes to auto reports its schedule's setpoint about a second before the mode. Only a setpoint that
+    # stays, with no change of mode, is the knob
+    - delay: "00:00:05"
+    - condition: template
+      value_template: >-
+        {{ is_state(trigger.entity_id, 'heat') and states[trigger.entity_id].last_changed == trigger.to_state.last_changed
+           and state_attr(trigger.entity_id, 'temperature') | float(0) == setpoint }}
     - action: input_number.set_value
       target:
         entity_id: "{{ target_entity }}"
