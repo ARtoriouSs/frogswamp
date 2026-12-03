@@ -7,13 +7,13 @@ phone → Claude project → Notion "Nutrition log" ─┐ read-only, every 5 mi
            HA daily goals → POST /goals (hourly) ─┤
                                                   ▼
                                     nutrition-sync (NUC, outbound only)
-                                     ├─ /local/nutrition/daily.csv → Wellness charts
-                                     ├─ /local/nutrition/meals.csv → Wellness Day charts (every meal with its time)
+                                     ├─ /api/frogswamp/nutrition/daily.csv → Wellness charts
+                                     ├─ /api/frogswamp/nutrition/meals.csv → Wellness Day charts (every meal with its time)
                                      ├─ 127.0.0.1:8131/status      → HA sensors and alerts
                                      ├─ Google Health nutrition log (meals, not water)
                                      └─ Google Health read:
-                                         ├─ /local/nutrition/health/days.json        → Wellness charts (a summary per day, 1 year)
-                                         ├─ /local/nutrition/health/day/<date>.json  → Day views and the timeline (last 31 days)
+                                         ├─ /api/frogswamp/nutrition/health/days.json        → Wellness charts (a summary per day, 1 year)
+                                         ├─ /api/frogswamp/nutrition/health/day/<date>.json  → Day views and the timeline (last 31 days)
                                          └─ 127.0.0.1:8131/wellness?days=N           → the voice assistant (up to 90 days)
 ```
 

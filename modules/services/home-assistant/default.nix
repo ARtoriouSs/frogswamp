@@ -88,8 +88,11 @@ in
           "/srv/media/shows:/media/shows:ro"
         ]
         ++ map (name: "${configDir}/${name}:/config/${name}:ro") repoOwned
-        # The daily nutrition CSV, served as /local/nutrition/daily.csv
-        ++ lib.optional config.frogswamp.nutrition.enable "/var/lib/nutrition-sync/www:/config/www/nutrition:ro"
+        # Health data: not in www/, which HA serves without a login. frogswamp_files serves it to the charts
+        ++ lib.optionals config.frogswamp.nutrition.enable [
+          "/var/lib/nutrition-sync/www:/nutrition:ro"
+          "${../nutrition/frogswamp_files}:/config/custom_components/frogswamp_files:ro"
+        ]
         ++ lib.optional cfg.hacs "${hacs}:/config/custom_components/hacs:ro"
         # a static binary, so the file alone is enough
         ++ lib.optional cfg.speedtest "${pkgs.ookla-speedtest}/bin/speedtest:/usr/local/bin/speedtest:ro"

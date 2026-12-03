@@ -91,8 +91,8 @@ template:
         icon: mdi:google-spreadsheet
         state: Published
         attributes:
-          url: /local/nutrition/daily.csv
-          meals_url: /local/nutrition/meals.csv
+          url: /api/frogswamp/nutrition/daily.csv
+          meals_url: /api/frogswamp/nutrition/meals.csv
 
   # Running sum and count of the body measurements, so the charts can show a day as the average of what was measured
   # on it (the day's change of the sum / of the count). A measurement is new when its Health Connect date is new.
@@ -405,3 +405,8 @@ rest_command:
           'carbohydrates': states('input_number.nutrition_goal_carbohydrates') | float,
           'water': states('input_number.nutrition_goal_water') | float} | to_json }}
     timeout: 10
+
+# The charts' files, only for the user who sees the Wellness tab (modules/services/nutrition/frogswamp_files)
+frogswamp_files:
+  users:
+    - 276c6c52cb474dd9bdf6dac5ca4fad31 # Aleksander

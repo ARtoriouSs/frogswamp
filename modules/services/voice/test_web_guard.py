@@ -179,3 +179,17 @@ def test_youtube_play_after_web_search_blocked(tmp_path):
 def test_youtube_search_is_a_read(tmp_path):
     entries = user_turn("какая погода и найди видео") + search_turn("u1", ["https://w.example"])
     assert home(tmp_path, entries, "script__youtube_search", {"query": "cats"})[0] == 0
+
+
+def test_control_blocked_with_an_attachment(tmp_path, monkeypatch):
+    def reason(tool):
+        return web_guard.check_home({"tool_name": f"mcp__homeassistant__{tool}", "tool_input": {},
+                                     "transcript_path": write_transcript(tmp_path, [])})
+
+    assert reason("intent__HassTurnOn") is None
+    monkeypatch.setenv("VOICE_ATTACHMENT", "1")
+    assert "with a file" in reason("intent__HassTurnOn")
+    assert "with a file" in reason("script__voice_job_add")
+    assert "with a file" in reason("script__food_delete")
+    assert reason("script__food_log") is None
+    assert reason("homeassistant__GetLiveContext") is None

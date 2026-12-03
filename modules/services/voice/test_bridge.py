@@ -230,6 +230,7 @@ def test_attachment_uses_stream_json(claude_cfg):
     image, text = msg["message"]["content"]
     assert image == {"type": "image", "source": {"type": "base64", "media_type": "image/png", "data": "aGk="}}
     assert text == {"type": "text", "text": "what is this"}
+    assert call["env"]["VOICE_ATTACHMENT"] == "1"
 
 
 def test_pdf_is_document_block(claude_cfg):
@@ -281,6 +282,7 @@ def test_no_attachment_keeps_plain_json(claude_cfg):
     assert args == b.args("Be short.", None)
     assert "--input-format" not in args and "--verbose" not in args
     assert run.calls[0]["input"] == "hi"
+    assert "VOICE_ATTACHMENT" not in run.calls[0]["env"]
 
 
 def test_claude_backend_errors(claude_cfg):

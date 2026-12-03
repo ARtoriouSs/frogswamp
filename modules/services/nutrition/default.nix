@@ -67,7 +67,7 @@ in
     };
     users.groups.nutrition-sync.gid = uid;
 
-    # HA serves www/ as /local, so the charts read /local/nutrition/daily.csv
+    # Mounted in HA's container, the frogswamp_files integration serves it to the charts
     systemd.tmpfiles.settings."10-nutrition-sync"."${stateDir}/www".d = {
       mode = "0755";
       user = "nutrition-sync";

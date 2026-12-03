@@ -278,6 +278,10 @@ class ClaudeCodeBackend:
 
     def ask(self, prompt, system_prompt, session_id, timeout, attachments=(), deny=()):
         stream = bool(attachments)
+        env = self.env()
+        if attachments:
+            # read by web_guard.py: text inside a file must not control the home
+            env["VOICE_ATTACHMENT"] = "1"
         try:
             done = self.run(
                 self.args(system_prompt, session_id, stream, deny),
@@ -286,7 +290,7 @@ class ClaudeCodeBackend:
                 text=True,
                 timeout=timeout,
                 cwd=self.cfg["workdir"],
-                env=self.env(),
+                env=env,
             )
         except subprocess.TimeoutExpired:
             raise BackendError("timeout")

@@ -9,10 +9,13 @@ home: Home Assistant tools
   - no network URLs in any argument; Music Assistant would fetch them from the server
   - no control of the home in a request where Claude has already read the web, so a web page
     can't steer the devices. Reading the home stays allowed
+  - the same in a request with a photo or PDF (the bridge sets VOICE_ATTACHMENT): its text may come from anyone.
+    Only logging food stays allowed, for a photo of a meal or a label
   - after a YouTube search (its titles are web text too) the only control in that request is playing a video
 """
 
 import json
+import os
 import re
 import sys
 from urllib.parse import urlsplit
@@ -33,6 +36,7 @@ HA_READ_TOOLS = {
 WEB_TOOLS = {"WebSearch", "WebFetch"}
 YOUTUBE_SEARCH = HA_PREFIX + "script__youtube_search"
 YOUTUBE_PLAY = "script__youtube_play"
+FOOD_LOG = "script__food_log"
 # Music Assistant's own URIs (spotify://, library://) are fine, these go out to the network
 NETWORK_URL_RE = re.compile(r"\b(?:https?|ftps?|rtsps?|rtmps?|mms|wss?|sftp)://", re.IGNORECASE)
 
@@ -147,6 +151,8 @@ def check_home(event):
         return "web links can't be passed to the home"
     if tool in HA_READ_TOOLS:
         return None
+    if os.environ.get("VOICE_ATTACHMENT") and tool != FOOD_LOG:
+        return "the home can't be controlled in a request with a file. Answer, and the owner can ask again without it"
     used = tools_used_in_this_request(event["transcript_path"])
     if used & WEB_TOOLS:
         return "the home can't be controlled in a request after reading the web. Answer, and the owner can ask again"

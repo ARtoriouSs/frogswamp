@@ -114,7 +114,7 @@ const STAGES = [
 ];
 const STAGE_COLOR = Object.fromEntries(STAGES.map(([stage, , color]) => [stage, color]));
 const STAGE_NAME = Object.fromEntries(STAGES.map(([stage, name]) => [stage, name]));
-const HEALTH_URL = "/local/nutrition/health/";
+const HEALTH_URL = "/api/frogswamp/nutrition/health/";
 const EXERCISE_COLOR = "#f97316";
 
 const VIEW_EVENT = "frog-wellness-view";
@@ -210,7 +210,10 @@ const fileCache = new Map();
 const fetchFile = (url, maxAge, parse) => {
   const hit = fileCache.get(url);
   if (hit && Date.now() - hit.time < maxAge) return hit.promise;
-  const promise = fetch(url, { cache: "no-store" }).then((response) => {
+  // These files need HA's login
+  const hass = globalThis.document?.querySelector("home-assistant")?.hass;
+  const options = { cache: "no-store" };
+  const promise = (hass ? hass.fetchWithAuth(url, options) : fetch(url, options)).then((response) => {
     if (!response.ok) throw new Error(`${url} answered ${response.status}`);
     return response.text().then(parse);
   });
