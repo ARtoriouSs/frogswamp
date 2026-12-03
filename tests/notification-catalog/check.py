@@ -32,6 +32,10 @@ for parent in ("device_offline", "integration_down", "battery_low"):
         helper = f"notification_{parent}_{re.sub(r'[^a-z0-9]+', '_', key.lower()).strip('_')}:"
         if helper not in package:
             errors.append(f"missing input_text.{helper[:-1]}")
+for parent in re.findall(r'"id": "([^"]+)"[^\n]*"level": ', catalog):
+    for suffix in ["", *(f"_{re.sub(r'[^a-z0-9]+', '_', key.lower()).strip('_')}" for key in children(parent))]:
+        if f"  notification_level_{parent}{suffix}:" not in package:
+            errors.append(f"missing input_number.notification_level_{parent}{suffix}")
 if errors:
     sys.exit("\n".join(errors))
 print(f"{len(children('device_offline'))} devices, {len(children('integration_down'))} integrations, {len(children('battery_low'))} batteries: ok")

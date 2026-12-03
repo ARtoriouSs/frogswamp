@@ -1,7 +1,8 @@
 // The Notifications tab: who gets each notification, by push, Telegram and (stored for later) the Satellite1. Loaded by frontend.extra_module_url in
 // configuration.yaml. The rows come from sensor.notification_catalog (custom_templates/notifications.jinja), each
 // row writes its own input_text.notification_<id>, a child row (a device or an integration) its
-// input_text.notification_<id>_<key>. script.send_notification reads the same values. Test sends a [TEST] copy
+// input_text.notification_<id>_<key>. script.send_notification reads the same values. Test sends a [TEST] copy.
+// A battery row also has the % that triggers it, in input_number.notification_level_<id>[_<key>], 0 is not set
 //   type: custom:frog-notification-settings
 //   catalog: sensor.notification_catalog
 const TOKENS = ["push_admin", "push_partner", "push_guest", "telegram_admin", "telegram_partner", "telegram_guest", "satellite", "satellite_guests"];
@@ -48,6 +49,12 @@ const ownEnabled = (value) => String(value ?? "").trim().toLowerCase() === "none
 
 const ownStartValue = (parentTokens) => writeValue(parentTokens);
 
+// What a level field stores: 1 to 100, or 0 (not set) for an empty field or anything that isn't a number
+const levelValue = (text) => {
+  const level = Math.round(Number(text));
+  return level > 0 ? Math.min(level, 100) : 0;
+};
+
 // The service data of a Test tap, or null when nobody would get it
 const testCall = (item, child, tokens) => {
   if (!tokens.some((token) => !token.startsWith("satellite"))) return null;
@@ -86,7 +93,8 @@ class FrogNotificationSettings extends HTMLElement {
     // Only a change of the catalogue or of a setting draws again, so an open hint stays open
     const items = this.items();
     const helpers = items.flatMap((item) => [this.helper(item.id), ...(item.children || []).map((child) => this.helper(item.id, child.key))]);
-    const key = JSON.stringify([items, helpers.map((helper) => hass.states[helper]?.state)]);
+    const levels = items.filter((item) => item.level).flatMap((item) => [undefined, ...(item.children || []).map((child) => child.key)].map((child) => this.levelHelper(item.id, child)));
+    const key = JSON.stringify([items, [...helpers, ...levels].map((helper) => hass.states[helper]?.state)]);
     if (key !== this.key) {
       this.key = key;
       this.render(items);
@@ -116,6 +124,21 @@ class FrogNotificationSettings extends HTMLElement {
 
   helper(id, key) {
     return `input_text.notification_${id}${key ? `_${slugify(key)}` : ""}`;
+  }
+
+  levelHelper(id, key) {
+    return this.helper(id, key).replace("input_text.notification_", "input_number.notification_level_");
+  }
+
+  // The field shows only a level set for this row, the grey number is the one that applies without it
+  levelField(item, child) {
+    if (!item.level) return "";
+    const helper = this.levelHelper(item.id, child?.key);
+    const parent = child ? levelValue(this.value(this.levelHelper(item.id))) : 0;
+    const title = child ? "Empty: the level of the row above" : `Empty: the default, ${item.level} %`;
+    return `<label class="level">${escape(item.level_text)}<input type="number" min="1" max="100" step="1" inputmode="numeric" data-level="${escape(helper)}" value="${
+      levelValue(this.value(helper)) || ""
+    }" placeholder="${parent || item.level}" title="${escape(title)}" aria-label="${escape((child || item).title)}: battery level">%</label>`;
   }
 
   value(helper) {
@@ -177,6 +200,10 @@ class FrogNotificationSettings extends HTMLElement {
       .test:hover, .answer:hover, .toggle:hover { color: var(--primary-color); }
       .ask, .note { font-size: 11px; color: var(--primary-color); }
       input { width: 18px; height: 18px; margin: 0; cursor: pointer; accent-color: var(--primary-color); }
+      .level { font-size: 12px; color: var(--secondary-text-color); display: inline-flex; align-items: center; gap: 4px; }
+      .level input { width: 48px; height: 22px; box-sizing: border-box; padding: 0 4px; cursor: text; font: inherit; text-align: center;
+        color: var(--primary-text-color); background: transparent; border: 1px solid var(--divider-color); border-radius: 6px; }
+      .level input::placeholder { color: var(--secondary-text-color); opacity: 0.7; }
       button {
         all: unset; width: 18px; height: 18px; flex: none; border-radius: 50%; text-align: center; font-size: 12px;
         line-height: 18px; cursor: help; color: var(--text-primary-color, #fff); background: var(--primary-color);
@@ -195,6 +222,7 @@ class FrogNotificationSettings extends HTMLElement {
     </div></ha-card><div class="tip" role="tooltip"></div>`;
     root.querySelectorAll("button[data-hint]").forEach((button) => this.wireHint(button));
     root.querySelectorAll("input[data-token]").forEach((box) => box.addEventListener("change", () => this.save(box.dataset.helper)));
+    root.querySelectorAll("input[data-level]").forEach((field) => field.addEventListener("change", () => this.saveLevel(field)));
     root.querySelectorAll("input[data-own]").forEach((box) => box.addEventListener("change", () => this.setOwn(box)));
     root.querySelectorAll("[data-action]").forEach((button) => button.addEventListener("click", () => this.act(button.dataset)));
     this.owner = null;
@@ -235,7 +263,7 @@ class FrogNotificationSettings extends HTMLElement {
         : this.notice === helper
           ? '<span class="note">Nobody is picked</span>'
           : `<button class="test" data-action="ask" ${data}>Test</button>`;
-    return `<span class="title${child ? " child" : ""}">${toggle}${ownBox}${escape(title)}${hint}${label}${test}</span>${CHANNELS.map(([, , columns], channel) =>
+    return `<span class="title${child ? " child" : ""}">${toggle}${ownBox}${escape(title)}${hint}${this.levelField(item, child)}${label}${test}</span>${CHANNELS.map(([, , columns], channel) =>
       columns.map(([token], index) => box(token, channel + index)).join("")
     ).join("<span></span>")}`;
   }
@@ -243,6 +271,12 @@ class FrogNotificationSettings extends HTMLElement {
   save(helper) {
     const tokens = [...this.shadowRoot.querySelectorAll(`input[data-token][data-helper="${helper}"]`)].filter((box) => box.checked).map((box) => box.dataset.token);
     this._hass.callService("input_text", "set_value", { entity_id: helper, value: writeValue(tokens) });
+  }
+
+  saveLevel(field) {
+    const value = levelValue(field.value);
+    field.value = value || "";
+    this._hass.callService("input_number", "set_value", { entity_id: field.dataset.level, value });
   }
 
   // Own on starts from the parent's ticks, off writes empty so the parent applies again

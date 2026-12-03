@@ -1,6 +1,8 @@
 {# Every notification HA sends, in the order of the Notifications tab. A setting is input_text.notification_<id>,
    a new notification also needs that helper in packages/notifications.yaml. default is who gets it while the
-   setting is empty #}
+   setting is empty. level is the battery % that triggers it, until another one is set on the tab (notification_level
+   below), level_text is the word before the field. It also needs an input_number.notification_level_<id>, and one
+   per child #}
 {% macro notification_catalog() -%}
 {{- [
   {"id": "water_leak", "group": "Home", "title": "Water leak", "default": "push_admin, telegram_admin, telegram_partner",
@@ -31,8 +33,8 @@
    "hint": "A cartridge drops below 15 %"},
   {"id": "fridge_filter", "group": "Home", "title": "Fridge filter", "default": "push_admin",
    "hint": "The fridge filter drops below 5 % of its 365 days"},
-  {"id": "battery_low", "group": "Home", "title": "Battery low", "default": "push_admin", "child_hint": "battery",
-   "hint": "A battery device's charge drops below 20 %. Once per drop, a new battery starts again. A radiator valve wants new batteries within a week, with flat ones it stays closed",
+  {"id": "battery_low", "group": "Home", "title": "Battery low", "default": "push_admin", "child_hint": "battery", "level": 20, "level_text": "below",
+   "hint": "A battery device's charge drops below the level set here (20 % by default). A device's own level wins. Once per drop, a new battery starts again. A radiator valve wants new batteries within a week, with flat ones it stays closed",
    "children": [
      {"key": "sensor.leak_sensor_kitchen_battery", "title": "Leak sensor kitchen"},
      {"key": "sensor.leak_sensor_master_bathroom_battery", "title": "Leak sensor master bathroom"},
@@ -70,10 +72,10 @@
    "hint": "At 22:30, when tomorrow's first meeting starts before the next phone alarm"},
   {"id": "battery_hot", "group": "Personal", "title": "Phone or watch battery hot", "default": "push_admin",
    "hint": "The phone's or the watch's battery is above 42 °C for 5 min"},
-  {"id": "phone_warm_charge", "group": "Personal", "title": "Phone charges while warm", "default": "push_admin",
-   "hint": "The phone charges above 80 % with the battery at 38 °C or more for 5 min"},
-  {"id": "phone_battery_evening", "group": "Personal", "title": "Phone won't last till the evening", "default": "push_admin",
-   "hint": "At 16:00, the phone is below 50 % and not charging"},
+  {"id": "phone_warm_charge", "group": "Personal", "title": "Phone charges while warm", "default": "push_admin", "level": 80, "level_text": "from",
+   "hint": "The phone charges at the level set here (80 % by default) or more with the battery at 38 °C or more for 5 min"},
+  {"id": "phone_battery_evening", "group": "Personal", "title": "Phone won't last till the evening", "default": "push_admin", "level": 50, "level_text": "below",
+   "hint": "At 16:00, the phone is below the level set here (50 % by default) and not charging"},
   {"id": "device_offline", "group": "System", "title": "Device offline", "default": "push_admin", "child_hint": "device",
    "hint": "A listed device is unavailable for 1 h (battery Zigbee devices after about 26 h). Not while its whole integration is down",
    "children": [
@@ -94,6 +96,10 @@
      {"key": "sensor.master_bathroom_temperature_sensor_temperature", "title": "Master bathroom temp. sensor"},
      {"key": "sensor.balcony_temperature_sensor_temperature", "title": "Balcony temp. sensor"},
      {"key": "sensor.office_switch_battery", "title": "Office switch"},
+     {"key": "binary_sensor.living_room_balcony_window_sensor_contact", "title": "Window sensor living room, balcony"},
+     {"key": "binary_sensor.living_room_kitchen_window_sensor_contact", "title": "Window sensor living room, kitchen"},
+     {"key": "binary_sensor.bedroom_window_sensor_contact", "title": "Window sensor bedroom"},
+     {"key": "binary_sensor.office_window_sensor_contact", "title": "Window sensor office"},
      {"key": "climate.living_room_balcony_trv", "title": "Radiator valve living room, balcony"},
      {"key": "climate.living_room_kitchen_trv", "title": "Radiator valve living room, kitchen"},
      {"key": "climate.bedroom_trv", "title": "Radiator valve bedroom"},
@@ -184,6 +190,15 @@
   {%- set own_on = own | trim | lower == 'none' or (notification_parse(own, '') | from_json | count > 0) -%}
   {{- notification_parse(own, '') if own_on else notification_parse(states('input_text.notification_' ~ id), item.default) -}}
 {%- endif -%}
+{%- endmacro %}
+
+{# The battery % that triggers a notification: the child's own level, then the parent's, then the catalogue's.
+   0 (or a missing helper) means not set #}
+{% macro notification_level(id, key='') -%}
+{%- set item = notification_catalog() | from_json | selectattr('id', 'eq', id) | first -%}
+{%- set own = states('input_number.notification_level_' ~ id ~ '_' ~ (key | slugify)) | float(0) if key else 0 -%}
+{%- set parent = states('input_number.notification_level_' ~ id) | float(0) -%}
+{{- (own or parent or item.level) | int -}}
 {%- endmacro %}
 
 {# Companion app phones that are not the owner's or the partner's. The app names its notify service from the

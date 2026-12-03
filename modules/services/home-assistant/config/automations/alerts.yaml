@@ -105,12 +105,13 @@
 # Heat at a high charge wears the battery the most. Fires once when all three are true for 5 minutes
 - id: repo_alert_phone_warm_full_charge
   alias: "Alert: phone charges to full while warm"
-  description: The phone is charging above 80% with the battery at 38 °C or more for 5 minutes
+  description: The phone is charging at the level from the Notifications tab (80% by default) or more with the battery at 38 °C or more for 5 minutes
   triggers:
     - trigger: template
       value_template: >-
+        {% from 'notifications.jinja' import notification_level %}
         {{ is_state('binary_sensor.pixel_7_is_charging', 'on')
-           and states('sensor.pixel_7_battery_level') | float(0) >= 80
+           and states('sensor.pixel_7_battery_level') | float(0) >= notification_level('phone_warm_charge') | float(80)
            and states('sensor.pixel_7_battery_temperature') | float(0) >= 38 }}
       for: "00:05:00"
   actions:
@@ -151,6 +152,10 @@
         - sensor.master_bathroom_temperature_sensor_temperature
         - sensor.balcony_temperature_sensor_temperature
         - sensor.office_switch_battery
+        - binary_sensor.living_room_balcony_window_sensor_contact
+        - binary_sensor.living_room_kitchen_window_sensor_contact
+        - binary_sensor.bedroom_window_sensor_contact
+        - binary_sensor.office_window_sensor_contact
         - climate.living_room_balcony_trv
         - climate.living_room_kitchen_trv
         - climate.bedroom_trv
@@ -417,14 +422,14 @@
 
 - id: repo_alert_phone_battery_evening
   alias: "Alert: phone battery won't last till the evening"
-  description: At 16:00 the phone is below 50% and not charging
+  description: At 16:00 the phone is below the level from the Notifications tab (50% by default) and not charging
   triggers:
     - trigger: time
       at: "16:00:00"
   conditions:
-    - condition: numeric_state
-      entity_id: sensor.pixel_7_battery_level
-      below: 50
+    - >-
+      {% from 'notifications.jinja' import notification_level %}
+      {{ states('sensor.pixel_7_battery_level') | float(100) < notification_level('phone_battery_evening') | float(50) }}
     - "{{ not is_state('binary_sensor.pixel_7_is_charging', 'on') }}"
   actions:
     - action: script.send_notification
@@ -435,12 +440,12 @@
         data:
           tag: phone-battery-evening
 
-# Same as the ink alert: only a real drop below 20% counts, so it comes once per drop and again only after a
+# Same as the ink alert: only a real drop below the level (Notifications tab, 20% by default) counts, so it comes once per drop and again only after a
 # new battery. The radiator valves have their own alert below for their message, under the same Battery low row. A new battery device goes here and under
 # Battery low in custom_templates/notifications.jinja (the test-notification-catalog check compares them)
 - id: repo_alert_battery_low
   alias: "Alert: battery low"
-  description: A battery device's charge drops below 20%
+  description: A battery device's charge drops below its level from the Notifications tab
   mode: parallel
   triggers:
     - trigger: state
@@ -459,7 +464,10 @@
         - unavailable
         - unknown
   conditions:
-    - "{{ trigger.from_state is not none and trigger.from_state.state | float(0) >= 20 and trigger.to_state.state | float(100) < 20 }}"
+    - >-
+      {% from 'notifications.jinja' import notification_level %}
+      {% set level = notification_level('battery_low', trigger.entity_id) | float(20) %}
+      {{ trigger.from_state is not none and trigger.from_state.state | float(0) >= level and trigger.to_state.state | float(100) < level }}
   actions:
     - action: script.send_notification
       data:
@@ -509,11 +517,11 @@
         data:
           tag: "valve-problem-{{ valve }}"
 
-# Same as the ink alert: only a real drop below 20% counts. The valve shows Low battery then and wants
+# Same as the ink alert: only a real drop below the level counts. The valve shows Low battery then and wants
 # new batteries within a week; with flat ones it stays closed (Low battery valve state)
 - id: repo_alert_radiator_valve_battery
   alias: "Alert: radiator valve battery low"
-  description: A radiator valve's battery drops below 20%
+  description: A radiator valve's battery drops below its level from the Notifications tab
   mode: parallel
   triggers:
     - trigger: state
@@ -526,7 +534,10 @@
         - unavailable
         - unknown
   conditions:
-    - "{{ trigger.from_state is not none and trigger.from_state.state | float(0) >= 20 and trigger.to_state.state | float(100) < 20 }}"
+    - >-
+      {% from 'notifications.jinja' import notification_level %}
+      {% set level = notification_level('battery_low', trigger.entity_id) | float(20) %}
+      {{ trigger.from_state is not none and trigger.from_state.state | float(0) >= level and trigger.to_state.state | float(100) < level }}
   actions:
     - variables:
         names:

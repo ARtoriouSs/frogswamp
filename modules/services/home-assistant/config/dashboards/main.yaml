@@ -2939,6 +2939,10 @@ views:
                   name: "Radiator balcony\u200A"
                 - entity: binary_sensor.living_room_kitchen_trv_online
                   name: "Radiator kitchen\u200A\u200A\u200A"
+                - entity: binary_sensor.living_room_balcony_window_online
+                  name: "Window balcony "
+                - entity: binary_sensor.living_room_kitchen_window_online
+                  name: "Window kitchen   "
             grid_options:
               columns: full
           - type: conditional
@@ -2974,6 +2978,10 @@ views:
                   name: "Radiator balcony\u200A"
                 - entity: binary_sensor.living_room_kitchen_trv_online
                   name: "Radiator kitchen\u200A\u200A\u200A"
+                - entity: binary_sensor.living_room_balcony_window_online
+                  name: "Window balcony "
+                - entity: binary_sensor.living_room_kitchen_window_online
+                  name: "Window kitchen   "
             grid_options:
               columns: full
           - type: conditional
@@ -3009,6 +3017,10 @@ views:
                   name: "Radiator balcony\u200A"
                 - entity: binary_sensor.living_room_kitchen_trv_online
                   name: "Radiator kitchen\u200A\u200A\u200A"
+                - entity: binary_sensor.living_room_balcony_window_online
+                  name: "Window balcony "
+                - entity: binary_sensor.living_room_kitchen_window_online
+                  name: "Window kitchen   "
             grid_options:
               columns: full
           - type: heading
@@ -3029,6 +3041,8 @@ views:
                   name: "Curtains\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u200A\u200A\u200A\u200A\u200A\u200A\u200A\u200A"
                 - entity: binary_sensor.bedroom_trv_online
                   name: "Radiator\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u200A\u200A\u200A"
+                - entity: binary_sensor.bedroom_window_online
+                  name: "Window                    "
             grid_options:
               columns: full
           - type: conditional
@@ -3044,6 +3058,8 @@ views:
                   name: "Curtains\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u200A\u200A\u200A\u200A\u200A\u200A\u200A\u200A"
                 - entity: binary_sensor.bedroom_trv_online
                   name: "Radiator\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u200A\u200A\u200A"
+                - entity: binary_sensor.bedroom_window_online
+                  name: "Window                    "
             grid_options:
               columns: full
           - type: conditional
@@ -3059,6 +3075,8 @@ views:
                   name: "Curtains\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u200A\u200A\u200A\u200A\u200A\u200A\u200A\u200A"
                 - entity: binary_sensor.bedroom_trv_online
                   name: "Radiator\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u200A\u200A\u200A"
+                - entity: binary_sensor.bedroom_window_online
+                  name: "Window                    "
             grid_options:
               columns: full
           - type: heading
@@ -3087,6 +3105,8 @@ views:
                   name: "Switch\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u200A\u200A\u200A"
                 - entity: binary_sensor.office_trv_online
                   name: "Radiator\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u200A\u200A\u200A"
+                - entity: binary_sensor.office_window_online
+                  name: "Window                    "
             grid_options:
               columns: full
           - type: conditional
@@ -3110,6 +3130,8 @@ views:
                   name: "Switch\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u200A\u200A\u200A"
                 - entity: binary_sensor.office_trv_online
                   name: "Radiator\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u200A\u200A\u200A"
+                - entity: binary_sensor.office_window_online
+                  name: "Window                    "
             grid_options:
               columns: full
           - type: conditional
@@ -3133,6 +3155,8 @@ views:
                   name: "Switch\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u200A\u200A\u200A"
                 - entity: binary_sensor.office_trv_online
                   name: "Radiator\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u200A\u200A\u200A"
+                - entity: binary_sensor.office_window_online
+                  name: "Window                    "
             grid_options:
               columns: full
           - type: heading
@@ -3581,6 +3605,34 @@ views:
               rows: 1
             tap_action:
               action: more-info
+          - type: custom:frog-bar-card
+            bar:
+              attribute: uptime
+              steps: {0: red, 95: amber, 99: green}
+            entity: binary_sensor.living_room_balcony_window_online
+            primary: Window balcony
+            secondary: "{% set u = state_attr(entity, 'uptime') %}{{ (u ~ ' %') if u is not none else '—' }} · {{ 'online' if is_state(entity, 'on') else 'offline' }}"
+            icon: mdi:window-closed-variant
+            color: "{% set u = state_attr(entity, 'uptime') %}{{ 'red' if is_state(entity, 'off') else ('disabled' if u is none else ('green' if u >= 99 else ('amber' if u >= 95 else 'red'))) }}"
+            grid_options:
+              columns: 6
+              rows: 1
+            tap_action:
+              action: more-info
+          - type: custom:frog-bar-card
+            bar:
+              attribute: uptime
+              steps: {0: red, 95: amber, 99: green}
+            entity: binary_sensor.living_room_kitchen_window_online
+            primary: Window kitchen
+            secondary: "{% set u = state_attr(entity, 'uptime') %}{{ (u ~ ' %') if u is not none else '—' }} · {{ 'online' if is_state(entity, 'on') else 'offline' }}"
+            icon: mdi:window-closed-variant
+            color: "{% set u = state_attr(entity, 'uptime') %}{{ 'red' if is_state(entity, 'off') else ('disabled' if u is none else ('green' if u >= 99 else ('amber' if u >= 95 else 'red'))) }}"
+            grid_options:
+              columns: 6
+              rows: 1
+            tap_action:
+              action: more-info
           - type: heading
             heading: Bedroom
             heading_style: subtitle
@@ -3606,6 +3658,20 @@ views:
             primary: Radiator
             secondary: "{% set u = state_attr(entity, 'uptime') %}{{ (u ~ ' %') if u is not none else '—' }} · {{ 'online' if is_state(entity, 'on') else 'offline' }}"
             icon: mdi:radiator
+            color: "{% set u = state_attr(entity, 'uptime') %}{{ 'red' if is_state(entity, 'off') else ('disabled' if u is none else ('green' if u >= 99 else ('amber' if u >= 95 else 'red'))) }}"
+            grid_options:
+              columns: 6
+              rows: 1
+            tap_action:
+              action: more-info
+          - type: custom:frog-bar-card
+            bar:
+              attribute: uptime
+              steps: {0: red, 95: amber, 99: green}
+            entity: binary_sensor.bedroom_window_online
+            primary: Window
+            secondary: "{% set u = state_attr(entity, 'uptime') %}{{ (u ~ ' %') if u is not none else '—' }} · {{ 'online' if is_state(entity, 'on') else 'offline' }}"
+            icon: mdi:window-closed-variant
             color: "{% set u = state_attr(entity, 'uptime') %}{{ 'red' if is_state(entity, 'off') else ('disabled' if u is none else ('green' if u >= 99 else ('amber' if u >= 95 else 'red'))) }}"
             grid_options:
               columns: 6
@@ -3694,6 +3760,20 @@ views:
             primary: Radiator
             secondary: "{% set u = state_attr(entity, 'uptime') %}{{ (u ~ ' %') if u is not none else '—' }} · {{ 'online' if is_state(entity, 'on') else 'offline' }}"
             icon: mdi:radiator
+            color: "{% set u = state_attr(entity, 'uptime') %}{{ 'red' if is_state(entity, 'off') else ('disabled' if u is none else ('green' if u >= 99 else ('amber' if u >= 95 else 'red'))) }}"
+            grid_options:
+              columns: 6
+              rows: 1
+            tap_action:
+              action: more-info
+          - type: custom:frog-bar-card
+            bar:
+              attribute: uptime
+              steps: {0: red, 95: amber, 99: green}
+            entity: binary_sensor.office_window_online
+            primary: Window
+            secondary: "{% set u = state_attr(entity, 'uptime') %}{{ (u ~ ' %') if u is not none else '—' }} · {{ 'online' if is_state(entity, 'on') else 'offline' }}"
+            icon: mdi:window-closed-variant
             color: "{% set u = state_attr(entity, 'uptime') %}{{ 'red' if is_state(entity, 'off') else ('disabled' if u is none else ('green' if u >= 99 else ('amber' if u >= 95 else 'red'))) }}"
             grid_options:
               columns: 6
@@ -4922,6 +5002,22 @@ views:
             entity: sensor.office_switch_battery
             primary: Office switch
             icon: mdi:remote
+          - <<: *replaceable_battery
+            entity: sensor.living_room_balcony_window_sensor_battery
+            primary: Window living room balcony
+            icon: mdi:window-closed-variant
+          - <<: *replaceable_battery
+            entity: sensor.living_room_kitchen_window_sensor_battery
+            primary: Window living room kitchen
+            icon: mdi:window-closed-variant
+          - <<: *replaceable_battery
+            entity: sensor.bedroom_window_sensor_battery
+            primary: Window bedroom
+            icon: mdi:window-closed-variant
+          - <<: *replaceable_battery
+            entity: sensor.office_window_sensor_battery
+            primary: Window office
+            icon: mdi:window-closed-variant
           - <<: *replaceable_battery
             entity: sensor.living_room_balcony_trv_battery
             primary: Radiator living room balcony

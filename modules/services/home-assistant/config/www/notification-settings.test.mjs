@@ -17,7 +17,7 @@ const load = () => {
   };
   context.window = { ...context, innerWidth: 1000, innerHeight: 800 };
   vm.createContext(context);
-  vm.runInContext(`${source}\nglobalThis.t = { parseTokens, writeValue, usesDefault, ownEnabled, ownStartValue, testCall, childHint, TOKENS, FrogNotificationSettings };`, context);
+  vm.runInContext(`${source}\nglobalThis.t = { parseTokens, writeValue, usesDefault, ownEnabled, ownStartValue, testCall, childHint, levelValue, TOKENS, FrogNotificationSettings };`, context);
   return context.t;
 };
 
@@ -134,4 +134,25 @@ test("a child row gets a ? only when its parent names a kind", () => {
   const item = { id: "device_offline", title: "Device offline", hint: "h", default: "push_admin", child_hint: "device", children: [{ key: "switch.x", title: "X" }] };
   assert.match(card.row(item, item.children[0], ["push_admin"]), /data-hint="Device: not found/);
   assert.doesNotMatch(card.row({ ...item, child_hint: undefined }, item.children[0], ["push_admin"]), /data-hint=/);
+});
+
+test("a level is 1 to 100, anything else is not set", () => {
+  assert.deepEqual(["35", "35.0", "250", "", "0", "-5", "abc", undefined, "unavailable"].map((text) => t.levelValue(text)), [35, 35, 100, 0, 0, 0, 0, 0, 0]);
+});
+
+test("a battery row has a level field, a device without its own level shows the parent's as the placeholder", () => {
+  const card = new t.FrogNotificationSettings();
+  card.config = { catalog: "sensor.catalog" };
+  card.open = new Set();
+  card._hass = { states: {}, entities: {}, devices: {} };
+  const item = { id: "battery_low", title: "Battery low", hint: "h", default: "push_admin", level: 20, level_text: "below", children: [{ key: "sensor.x_battery", title: "X" }] };
+  const parent = () => card.row(item, null, ["push_admin"]);
+  const child = () => card.row(item, item.children[0], ["push_admin"]);
+  assert.match(parent(), /data-level="input_number.notification_level_battery_low" value="" placeholder="20"/);
+  card._hass.states["input_number.notification_level_battery_low"] = { state: "30.0" };
+  assert.match(parent(), /value="30" placeholder="20"/);
+  assert.match(child(), /data-level="input_number.notification_level_battery_low_sensor_x_battery" value="" placeholder="30"/);
+  card._hass.states["input_number.notification_level_battery_low_sensor_x_battery"] = { state: "45.0" };
+  assert.match(child(), /value="45" placeholder="30"/);
+  assert.doesNotMatch(card.row({ ...item, level: undefined }, null, ["push_admin"]), /data-level/);
 });

@@ -177,6 +177,26 @@ template:
         device_class: connectivity
         state: "{{ not is_state('sensor.office_switch_battery', 'unavailable') }}"
         attributes: *uptime_attributes
+      - name: Living room balcony window online
+        unique_id: repo_uptime_living_room_balcony_window
+        device_class: connectivity
+        state: "{{ not is_state('binary_sensor.living_room_balcony_window_sensor_contact', 'unavailable') }}"
+        attributes: *uptime_attributes
+      - name: Living room kitchen window online
+        unique_id: repo_uptime_living_room_kitchen_window
+        device_class: connectivity
+        state: "{{ not is_state('binary_sensor.living_room_kitchen_window_sensor_contact', 'unavailable') }}"
+        attributes: *uptime_attributes
+      - name: Bedroom window online
+        unique_id: repo_uptime_bedroom_window
+        device_class: connectivity
+        state: "{{ not is_state('binary_sensor.bedroom_window_sensor_contact', 'unavailable') }}"
+        attributes: *uptime_attributes
+      - name: Office window online
+        unique_id: repo_uptime_office_window
+        device_class: connectivity
+        state: "{{ not is_state('binary_sensor.office_window_sensor_contact', 'unavailable') }}"
+        attributes: *uptime_attributes
       - name: Living room balcony TRV online
         unique_id: repo_uptime_living_room_balcony_trv
         device_class: connectivity
@@ -1073,4 +1093,108 @@ sensor:
     state: unavailable
     type: ratio
     start: "{{ max(now() - timedelta(hours=744), '2026-11-29T16:02:52+01:00' | as_datetime) }}"
+    end: *uptime_end
+  - platform: history_stats
+    name: Living room balcony window offline day
+    unique_id: repo_uptime_living_room_balcony_window_offline_day
+    entity_id: binary_sensor.living_room_balcony_window_sensor_contact
+    state: unavailable
+    type: ratio
+    end: *uptime_end
+    duration:
+      hours: 24
+  - platform: history_stats
+    name: Living room balcony window offline week
+    unique_id: repo_uptime_living_room_balcony_window_offline_week
+    entity_id: binary_sensor.living_room_balcony_window_sensor_contact
+    state: unavailable
+    type: ratio
+    end: *uptime_end
+    duration:
+      hours: 168
+  - platform: history_stats
+    name: Living room balcony window offline month
+    unique_id: repo_uptime_living_room_balcony_window_offline_month
+    entity_id: binary_sensor.living_room_balcony_window_sensor_contact
+    state: unavailable
+    type: ratio
+    start: "{{ max(now() - timedelta(hours=744), '2026-12-01T19:42:50+01:00' | as_datetime) }}"
+    end: *uptime_end
+  - platform: history_stats
+    name: Living room kitchen window offline day
+    unique_id: repo_uptime_living_room_kitchen_window_offline_day
+    entity_id: binary_sensor.living_room_kitchen_window_sensor_contact
+    state: unavailable
+    type: ratio
+    end: *uptime_end
+    duration:
+      hours: 24
+  - platform: history_stats
+    name: Living room kitchen window offline week
+    unique_id: repo_uptime_living_room_kitchen_window_offline_week
+    entity_id: binary_sensor.living_room_kitchen_window_sensor_contact
+    state: unavailable
+    type: ratio
+    end: *uptime_end
+    duration:
+      hours: 168
+  - platform: history_stats
+    name: Living room kitchen window offline month
+    unique_id: repo_uptime_living_room_kitchen_window_offline_month
+    entity_id: binary_sensor.living_room_kitchen_window_sensor_contact
+    state: unavailable
+    type: ratio
+    start: "{{ max(now() - timedelta(hours=744), '2026-12-01T19:44:07+01:00' | as_datetime) }}"
+    end: *uptime_end
+  - platform: history_stats
+    name: Bedroom window offline day
+    unique_id: repo_uptime_bedroom_window_offline_day
+    entity_id: binary_sensor.bedroom_window_sensor_contact
+    state: unavailable
+    type: ratio
+    end: *uptime_end
+    duration:
+      hours: 24
+  - platform: history_stats
+    name: Bedroom window offline week
+    unique_id: repo_uptime_bedroom_window_offline_week
+    entity_id: binary_sensor.bedroom_window_sensor_contact
+    state: unavailable
+    type: ratio
+    end: *uptime_end
+    duration:
+      hours: 168
+  - platform: history_stats
+    name: Bedroom window offline month
+    unique_id: repo_uptime_bedroom_window_offline_month
+    entity_id: binary_sensor.bedroom_window_sensor_contact
+    state: unavailable
+    type: ratio
+    start: "{{ max(now() - timedelta(hours=744), '2026-12-01T19:41:45+01:00' | as_datetime) }}"
+    end: *uptime_end
+  - platform: history_stats
+    name: Office window offline day
+    unique_id: repo_uptime_office_window_offline_day
+    entity_id: binary_sensor.office_window_sensor_contact
+    state: unavailable
+    type: ratio
+    end: *uptime_end
+    duration:
+      hours: 24
+  - platform: history_stats
+    name: Office window offline week
+    unique_id: repo_uptime_office_window_offline_week
+    entity_id: binary_sensor.office_window_sensor_contact
+    state: unavailable
+    type: ratio
+    end: *uptime_end
+    duration:
+      hours: 168
+  - platform: history_stats
+    name: Office window offline month
+    unique_id: repo_uptime_office_window_offline_month
+    entity_id: binary_sensor.office_window_sensor_contact
+    state: unavailable
+    type: ratio
+    start: "{{ max(now() - timedelta(hours=744), '2026-12-01T19:24:38+01:00' | as_datetime) }}"
     end: *uptime_end

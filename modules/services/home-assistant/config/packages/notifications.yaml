@@ -228,6 +228,18 @@ input_text:
   notification_device_offline_sensor_office_switch_battery:
     name: "Notify: Device offline: Office switch"
     max: 255
+  notification_device_offline_binary_sensor_living_room_balcony_window_sensor_contact:
+    name: "Notify: Device offline: Window sensor living room, balcony"
+    max: 255
+  notification_device_offline_binary_sensor_living_room_kitchen_window_sensor_contact:
+    name: "Notify: Device offline: Window sensor living room, kitchen"
+    max: 255
+  notification_device_offline_binary_sensor_bedroom_window_sensor_contact:
+    name: "Notify: Device offline: Window sensor bedroom"
+    max: 255
+  notification_device_offline_binary_sensor_office_window_sensor_contact:
+    name: "Notify: Device offline: Window sensor office"
+    max: 255
   notification_device_offline_climate_living_room_balcony_trv:
     name: "Notify: Device offline: Radiator valve living room, balcony"
     max: 255
@@ -345,6 +357,129 @@ input_text:
   notification_integration_down_wyoming:
     name: "Notify: Integration down: Wyoming (voice)"
     max: 255
+
+# The battery % that triggers a notification, set on the Notifications tab. 0 is not set: a device follows Battery low,
+# the others the level in the catalogue. No initial, so HA restores them after a restart
+input_number:
+  notification_level_battery_low:
+    name: "Notify level: Battery low"
+    min: 0
+    max: 100
+    step: 1
+    mode: box
+    unit_of_measurement: "%"
+  notification_level_battery_low_sensor_leak_sensor_kitchen_battery:
+    name: "Notify level: Battery low: Leak sensor kitchen"
+    min: 0
+    max: 100
+    step: 1
+    mode: box
+    unit_of_measurement: "%"
+  notification_level_battery_low_sensor_leak_sensor_master_bathroom_battery:
+    name: "Notify level: Battery low: Leak sensor master bathroom"
+    min: 0
+    max: 100
+    step: 1
+    mode: box
+    unit_of_measurement: "%"
+  notification_level_battery_low_sensor_living_room_temperature_screen_battery:
+    name: "Notify level: Battery low: Living room temp. screen"
+    min: 0
+    max: 100
+    step: 1
+    mode: box
+    unit_of_measurement: "%"
+  notification_level_battery_low_sensor_master_bathroom_temperature_sensor_battery:
+    name: "Notify level: Battery low: Master bathroom temp. sensor"
+    min: 0
+    max: 100
+    step: 1
+    mode: box
+    unit_of_measurement: "%"
+  notification_level_battery_low_sensor_balcony_temperature_sensor_battery:
+    name: "Notify level: Battery low: Balcony temp. sensor"
+    min: 0
+    max: 100
+    step: 1
+    mode: box
+    unit_of_measurement: "%"
+  notification_level_battery_low_sensor_office_switch_battery:
+    name: "Notify level: Battery low: Office switch"
+    min: 0
+    max: 100
+    step: 1
+    mode: box
+    unit_of_measurement: "%"
+  notification_level_battery_low_sensor_living_room_balcony_window_sensor_battery:
+    name: "Notify level: Battery low: Window sensor living room, balcony"
+    min: 0
+    max: 100
+    step: 1
+    mode: box
+    unit_of_measurement: "%"
+  notification_level_battery_low_sensor_living_room_kitchen_window_sensor_battery:
+    name: "Notify level: Battery low: Window sensor living room, kitchen"
+    min: 0
+    max: 100
+    step: 1
+    mode: box
+    unit_of_measurement: "%"
+  notification_level_battery_low_sensor_bedroom_window_sensor_battery:
+    name: "Notify level: Battery low: Window sensor bedroom"
+    min: 0
+    max: 100
+    step: 1
+    mode: box
+    unit_of_measurement: "%"
+  notification_level_battery_low_sensor_office_window_sensor_battery:
+    name: "Notify level: Battery low: Window sensor office"
+    min: 0
+    max: 100
+    step: 1
+    mode: box
+    unit_of_measurement: "%"
+  notification_level_battery_low_sensor_living_room_balcony_trv_battery:
+    name: "Notify level: Battery low: Radiator valve living room, balcony"
+    min: 0
+    max: 100
+    step: 1
+    mode: box
+    unit_of_measurement: "%"
+  notification_level_battery_low_sensor_living_room_kitchen_trv_battery:
+    name: "Notify level: Battery low: Radiator valve living room, kitchen"
+    min: 0
+    max: 100
+    step: 1
+    mode: box
+    unit_of_measurement: "%"
+  notification_level_battery_low_sensor_bedroom_trv_battery:
+    name: "Notify level: Battery low: Radiator valve bedroom"
+    min: 0
+    max: 100
+    step: 1
+    mode: box
+    unit_of_measurement: "%"
+  notification_level_battery_low_sensor_office_trv_battery:
+    name: "Notify level: Battery low: Radiator valve office"
+    min: 0
+    max: 100
+    step: 1
+    mode: box
+    unit_of_measurement: "%"
+  notification_level_phone_battery_evening:
+    name: "Notify level: Phone won't last till the evening"
+    min: 0
+    max: 100
+    step: 1
+    mode: box
+    unit_of_measurement: "%"
+  notification_level_phone_warm_charge:
+    name: "Notify level: Phone charges while warm"
+    min: 0
+    max: 100
+    step: 1
+    mode: box
+    unit_of_measurement: "%"
 
 script:
   send_notification:
