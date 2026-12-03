@@ -107,8 +107,9 @@ in
 
     # UI-owned files: created once so the !include lines resolve, never overwritten
     systemd.tmpfiles.settings."10-home-assistant" = {
+      # HA writes most of .storage world-readable, with the integrations' passwords and keys in it
       ${stateDir}.d = {
-        mode = "0755";
+        mode = "0700";
         user = "root";
         group = "root";
       };

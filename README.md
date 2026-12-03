@@ -169,6 +169,7 @@ just deploy    # apply to the server (shows the diff first)
 | Undo the last deploy | `just rollback` (or pick an older generation in the boot menu) |
 | Update NixOS + packages | `just update` → `just check` → `just deploy` |
 | Update Home Assistant | `just ha-bump` → `just check` → `just deploy` |
+| Updates are late | On Mondays the Telegram bot reminds the owner when nixpkgs is older than 30 days (`hosts/frogswamp/update-reminder.nix`) |
 | Add or rotate a secret | `just secrets` → `just deploy` ([details](secrets/README.md)) |
 | Add an HA automation in git | see the [Home Assistant README](modules/services/home-assistant/README.md) |
 | Save UI-made automations into git | `just ha-pull` → review the diff → commit ([details](modules/services/home-assistant/README.md#ui-automations-in-git-just-ha-pull)) |

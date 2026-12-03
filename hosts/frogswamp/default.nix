@@ -11,6 +11,7 @@
     ../../modules
     ./disko.nix
     ./secrets.nix
+    ./update-reminder.nix
   ];
 
   nixpkgs.hostPlatform = "x86_64-linux";
