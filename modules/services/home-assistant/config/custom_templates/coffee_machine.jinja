@@ -113,11 +113,13 @@
    the last time it was selected. known is false for a drink never selected while the machine was on #}
 {% macro drink_options(program) -%}
 {%- if is_state('switch.living_room_coffee_machine_power', 'on')
-      and is_state('select.living_room_coffee_machine_selected_program', program) -%}
+      and is_state('select.living_room_coffee_machine_selected_program', program)
+      and has_value('number.living_room_coffee_machine_fill_quantity') -%}
   {{- dict(selected_options() | from_json, known=true) | to_json -}}
 {%- else -%}
   {%- set learned = (state_attr('sensor.coffee_drink_options', 'drinks') or {}).get(program) -%}
-  {{- dict(learned, known=true) | to_json if learned else {'known': false} | to_json -}}
+  {#- every drink has an amount: without one the options weren't loaded when it was learned -#}
+  {{- dict(learned, known=true) | to_json if learned and learned.amount else {'known': false} | to_json -}}
 {%- endif -%}
 {%- endmacro %}
 

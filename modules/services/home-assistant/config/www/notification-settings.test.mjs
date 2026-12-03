@@ -26,7 +26,29 @@ const t = load();
 const plain = (value) => JSON.parse(JSON.stringify(value));
 
 test("tokens are the six cells in order", () => {
-  assert.deepEqual(plain(t.TOKENS), ["push_admin", "push_partner", "push_guest", "telegram_admin", "telegram_partner", "telegram_guest"]);
+  assert.deepEqual(plain(t.TOKENS), ["push_admin", "push_partner", "push_guest", "telegram_admin", "telegram_partner", "telegram_guest", "satellite", "satellite_guests"]);
+});
+
+test("satellite guests is kept only with satellite, and a test goes only to push and Telegram", () => {
+  assert.equal(t.writeValue(["satellite_guests", "push_admin"]), "push_admin");
+  assert.equal(t.writeValue(["satellite_guests"]), "none");
+  assert.equal(t.writeValue(["satellite_guests", "satellite"]), "satellite, satellite_guests");
+  assert.deepEqual(plain(t.parseTokens("satellite", "push_admin")), ["satellite"]);
+  assert.equal(t.testCall({ id: "x", title: "X", hint: "h" }, null, ["satellite", "satellite_guests"]), null);
+});
+
+test("every box has a tooltip, guests is disabled until Say is on, one first box per row", () => {
+  const card = new t.FrogNotificationSettings();
+  card.config = { catalog: "sensor.catalog" };
+  card.open = new Set();
+  card._hass = { states: {} };
+  const item = { id: "water_leak", title: "Water leak", hint: "h", default: "push_admin" };
+  const off = card.row(item, null, ["push_admin"]);
+  assert.equal((off.match(/data-token=/g) || []).length, 8);
+  assert.equal((off.match(/title="/g) || []).length, 8);
+  assert.equal((off.match(/class="cell first"/g) || []).length, 1);
+  assert.match(off, /data-token="satellite_guests"[^>]* disabled/);
+  assert.doesNotMatch(card.row(item, null, ["satellite"]), /data-token="satellite_guests"[^>]* disabled/);
 });
 
 test("parse keeps known tokens in order, any case and spacing", () => {

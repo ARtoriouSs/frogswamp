@@ -12,7 +12,8 @@ template:
         attributes:
           items: "{% from 'notifications.jinja' import notification_catalog %}{{ notification_catalog() | from_json }}"
 
-# A comma-separated list of push_admin, push_partner, push_guest, telegram_admin, telegram_partner, telegram_guest.
+# A comma-separated list of push_admin, push_partner, push_guest, telegram_admin, telegram_partner, telegram_guest,
+# satellite, satellite_guests (the last two have no effect yet).
 # Empty is the default from the catalogue, none is nobody. No initial, so HA restores them after a restart
 input_text:
   notification_water_leak:
@@ -41,6 +42,9 @@ input_text:
     max: 255
   notification_coffee_machine_care:
     name: "Notify: Coffee machine needs care"
+    max: 255
+  notification_coffee_water_tank:
+    name: "Notify: Coffee machine water tank empty"
     max: 255
   notification_coffee_drip_tray:
     name: "Notify: Coffee machine drip tray"

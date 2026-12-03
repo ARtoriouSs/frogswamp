@@ -84,6 +84,7 @@ template:
             {% set program = states('select.living_room_coffee_machine_selected_program') %}
             {% if is_state('switch.living_room_coffee_machine_power', 'on')
                   and is_state('sensor.living_room_coffee_machine_operation_state', 'ready')
+                  and has_value('number.living_room_coffee_machine_fill_quantity')
                   and program.startswith('consumer_products_coffee_maker_program_') %}
               {{ dict(drinks.items() | list + [(program, selected_options() | from_json)]) }}
             {% else %}

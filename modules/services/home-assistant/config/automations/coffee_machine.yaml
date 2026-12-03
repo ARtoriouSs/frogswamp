@@ -147,3 +147,51 @@
         entity_id: input_number.coffee_drip_tray_limit
       data:
         value: 3
+
+# 30 min between tries, a reload costs API calls (1000 a day)
+- id: repo_coffee_machine_reload_options
+  alias: "Coffee machine: reload missing drink options"
+  description: Reloads the official integration when the machine is ready and the selected drink has no amount there
+  mode: single
+  max_exceeded: silent
+  triggers:
+    - trigger: template
+      value_template: >-
+        {{ is_state('sensor.living_room_coffee_machine_operation_state', 'ready')
+           and not has_value('number.living_room_coffee_machine_fill_quantity')
+           and has_value('number.living_room_coffee_machine_local_fill_quantity') }}
+      for: "00:00:15"
+  conditions:
+    - "{{ not is_state('script.coffee_order_run', 'on') }}"
+    - "{{ this.attributes.last_triggered is none or now() - this.attributes.last_triggered > timedelta(minutes=30) }}"
+  actions:
+    - action: script.coffee_reload_options
+
+# The official sensor is used only while Home Connect Local is unavailable
+- id: repo_coffee_machine_water_tank_empty
+  alias: "Alert: coffee machine water tank empty"
+  description: The machine reports an empty water tank
+  mode: queued
+  triggers:
+    - trigger: state
+      id: local
+      entity_id: sensor.living_room_coffee_machine_local_water_tank
+      to: empty
+      not_from:
+        - unavailable
+        - unknown
+    - trigger: state
+      id: official
+      entity_id: sensor.living_room_coffee_machine_water_tank_empty
+      from: "off"
+      to: present
+  conditions:
+    - "{{ trigger.id == 'local' or not has_value('sensor.living_room_coffee_machine_local_water_tank') }}"
+  actions:
+    - action: script.send_notification
+      data:
+        id: coffee_water_tank
+        title: Coffee machine
+        message: The water tank is empty
+        data:
+          tag: coffee-water-tank

@@ -1,15 +1,29 @@
-// The Notifications tab: who gets each notification, by push and Telegram. Loaded by frontend.extra_module_url in
+// The Notifications tab: who gets each notification, by push, Telegram and (stored for later) the Satellite1. Loaded by frontend.extra_module_url in
 // configuration.yaml. The rows come from sensor.notification_catalog (custom_templates/notifications.jinja), each
 // row writes its own input_text.notification_<id>, a child row (a device or an integration) its
 // input_text.notification_<id>_<key>. script.send_notification reads the same values. Test sends a [TEST] copy
 //   type: custom:frog-notification-settings
 //   catalog: sensor.notification_catalog
-const TOKENS = ["push_admin", "push_partner", "push_guest", "telegram_admin", "telegram_partner", "telegram_guest"];
-const PEOPLE = [
-  ["admin", "Admin", "A"],
-  ["partner", "Partner", "P"],
-  ["guest", "Guest", "G"],
+const TOKENS = ["push_admin", "push_partner", "push_guest", "telegram_admin", "telegram_partner", "telegram_guest", "satellite", "satellite_guests"];
+// The columns: channel, its icon, and per token the long name, the letter of a narrow card and the tooltip.
+// The Satellite1 ones are only stored for now, nothing reads them
+const CHANNELS = [
+  ["Push", "mdi:bell", [
+    ["push_admin", "Admin", "A", "Push · Admin\nThe owner's phone (Pixel)"],
+    ["push_partner", "Partner", "P", "Push · Partner\nThe partner's iPhone"],
+    ["push_guest", "Guest", "G", "Push · Guest\nOther phones with the Home Assistant app"],
+  ]],
+  ["Telegram", "mdi:send", [
+    ["telegram_admin", "Admin", "A", "Telegram · Admin\nThe bot's owner"],
+    ["telegram_partner", "Partner", "P", "Telegram · Partner\nThe bot's partner"],
+    ["telegram_guest", "Guest", "G", "Telegram · Guest\nGuests with active access to the bot"],
+  ]],
+  ["Satellite1", "mdi:speaker-message", [
+    ["satellite", "Say", "S", "Satellite1 · Say\nSay it aloud on the voice satellite.\nFor the future: no effect yet"],
+    ["satellite_guests", "Guests", "+G", "Satellite1 · Guests\nSay it aloud also while guests are at home. Needs Say.\nFor the future: no effect yet"],
+  ]],
 ];
+const HINTS = Object.fromEntries(CHANNELS.flatMap(([, , columns]) => columns.map(([token, , , hint]) => [token, hint])));
 const GAP = 8;
 const WIDTH = 320;
 const NARROW = 500;
@@ -26,7 +40,8 @@ const usesDefault = (value) => String(value ?? "").trim().toLowerCase() !== "non
 const parseTokens = (value, fallback) => (usesDefault(value) ? known(fallback) : known(value));
 
 // An empty row is written as none, as an empty value would bring the default back
-const writeValue = (tokens) => TOKENS.filter((token) => tokens.includes(token)).join(", ") || "none";
+const writeValue = (tokens) =>
+  TOKENS.filter((token) => tokens.includes(token) && (token !== "satellite_guests" || tokens.includes("satellite"))).join(", ") || "none";
 
 // A child row has its own settings while its value is none or has a known token, otherwise the parent applies
 const ownEnabled = (value) => String(value ?? "").trim().toLowerCase() === "none" || known(value).length > 0;
@@ -35,7 +50,7 @@ const ownStartValue = (parentTokens) => writeValue(parentTokens);
 
 // The service data of a Test tap, or null when nobody would get it
 const testCall = (item, child, tokens) => {
-  if (!tokens.length) return null;
+  if (!tokens.some((token) => !token.startsWith("satellite"))) return null;
   const title = child ? `${item.title}: ${child.title}` : item.title;
   return { id: item.id, ...(child ? { key: child.key } : {}), title: `[TEST] ${title}`, message: `[TEST] ${item.hint}` };
 };
@@ -109,8 +124,18 @@ class FrogNotificationSettings extends HTMLElement {
 
   render(items = this.items()) {
     const root = this.shadowRoot;
-    const head = (short) =>
-      PEOPLE.map(([, name, letter]) => `<span class="person" title="${name}">${short ? letter : name}</span>`).join("");
+    const channels = CHANNELS.map(
+      ([name, icon, columns]) =>
+        `<span class="channel" style="grid-column: span ${columns.length}"><ha-icon icon="${icon}"></ha-icon><span class="label">${name}</span></span>`
+    ).join("<span></span>");
+    const people = CHANNELS.map(([, , columns]) =>
+      columns
+        .map(
+          ([, name, letter, hint]) =>
+            `<button class="person" data-hint="${escape(hint)}" aria-label="${escape(hint)}"><span class="long">${name}</span><span class="short">${letter}</span></button>`
+        )
+        .join("")
+    ).join("<span></span>");
     const groups = [...new Set(items.map((item) => item.group))];
     const rows = groups
       .map((group) => {
@@ -120,13 +145,18 @@ class FrogNotificationSettings extends HTMLElement {
       .join("");
     root.innerHTML = `<style>
       ha-card { padding: 12px 16px; }
-      .grid { display: grid; grid-template-columns: minmax(0, 1fr) repeat(3, 56px) 16px repeat(3, 56px); align-items: center; row-gap: 2px; }
-      :host(.narrow) .grid { grid-template-columns: minmax(0, 1fr) repeat(3, 30px) 8px repeat(3, 30px); }
-      .channel { grid-column: span 3; text-align: center; font-weight: 500; display: flex; justify-content: center; gap: 4px; }
+      .grid { display: grid; grid-template-columns: minmax(0, 1fr) repeat(3, 56px) 16px repeat(3, 56px) 16px repeat(2, 56px); align-items: center; row-gap: 2px; }
+      :host(.narrow) .grid { grid-template-columns: minmax(0, 1fr) repeat(3, 30px) 8px repeat(3, 30px) 8px repeat(2, 30px); }
+      :host(.narrow) .title { grid-column: 1 / -1; padding-bottom: 0; }
+      :host(.narrow) .first { grid-column: 2; }
+      .channel { text-align: center; font-weight: 500; display: flex; justify-content: center; gap: 4px; }
       .channel ha-icon { --mdc-icon-size: 18px; display: none; }
       :host(.narrow) .channel ha-icon { display: inline-flex; }
       :host(.narrow) .channel .label { display: none; }
-      .person { text-align: center; font-size: 12px; color: var(--secondary-text-color); }
+      .person { all: unset; text-align: center; font-size: 12px; cursor: help; color: var(--secondary-text-color);
+        text-decoration: underline dotted; text-underline-offset: 3px; }
+      .legend { display: none; font-size: 12px; color: var(--secondary-text-color); padding-bottom: 8px; }
+      :host(.narrow) .legend { display: block; }
       .long { display: contents; }
       .short { display: none; }
       :host(.narrow) .long { display: none; }
@@ -158,11 +188,9 @@ class FrogNotificationSettings extends HTMLElement {
         color: var(--primary-text-color); background: var(--card-background-color, #222);
         border: 1px solid var(--divider-color); box-shadow: 0 4px 16px rgba(0, 0, 0, 0.4);
       }
-    </style><ha-card><div class="grid">
-      <span></span>
-      <span class="channel"><ha-icon icon="mdi:bell"></ha-icon><span class="label">Push</span></span><span></span>
-      <span class="channel"><ha-icon icon="mdi:send"></ha-icon><span class="label">Telegram</span></span>
-      <span></span><span class="long">${head(false)}<span></span>${head(false)}</span><span class="short">${head(true)}<span></span>${head(true)}</span>
+    </style><ha-card><div class="legend">A admin · P partner · G guest · S say on the Satellite1 · +G also with guests. Tap a letter for more</div><div class="grid">
+      <span></span>${channels}
+      <span></span>${people}
       ${rows || `<div class="group">No notifications: ${escape(this.config.catalog)} is not loaded</div>`}
     </div></ha-card><div class="tip" role="tooltip"></div>`;
     root.querySelectorAll("button[data-hint]").forEach((button) => this.wireHint(button));
@@ -188,10 +216,12 @@ class FrogNotificationSettings extends HTMLElement {
     const tokens = child ? (own ? known(value) : parentTokens) : parentTokens;
     const title = child ? child.title : item.title;
     const data = `data-helper="${escape(helper)}"`;
-    const box = (token) =>
-      `<span class="cell"><input type="checkbox" ${data} data-token="${token}" aria-label="${escape(title)}: ${token.replace("_", " ")}"${
+    const box = (token, index) => {
+      const off = !own || (token === "satellite_guests" && !tokens.includes("satellite"));
+      return `<span class="cell${index === 0 ? " first" : ""}"><input type="checkbox" ${data} data-token="${token}" title="${escape(HINTS[token])}" aria-label="${escape(title)}: ${token.replace("_", " ")}"${
         tokens.includes(token) ? " checked" : ""
-      }${own ? "" : " disabled"}></span>`;
+      }${off ? " disabled" : ""}></span>`;
+    };
     const toggle = !child && item.children?.length
       ? `<button class="toggle" data-action="toggle" data-id="${escape(item.id)}" aria-label="Show the rows of ${escape(title)}">${this.open.has(item.id) ? "▾" : "▸"}</button>`
       : "";
@@ -205,9 +235,9 @@ class FrogNotificationSettings extends HTMLElement {
         : this.notice === helper
           ? '<span class="note">Nobody is picked</span>'
           : `<button class="test" data-action="ask" ${data}>Test</button>`;
-    return `<span class="title${child ? " child" : ""}">${toggle}${ownBox}${escape(title)}${hint}${label}${test}</span>${TOKENS.slice(0, 3)
-      .map(box)
-      .join("")}<span></span>${TOKENS.slice(3).map(box).join("")}`;
+    return `<span class="title${child ? " child" : ""}">${toggle}${ownBox}${escape(title)}${hint}${label}${test}</span>${CHANNELS.map(([, , columns], channel) =>
+      columns.map(([token], index) => box(token, channel + index)).join("")
+    ).join("<span></span>")}`;
   }
 
   save(helper) {

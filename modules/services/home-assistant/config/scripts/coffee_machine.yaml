@@ -162,12 +162,15 @@ coffee_order_run:
             title: Кофе не сделан
             message: "{{ name }}: кофемашина не готова ({{ states(operation) }})"
         - stop: Not ready
+    - action: script.coffee_reload_options
     # A new selection resets the options to the drink's defaults and changes their ranges
     - if: "{{ not is_state(selected, program) }}"
       then:
         - variables:
             before: "{% from 'coffee_machine.jinja' import selected_options %}{{ selected_options() }}"
-            learned: "{{ (state_attr('sensor.coffee_drink_options', 'drinks') or {}).get(program) }}"
+            learned: >-
+              {% set seen = (state_attr('sensor.coffee_drink_options', 'drinks') or {}).get(program) %}
+              {{ seen if seen and seen.amount else none }}
         - action: select.select_option
           target:
             entity_id: "{{ selected }}"
@@ -301,6 +304,29 @@ coffee_order_run:
             id: coffee_order
             title: Кофе с другими настройками
             message: "{{ name }}: крепость или аромат сбросились при запуске"
+
+# The official integration loads a drink's options (amount, milk, two cups) only when the selected drink changes or
+# at its own start with the machine on. After an HA restart with the machine off they stay unavailable for the drink
+# that is already selected, while Home Connect Local has them: then it is reloaded. Does nothing otherwise
+coffee_reload_options:
+  alias: "Coffee machine: reload the drink's options"
+  icon: mdi:reload
+  mode: single
+  max_exceeded: silent
+  sequence:
+    - if: >-
+        {{ is_state('sensor.living_room_coffee_machine_operation_state', 'ready')
+           and not has_value('number.living_room_coffee_machine_fill_quantity')
+           and has_value('number.living_room_coffee_machine_local_fill_quantity') }}
+      then:
+        - action: homeassistant.reload_config_entry
+          continue_on_error: true
+          target:
+            entity_id: select.living_room_coffee_machine_selected_program
+        - wait_template: >-
+            {{ has_value('number.living_room_coffee_machine_fill_quantity')
+               and is_state('sensor.living_room_coffee_machine_operation_state', 'ready') }}
+          timeout: "00:00:30"
 
 # Read only, for the voice assistant: a drink's choices, to name them when asking
 coffee_options:

@@ -21,6 +21,8 @@
    "hint": "A part drops below 10 % of a new one's hours. Once per drop"},
   {"id": "coffee_machine_care", "group": "Home", "title": "Coffee machine needs care", "default": "push_admin",
    "hint": "The machine asks for descaling, cleaning or Calc'n'Clean. Once per request"},
+  {"id": "coffee_water_tank", "group": "Home", "title": "Coffee machine water tank empty", "default": "push_admin",
+   "hint": "The machine reports an empty water tank. Once per time it runs empty"},
   {"id": "coffee_drip_tray", "group": "Home", "title": "Coffee machine drip tray", "default": "push_admin",
    "hint": "The rinses (power on, power off, milk) since the tray was last out reach the limit set on the Maintenance tab. Once per tray"},
   {"id": "coffee_order", "group": "Home", "title": "Coffee not made", "default": "push_admin",
@@ -149,10 +151,13 @@
 ] | to_json -}}
 {%- endmacro %}
 
+{# satellite (announce on the Satellite1) and satellite_guests (also with guests at home) are only stored for now,
+   script.send_notification ignores them #}
 {# The picked tokens of a setting, in the fixed order. none means nobody. A value with no known token (empty,
    unavailable, a typo) means the default, so a broken setting never silences a notification #}
 {% macro notification_parse(value, default) -%}
-{%- set known = ['push_admin', 'push_partner', 'push_guest', 'telegram_admin', 'telegram_partner', 'telegram_guest'] -%}
+{%- set known = ['push_admin', 'push_partner', 'push_guest', 'telegram_admin', 'telegram_partner', 'telegram_guest',
+                'satellite', 'satellite_guests'] -%}
 {%- set raw = (value or '') | string | trim | lower -%}
 {%- set picked = known | select('in', raw.split(',') | map('trim') | list) | list -%}
 {%- if raw != 'none' and picked | count == 0 -%}
