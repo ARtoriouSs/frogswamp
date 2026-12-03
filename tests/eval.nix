@@ -102,6 +102,10 @@ let
           "--cap-drop=ALL"
           "--security-opt=no-new-privileges"
         ];
+    "acestream not under the admin user's ID" =
+      lib.elem "--uidmap=0:100000:65536" cfg.virtualisation.oci-containers.containers.acestream.extraOptions;
+    "acestream kept off localhost and the LAN" =
+      lib.hasInfix "--uid-owner 101000 -j acestream-out" cfg.networking.firewall.extraCommands;
     "acestream P2P port open" =
       lib.elem 8621 cfg.networking.firewall.allowedTCPPorts
       && lib.elem 8621 cfg.networking.firewall.allowedUDPPorts;
