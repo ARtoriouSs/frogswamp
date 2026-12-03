@@ -54,11 +54,11 @@
   actions:
     - repeat:
         for_each:
-          - {break: 1, start: "09:00:00", on: false}
-          - {break: 2, start: "11:00:00", on: false}
-          - {break: 3, start: "13:00:00", on: true}
-          - {break: 4, start: "15:00:00", on: true}
-          - {break: 5, start: "17:00:00", on: true}
+          - {break: 1, start: "09:00:00", enabled: false}
+          - {break: 2, start: "11:00:00", enabled: false}
+          - {break: 3, start: "13:00:00", enabled: true}
+          - {break: 4, start: "15:00:00", enabled: true}
+          - {break: 5, start: "17:00:00", enabled: true}
         sequence:
           - action: input_datetime.set_datetime
             target:
@@ -70,7 +70,7 @@
               entity_id: "input_datetime.desk_break_{{ repeat.item.break }}_length"
             data:
               time: "00:30:00"
-          - action: "input_boolean.turn_{{ 'on' if repeat.item.on else 'off' }}"
+          - action: "input_boolean.turn_{{ 'on' if repeat.item.enabled else 'off' }}"
             target:
               entity_id: "input_boolean.desk_break_{{ repeat.item.break }}"
     - action: input_boolean.turn_on
