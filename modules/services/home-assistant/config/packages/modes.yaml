@@ -14,6 +14,66 @@ input_boolean:
     name: Guests in the office
     icon: mdi:account-multiple
 
+# How many days a mode turned on by hand lasts: 1 is until tomorrow 12:00, 2 until the day after. Set before the start,
+# or while it is on to move its end. Back to 1 when the mode ends (automations/modes.yaml)
+input_number:
+  mode_days_day_off:
+    name: Day off days
+    icon: mdi:beach
+    min: 1
+    max: 30
+    step: 1
+    mode: box
+    unit_of_measurement: d
+  mode_days_vacation:
+    name: Vacation days
+    icon: mdi:airplane
+    min: 1
+    max: 30
+    step: 1
+    mode: box
+    unit_of_measurement: d
+  mode_days_guests_in_living_room:
+    name: Guests in the living room days
+    icon: mdi:account-multiple
+    min: 1
+    max: 30
+    step: 1
+    mode: box
+    unit_of_measurement: d
+  mode_days_guests_in_office:
+    name: Guests in the office days
+    icon: mdi:account-multiple
+    min: 1
+    max: 30
+    step: 1
+    mode: box
+    unit_of_measurement: d
+
+# When a mode ends, always at 12:00. Any other time of day (1970, or the first start's midnight) means no end is set:
+# the mode is off, or only the calendar keeps it on
+input_datetime:
+  mode_end_day_off:
+    name: Day off end
+    icon: mdi:beach
+    has_date: true
+    has_time: true
+  mode_end_vacation:
+    name: Vacation end
+    icon: mdi:airplane
+    has_date: true
+    has_time: true
+  mode_end_guests_in_living_room:
+    name: Guests in the living room end
+    icon: mdi:account-multiple
+    has_date: true
+    has_time: true
+  mode_end_guests_in_office:
+    name: Guests in the office end
+    icon: mdi:account-multiple
+    has_date: true
+    has_time: true
+
 # calendar.home_assistant_events comes from Remote Calendar, added in the UI (its secret link stays in HA storage).
 # All-day events count, titled "Vacation" or "Day off". Case, spaces and dashes in the title don't matter.
 # A day off is also an all-day "Out of Office" in calendar.work_meetings (packages/work_meetings.yaml), or any day
@@ -135,11 +195,15 @@ template:
         icon: mdi:airplane
         state: "{{ now().date() | string in (state_attr('sensor.calendar_modes', 'vacation') or []) }}"
       # For bedtime. 12 h back from any time between noon and the next noon is the day the night started.
-      # The switch counts for the next day only when today's event didn't turn it on, that event says nothing about tomorrow
+      # The switch counts for the next day only when today's event didn't turn it on, that event says nothing about tomorrow,
+      # or when its end is set to that day's 12:00 or later
       - name: Day off next day
         unique_id: repo_day_off_next_day
         icon: mdi:beach
         state: >-
           {{ ((now() - timedelta(hours=12)).date() + timedelta(days=1)) | string
                 in (state_attr('sensor.calendar_modes', 'day_off') or [])
-             or (is_state('input_boolean.day_off', 'on') and is_state('binary_sensor.calendar_day_off_today', 'off')) }}
+             or (is_state('input_boolean.day_off', 'on')
+                 and (is_state('binary_sensor.calendar_day_off_today', 'off')
+                      or state_attr('input_datetime.mode_end_day_off', 'timestamp') | float(0)
+                         >= as_timestamp(today_at('12:00') if now().hour < 12 else today_at('12:00') + timedelta(days=1)))) }}

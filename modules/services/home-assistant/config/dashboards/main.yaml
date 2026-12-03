@@ -17,6 +17,76 @@ card_templates:
       action: toggle
     hold_action:
       action: more-info
+  # A mode with its days: the − / + set them before the start, while it is on they move its end
+  - &mode_day_off
+    type: custom:mushroom-template-card
+    entity: input_number.mode_days_day_off
+    primary: Day off
+    secondary: >-
+      {% set mode = entity | replace('input_number.mode_days_', '') %}
+      {% set end = state_attr('input_datetime.mode_end_' ~ mode, 'timestamp') | float(0) %}
+      {% set days = states(entity) | int(1) %}
+      {% if is_state('input_boolean.' ~ mode, 'on') %}
+        {%- if end > as_timestamp(now()) %}On · until {{ end | timestamp_custom('%a %d.%m, %H:%M') }}
+        {%- elif is_state('binary_sensor.calendar_' ~ mode ~ '_today', 'on') %}On · until the calendar ends it
+        {%- else %}On · no end set{% endif %}
+      {%- else %}Off · {{ days }} {{ 'day' if days == 1 else 'days' }}, until {{ (now() + timedelta(days=days)).strftime('%a %d.%m') }}, 12:00{% endif %}
+    icon: mdi:beach
+    color: "{{ 'green' if is_state(entity | replace('input_number.mode_days_', 'input_boolean.'), 'on') else 'disabled' }}"
+    grid_options:
+      columns: 12
+      rows: 2
+    features_position: bottom
+    features:
+      - type: numeric-input
+        style: buttons
+    tap_action:
+      action: perform-action
+      perform_action: input_boolean.toggle
+      target:
+        entity_id: input_boolean.day_off
+    hold_action:
+      action: more-info
+  - &mode_vacation
+    <<: *mode_day_off
+    entity: input_number.mode_days_vacation
+    primary: Vacation
+    icon: mdi:airplane
+    tap_action:
+      action: perform-action
+      perform_action: input_boolean.toggle
+      target:
+        entity_id: input_boolean.vacation
+      confirmation:
+        text: "Switch Vacation mode?"
+  - &guests_living_room
+    <<: *mode_day_off
+    entity: input_number.mode_days_guests_in_living_room
+    primary: Guests in living room
+    icon: mdi:account-multiple
+    tap_action:
+      action: perform-action
+      perform_action: input_boolean.toggle
+      target:
+        entity_id: input_boolean.guests_in_living_room
+      confirmation:
+        text: "Switch Guests mode?"
+  - &guests_office
+    <<: *guests_living_room
+    entity: input_number.mode_days_guests_in_office
+    primary: Guests in office
+    tap_action:
+      action: perform-action
+      perform_action: input_boolean.toggle
+      target:
+        entity_id: input_boolean.guests_in_office
+      confirmation:
+        text: "Switch Guests mode?"
+  - &sched_toggle
+    <<: *toggle
+    grid_options:
+      columns: 6
+      rows: 2
   - &info
     type: custom:mushroom-template-card
     entity: binary_sensor.huawei_igd_wan_status
@@ -2029,42 +2099,10 @@ views:
               rows: 1
             tap_action:
               action: more-info
-          - &sched_toggle
-            type: custom:mushroom-template-card
-            entity: input_boolean.day_off
-            primary: Day off
-            secondary: "{{ 'On' if is_state(entity, 'on') else 'Off' }}"
-            icon: mdi:beach
-            color: "{{ 'green' if is_state(entity, 'on') else 'disabled' }}"
-            vertical: true
-            grid_options:
-              columns: 6
-              rows: 2
-            tap_action:
-              action: toggle
-            hold_action:
-              action: more-info
-          - <<: *sched_toggle
-            entity: input_boolean.vacation
-            primary: Vacation
-            icon: mdi:airplane
-            tap_action:
-              action: toggle
-              confirmation:
-                text: "Switch Vacation mode?"
-          - &guests_living_room
-            <<: *sched_toggle
-            entity: input_boolean.guests_in_living_room
-            primary: Guests in living room
-            icon: mdi:account-multiple
-            tap_action:
-              action: toggle
-              confirmation:
-                text: "Switch Guests mode?"
-          - &guests_office
-            <<: *guests_living_room
-            entity: input_boolean.guests_in_office
-            primary: Guests in office
+          - <<: *mode_day_off
+          - <<: *mode_vacation
+          - <<: *guests_living_room
+          - <<: *guests_office
           - type: heading
             heading: ""
           - type: heading
@@ -5649,18 +5687,8 @@ views:
             grid_options:
               columns: 12
               rows: 1
-          - <<: *toggle
-            entity: input_boolean.guests_in_living_room
+          - <<: *guests_living_room
             primary: Guests
-            icon: mdi:account-multiple
-            vertical: false
-            grid_options:
-              columns: 12
-              rows: 1
-            tap_action:
-              action: toggle
-              confirmation:
-                text: "Switch Guests mode?"
           - <<: *leak
             primary: Water leak
           - type: heading
@@ -6193,10 +6221,6 @@ views:
               rows: 1
           - <<: *guests_office
             primary: Guests
-            vertical: false
-            grid_options:
-              columns: 12
-              rows: 1
           - type: heading
             heading: Climate
             heading_style: subtitle

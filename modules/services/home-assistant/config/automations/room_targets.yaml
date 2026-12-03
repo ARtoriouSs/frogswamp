@@ -261,8 +261,8 @@
                       entity_id: "{{ repeat.item.switch }}"
 
 # Vacation puts 18 °C in every room and keeps the old targets. They come back when Vacation ends, and for a calendar
-# vacation already at the start of its last day, so the home is warm on return. A target changed during Vacation
-# (not 18 any more) is kept
+# vacation already at the start of its last day, so the home is warm on return (not when days set by hand keep
+# Vacation on longer). A target changed during Vacation (not 18 any more) is kept
 - id: repo_room_targets_vacation
   alias: "Room targets: 18 °C on Vacation"
   description: Saves the targets and sets 18 °C on Vacation, gives them back at its end or on a calendar vacation's last day
@@ -292,7 +292,8 @@
     saved: "{{ states('input_text.room_targets_saved') | from_json(default={}) }}"
     days: "{{ state_attr('sensor.calendar_modes', 'vacation') or [] }}"
     last_day: >-
-      {{ (now().date() | string) in days and ((now().date() + timedelta(days=1)) | string) not in days }}
+      {{ (now().date() | string) in days and ((now().date() + timedelta(days=1)) | string) not in days
+         and state_attr('input_datetime.mode_end_vacation', 'timestamp') | float(0) <= as_timestamp(now()) }}
   actions:
     - choose:
         - conditions: "{{ trigger.id == 'start' and saved == {} }}"
