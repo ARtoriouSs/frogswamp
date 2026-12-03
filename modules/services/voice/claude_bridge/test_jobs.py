@@ -119,6 +119,15 @@ def test_heat_default_and_no_end():
     )
 
 
+def test_asked_by():
+    assert parse(job()).asked_by == "owner"
+    assert parse(job(asked_by="partner")).asked_by == "partner"
+    with pytest.raises(JobError, match="asked_by"):
+        parse(job(asked_by="guest"))
+    saved = load(dump([parse(job(asked_by="partner"))], []))[0][0]
+    assert saved.asked_by == "partner"
+
+
 def test_heater_entity_refused():
     with pytest.raises(JobError, match="use heat"):
         parse(job(do=[{"type": "turn_on", "entity_id": "switch.guest_towel_heat"}]))

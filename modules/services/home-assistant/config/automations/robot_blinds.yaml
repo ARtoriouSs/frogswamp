@@ -1,7 +1,7 @@
 # The living room blinds go up a bit while the robot vacuum cleans there, and down again 15 min after it left or stopped,
 # or at once when the whole job is done and it's docked. A mop wash in the middle is docked too, but the job is still on.
 # Back within the 15 min (a mop wash takes about 5) they stay up. A fully open door blind is left alone both ways.
-# Works on Vacation too, unlike the scheduled moves. Night is when the blinds are closed by automations/blinds.yaml: 2 h after sunset to 2 h after sunrise
+# Works on Vacation too, unlike the scheduled moves. Night is binary_sensor.blinds_night (packages/blinds.yaml)
 - id: repo_robot_blinds
   alias: "Blinds: up while the robot cleans the living room"
   mode: queued
@@ -27,11 +27,7 @@
     raised: "{{ is_state('input_boolean.robot_blinds_raised', 'on') }}"
   actions:
     - variables:
-        night: >-
-          {% set sunset = as_local(as_datetime(state_attr('sun.sun', 'next_setting'))) %}
-          {% set sunrise = as_local(as_datetime(state_attr('sun.sun', 'next_rising'))) %}
-          {{ now() >= today_at(sunset.strftime('%H:%M')) + timedelta(hours=2)
-             or now() < today_at(sunrise.strftime('%H:%M')) + timedelta(hours=2) }}
+        night: "{{ is_state('binary_sensor.blinds_night', 'on') }}"
     - choose:
         - conditions: "{{ cleaning }}"
           sequence:

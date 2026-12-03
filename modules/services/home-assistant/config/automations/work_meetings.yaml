@@ -90,10 +90,10 @@
 # No alarm at all counts as a late one
 - id: repo_work_meetings_alarm_reminder
   alias: "Work meetings: reminder to set the alarm"
-  description: At 22:30, when the first meeting tomorrow morning starts before the next phone alarm
+  description: At the before bedtime reminders time (22:00), when the first meeting tomorrow morning starts before the next phone alarm
   triggers:
     - trigger: time
-      at: "22:30:00"
+      at: input_datetime.bedtime_reminders
   conditions:
     - "{{ (now().date() + timedelta(days=1)) | string not in (state_attr('sensor.calendar_modes', 'vacation') or []) }}"
     - condition: state

@@ -1117,9 +1117,15 @@ views:
               rows: 1
           - *window_office
           - *room_heating_office
-          - type: heading
+          # The heading's "?" says how the bathroom target works (automations/room_targets.yaml)
+          - type: custom:frog-hint-card
             heading: Master bathroom
-            heading_style: subtitle
+            hint: &bathroom_heating_hint |-
+              The bathrooms heat by Boost: floor warming and towel heat together.
+
+              Boost turns on by itself when the room is more than 2 °C under the target, and off when it reaches the target. The gap is 2 °C, not 1 °C: the bathrooms can't be heated reliably by temperature alone.
+
+              The schedules (Floor and Towel schedule) run their full time even when the room is warm enough. Outside them only the 2 °C rule heats.
           - <<: *room_target_master
             grid_options:
               columns: 6
@@ -1166,9 +1172,9 @@ views:
             grid_options:
               columns: 6
               rows: 1
-          - type: heading
+          - type: custom:frog-hint-card
             heading: Guest bathroom
-            heading_style: subtitle
+            hint: *bathroom_heating_hint
           - <<: *room_target_guest
             grid_options:
               columns: 6
@@ -2487,7 +2493,7 @@ views:
             primary: Curtains at sunset
             icon: mdi:curtains-closed
           - <<: *sched_toggle
-            entity: automation.blinds_open_2_h_after_sunrise
+            entity: automation.blinds_open_1_h_after_sunrise
             primary: Blinds morning open
             icon: mdi:blinds-open
           - <<: *sched_toggle

@@ -12,6 +12,8 @@ from typing import Callable, Protocol
 
 PEOPLE = {"owner": "person.aleksander_cieslowski", "partner": "person.natallia_radziuk"}
 WHO = ("owner", "partner", "anyone", "everyone")
+# who gets the job's messages, through the Notifications tab in HA
+ASKED_BY = ("owner", "partner")
 # jobs saved before the rename have "wife"
 OLD_WHO = {"wife": "partner"}
 HEAT_DEVICES = ("towel_master", "towel_guest", "floor_master", "floor_guest")
@@ -77,6 +79,7 @@ class Job:
     status: str
     armed_at: datetime | None = None
     finished_at: datetime | None = None
+    asked_by: str = "owner"
 
 
 def _number(spec, key, low, high, required=True):
@@ -360,6 +363,9 @@ def parse_job(raw: str | dict, now: datetime, home: Home, job_id: str, active_co
     if sum(item["type"] == "coffee" for item in do) > 1:
         raise JobError("do: one coffee per job, the machine makes one drink at a time")
     expiry = _number({"type": "job", **raw}, "expires_in_min", 1, MAX_EXPIRY_MIN, required=False)
+    asked_by = raw.get("asked_by") or "owner"
+    if asked_by not in ASKED_BY:
+        raise JobError(f"asked_by: use one of {', '.join(ASKED_BY)}")
     job = Job(
         id=job_id,
         title=title.strip(),
@@ -369,6 +375,7 @@ def parse_job(raw: str | dict, now: datetime, home: Home, job_id: str, active_co
         created=now,
         expires=now + timedelta(minutes=expiry or DEFAULT_EXPIRY_MIN),
         status="waiting_arm",
+        asked_by=asked_by,
     )
     if not arm_when:
         _arm(job, now)

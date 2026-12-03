@@ -25,7 +25,8 @@ def error_speech(language):
     return ERROR_SPEECH.get(base, ERROR_SPEECH["en"])
 
 # voice jobs (jobs.py, scheduler.py)
-NOTIFY_SERVICE = "mobile_app_pixel_7"
+# the notification ids of script.send_notification, by who asked for the job
+NOTIFY_IDS = {"owner": "voice_job", "partner": "voice_job_partner"}
 STORE_KEY = "claude_bridge.jobs"
 STORE_VERSION = 1
 SIGNAL_JOBS = "claude_bridge_jobs"

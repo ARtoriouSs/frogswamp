@@ -1,0 +1,14 @@
+# Night for the living room blinds: from 2 h after sunset to 1 h after sunrise. The evening close, the morning
+# open (automations/blinds.yaml), the robot vacuum's move (automations/robot_blinds.yaml) and "жалюзи" by voice
+# (script.blinds_by_time) all go by it. Today's sun times come from the next ones, a few minutes off at most
+template:
+  - binary_sensor:
+      - name: Blinds night
+        unique_id: repo_blinds_night
+        default_entity_id: binary_sensor.blinds_night
+        icon: mdi:blinds
+        availability: "{{ state_attr('sun.sun', 'next_setting') is not none and state_attr('sun.sun', 'next_rising') is not none }}"
+        state: >-
+          {% set sunset = today_at(as_local(as_datetime(state_attr('sun.sun', 'next_setting'))).strftime('%H:%M')) %}
+          {% set sunrise = today_at(as_local(as_datetime(state_attr('sun.sun', 'next_rising'))).strftime('%H:%M')) %}
+          {{ now() >= sunset + timedelta(hours=2) or now() < sunrise + timedelta(hours=1) }}

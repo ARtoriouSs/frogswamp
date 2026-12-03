@@ -336,10 +336,10 @@
 # The sensor is unavailable without a goal
 - id: repo_alert_nutrition_reminder
   alias: "Alert: nutrition not logged yet"
-  description: At 22:00, eaten today is under 75 % of the calories goal
+  description: At the before bedtime reminders time (22:00), eaten today is under 75 % of the calories goal
   triggers:
     - trigger: time
-      at: "22:00:00"
+      at: input_datetime.bedtime_reminders
   conditions:
     - condition: numeric_state
       entity_id: sensor.nutrition_kcal_of_goal

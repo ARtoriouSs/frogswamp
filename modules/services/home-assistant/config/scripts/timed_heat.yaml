@@ -29,6 +29,8 @@ heat_lease:
     timer_id: "timer.heat_{{ device }}"
     off_sensor: "binary_sensor.heat_off_{{ device }}"
     heater: "{% from 'heating.jinja' import heater_switch %}{{ heater_switch(device) }}"
+    # The card's hours show the run's real length, so + and - move its end from there
+    hours: "{{ ([1, (as_timedelta(length).total_seconds() / 3600) | round(0) | int, 6] | sort)[1] }}"
   sequence:
     - choose:
         # an offline heater wouldn't start, so no countdown for it
@@ -45,6 +47,11 @@ heat_lease:
                 entity_id: "{{ timer_id }}"
               data:
                 duration: "{{ length }}"
+            - action: input_number.set_value
+              target:
+                entity_id: "input_number.heat_hours_{{ device }}"
+              data:
+                value: "{{ hours }}"
         - conditions: "{{ not force | default(false) and is_state(timer_id, 'active') }}"
           sequence:
             - if: >-
@@ -56,6 +63,11 @@ heat_lease:
                     entity_id: "{{ timer_id }}"
                   data:
                     duration: "{{ length }}"
+                - action: input_number.set_value
+                  target:
+                    entity_id: "input_number.heat_hours_{{ device }}"
+                  data:
+                    value: "{{ hours }}"
         - conditions: >-
             {{ not force | default(false)
                and (is_state(off_sensor, 'on') or is_state('input_boolean.room_target_on_' ~ device, 'on')) }}
@@ -71,6 +83,11 @@ heat_lease:
                 entity_id: "{{ timer_id }}"
               data:
                 duration: "{{ length }}"
+            - action: input_number.set_value
+              target:
+                entity_id: "input_number.heat_hours_{{ device }}"
+              data:
+                value: "{{ hours }}"
 
 # The button. Starts a lease even if the heater is on by hand, or ends the one in progress and turns it off
 heat_timed_press:

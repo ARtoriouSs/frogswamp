@@ -19,7 +19,7 @@ from homeassistant.helpers.storage import Store
 from homeassistant.util import dt as dt_util
 
 from . import jobs as J
-from .const import NOTIFY_SERVICE, SIGNAL_JOBS, STORE_KEY, STORE_VERSION
+from .const import NOTIFY_IDS, SIGNAL_JOBS, STORE_KEY, STORE_VERSION
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -212,7 +212,7 @@ class JobScheduler:
                 # saved before the actions run, so a crash can't run a job twice
                 await self._save()
             if step.expired:
-                self._push("Задание истекло", job.title, job.id)
+                self._push("Задание истекло", job.title, job)
                 return
             if step.run:
                 await self._run(job)
@@ -250,7 +250,7 @@ class JobScheduler:
                 _LOGGER.warning("Voice job %s: %s failed: %s", job.id, action["type"], err)
                 failed.append(f"{J.describe_action(action, name)} ({err})")
         if J.needs_summary(job) or failed:
-            self._push(*J.push_text(job, done, failed, lease_end), job.id)
+            self._push(*J.push_text(job, done, failed, lease_end), job)
 
     def _name(self, entity_id: str | None) -> str | None:
         state = self.hass.states.get(entity_id) if entity_id else None
@@ -295,7 +295,7 @@ class JobScheduler:
                 blocking=True,
             )
         elif kind == "notify":
-            self._push("Таймер" if job.title.startswith("Таймер") else "Напоминание", action["message"], job.id)
+            self._push("Таймер" if job.title.startswith("Таймер") else "Напоминание", action["message"], job)
         elif kind == "coffee":
             # coffee_order only checks and answers, the drink is made by coffee_order_run, which notifies on failure
             keys = ("drink", "amount_ml", "milk", "two_cups", "strength", "aroma")
@@ -339,7 +339,7 @@ class JobScheduler:
             if lease.tries >= LEASE_TRIES:
                 self.leases.remove(lease)
                 self._push("Не выключилось", f"{lease.title}: «{self._name(lease.entity_id) or lease.entity_id}» "
-                           "не выключилось после часа попыток, проверь", lease.job_id)
+                           "не выключилось после часа попыток, проверь", self._find(lease.job_id), lease.job_id)
                 continue
             try:
                 await self.hass.services.async_call(
@@ -359,11 +359,19 @@ class JobScheduler:
         await self.store.async_save(J.dump(self.jobs, self.leases))
         async_dispatcher_send(self.hass, SIGNAL_JOBS)
 
-    def _push(self, title: str, message: str, tag: str) -> None:
+    def _push(self, title: str, message: str, job: J.Job | None, tag: str | None = None) -> None:
+        """Through script.send_notification, so the Notifications tab picks who gets it. A finished job may be
+        gone already, then it goes to the owner's row"""
+        notification = NOTIFY_IDS.get(job.asked_by if job else "owner", NOTIFY_IDS["owner"])
         self.hass.async_create_task(
             self.hass.services.async_call(
-                "notify",
-                NOTIFY_SERVICE,
-                {"title": title, "message": message, "data": {"tag": f"voice-job-{tag}"}},
+                "script",
+                "send_notification",
+                {
+                    "id": notification,
+                    "title": title,
+                    "message": message,
+                    "data": {"tag": f"voice-job-{tag or job.id}"},
+                },
             )
         )

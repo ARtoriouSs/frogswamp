@@ -65,7 +65,7 @@ Every exposed entity has Russian aliases, often also English ones (*Settings →
 | открой дверь / проход на балкон | open the balcony door | script *Blinds: open door* |
 | закрой дверь / проход на балкон | close the balcony door | script *Blinds: close door, slats open* |
 | балкон / дверь | balcony / door | script *Blinds: toggle balcony*, like the button |
-| жалюзи | blinds | script *Blinds: full close at night, Reset by day*: Full close from 2 h after sunset to this morning's wakeup (`sensor.first_wakeup`), Reset (full close + open) the rest of the day |
+| жалюзи | blinds | script *Blinds: full close at night, Reset by day*: Full close at night (`binary_sensor.blinds_night`: 2 h after sunset to 1 h after sunrise), Reset (full close + open) the rest of the day |
 | открой / закрой шторы | open / close the curtains | scenes *Curtains - open / close* |
 | включи / выключи тёплый пол в гостевом санузле … | turn on / off the floor heating in the guest bathroom … | on: `script.heat_by_voice`, off: the guest or master thermostat |
 | включи / выключи полотенцесушитель в … | turn on / off the towel heater in the … | on: `script.heat_by_voice`, off: guest towel heat or master relay |
@@ -90,7 +90,7 @@ One-shot "do X when Y" by voice: "когда я вернусь, включи т�
 - "Когда вернусь" first waits for the person to be away for 10 min, so the current presence and the door opening on the way out don't count
 - The engine (`claude_bridge/scheduler.py`) keeps jobs and leases in HA's `.storage/claude_bridge.jobs`. After a restart, leases that ended meanwhile are turned off at once and old jobs expire. A job is marked done before its actions run, so it never runs twice
 - Heater runs go through `script.heat_lease` with `force` (like the button), so their end, retries and pushes are the timed-heat ones. 2 h if no time is said; `minutes: 0` is a run without an end (`script.heat_no_end`), only when the speaker asks for it
-- Every run sends a push to the owner's phone with the details; an expired job and a lease that won't turn off do too. Timers and reminders are only that push
+- Every run sends a notification with the details; an expired job and a lease that won't turn off do too. Timers and reminders are only that notification. It goes through `script.send_notification`, row *Voice job* on the Notifications tab, or *Voice job (partner)* when the partner asked (Claude sets `asked_by: partner` from the Speaking line)
 - `announce` and `room_presence` are refused until a voice satellite and a presence sensor exist
 - Claude uses three scripts in `home-assistant/config/packages/voice_jobs.yaml`: *Add voice job*, *Voice jobs* (read only), *Cancel voice job*. They have to be exposed to Assist once, with aliases (Добавить задание, Задания, Отменить задание)
 - `sensor.voice_jobs`: active job count; attributes `jobs`, `recent`, `leases`. The Schedule tab shows them, with a tap to cancel

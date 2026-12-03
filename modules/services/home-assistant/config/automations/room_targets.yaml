@@ -1,6 +1,6 @@
 # Room targets (packages/room_targets.yaml). The radiator valves get the room's target as their setpoint and heat
-# until the room is there. The bathrooms have no valves: the floor warms when the room is more than 1 °C under the
-# target, the floor and the towel heat when more than 2 °C. Leases (timed heat) take priority
+# until the room is there. The bathrooms have no valves: they heat by Boost, the floor and the towel heat together, when
+# the room is more than 2 °C under the target, until it is there. Leases (timed heat, schedules) take priority
 
 - id: repo_room_targets_valves
   alias: "Room targets: valves follow the target"
@@ -175,7 +175,7 @@
 # decides again. Only heaters this turned on are turned off here, one turned on by hand stays on
 - id: repo_room_targets_bathrooms
   alias: "Room targets: bathroom heaters"
-  description: Floor warming more than 1 °C under the target, also towel heat more than 2 °C under, off at the target or when paused
+  description: Floor warming and towel heat together more than 2 °C under the target, off at the target or when paused
   mode: queued
   max: 10
   triggers:
@@ -201,23 +201,19 @@
         room: master_bathroom
         sensor: sensor.master_bathroom_temperature_sensor_temperature
         switch: switch.master_floor_warming
-        below: 1
       - device: towel_master
         room: master_bathroom
         sensor: sensor.master_bathroom_temperature_sensor_temperature
         switch: switch.master_bathroom_towel_heat_relay
-        below: 2
       # sensor.guest_bathroom_temperature is the towel heater's own sensor, it reads warmer while the towel heats
       - device: floor_guest
         room: guest_bathroom
         sensor: sensor.guest_bathroom_temperature
         switch: switch.guest_floor_warming
-        below: 1
       - device: towel_guest
         room: guest_bathroom
         sensor: sensor.guest_bathroom_temperature
         switch: switch.guest_towel_heat
-        below: 2
   actions:
     - repeat:
         for_each: "{{ heaters }}"
@@ -241,7 +237,7 @@
                   - action: input_boolean.turn_off
                     target:
                       entity_id: "{{ flag }}"
-              - conditions: "{{ known and not paused and not leased and not heating and target - temperature > repeat.item.below }}"
+              - conditions: "{{ known and not paused and not leased and not heating and target - temperature > 2 }}"
                 sequence:
                   - action: input_boolean.turn_on
                     target:
@@ -353,7 +349,8 @@
           - input_boolean.room_target_paused_guest_bathroom
 
 # A Boost, towel heat or floor warming length changed while it runs: its end moves by the change, so the run lasts the new length
-# from its start. An end that is already past ends it now. Before a start the length is only kept for it
+# from its start. An end that is already past ends it now. Before a start the length is only kept for it.
+# Only a change by a person counts: script.heat_lease writes the real length of a run it starts, that moves nothing
 - id: repo_room_targets_lease_length
   alias: "Room targets: Boost and timed heat length changed"
   description: Moves the end of a running Boost, towel heat or floor warming when its hours change
@@ -390,6 +387,7 @@
           'heat_hours_floor_guest': ['timer.heat_floor_guest']}[name] }}
     valves: "{% from 'heating.jinja' import room_valves %}{{ room_valves(room) | from_json }}"
   conditions:
+    - "{{ trigger.to_state.context.user_id is not none }}"
     - "{{ change != 0 and timers | map('states') | select('eq', 'active') | list | count == timers | count }}"
   actions:
     - repeat:

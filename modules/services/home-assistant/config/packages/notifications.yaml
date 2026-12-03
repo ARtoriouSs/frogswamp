@@ -106,6 +106,12 @@ input_text:
   notification_radiator_valve_problem:
     name: "Notify: Radiator valve problem"
     max: 255
+  notification_voice_job:
+    name: "Notify: Voice job"
+    max: 255
+  notification_voice_job_partner:
+    name: "Notify: Voice job (partner)"
+    max: 255
   notification_timed_heat:
     name: "Notify: Timed heat didn't turn off"
     max: 255

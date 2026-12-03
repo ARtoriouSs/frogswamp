@@ -33,6 +33,13 @@ input_datetime:
     has_date: false
     has_time: true
     initial: "01:00:00"
+  # Food log and alarm reminders (automations/alerts.yaml, automations/work_meetings.yaml)
+  bedtime_reminders:
+    name: Before bedtime reminders
+    icon: mdi:bell-ring-outline
+    has_date: false
+    has_time: true
+    initial: "22:00:00"
 
 # The wakeup of the coming morning: the phone alarm if it rings on that morning from 04:00 to before 12:00,
 # otherwise the fallback for that day. The morning changes at 13:00, after the last possible "wakeup + 1 h" trigger.
