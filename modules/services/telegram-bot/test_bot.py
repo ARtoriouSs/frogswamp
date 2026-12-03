@@ -3,7 +3,7 @@ import http.client
 import json
 import re
 import threading
-from datetime import date
+from datetime import date, datetime
 from http.server import HTTPServer
 
 import pytest
@@ -15,6 +15,26 @@ from tg import TelegramError, TooBig
 
 OWNER, PARTNER, GUEST, STRANGER = 111, 222, 333, 444
 NOW = 1_800_000_000.0
+DAY_BUTTONS = [
+    [
+        ("1 день", f"ok:{STRANGER}:1"),
+        ("2 дня", f"ok:{STRANGER}:2"),
+        ("3 дня", f"ok:{STRANGER}:3"),
+        ("7 дней", f"ok:{STRANGER}:7"),
+    ],
+    [("Отклонить", f"no:{STRANGER}")],
+]
+
+
+def moment(stamp):
+    return datetime.fromtimestamp(stamp).strftime("%d.%m, %H:%M")
+
+
+def guest_mode(ha, living_room=None, office=None):
+    for mode, days in (("guests_in_living_room", living_room), ("guests_in_office", office)):
+        ha.states[f"input_boolean.{mode}"] = "on" if days else "off"
+        end = datetime.fromtimestamp(NOW + days * 86400) if days else datetime(1970, 1, 1)
+        ha.states[f"input_datetime.mode_end_{mode}"] = end.strftime("%Y-%m-%d %H:%M:%S")
 
 
 class FakeTg:
@@ -273,8 +293,9 @@ def test_stranger_asks_owner_once(parts):
     assert to_owner == [
         (
             f"Гость просит доступ: Name{STRANGER} @someone (id {STRANGER})\n«привет»\n"
-            "Гость сможет: свет, жалюзи, ТВ, PS5, музыку, YouTube, температуру, погоду, таймеры до суток",
-            [[("Одобрить", f"ok:{STRANGER}"), ("Отклонить", f"no:{STRANGER}")]],
+            "Гость сможет: свет, жалюзи, ТВ, PS5, музыку, YouTube, температуру, погоду, таймеры до суток\n"
+            "Режим гостей выключен. На сколько открыть доступ?",
+            DAY_BUTTONS,
         )
     ]
     assert bridge.calls == []
@@ -292,18 +313,51 @@ def test_owner_approves_guest(parts, access):
     the_bot, telegram, _, _, _ = parts
     the_bot.handle(message(STRANGER, "привет"))
     telegram.sent.clear()
-    the_bot.handle(callback(OWNER, f"ok:{STRANGER}"))
+    the_bot.handle(callback(OWNER, f"ok:{STRANGER}:3"))
     assert access.role(STRANGER) == "guest"
-    assert telegram.texts_to(STRANGER) == ["Доступ открыт на 3 дня"]
+    assert telegram.texts_to(STRANGER) == [f"Доступ открыт до {moment(NOW + 3 * 86400)}"]
+    assert access.guests[STRANGER]["until"] == NOW + 3 * 86400
     assert telegram.edited == [(OWNER, 77, [])]
     assert [callback_id for callback_id, _ in telegram.answered] == ["cb1"]
+
+
+def test_guest_mode_sets_the_access_end(parts, access):
+    the_bot, telegram, ha, _, _ = parts
+    guest_mode(ha, living_room=2, office=5)
+    the_bot.handle(message(STRANGER, "привет"))
+    end = moment(NOW + 5 * 86400)
+    _, text, buttons = next(item for item in telegram.sent if item[0] == OWNER)
+    assert text.endswith(f"Режим гостей включён до {end}")
+    assert buttons == [[(f"Одобрить до {end}", f"ok:{STRANGER}"), ("Отклонить", f"no:{STRANGER}")]]
+    the_bot.handle(callback(OWNER, f"ok:{STRANGER}"))
+    assert access.guests[STRANGER]["until"] == NOW + 5 * 86400
+    assert telegram.texts_to(STRANGER)[-1] == f"Доступ открыт до {end}"
+
+
+def test_guest_mode_off_before_the_tap_asks_for_days(parts, access):
+    the_bot, telegram, ha, _, _ = parts
+    guest_mode(ha, office=1)
+    the_bot.handle(message(STRANGER, "привет"))
+    guest_mode(ha)
+    the_bot.handle(callback(OWNER, f"ok:{STRANGER}"))
+    assert access.role(STRANGER) == "stranger" and STRANGER in access.pending
+    assert telegram.answered == [("cb1", "Режим гостей уже выключен, выберите срок")]
+    assert telegram.edited == [(OWNER, 77, DAY_BUTTONS)]
+
+
+def test_guest_mode_without_an_end_asks_for_days(parts):
+    the_bot, telegram, ha, _, _ = parts
+    guest_mode(ha, living_room=1)
+    ha.states["input_datetime.mode_end_guests_in_living_room"] = "1970-01-01 00:00:00"
+    the_bot.handle(message(STRANGER, "привет"))
+    assert [buttons for target, _, buttons in telegram.sent if target == OWNER] == [DAY_BUTTONS]
 
 
 def test_approval_survives_guest_send_failure(parts, access):
     the_bot, telegram, _, _, _ = parts
     the_bot.handle(message(STRANGER, "привет"))
     telegram.fail_to.add(STRANGER)
-    the_bot.handle(callback(OWNER, f"ok:{STRANGER}"))
+    the_bot.handle(callback(OWNER, f"ok:{STRANGER}:3"))
     assert access.role(STRANGER) == "guest"
     assert telegram.edited == [(OWNER, 77, [])]
 
@@ -339,7 +393,7 @@ def test_callback_from_non_owner_is_ignored(parts, access):
     assert telegram.answered == [("cb1", "")]
 
 
-@pytest.mark.parametrize("data", ["ok:", "ok:abc", "zz:1", "nonsense", ""])
+@pytest.mark.parametrize("data", ["ok:", "ok:abc", "zz:1", "nonsense", "", "ok:444:5", "ok:444:x", "ok:444:-1", "no:444:1"])
 def test_malformed_callback_only_answers(parts, data):
     the_bot, telegram, _, _, _ = parts
     the_bot.handle(callback(OWNER, data))
@@ -669,9 +723,9 @@ def test_approval_survives_edit_failure(parts, access):
     the_bot, telegram, _, _, _ = parts
     the_bot.handle(message(STRANGER, "привет"))
     telegram.edit_error = TelegramError("editMessageReplyMarkup", 400)
-    the_bot.handle(callback(OWNER, f"ok:{STRANGER}"))
+    the_bot.handle(callback(OWNER, f"ok:{STRANGER}:3"))
     assert access.role(STRANGER) == "guest"
-    assert telegram.texts_to(STRANGER)[-1] == "Доступ открыт на 3 дня"
+    assert telegram.texts_to(STRANGER)[-1] == f"Доступ открыт до {moment(NOW + 3 * 86400)}"
 
 
 def test_file_size_checked_before_get_file(parts):

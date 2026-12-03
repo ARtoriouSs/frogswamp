@@ -199,7 +199,11 @@ class Access:
         if self.pending.pop(_to_id(user_id), None) is not None:
             self._save()
 
-    def decide(self, actor_id, user_id, approve):
+    def can_decide(self, actor_id, user_id):
+        self._prune()
+        return self._is_owner(_to_id(actor_id)) and _to_id(user_id) in self.pending
+
+    def decide(self, actor_id, user_id, approve, until=None):
         self._prune()
         actor_id, user_id = _to_id(actor_id), _to_id(user_id)
         if user_id is None or not self._is_owner(actor_id) or self._is_home(user_id):
@@ -208,7 +212,7 @@ class Access:
         if item is None:
             return None
         if approve:
-            self.guests[user_id] = {"name": item.get("name"), "until": self.clock() + GUEST_DAYS * DAY}
+            self.guests[user_id] = {"name": item.get("name"), "until": until or self.clock() + GUEST_DAYS * DAY}
         else:
             self.banned[user_id] = {"name": item.get("name")}
         self._save()

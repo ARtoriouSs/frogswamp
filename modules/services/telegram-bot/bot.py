@@ -15,7 +15,7 @@ from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
 
 import status
-from access import Access
+from access import DAY, Access
 from printer import Printer, PrintError
 from stt import Stt, SttError
 from tg import Telegram, TelegramError, TooBig
@@ -38,7 +38,10 @@ PRINT_FALLBACK_NAMES = {"image/jpeg": "photo.jpg", "image/png": "file.png", "app
 GROUP_SECONDS = 60
 
 TEXT_ASK_OWNER = "Доступ нужно одобрить, я спросил владельца"
-TEXT_APPROVED = "Доступ открыт на 3 дня"
+TEXT_APPROVED = "Доступ открыт до {}"
+TEXT_ASK_DAYS = "Режим гостей выключен. На сколько открыть доступ?"
+TEXT_GUEST_MODE = "Режим гостей включён до {}"
+TEXT_PICK_DAYS = "Режим гостей уже выключен, выберите срок"
 TEXT_GUEST_RIGHTS = "Гость сможет: свет, жалюзи, ТВ, PS5, музыку, YouTube, температуру, погоду, таймеры до суток"
 TEXT_REFUSED = "Эта команда недоступна"
 TEXT_ASSISTANT_DOWN = "Ассистент сейчас недоступен"
@@ -64,6 +67,9 @@ TEXT_HELP_HOME = (
 )
 TEXT_HELP_OWNER = TEXT_HELP_HOME + "\n/guests — гости и баны"
 TEXT_HELP_GUEST = "Пишите вопрос, я отвечу. Можно прислать фото или PDF, вопрос — в подписи. Можно прислать голосовое."
+
+GUEST_MODES = ("guests_in_living_room", "guests_in_office")
+GUEST_DAY_CHOICES = {1: "1 день", 2: "2 дня", 3: "3 дня", 7: "7 дней"}
 
 CALLBACK_ANSWERS = {"ok": "Одобрено", "no": "Отклонено", "rv": "Доступ закрыт", "ub": "Разблокирован"}
 
@@ -182,6 +188,17 @@ def _language(text, app_language):
     if any("a" <= letter <= "z" for letter in text.lower()):
         return "en"
     return "en" if str(app_language or "").startswith("en") else "ru"
+
+
+def _moment(stamp):
+    return datetime.fromtimestamp(stamp).strftime("%d.%m, %H:%M")
+
+
+def _approval_buttons(user_id, mode_end):
+    decline = ("Отклонить", f"no:{user_id}")
+    if mode_end:
+        return [[(f"Одобрить до {_moment(mode_end)}", f"ok:{user_id}"), decline]]
+    return [[(label, f"ok:{user_id}:{days}") for days, label in GUEST_DAY_CHOICES.items()], [decline]]
 
 
 def _has_file(msg):
@@ -364,6 +381,21 @@ class Bot:
         log.info("print job sent")
         self.tg.send(chat_id, f"На печать: {title}, {'цвет' if color else 'ч/б'}")
 
+    def _guest_mode_end(self):
+        """When the guest mode ends in HA, the later one of two. None: off, no end set or HA doesn't answer"""
+        ends = []
+        for mode in GUEST_MODES:
+            state = self.ha.state(f"input_boolean.{mode}")
+            if state is None:
+                return None
+            if state != "on":
+                continue
+            try:
+                ends.append(datetime.fromisoformat(self.ha.state(f"input_datetime.mode_end_{mode}") or "").timestamp())
+            except ValueError:
+                continue
+        return max((end for end in ends if end > self.clock()), default=None)
+
     def _join(self, user, chat_id, text):
         owners = self._access("audience", "system")
         if not owners:
@@ -374,8 +406,10 @@ class Bot:
         if not self._access("request", person, text):
             return
         handle = f" @{person['username']}" if person["username"] else ""
-        note = f"Гость просит доступ: {name}{handle} (id {person['id']})\n«{text[:500]}»\n{TEXT_GUEST_RIGHTS}"
-        buttons = [[("Одобрить", f"ok:{person['id']}"), ("Отклонить", f"no:{person['id']}")]]
+        mode_end = self._guest_mode_end()
+        term = TEXT_GUEST_MODE.format(_moment(mode_end)) if mode_end else TEXT_ASK_DAYS
+        note = f"Гость просит доступ: {name}{handle} (id {person['id']})\n«{text[:500]}»\n{TEXT_GUEST_RIGHTS}\n{term}"
+        buttons = _approval_buttons(person["id"], mode_end)
         try:
             for owner in owners:
                 self.tg.send(owner, note, buttons)
@@ -412,17 +446,29 @@ class Bot:
 
     def _callback(self, query):
         actor = query.get("from", {}).get("id")
-        action, _, raw_id = str(query.get("data") or "").partition(":")
+        action, _, rest = str(query.get("data") or "").partition(":")
+        raw_id, _, raw_days = rest.partition(":")
         try:
             user_id = int(raw_id)
+            days = int(raw_days) if raw_days else None
         except ValueError:
+            user_id = days = None
+        if days is not None and (action != "ok" or days not in GUEST_DAY_CHOICES):
             user_id = None
         message = query.get("message") or {}
         if user_id is None or action not in CALLBACK_ANSWERS or message.get("chat", {}).get("type") != "private":
             self.tg.answer_callback(query["id"])
             return
+        until = None
+        if action == "ok" and self._access("can_decide", actor, user_id):
+            until = self.clock() + days * DAY if days else self._guest_mode_end()
+            if until is None:
+                # the guest mode was turned off after the request came
+                self.tg.answer_callback(query["id"], TEXT_PICK_DAYS)
+                self.tg.edit_buttons(message["chat"]["id"], message["message_id"], _approval_buttons(user_id, None))
+                return
         if action in ("ok", "no"):
-            result = self._access("decide", actor, user_id, action == "ok")
+            result = self._access("decide", actor, user_id, action == "ok", until)
         else:
             result = self._access("revoke" if action == "rv" else "unban", actor, user_id)
         if not result:
@@ -432,7 +478,7 @@ class Bot:
         self.tg.answer_callback(query["id"], CALLBACK_ANSWERS[action])
         if result == "approved":
             try:
-                self.tg.send(user_id, TEXT_APPROVED)
+                self.tg.send(user_id, TEXT_APPROVED.format(_moment(until)))
             except Exception as error:
                 log.warning("guest not told about the approval: %s", type(error).__name__)
         try:
