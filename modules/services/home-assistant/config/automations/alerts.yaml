@@ -6,15 +6,13 @@
     - trigger: template
       id: local
       value_template: >-
-        {% set s = states('sensor.backup_last_local') %}
-        {% set t = as_timestamp(s, none) %}
-        {{ s in ['none', 'unreachable'] or (t is not none and now().timestamp() - t > 48 * 3600) }}
+        {% from 'backup.jinja' import backup_old %}
+        {{ backup_old('local') }}
     - trigger: template
       id: b2
       value_template: >-
-        {% set s = states('sensor.backup_last_b2') %}
-        {% set t = as_timestamp(s, none) %}
-        {{ s in ['none', 'unreachable'] or (t is not none and now().timestamp() - t > 48 * 3600) }}
+        {% from 'backup.jinja' import backup_old %}
+        {{ backup_old('b2') }}
   actions:
     - variables:
         last: "{{ states('sensor.backup_last_' ~ trigger.id) }}"
@@ -160,8 +158,17 @@
         - climate.living_room_kitchen_trv
         - climate.bedroom_trv
         - climate.office_trv
+        - light.cube_matrix_192_168_101_121
+        - sensor.living_room_refrigerator_fridge_temperature
+        - binary_sensor.living_room_coffee_machine_connectivity
+        - vacuum.roborock_qrevo_5ae
         - binary_sensor.workday_sensor_pl
       to: unavailable
+      for: "01:00:00"
+    # off = the machine itself is disconnected from Home Connect, unavailable = the cloud doesn't answer
+    - trigger: state
+      entity_id: binary_sensor.living_room_coffee_machine_connectivity
+      to: "off"
       for: "01:00:00"
   conditions:
     # when the whole integration is down, "integration down" says it once instead of one message per device

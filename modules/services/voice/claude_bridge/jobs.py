@@ -15,7 +15,7 @@ WHO = ("owner", "partner", "anyone", "everyone")
 # jobs saved before the rename have "wife"
 OLD_WHO = {"wife": "partner"}
 HEAT_DEVICES = ("towel_master", "towel_guest", "floor_master", "floor_guest")
-# the lease devices; runs of these go through script.heat_lease only
+# the lease devices; runs of these go through script.heat_lease, or script.heat_no_end for 0 minutes
 HEATER_ENTITIES = frozenset(
     {
         "switch.master_bathroom_towel_heat_relay",
@@ -36,6 +36,7 @@ MAX_ACTIVE = 10
 MAX_CONDITIONS = 5
 MAX_ACTIONS = 5
 MAX_LEASE_MIN = 360
+DEFAULT_HEAT_MIN = 120
 MAX_EXPIRY_MIN = 43200
 COFFEE_DRINKS = "input_select.coffee_beverage"
 COFFEE_MILK = ("90", "80", "70")
@@ -231,10 +232,12 @@ def _allowed_entity(spec, home):
 
 
 def _parse_heat(spec, home):
+    """0 minutes is a run without an end"""
+    minutes = _number(spec, "minutes", 0, MAX_LEASE_MIN, required=False)
     return {
         "type": "heat",
         "device": _choice(spec, "device", HEAT_DEVICES),
-        "minutes": _number(spec, "minutes", 1, MAX_LEASE_MIN),
+        "minutes": DEFAULT_HEAT_MIN if minutes is None else minutes,
     }
 
 
@@ -659,7 +662,8 @@ def describe_action(action: dict, name: str | None = None) -> str:
     label = f"«{name or action.get('entity_id')}»"
     kind = action["type"]
     if kind == "heat":
-        return f"включил {DEVICE_NAMES[action['device']]} на {duration_text(action['minutes'])}"
+        length = f"на {duration_text(action['minutes'])}" if action["minutes"] else "без ограничения по времени"
+        return f"включил {DEVICE_NAMES[action['device']]} {length}"
     if kind == "turn_on":
         return f"включил {label}" + (f" на {duration_text(action['minutes'])}" if "minutes" in action else "")
     if kind == "turn_off":

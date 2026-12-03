@@ -28,11 +28,7 @@ heat_lease:
     length: "{{ duration | default('03:00:00') }}"
     timer_id: "timer.heat_{{ device }}"
     off_sensor: "binary_sensor.heat_off_{{ device }}"
-    heater: >-
-      {{ {'towel_master': 'switch.master_bathroom_towel_heat_relay',
-          'towel_guest': 'switch.guest_towel_heat',
-          'floor_master': 'switch.master_floor_warming',
-          'floor_guest': 'switch.guest_floor_warming'}[device] }}
+    heater: "{% from 'heating.jinja' import heater_switch %}{{ heater_switch(device) }}"
   sequence:
     - choose:
         # an offline heater wouldn't start, so no countdown for it
@@ -106,17 +102,71 @@ heat_timed_press:
             entity_id: "input_boolean.heat_run_{{ device }}"
         - action: switch.turn_on
           target:
-            entity_id: >-
-              {{ {'towel_master': 'switch.master_bathroom_towel_heat_relay',
-                  'towel_guest': 'switch.guest_towel_heat',
-                  'floor_master': 'switch.master_floor_warming',
-                  'floor_guest': 'switch.guest_floor_warming'}[device] }}
+            entity_id: "{% from 'heating.jinja' import heater_switch %}{{ heater_switch(device) }}"
         # As long as the heater's hours setting (packages/room_targets.yaml)
         - action: timer.start
           target:
             entity_id: "timer.heat_{{ device }}"
           data:
-            duration: "{{ '%02d:00:00' % (states('input_number.heat_hours_' ~ device) | int(3)) }}"
+            duration: "{{ '%02d:00:00' % (states('input_number.heat_hours_' ~ device) | int(2)) }}"
+
+# For the voice phrases (packages/voice_intents.yaml). Without minutes 2 h, but a longer lease that is running stays
+heat_by_voice:
+  alias: "Timed heat: voice phrase"
+  icon: mdi:microphone-outline
+  mode: parallel
+  fields:
+    device:
+      required: true
+      example: floor_master
+    minutes:
+      description: Length of the run, 2 h if not set, 0 for no end
+      example: 60
+  variables:
+    asked: "{{ minutes | default(none) is not none }}"
+    length: "{{ minutes | int if asked else 120 }}"
+  sequence:
+    - if: "{{ length == 0 }}"
+      then:
+        - action: script.heat_no_end
+          data:
+            device: "{{ device }}"
+      else:
+        - action: script.heat_lease
+          data:
+            device: "{{ device }}"
+            duration: "{{ '%02d:%02d:00' % (length // 60, length % 60) }}"
+            force: "{{ asked or not is_state('timer.heat_' ~ device, 'active') }}"
+
+# Turns a heater on without a lease, as if by hand: it runs until someone turns it off. Ends a lease that is running.
+# Only when someone asked for no time limit
+heat_no_end:
+  alias: "Timed heat: on without an end"
+  icon: mdi:timer-off-outline
+  mode: parallel
+  fields:
+    device:
+      required: true
+      example: floor_master
+  sequence:
+    - condition: template
+      value_template: "{{ states('binary_sensor.heat_off_' ~ device) not in ['unavailable', 'unknown'] }}"
+    # The room target must not turn it off either
+    - action: input_boolean.turn_off
+      target:
+        entity_id: "input_boolean.room_target_on_{{ device }}"
+    - action: timer.cancel
+      target:
+        entity_id: "timer.heat_{{ device }}"
+    - action: switch.turn_on
+      target:
+        entity_id: "{% from 'heating.jinja' import heater_switch %}{{ heater_switch(device) }}"
+    # The room target looks at the heater when the lease ends, so it must already be on
+    - wait_template: "{{ is_state('binary_sensor.heat_off_' ~ device, 'off') }}"
+      timeout: "00:00:30"
+    - action: input_boolean.turn_off
+      target:
+        entity_id: "input_boolean.heat_run_{{ device }}"
 
 # Tries every 5 min for a day until the device confirms it. Tells the phone after 30 min, and again when it worked
 heat_timed_off:
@@ -128,11 +178,7 @@ heat_timed_off:
       required: true
       example: towel_master
   variables:
-    heater: >-
-      {{ {'towel_master': 'switch.master_bathroom_towel_heat_relay',
-          'towel_guest': 'switch.guest_towel_heat',
-          'floor_master': 'switch.master_floor_warming',
-          'floor_guest': 'switch.guest_floor_warming'}[device] }}
+    heater: "{% from 'heating.jinja' import heater_switch %}{{ heater_switch(device) }}"
     label: >-
       {{ {'towel_master': 'Master towel heat',
           'towel_guest': 'Guest towel heat',

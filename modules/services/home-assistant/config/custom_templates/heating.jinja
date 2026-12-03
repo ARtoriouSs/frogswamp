@@ -1,0 +1,13 @@
+{# The switch of a heater: towel_master, towel_guest, floor_master or floor_guest #}
+{% macro heater_switch(device) -%}
+{{- {'towel_master': 'switch.master_bathroom_towel_heat_relay',
+     'towel_guest': 'switch.guest_towel_heat',
+     'floor_master': 'switch.master_floor_warming',
+     'floor_guest': 'switch.guest_floor_warming'}[device] -}}
+{%- endmacro %}
+
+{# A room's radiator valves without the domain, as JSON. Empty for a room without valves #}
+{% macro room_valves(room) -%}
+{{- {'living_room': ['living_room_balcony_trv', 'living_room_kitchen_trv'],
+     'bedroom': ['bedroom_trv'], 'office': ['office_trv']}.get(room, []) | to_json -}}
+{%- endmacro %}

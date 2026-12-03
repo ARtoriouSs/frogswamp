@@ -1,0 +1,4 @@
+{# Quiet mode: the green dot at 0%. A macro and not a sensor, so it is right at once after one of the modes changes #}
+{% macro cube_quiet() -%}
+{{- is_state('input_boolean.vacation', 'on') or is_state('input_boolean.cube_night', 'on') or is_state('input_boolean.nobody_home', 'on') -}}
+{%- endmacro %}

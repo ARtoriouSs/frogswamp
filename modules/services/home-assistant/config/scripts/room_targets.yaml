@@ -11,9 +11,7 @@ room_boost:
       required: true
       example: living_room
   variables:
-    valves: >-
-      {{ {'living_room': ['living_room_balcony_trv', 'living_room_kitchen_trv'],
-          'bedroom': ['bedroom_trv'], 'office': ['office_trv']}.get(room, []) }}
+    valves: "{% from 'heating.jinja' import room_valves %}{{ room_valves(room) | from_json }}"
     heaters: "{{ {'master_bathroom': ['floor_master', 'towel_master'], 'guest_bathroom': ['floor_guest', 'towel_guest']}.get(room, []) }}"
     hours: "{{ states('input_number.boost_hours_' ~ room) | int(2) }}"
     running: >-
@@ -104,9 +102,7 @@ room_boost_valves_stop:
       example: living_room
   sequence:
     - repeat:
-        for_each: >-
-          {{ {'living_room': ['living_room_balcony_trv', 'living_room_kitchen_trv'],
-              'bedroom': ['bedroom_trv'], 'office': ['office_trv']}.get(room, []) }}
+        for_each: "{% from 'heating.jinja' import room_valves %}{{ room_valves(room) | from_json }}"
         sequence:
           - action: select.select_option
             continue_on_error: true

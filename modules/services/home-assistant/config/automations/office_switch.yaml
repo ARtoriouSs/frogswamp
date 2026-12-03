@@ -48,12 +48,7 @@
         # Like a tap on the lamp's button: no frogs in Vacation, at night or with nobody home
         - conditions:
             - "{{ trigger.id in ['previous_frog', 'next_frog'] }}"
-            - condition: state
-              entity_id:
-                - input_boolean.vacation
-                - input_boolean.cube_night
-                - input_boolean.nobody_home
-              state: "off"
+            - "{% from 'cube.jinja' import cube_quiet %}{{ not cube_quiet() | bool }}"
           sequence:
             - action: cubematrix.set_background
               target:

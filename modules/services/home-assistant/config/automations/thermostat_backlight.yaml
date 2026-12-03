@@ -8,36 +8,18 @@
       at:
         entity_id: sensor.first_wakeup
     - trigger: time
-      id: night_workday
+      id: night
       at:
-        entity_id: input_datetime.bedtime_workday
-        offset: "01:00:00"
-    - trigger: time
-      id: night_weekend
-      at:
-        entity_id: input_datetime.bedtime_weekend
+        entity_id: sensor.next_bedtime
         offset: "01:00:00"
   conditions:
     - condition: state
       entity_id: input_boolean.vacation
       state: "off"
   actions:
-    # Same choice of the night as in floor_warming.yaml
-    - if: "{{ 'night' in trigger.id }}"
-      then:
-        - action: workday.check_date
-          target:
-            entity_id: binary_sensor.workday_sensor_pl
-          data:
-            check_date: "{{ (now() - timedelta(hours=12)).date() + timedelta(days=1) }}"
-          response_variable: workday
-        - condition: template
-          value_template: >-
-            {{ (workday['binary_sensor.workday_sensor_pl'].workday and is_state('binary_sensor.day_off_next_day', 'off'))
-               == trigger.id.endswith('workday') }}
     - action: script.thermostat_backlight_set
       data:
-        level: "{{ 'night' if 'night' in trigger.id else 'day' }}"
+        level: "{{ 'night' if trigger.id == 'night' else 'day' }}"
 
 # HA restores the levels after that, so changes on the Light & media tab stay. Only a fresh install has all four at 0
 - id: repo_thermostat_backlight_first_values

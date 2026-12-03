@@ -215,20 +215,15 @@ input_text:
 # Not on Vacation
 template:
   - sensor:
-      # binary_sensor.day_off_next_day also knows weekends and holidays. A bedtime before noon is after midnight,
-      # so it belongs to the next date
       - name: Night heating start
         unique_id: repo_night_heating_start
         default_entity_id: sensor.night_heating_start
         icon: mdi:weather-night
         device_class: timestamp
         state: >-
-          {% set bedtime = states('input_datetime.bedtime_weekend' if is_state('binary_sensor.day_off_next_day', 'on')
-                                  else 'input_datetime.bedtime_workday') %}
-          {% set evening = (now() - timedelta(hours=12)).date() %}
-          {% set date = evening + timedelta(days=1 if bedtime[:2] | int < 12 else 0) %}
-          {{ (as_local(as_datetime(date ~ ' ' ~ bedtime)) + timedelta(hours=2)).isoformat() }}
-        availability: "{{ has_value('input_datetime.bedtime_weekend') and has_value('input_datetime.bedtime_workday') }}"
+          {% set bedtime = as_datetime(states('sensor.next_bedtime'), none) %}
+          {{ (bedtime + timedelta(hours=2)).isoformat() if bedtime else none }}
+        availability: "{{ has_value('sensor.next_bedtime') }}"
       # Until the first values are set (automations/room_targets.yaml) the inputs are at their minimum, so they don't count
       - name: Room target change
         unique_id: repo_room_target_change

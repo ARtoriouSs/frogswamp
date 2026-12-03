@@ -34,6 +34,12 @@ let
         "закрой шторы в спальне": ("FrogCurtainsClose", {"lang": "ru"}),
         "включи тёплый пол в гостевом санузле": ("FrogFloorHeatingOn", {"lang": "ru", "bathroom": "guest"}),
         "включи теплый пол в гостевой ванной": ("FrogFloorHeatingOn", {"lang": "ru", "bathroom": "guest"}),
+        "включи тёплый пол в гостевой ванной на час": ("FrogFloorHeatingOn", {"lang": "ru", "bathroom": "guest", "heat_minutes": 60}),
+        "включи на два часа тёплый пол в большой ванной": ("FrogFloorHeatingOn", {"lang": "ru", "bathroom": "master", "heat_minutes": 120}),
+        "включи тёплый пол в большой ванной без ограничения по времени": ("FrogFloorHeatingOn", {"lang": "ru", "bathroom": "master", "heat_minutes": 0}),
+        "включи полотенцесушитель в гостевой ванной на полтора часа": ("FrogTowelHeatOn", {"lang": "ru", "bathroom": "guest", "heat_minutes": 90}),
+        "включи полотенцесушитель в большой ванной на 3 часа": ("FrogTowelHeatOn", {"lang": "ru", "bathroom": "master", "heat_minutes": 180}),
+        "включи без таймера полотенцесушитель в большой ванной": ("FrogTowelHeatOn", {"lang": "ru", "bathroom": "master", "heat_minutes": 0}),
         "выключи тёплый пол в мастер санузле": ("FrogFloorHeatingOff", {"lang": "ru", "bathroom": "master"}),
         "выключи тёплый пол в мастер ванной": ("FrogFloorHeatingOff", {"lang": "ru", "bathroom": "master"}),
         "включи полотенцесушитель в мастер санузле": ("FrogTowelHeatOn", {"lang": "ru", "bathroom": "master"}),
@@ -72,6 +78,9 @@ let
         "open the curtains in the bedroom": ("FrogCurtainsOpen", {}),
         "close the curtains": ("FrogCurtainsClose", {}),
         "turn on the floor heating in the guest bathroom": ("FrogFloorHeatingOn", {"bathroom": "guest"}),
+        "turn on the floor heating in the guest bathroom for 2 hours": ("FrogFloorHeatingOn", {"bathroom": "guest", "heat_minutes": 120}),
+        "turn the towel rail on in the master bathroom for half an hour": ("FrogTowelHeatOn", {"bathroom": "master", "heat_minutes": 30}),
+        "turn on the towel heater in the master bathroom without a time limit": ("FrogTowelHeatOn", {"bathroom": "master", "heat_minutes": 0}),
         "switch the heated floor off in the master bathroom": ("FrogFloorHeatingOff", {"bathroom": "master"}),
         "turn on the towel heater in the main bathroom": ("FrogTowelHeatOn", {"bathroom": "master"}),
         "turn the towel rail off in the guest toilet": ("FrogTowelHeatOff", {"bathroom": "guest"}),
@@ -96,7 +105,7 @@ let
         assert (result.intent.name, got) == (intent, slots), (text, result.intent.name, got)
 
     # single devices stay with HA's built-in phrases
-    for text in ("открой левые жалюзи", "закрой правые жалюзи", "включи тёплый пол", "начать уборку", "давай начать"):
+    for text in ("открой левые жалюзи", "закрой правые жалюзи", "включи тёплый пол", "включи тёплый пол в большой ванной на 25 минут", "начать уборку", "давай начать"):
         assert recognize(text, phrases["ru"]) is None, f"should not match: {text}"
     for text in ("open the left blind", "turn on the floor heating"):
         assert recognize(text, phrases["en"]) is None, f"should not match: {text}"
@@ -107,7 +116,9 @@ let
         # FrogTimer says Claude's answer, FrogStart is a Russian-only joke
         if name in ("FrogRoomTemperature", "FrogRoomHumidity", "FrogTimer", "FrogStart"):
             continue
-        tpl = jinja2.Environment().from_string(script["speech"]["text"])
+        env = jinja2.Environment()
+        env.globals.update(states=lambda e: "off")
+        tpl = env.from_string(script["speech"]["text"])
         for night in (True, False):
             ru = tpl.render(lang="ru", action_response={"night": night})
             en = tpl.render(lang="en", action_response={"night": night})
@@ -120,6 +131,20 @@ let
     assert blinds.render(lang="ru", action_response={"night": True}) == "Закрываю жалюзи"
     assert blinds.render(lang="ru", action_response={"night": False}) == "Сбрасываю жалюзи"
     assert blinds.render(lang="en", action_response={"night": False}) == "Resetting the blinds"
+
+    # the heat answers say how long
+    def heat(name, state="on", **slots):
+        env = jinja2.Environment()
+        env.globals.update(states=lambda e: state)
+        return env.from_string(scripts[name]["speech"]["text"]).render(bathroom="guest", **slots).strip()
+    assert heat("FrogFloorHeatingOn", lang="ru") == "Включаю тёплый пол на 2 часа", heat("FrogFloorHeatingOn", lang="ru")
+    assert heat("FrogTowelHeatOn", lang="ru", heat_minutes=60) == "Включаю полотенцесушитель на 1 час"
+    assert heat("FrogTowelHeatOn", lang="ru", heat_minutes=300) == "Включаю полотенцесушитель на 5 часов"
+    assert heat("FrogTowelHeatOn", lang="ru", heat_minutes=90) == "Включаю полотенцесушитель на 90 минут"
+    assert heat("FrogFloorHeatingOn", lang="ru", heat_minutes=0) == "Включаю тёплый пол без ограничения по времени"
+    assert heat("FrogTowelHeatOn", lang="en", heat_minutes=60) == "Turning on the towel heater for 1 hour"
+    assert heat("FrogFloorHeatingOn", lang="en", heat_minutes=0) == "Turning on the floor heating without a time limit"
+    assert heat("FrogFloorHeatingOn", "unavailable", lang="ru") == "Тёплый пол не в сети"
 
     # the temperature answer, with HA's template functions faked
     def say(value, room="bedroom", lang="ru"):

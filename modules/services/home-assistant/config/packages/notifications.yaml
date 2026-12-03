@@ -252,6 +252,18 @@ input_text:
   notification_device_offline_climate_office_trv:
     name: "Notify: Device offline: Radiator valve office"
     max: 255
+  notification_device_offline_light_cube_matrix_192_168_101_121:
+    name: "Notify: Device offline: Cube"
+    max: 255
+  notification_device_offline_sensor_living_room_refrigerator_fridge_temperature:
+    name: "Notify: Device offline: Fridge"
+    max: 255
+  notification_device_offline_binary_sensor_living_room_coffee_machine_connectivity:
+    name: "Notify: Device offline: Coffee machine"
+    max: 255
+  notification_device_offline_vacuum_roborock_qrevo_5ae:
+    name: "Notify: Device offline: Robot vacuum"
+    max: 255
   notification_device_offline_binary_sensor_workday_sensor_pl:
     name: "Notify: Device offline: Workday calendar"
     max: 255

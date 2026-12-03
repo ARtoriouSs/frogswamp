@@ -265,6 +265,9 @@ class JobScheduler:
             if off_sensor is None or off_sensor.state in J.UNKNOWN:
                 raise HomeAssistantError("нет связи с устройством")
             minutes = int(action["minutes"])
+            if minutes == 0:
+                await call("script", "heat_no_end", {"device": action["device"]}, blocking=True)
+                return None
             await call(
                 "script",
                 "heat_lease",

@@ -6,7 +6,8 @@
 # a workday, a late one before a weekend day or a holiday. A day off, by switch or calendar, counts as a weekend day.
 # Work is only on workdays
 #
-# Automations use sensor.first_wakeup below for wakeup. It follows sensor.wakeup, the two wakeup helpers are only its fallback
+# Automations use sensor.first_wakeup below for wakeup. It follows sensor.wakeup, the two wakeup helpers are only its fallback.
+# For bedtime they use sensor.next_bedtime, which picks one of the two bedtime helpers
 input_datetime:
   wakeup_workday:
     name: Fallback wakeup on workdays
@@ -117,3 +118,20 @@ template:
           {% else %}
             {{ next.isoformat() }}
           {% endif %}
+
+  # The bedtime of the coming night, from noon to the next noon, so triggers with an offset after it still work.
+  # binary_sensor.day_off_next_day also knows weekends and holidays. A bedtime before noon is after midnight,
+  # so it belongs to the next date
+  - sensor:
+      - name: Next bedtime
+        unique_id: repo_next_bedtime
+        default_entity_id: sensor.next_bedtime
+        icon: mdi:bed-clock
+        device_class: timestamp
+        state: >-
+          {% set bedtime = states('input_datetime.bedtime_weekend' if is_state('binary_sensor.day_off_next_day', 'on')
+                                  else 'input_datetime.bedtime_workday') %}
+          {% set evening = (now() - timedelta(hours=12)).date() %}
+          {% set date = evening + timedelta(days=1 if bedtime[:2] | int < 12 else 0) %}
+          {{ as_local(as_datetime(date ~ ' ' ~ bedtime)).isoformat() }}
+        availability: "{{ has_value('input_datetime.bedtime_weekend') and has_value('input_datetime.bedtime_workday') }}"

@@ -12,10 +12,10 @@ let
   # Homepage only serves custom.css/custom.js from its config folder, so the wallpaper goes
   # into the stylesheet as a data URL, behind a dark veil that keeps the tiles readable
   wallpaper = ./homepage_frog.png;
-  # newest backup time as "20.10 03:41", with a warning sign when older than 36 h
+  # newest backup time as "20.10 03:41", with a warning sign when older than 48 h
   lastBackup = repo: ''
     {% set t = as_timestamp(states('sensor.backup_last_${repo}'), none) %}
-    {%- if t %}{{ t | timestamp_custom('%d.%m %H:%M') }}{{ ' ⚠' if now().timestamp() - t > 36 * 3600 }}
+    {%- if t %}{{ t | timestamp_custom('%d.%m %H:%M') }}{{ ' ⚠' if now().timestamp() - t > 48 * 3600 }}
     {%- else %}{{ states('sensor.backup_last_${repo}') }}{% endif %}'';
 in
 {

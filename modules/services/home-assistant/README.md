@@ -85,7 +85,7 @@ Every notification HA sends goes through `script.send_notification` (`config/pac
 | Backup disk missing | `sensor.backup_disk` is `missing` for 30 min. The sensor is refreshed hourly, so it can take up to 1.5 h |
 | Server disk almost full | The server's disk is above 85% for 10 min |
 | Server CPU is hot | The CPU is above 85 °C for 10 min |
-| Device offline | A listed device is `unavailable` for 1 h. **Add new devices to its list**. Skipped while its whole integration is down. Zigbee devices on battery count as unavailable only after 25 h without a message, so the leak sensors alert after about 26 h |
+| Device offline | A listed device is `unavailable` for 1 h, or the coffee machine is disconnected from Home Connect for 1 h. **Add new devices to its list**. Skipped while its whole integration is down. Zigbee devices on battery count as unavailable only after 25 h without a message, so the leak sensors alert after about 26 h |
 | Integration down | An integration with entities failed (`sensor.failed_integrations`) for 10 min. It's reloaded once by itself; the message says whether that helped. UPnP, Android TV Remote, GIOŚ and Met.no are skipped, because they often drop and come back |
 | Zigbee bridge down | Z2M disconnected for 10 min |
 | Work calendar is old | Outside a day off, the work-calendar service hasn't read the calendar for 2 h, or can't be reached, for 30 min |
@@ -115,14 +115,14 @@ Every notification HA sends goes through `script.send_notification` (`config/pac
 
 Daily timings live in `config/packages/schedule.yaml` as `input_datetime` helpers, and automations use them in time triggers (with an offset when needed). A change in the UI is reset on the next HA restart, so change them in the file.
 
-Workdays come from the **Workday** integration (`binary_sensor.workday_sensor_pl`), so a holiday counts like a weekend day. Wakeup goes by the day itself, bedtime by the next day: before a workday it is the early one, before a weekend day or a holiday the late one. Night automations ask `workday.check_date` about the next day. While **Day off** is on, every check counts as a weekend day, so that morning and that night get the late timings. Turn it off the next day, after the night is over.
+Workdays come from the **Workday** integration (`binary_sensor.workday_sensor_pl`), so a holiday counts like a weekend day. Wakeup goes by the day itself, bedtime by the next day: before a workday it is the early one, before a weekend day or a holiday the late one. Night automations use `sensor.next_bedtime`, which picks the bedtime by `binary_sensor.day_off_next_day` and keeps it until noon. While **Day off** is on, every check counts as a weekend day, so that morning and that night get the late timings. Turn it off the next day, after the night is over.
 
 | Timing | Value | Used by |
 |---|---|---|
 | Wakeup | `sensor.first_wakeup`: the first phone alarm of that morning if it rings from 04:00 to before 12:00, otherwise the fallback (workdays 09:30, weekends and holidays 11:00) | floor warming: 3 h from 1 h before. Morning target: 1 h before to 1 h after. Cube night ends. Thermostat screens back to day brightness |
-| Bedtime | before a workday 00:00, before a weekend day or holiday 01:00 | floor warming and master towel heat relay: 3 h from 1 h before. Night target: from 2 h after to the morning target. Cube night starts. Thermostat screens dim 1 h after |
+| Bedtime | `sensor.next_bedtime`: before a workday 00:00, before a weekend day or holiday 01:00 | floor warming and master towel heat relay: 3 h from 1 h before. Night target: from 2 h after to the morning target. Cube night starts. Thermostat screens dim 1 h after |
 
-Workday can only be added in the UI (once, it is kept in HA's state dir): **Settings → Devices & services → Add integration → Workday**. Country Poland (the entity becomes `binary_sensor.workday_sensor_pl`), workdays Monday–Friday, excludes Saturday, Sunday and Holidays, offset 0. Without it the floors, the towel heat nights and the desk don't run (Vacation still works).
+Workday can only be added in the UI (once, it is kept in HA's state dir): **Settings → Devices & services → Add integration → Workday**. Country Poland (the entity becomes `binary_sensor.workday_sensor_pl`), workdays Monday–Friday, excludes Saturday, Sunday and Holidays, offset 0. Without it the wakeup isn't set, so there is no morning floor warming, the desk doesn't run, and every night counts as one before a workday unless Day off is on (Vacation still works).
 
 ## Modes
 
@@ -138,7 +138,8 @@ HA reads the calendar through **Remote Calendar**, added in the UI with the cale
 |---|---|
 | Day off | desk schedule. Also counts the day as a weekend day for the schedule (late wakeup and bedtime) |
 | Vacation | desk, floor warming, blinds, curtains. Turns the coffee machine off, after a drink or rinse that is running (like nobody home). Also turns off both floor thermostats (the real off mode), guest towel heat and the master towel heat relay, and puts the cube in quiet mode. Their screens go off too. When Vacation ends the floor thermostats come back in manual mode at 18 °C, which is floor warming off, and the screens come back at day brightness. Screen levels are set on the Light & media tab. Nothing else turns on again, everything waits for its next scheduled time (the cube comes back at once, unless it is night) |
-| Guests in the living room | blinds opening in the morning |
+| Guests in the living room | blinds opening in the morning, the nobody-home state (TV, PS5 and coffee machine off, cube quiet) |
+| Guests in the office | the nobody-home state, like the living room one |
 | Nobody home automations paused (`input_boolean.location_paused`) | the nobody-home quiet mode and the count to the Vacation suggestion, which need both people's locations. Turning it on also ends a running away state |
 | Desk location rule paused (`input_boolean.desk_location_paused`) | stops the rule below, so desk automations run while Aleksander is away |
 

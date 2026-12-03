@@ -49,14 +49,25 @@ intent_script:
       - action: script.curtains_close
     speech:
       text: "{{ 'Closing the curtains' if lang == 'en' else 'Закрываю шторы' }}"
+  # heat_minutes comes from the phrase: 2 h if not said, 0 for no time limit
   FrogFloorHeatingOn:
     action:
-      - action: script.floor_warming_set
+      - action: script.heat_by_voice
         data:
-          bathroom: "{{ bathroom }}"
-          state: "on"
+          device: "floor_{{ bathroom }}"
+          minutes: "{{ heat_minutes | default(none) }}"
     speech:
-      text: "{{ 'Turning on the floor heating' if lang == 'en' else 'Включаю тёплый пол' }}"
+      text: >-
+        {% set offline = states('binary_sensor.heat_off_floor_' ~ bathroom) in ['unavailable', 'unknown'] %}
+        {% set minutes = heat_minutes | default(120) | int %}
+        {% set hours = minutes // 60 %}
+        {% if lang == 'en' %}
+        {%- if offline %}The floor heating is offline
+        {%- else %}Turning on the floor heating {{ 'without a time limit' if minutes == 0 else 'for %d minutes' % minutes if minutes % 60 else 'for %d hour%s' % (hours, '' if hours == 1 else 's') }}{% endif %}
+        {%- else %}
+        {%- if offline %}Тёплый пол не в сети
+        {%- else %}Включаю тёплый пол {{ 'без ограничения по времени' if minutes == 0 else 'на %d минут' % minutes if minutes % 60 else 'на %d %s' % (hours, 'час' if hours == 1 else 'часа' if hours < 5 else 'часов') }}{% endif %}
+        {%- endif %}
   FrogFloorHeatingOff:
     action:
       - action: script.floor_warming_set
@@ -65,14 +76,25 @@ intent_script:
           state: "off"
     speech:
       text: "{{ 'Turning off the floor heating' if lang == 'en' else 'Выключаю тёплый пол' }}"
-  # guest towel heat is a Tuya climate, master one a Zigbee relay; homeassistant.turn_on/off works for both
   FrogTowelHeatOn:
     action:
-      - action: homeassistant.turn_on
-        target:
-          entity_id: "{{ {'guest': 'climate.guest_bathroom_towel_heat_guest', 'master': 'switch.master_bathroom_towel_heat_relay'}[bathroom] }}"
+      - action: script.heat_by_voice
+        data:
+          device: "towel_{{ bathroom }}"
+          minutes: "{{ heat_minutes | default(none) }}"
     speech:
-      text: "{{ 'Turning on the towel heater' if lang == 'en' else 'Включаю полотенцесушитель' }}"
+      text: >-
+        {% set offline = states('binary_sensor.heat_off_towel_' ~ bathroom) in ['unavailable', 'unknown'] %}
+        {% set minutes = heat_minutes | default(120) | int %}
+        {% set hours = minutes // 60 %}
+        {% if lang == 'en' %}
+        {%- if offline %}The towel heater is offline
+        {%- else %}Turning on the towel heater {{ 'without a time limit' if minutes == 0 else 'for %d minutes' % minutes if minutes % 60 else 'for %d hour%s' % (hours, '' if hours == 1 else 's') }}{% endif %}
+        {%- else %}
+        {%- if offline %}Полотенцесушитель не в сети
+        {%- else %}Включаю полотенцесушитель {{ 'без ограничения по времени' if minutes == 0 else 'на %d минут' % minutes if minutes % 60 else 'на %d %s' % (hours, 'час' if hours == 1 else 'часа' if hours < 5 else 'часов') }}{% endif %}
+        {%- endif %}
+  # guest towel heat is a Tuya climate, master one a Zigbee relay; homeassistant.turn_off works for both
   FrogTowelHeatOff:
     action:
       - action: homeassistant.turn_off

@@ -67,9 +67,11 @@ Every exposed entity has Russian aliases, often also English ones (*Settings →
 | балкон / дверь | balcony / door | script *Blinds: toggle balcony*, like the button |
 | жалюзи | blinds | script *Blinds: full close at night, Reset by day*: Full close from 2 h after sunset to this morning's wakeup (`sensor.first_wakeup`), Reset (full close + open) the rest of the day |
 | открой / закрой шторы | open / close the curtains | scenes *Curtains - open / close* |
-| включи / выключи тёплый пол в гостевом санузле … | turn on / off the floor heating in the guest bathroom … | the guest or master thermostat |
-| включи / выключи полотенцесушитель в … | turn on / off the towel heater in the … | guest towel heat or master relay |
+| включи / выключи тёплый пол в гостевом санузле … | turn on / off the floor heating in the guest bathroom … | on: `script.heat_by_voice`, off: the guest or master thermostat |
+| включи / выключи полотенцесушитель в … | turn on / off the towel heater in the … | on: `script.heat_by_voice`, off: guest towel heat or master relay |
 | какая температура в спальне / прихожей | what's the temperature in the bedroom / hall | answers from `sensor.bedroom_temperature` / `sensor.hall_temperature` |
+
+Heat turns on for 2 h. "на час", "на полтора часа", "на 3 часа" ("for 3 hours") set the length, "без ограничения по времени", "без таймера", "пока не выключу" ("without a time limit") turn it on without a lease. A length that isn't in the `heat_minutes` list goes to Claude, which makes a voice job. Without a length a longer lease that is running stays; a length that is said is exact.
 
 One named blind ("открой левые жалюзи", "open the left blind") stays with HA's built-in phrases. The actions are in `config/packages/voice_intents.yaml`; each phrase file sets a `lang` slot so the reply comes in the same language. `nix build .#checks.x86_64-linux.test-ha-custom-sentences` checks every phrase and reply.
 
@@ -87,7 +89,7 @@ One-shot "do X when Y" by voice: "когда я вернусь, включи т�
 - A job is JSON from Claude: `arm_when` (optional), `run_when`, `do`, `expires_in_min` (24 h by default, at most 30 days). Conditions: person, state, changed, numeric, time, time_window, room_presence. Actions: heat, turn_on (with `minutes` = a lease that turns it off), turn_off, set_temperature, notify, announce, coffee (one per job, through `script.coffee_order`). A new type is one parser and one checker in `claude_bridge/jobs.py`, plus a line in the prompt
 - "Когда вернусь" first waits for the person to be away for 10 min, so the current presence and the door opening on the way out don't count
 - The engine (`claude_bridge/scheduler.py`) keeps jobs and leases in HA's `.storage/claude_bridge.jobs`. After a restart, leases that ended meanwhile are turned off at once and old jobs expire. A job is marked done before its actions run, so it never runs twice
-- Heater runs go through `script.heat_lease` with `force` (like the button), so their end, retries and pushes are the timed-heat ones
+- Heater runs go through `script.heat_lease` with `force` (like the button), so their end, retries and pushes are the timed-heat ones. 2 h if no time is said; `minutes: 0` is a run without an end (`script.heat_no_end`), only when the speaker asks for it
 - Every run sends a push to the owner's phone with the details; an expired job and a lease that won't turn off do too. Timers and reminders are only that push
 - `announce` and `room_presence` are refused until a voice satellite and a presence sensor exist
 - Claude uses three scripts in `home-assistant/config/packages/voice_jobs.yaml`: *Add voice job*, *Voice jobs* (read only), *Cancel voice job*. They have to be exposed to Assist once, with aliases (Добавить задание, Задания, Отменить задание)

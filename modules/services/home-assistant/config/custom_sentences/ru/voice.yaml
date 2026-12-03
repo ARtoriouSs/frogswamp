@@ -54,9 +54,16 @@ intents:
   FrogFloorHeatingOn:
     data:
       - sentences:
-          - "включи (тёплый|теплый) пол в {bathroom}"
+          - "включи (тёплый|теплый) пол в {bathroom} [на {heat_minutes}]"
+          - "включи на {heat_minutes} (тёплый|теплый) пол в {bathroom}"
         slots:
           lang: ru
+      - sentences:
+          - "включи (тёплый|теплый) пол в {bathroom} <no_limit>"
+          - "включи <no_limit> (тёплый|теплый) пол в {bathroom}"
+        slots:
+          lang: ru
+          heat_minutes: 0
   FrogFloorHeatingOff:
     data:
       - sentences:
@@ -66,9 +73,16 @@ intents:
   FrogTowelHeatOn:
     data:
       - sentences:
-          - "включи полотенцесушитель в {bathroom}"
+          - "включи полотенцесушитель в {bathroom} [на {heat_minutes}]"
+          - "включи на {heat_minutes} полотенцесушитель в {bathroom}"
         slots:
           lang: ru
+      - sentences:
+          - "включи полотенцесушитель в {bathroom} <no_limit>"
+          - "включи <no_limit> полотенцесушитель в {bathroom}"
+        slots:
+          lang: ru
+          heat_minutes: 0
   FrogTowelHeatOff:
     data:
       - sentences:
@@ -117,6 +131,35 @@ intents:
 lists:
   timer_text:
     wildcard: true
+  # Other lengths go to Claude, which makes a voice job
+  heat_minutes:
+    values:
+      - in: "(10|десять) минут"
+        out: 10
+      - in: "(15|пятнадцать) минут"
+        out: 15
+      - in: "(20|двадцать) минут"
+        out: 20
+      - in: "(полчаса|30 минут|тридцать минут)"
+        out: 30
+      - in: "(40|сорок) минут"
+        out: 40
+      - in: "(45|сорок пять) минут"
+        out: 45
+      - in: "(час|1 час|один час)"
+        out: 60
+      - in: "(полтора часа|90 минут|1,5 часа)"
+        out: 90
+      - in: "(2|два) часа"
+        out: 120
+      - in: "(3|три) часа"
+        out: 180
+      - in: "(4|четыре) часа"
+        out: 240
+      - in: "(5|пять) часов"
+        out: 300
+      - in: "(6|шесть) часов"
+        out: 360
   bathroom:
     values:
       - in: "(гостевом санузле|гостевой ванной)"
@@ -133,3 +176,5 @@ lists:
         out: living_room
       - in: "(большой ванной|мастер ванной|мастер санузле)"
         out: master_bathroom
+expansion_rules:
+  no_limit: "(без ограничения [по] времени|без ограничений [по времени]|без лимита [времени]|без таймера|без аренды|пока не выключу)"

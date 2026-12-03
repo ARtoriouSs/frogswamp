@@ -5,8 +5,7 @@
 # Quiet mode, from bedtime to wakeup, during Vacation and while nobody is home: only a green dot at 0%.
 # Frogs and problem signs stop, event animations still play at 100%
 
-# Bedtime and wakeup turn Cube night on and off with the same workday logic as the floor warming
-# (packages/schedule.yaml). The background tells if the cube is dimmed now: the dot means it is.
+# Bedtime and wakeup turn Cube night on and off (packages/schedule.yaml). The background tells if the cube is dimmed now: the dot means it is.
 # A wakeup missed while HA was down is not caught up, the cube stays dimmed until the next one or until
 # Cube night is turned off by hand
 - id: repo_cube_quiet
@@ -14,11 +13,8 @@
   mode: queued
   triggers:
     - trigger: time
-      id: night_start_workday
-      at: input_datetime.bedtime_workday
-    - trigger: time
-      id: night_start_weekend
-      at: input_datetime.bedtime_weekend
+      id: night_start
+      at: sensor.next_bedtime
     - trigger: time
       id: night_end
       at: sensor.first_wakeup
@@ -40,31 +36,13 @@
       id: start
       event: start
   actions:
-    - if: "{{ trigger.id.startswith('night_start') }}"
-      then:
-        # A night start goes by the next day
-        # (12 h back from any time between noon and the next noon is the day the night started)
-        - action: workday.check_date
-          target:
-            entity_id: binary_sensor.workday_sensor_pl
-          data:
-            check_date: "{{ (now() - timedelta(hours=12)).date() + timedelta(days=1) }}"
-          response_variable: workday
-        # Day off on counts as a weekend day
-        - if:
-            - condition: template
-              value_template: >-
-                {{ (workday['binary_sensor.workday_sensor_pl'].workday and is_state('binary_sensor.day_off_next_day', 'off'))
-                   != trigger.id.endswith('workday') }}
-          then:
-            - stop: Not this day's timing
     - if: "{{ trigger.id.startswith('night') }}"
       then:
-        - action: "input_boolean.turn_{{ 'on' if trigger.id.startswith('night_start') else 'off' }}"
+        - action: "input_boolean.turn_{{ 'on' if trigger.id == 'night_start' else 'off' }}"
           target:
             entity_id: input_boolean.cube_night
     - variables:
-        quiet: "{{ is_state('input_boolean.vacation', 'on') or is_state('input_boolean.cube_night', 'on') or is_state('input_boolean.nobody_home', 'on') }}"
+        quiet: "{% from 'cube.jinja' import cube_quiet %}{{ cube_quiet() }}"
         dimmed: "{{ is_state('select.cube_matrix_192_168_101_121_background', 'dot') }}"
     - choose:
         - conditions: "{{ quiet and not dimmed }}"
@@ -87,13 +65,7 @@
     - condition: state
       entity_id: light.cube_matrix_192_168_101_121
       state: "on"
-    - &not_quiet
-      condition: state
-      entity_id:
-        - input_boolean.vacation
-        - input_boolean.cube_night
-        - input_boolean.nobody_home
-      state: "off"
+    - &not_quiet "{% from 'cube.jinja' import cube_quiet %}{{ not cube_quiet() | bool }}"
   variables:
     frogs: &frogs
       - frog_jump
@@ -226,17 +198,10 @@
   variables:
     integration_down: "{{ states('sensor.failed_integrations') | int(0) > 0 }}"
     server_problem: &server_problem >-
-      {% set ns = namespace(old=false) %}
-      {% for repo in ['local', 'b2'] %}
-        {% set s = states('sensor.backup_last_' ~ repo) %}
-        {% set t = as_timestamp(s, none) %}
-        {% if s in ['none', 'unreachable'] or (t is not none and now().timestamp() - t > 48 * 3600) %}
-          {% set ns.old = true %}
-        {% endif %}
-      {% endfor %}
+      {% from 'backup.jinja' import backup_old %}
       {% set disk = states.sensor.backup_disk %}
       {% set zigbee = states.binary_sensor.zigbee2mqtt_bridge_connection_state %}
-      {{ ns.old
+      {{ backup_old('local') | bool or backup_old('b2') | bool
          or (disk is not none and disk.state == 'missing' and now() - disk.last_changed > timedelta(minutes=30))
          or (zigbee is not none and zigbee.state != 'on' and now() - zigbee.last_changed > timedelta(minutes=10)) }}
   triggers:

@@ -111,6 +111,14 @@ def test_missing_title_and_unknown_types():
             parse(bad)
 
 
+def test_heat_default_and_no_end():
+    assert parse(job(do=[{"type": "heat", "device": "towel_guest"}])).do[0]["minutes"] == 120
+    assert parse(job(do=[{"type": "heat", "device": "towel_guest", "minutes": 0}])).do[0]["minutes"] == 0
+    assert describe_action({"type": "heat", "device": "floor_master", "minutes": 0}) == (
+        "включил тёплые полы в большой ванной без ограничения по времени"
+    )
+
+
 def test_heater_entity_refused():
     with pytest.raises(JobError, match="use heat"):
         parse(job(do=[{"type": "turn_on", "entity_id": "switch.guest_towel_heat"}]))

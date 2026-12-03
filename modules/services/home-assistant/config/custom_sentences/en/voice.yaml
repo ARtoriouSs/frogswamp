@@ -52,10 +52,16 @@ intents:
   FrogFloorHeatingOn:
     data:
       - sentences:
-          - "(turn|switch) on [the] <floor_heating> in the {bathroom}"
-          - "(turn|switch) [the] <floor_heating> on in the {bathroom}"
+          - "(turn|switch) on [the] <floor_heating> in the {bathroom} [for {heat_minutes}]"
+          - "(turn|switch) [the] <floor_heating> on in the {bathroom} [for {heat_minutes}]"
         slots:
           lang: en
+      - sentences:
+          - "(turn|switch) on [the] <floor_heating> in the {bathroom} <no_limit>"
+          - "(turn|switch) [the] <floor_heating> on in the {bathroom} <no_limit>"
+        slots:
+          lang: en
+          heat_minutes: 0
   FrogFloorHeatingOff:
     data:
       - sentences:
@@ -66,10 +72,16 @@ intents:
   FrogTowelHeatOn:
     data:
       - sentences:
-          - "(turn|switch) on [the] <towel_heater> in the {bathroom}"
-          - "(turn|switch) [the] <towel_heater> on in the {bathroom}"
+          - "(turn|switch) on [the] <towel_heater> in the {bathroom} [for {heat_minutes}]"
+          - "(turn|switch) [the] <towel_heater> on in the {bathroom} [for {heat_minutes}]"
         slots:
           lang: en
+      - sentences:
+          - "(turn|switch) on [the] <towel_heater> in the {bathroom} <no_limit>"
+          - "(turn|switch) [the] <towel_heater> on in the {bathroom} <no_limit>"
+        slots:
+          lang: en
+          heat_minutes: 0
   FrogTowelHeatOff:
     data:
       - sentences:
@@ -112,6 +124,35 @@ intents:
 lists:
   timer_text:
     wildcard: true
+  # Other lengths go to Claude, which makes a voice job
+  heat_minutes:
+    values:
+      - in: "(10|ten) minutes"
+        out: 10
+      - in: "(15|fifteen) minutes"
+        out: 15
+      - in: "(20|twenty) minutes"
+        out: 20
+      - in: "(half an hour|30 minutes|thirty minutes)"
+        out: 30
+      - in: "(40|forty) minutes"
+        out: 40
+      - in: "(45|forty five) minutes"
+        out: 45
+      - in: "(an hour|1 hour|one hour)"
+        out: 60
+      - in: "(an hour and a half|90 minutes|1.5 hours)"
+        out: 90
+      - in: "(2|two) hours"
+        out: 120
+      - in: "(3|three) hours"
+        out: 180
+      - in: "(4|four) hours"
+        out: 240
+      - in: "(5|five) hours"
+        out: 300
+      - in: "(6|six) hours"
+        out: 360
   bathroom:
     values:
       - in: "(guest bathroom|guest toilet)"
@@ -129,5 +170,6 @@ lists:
       - in: "(master bathroom|main bathroom)"
         out: master_bathroom
 expansion_rules:
+  no_limit: "(without a time limit|with no time limit|without a timer|without a lease|until I turn it off)"
   floor_heating: "(floor heating|heated floor|underfloor heating)"
   towel_heater: "(towel heater|towel warmer|towel rail|heated towel rail)"

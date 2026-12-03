@@ -388,9 +388,7 @@
           'heat_hours_towel_guest': ['timer.heat_towel_guest'],
           'heat_hours_floor_master': ['timer.heat_floor_master'],
           'heat_hours_floor_guest': ['timer.heat_floor_guest']}[name] }}
-    valves: >-
-      {{ {'living_room': ['living_room_balcony_trv', 'living_room_kitchen_trv'],
-          'bedroom': ['bedroom_trv'], 'office': ['office_trv']}.get(room, []) }}
+    valves: "{% from 'heating.jinja' import room_valves %}{{ room_valves(room) | from_json }}"
   conditions:
     - "{{ change != 0 and timers | map('states') | select('eq', 'active') | list | count == timers | count }}"
   actions:

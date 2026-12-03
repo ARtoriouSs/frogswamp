@@ -2495,7 +2495,7 @@ views:
             primary: Blinds evening close
             icon: mdi:blinds
           - <<: *sched_toggle
-            entity: automation.blinds_full_close_at_01_00
+            entity: automation.blinds_full_close_at_02_00
             primary: Blinds night close
             icon: mdi:blinds
           - type: heading
