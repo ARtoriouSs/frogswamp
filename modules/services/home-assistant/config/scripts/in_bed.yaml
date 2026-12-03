@@ -8,9 +8,7 @@ in_bed:
   mode: single
   sequence:
     - repeat:
-        for_each:
-          - floor_master
-          - floor_guest
+        for_each: "{% from 'heating.jinja' import heat_devices %}{{ heat_devices('floor') | from_json }}"
         sequence:
           # heat_timed_off retries until the floor confirms off. Then the room target may turn it on again
           - if: "{{ is_state('timer.heat_' ~ repeat.item, 'active') }}"
@@ -25,9 +23,7 @@ in_bed:
                   variables:
                     device: "{{ repeat.item }}"
     - repeat:
-        for_each:
-          - towel_master
-          - towel_guest
+        for_each: "{% from 'heating.jinja' import heat_devices %}{{ heat_devices('towel') | from_json }}"
         sequence:
           - variables:
               timer_id: "timer.heat_{{ repeat.item }}"

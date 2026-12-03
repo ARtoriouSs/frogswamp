@@ -17,7 +17,7 @@ card_templates:
       action: toggle
     hold_action:
       action: more-info
-  # A mode with its days: the − / + set them before the start, while it is on they move its end
+  # A mode with its days: the − / + set them before the start, while it is on they move its end. 0 = no end
   - &mode_day_off
     type: custom:mushroom-template-card
     entity: input_number.mode_days_day_off
@@ -30,6 +30,7 @@ card_templates:
         {%- if end > as_timestamp(now()) %}Until {{ end | timestamp_custom('%a %d.%m, %H:%M') }}
         {%- elif is_state('binary_sensor.calendar_' ~ mode ~ '_today', 'on') %}On, by the calendar
         {%- else %}On, no end set{% endif %}
+      {%- elif days == 0 %}Off · no end
       {%- else %}Off · till {{ (now() + timedelta(days=days)).strftime('%a %d.%m') }}{% endif %}
     icon: mdi:beach
     color: "{{ 'green' if is_state(entity | replace('input_number.mode_days_', 'input_boolean.'), 'on') else 'disabled' }}"
@@ -155,17 +156,25 @@ card_templates:
   - &timed_towel_master
     type: custom:mushroom-template-card
     entity: input_number.heat_hours_towel_master
-    primary: "{{ 'Floor' if 'floor' in entity else 'Towel' }} {{ states(entity) | int(2) }} h"
+    primary: >-
+      {{ 'Floor' if 'floor' in entity else 'Towel' }}
+      {{ 'no limit' if states(entity) | int(2) == 0 else states(entity) | int(2) ~ ' h' }}
     secondary: >-
-      {% set timer = entity | replace('input_number.heat_hours_', 'timer.heat_') %}
-      {% set off = 'binary_sensor.heat_off_' ~ timer | replace('timer.heat_', '') %}
+      {% from 'heating.jinja' import heater_no_end %}
+      {% set device = entity | replace('input_number.heat_hours_', '') %}
+      {% set timer = 'timer.heat_' ~ device %}
       {%- if is_state(timer, 'active') %}
         {%- set left = (as_datetime(state_attr(timer, 'finishes_at')) - now()).total_seconds() | int(0) %}
         {{- left // 3600 }} h {{ left % 3600 // 60 }} min left
-      {%- elif states(off) in ['unavailable', 'unknown'] %}Offline
+      {%- elif states('binary_sensor.heat_off_' ~ device) in ['unavailable', 'unknown'] %}Offline
+      {%- elif states(entity) | int(2) == 0 and heater_no_end(device) | from_json %}On · no end
       {%- else %}Tap to start{% endif %}
     icon: "{{ 'mdi:timer-sand' if is_state(entity | replace('input_number.heat_hours_', 'timer.heat_'), 'active') else 'mdi:timer-outline' }}"
-    color: "{{ 'deep-orange' if is_state(entity | replace('input_number.heat_hours_', 'timer.heat_'), 'active') else 'disabled' }}"
+    color: >-
+      {% from 'heating.jinja' import heater_no_end %}
+      {% set device = entity | replace('input_number.heat_hours_', '') %}
+      {{ 'deep-orange' if is_state('timer.heat_' ~ device, 'active')
+         or (states(entity) | int(2) == 0 and heater_no_end(device) | from_json) else 'disabled' }}
     vertical: true
     grid_options:
       columns: 6
@@ -249,12 +258,21 @@ card_templates:
         style: buttons
     hold_action:
       action: more-info
-    # The − / + set the hours: before the start for the next Boost, while it runs they move its end
+    # The − / + set the hours: before the start for the next Boost, while it runs they move its end. 0 = no end
     entity: input_number.boost_hours_living_room
     secondary: >-
-      {% if is_state('timer.room_boost_living_room', 'active') %}On · until {{ as_local(as_datetime(state_attr('timer.room_boost_living_room', 'finishes_at'))).strftime('%H:%M') }}
+      {% from 'heating.jinja' import boost_running, room_heaters %}
+      {% set room = entity | replace('input_number.boost_hours_', '') %}
+      {% set heaters = room_heaters(room) | from_json %}
+      {% set timer = 'timer.heat_' ~ heaters[0] if heaters else 'timer.room_boost_' ~ room %}
+      {% if boost_running(room) | from_json %}
+        {%- if is_state(timer, 'active') %}On · until {{ as_local(as_datetime(state_attr(timer, 'finishes_at'))).strftime('%H:%M') }}
+        {%- else %}On · no end{% endif %}
+      {%- elif states(entity) | int(2) == 0 %}No limit at full heat
       {%- else %}{{ states(entity) | int(2) }} h at full heat{% endif %}
-    color: "{{ 'deep-orange' if is_state('timer.room_boost_living_room', 'active') else 'disabled' }}"
+    color: >-
+      {% from 'heating.jinja' import boost_running %}
+      {{ 'deep-orange' if boost_running(entity | replace('input_number.boost_hours_', '')) | from_json else 'disabled' }}
     tap_action:
       action: perform-action
       perform_action: script.room_boost
@@ -282,12 +300,7 @@ card_templates:
     icon: mdi:bed
   - &room_boost_bedroom
     <<: *room_boost_living_room
-    # The − / + set the hours: before the start for the next Boost, while it runs they move its end
     entity: input_number.boost_hours_bedroom
-    secondary: >-
-      {% if is_state('timer.room_boost_bedroom', 'active') %}On · until {{ as_local(as_datetime(state_attr('timer.room_boost_bedroom', 'finishes_at'))).strftime('%H:%M') }}
-      {%- else %}{{ states(entity) | int(2) }} h at full heat{% endif %}
-    color: "{{ 'deep-orange' if is_state('timer.room_boost_bedroom', 'active') else 'disabled' }}"
     tap_action:
       action: perform-action
       perform_action: script.room_boost
@@ -304,12 +317,7 @@ card_templates:
     icon: mdi:chair-rolling
   - &room_boost_office
     <<: *room_boost_living_room
-    # The − / + set the hours: before the start for the next Boost, while it runs they move its end
     entity: input_number.boost_hours_office
-    secondary: >-
-      {% if is_state('timer.room_boost_office', 'active') %}On · until {{ as_local(as_datetime(state_attr('timer.room_boost_office', 'finishes_at'))).strftime('%H:%M') }}
-      {%- else %}{{ states(entity) | int(2) }} h at full heat{% endif %}
-    color: "{{ 'deep-orange' if is_state('timer.room_boost_office', 'active') else 'disabled' }}"
     tap_action:
       action: perform-action
       perform_action: script.room_boost
@@ -326,12 +334,7 @@ card_templates:
     icon: mdi:shower-head
   - &room_boost_master_bathroom
     <<: *room_boost_living_room
-    # The − / + set the hours: before the start for the next Boost, while it runs they move its end
     entity: input_number.boost_hours_master_bathroom
-    secondary: >-
-      {% if is_state('timer.heat_floor_master', 'active') and is_state('timer.heat_towel_master', 'active') %}On · until {{ as_local(as_datetime(state_attr('timer.heat_floor_master', 'finishes_at'))).strftime('%H:%M') }}
-      {%- else %}{{ states(entity) | int(2) }} h at full heat{% endif %}
-    color: "{{ 'deep-orange' if is_state('timer.heat_floor_master', 'active') and is_state('timer.heat_towel_master', 'active') else 'disabled' }}"
     tap_action:
       action: perform-action
       perform_action: script.room_boost
@@ -349,12 +352,7 @@ card_templates:
 
   - &room_boost_guest_bathroom
     <<: *room_boost_living_room
-    # The − / + set the hours: before the start for the next Boost, while it runs they move its end
     entity: input_number.boost_hours_guest_bathroom
-    secondary: >-
-      {% if is_state('timer.heat_floor_guest', 'active') and is_state('timer.heat_towel_guest', 'active') %}On · until {{ as_local(as_datetime(state_attr('timer.heat_floor_guest', 'finishes_at'))).strftime('%H:%M') }}
-      {%- else %}{{ states(entity) | int(2) }} h at full heat{% endif %}
-    color: "{{ 'deep-orange' if is_state('timer.heat_floor_guest', 'active') and is_state('timer.heat_towel_guest', 'active') else 'disabled' }}"
     tap_action:
       action: perform-action
       perform_action: script.room_boost
@@ -2427,6 +2425,66 @@ views:
             grid_options:
               columns: 12
               rows: 1
+          # Each break: on/off, its start and its length (10 min to 4 h, kept in that range). Tap a time to change it
+          - &desk_break_toggle
+            <<: *sched_toggle
+            entity: input_boolean.desk_break_1
+            primary: Break 1
+            vertical: false
+            grid_options:
+              columns: 4
+              rows: 1
+          - &desk_break_start
+            type: custom:mushroom-template-card
+            entity: input_datetime.desk_break_1_start
+            primary: Start
+            secondary: "{{ states(entity)[:5] }}"
+            icon: mdi:clock-start
+            color: "{{ 'green' if is_state(entity | replace('_start', '') | replace('input_datetime.', 'input_boolean.'), 'on') else 'disabled' }}"
+            grid_options:
+              columns: 4
+              rows: 1
+            tap_action:
+              action: more-info
+          - &desk_break_length
+            <<: *desk_break_start
+            entity: input_datetime.desk_break_1_length
+            primary: Length
+            secondary: >-
+              {% set length = as_timedelta(states(entity)) %}
+              {% set minutes = (length.total_seconds() // 60) | int if length else 30 %}
+              {{ (minutes // 60 ~ ' h ' if minutes >= 60 else '') ~ (minutes % 60 ~ ' min' if minutes % 60 else '') }}
+              {{- ' (used: 10 min)' if minutes < 10 else (' (used: 4 h)' if minutes > 240 else '') }}
+            icon: mdi:timer-outline
+            color: "{{ 'green' if is_state(entity | replace('_length', '') | replace('input_datetime.', 'input_boolean.'), 'on') else 'disabled' }}"
+          - <<: *desk_break_toggle
+            entity: input_boolean.desk_break_2
+            primary: Break 2
+          - <<: *desk_break_start
+            entity: input_datetime.desk_break_2_start
+          - <<: *desk_break_length
+            entity: input_datetime.desk_break_2_length
+          - <<: *desk_break_toggle
+            entity: input_boolean.desk_break_3
+            primary: Break 3
+          - <<: *desk_break_start
+            entity: input_datetime.desk_break_3_start
+          - <<: *desk_break_length
+            entity: input_datetime.desk_break_3_length
+          - <<: *desk_break_toggle
+            entity: input_boolean.desk_break_4
+            primary: Break 4
+          - <<: *desk_break_start
+            entity: input_datetime.desk_break_4_start
+          - <<: *desk_break_length
+            entity: input_datetime.desk_break_4_length
+          - <<: *desk_break_toggle
+            entity: input_boolean.desk_break_5
+            primary: Break 5
+          - <<: *desk_break_start
+            entity: input_datetime.desk_break_5_start
+          - <<: *desk_break_length
+            entity: input_datetime.desk_break_5_length
           - <<: *sched_toggle
             entity: input_boolean.work_meetings_paused
             primary: Work meetings
@@ -2530,15 +2588,20 @@ views:
           - type: heading
             heading: Arm mode
             icon: mdi:shield-home
-          - <<: *toggle
-            entity: input_boolean.arm_mode
+          # The days like the modes (automations/modes.yaml), 0 = armed until turned off
+          - <<: *mode_day_off
+            entity: input_number.mode_days_arm_mode
             primary: Arm mode
-            secondary: "{{ 'Armed' if is_state(entity, 'on') else 'Not armed' }}"
-            icon: "{{ 'mdi:shield-check' if is_state(entity, 'on') else 'mdi:shield-off-outline' }}"
-            color: "{{ 'red' if is_state(entity, 'on') else 'disabled' }}"
+            icon: "{{ 'mdi:shield-check' if is_state('input_boolean.arm_mode', 'on') else 'mdi:shield-off-outline' }}"
+            color: "{{ 'red' if is_state('input_boolean.arm_mode', 'on') else 'disabled' }}"
             grid_options:
               columns: 12
-              rows: 2
+              rows: 3
+            tap_action:
+              action: perform-action
+              perform_action: input_boolean.toggle
+              target:
+                entity_id: input_boolean.arm_mode
 
           - type: heading
             heading: Water leak

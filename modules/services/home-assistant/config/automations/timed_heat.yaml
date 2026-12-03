@@ -60,11 +60,7 @@
       to: "on"
   actions:
     - repeat:
-        for_each:
-          - towel_master
-          - towel_guest
-          - floor_master
-          - floor_guest
+        for_each: "{% from 'heating.jinja' import heat_devices %}{{ heat_devices() | from_json }}"
         sequence:
           - if: "{{ is_state('input_boolean.heat_run_' ~ repeat.item, 'on') }}"
             then:
@@ -88,11 +84,7 @@
   actions:
     - delay: "00:01:00"
     - repeat:
-        for_each:
-          - towel_master
-          - towel_guest
-          - floor_master
-          - floor_guest
+        for_each: "{% from 'heating.jinja' import heat_devices %}{{ heat_devices() | from_json }}"
         sequence:
           - if: "{{ is_state('input_boolean.heat_run_' ~ repeat.item, 'on') and not is_state('timer.heat_' ~ repeat.item, 'active') }}"
             then:

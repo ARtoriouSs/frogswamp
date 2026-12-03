@@ -1,13 +1,60 @@
-{# The switch of a heater: towel_master, towel_guest, floor_master or floor_guest #}
+{# Every bathroom heater. device names its timer and helpers (timer.heat_<device>, input_boolean.heat_run_<device>…).
+   sensor is the room's temperature: the guest one is the towel heater's own sensor, it reads warmer while the towel heats #}
+{% macro bathroom_heaters() -%}
+{{- [
+  {'device': 'floor_master', 'kind': 'floor', 'room': 'master_bathroom', 'label': 'Master floor warming',
+   'switch': 'switch.master_floor_warming', 'sensor': 'sensor.master_bathroom_temperature_sensor_temperature'},
+  {'device': 'towel_master', 'kind': 'towel', 'room': 'master_bathroom', 'label': 'Master towel heat',
+   'switch': 'switch.master_bathroom_towel_heat_relay', 'sensor': 'sensor.master_bathroom_temperature_sensor_temperature'},
+  {'device': 'floor_guest', 'kind': 'floor', 'room': 'guest_bathroom', 'label': 'Guest floor warming',
+   'switch': 'switch.guest_floor_warming', 'sensor': 'sensor.guest_bathroom_temperature'},
+  {'device': 'towel_guest', 'kind': 'towel', 'room': 'guest_bathroom', 'label': 'Guest towel heat',
+   'switch': 'switch.guest_towel_heat', 'sensor': 'sensor.guest_bathroom_temperature'},
+] | to_json -}}
+{%- endmacro %}
+
+{# The device names as JSON, all of them, or only one kind (floor or towel) #}
+{% macro heat_devices(kind='') -%}
+{{- bathroom_heaters() | from_json | selectattr('kind', 'in', [kind] if kind else ['floor', 'towel'])
+    | map(attribute='device') | list | to_json -}}
+{%- endmacro %}
+
+{# A bathroom's heaters as JSON device names. Empty for a room without them #}
+{% macro room_heaters(room) -%}
+{{- bathroom_heaters() | from_json | selectattr('room', 'eq', room) | map(attribute='device') | list | to_json -}}
+{%- endmacro %}
+
 {% macro heater_switch(device) -%}
-{{- {'towel_master': 'switch.master_bathroom_towel_heat_relay',
-     'towel_guest': 'switch.guest_towel_heat',
-     'floor_master': 'switch.master_floor_warming',
-     'floor_guest': 'switch.guest_floor_warming'}[device] -}}
+{{- (bathroom_heaters() | from_json | selectattr('device', 'eq', device) | first).switch -}}
+{%- endmacro %}
+
+{% macro heater_label(device) -%}
+{{- (bathroom_heaters() | from_json | selectattr('device', 'eq', device) | first).label -}}
 {%- endmacro %}
 
 {# A room's radiator valves without the domain, as JSON. Empty for a room without valves #}
 {% macro room_valves(room) -%}
 {{- {'living_room': ['living_room_balcony_trv', 'living_room_kitchen_trv'],
      'bedroom': ['bedroom_trv'], 'office': ['office_trv']}.get(room, []) | to_json -}}
+{%- endmacro %}
+
+{# A heater in a run with no end (hours 0): on, without a lease, and not for the room target. One turned on by hand
+   looks the same, so it counts too. true or false #}
+{% macro heater_no_end(device) -%}
+{{- (is_state('binary_sensor.heat_off_' ~ device, 'off') and is_state('input_boolean.heat_run_' ~ device, 'off')
+     and is_state('input_boolean.room_target_on_' ~ device, 'off')) | to_json -}}
+{%- endmacro %}
+
+{# A room's Boost runs: the valves' timer or their run with no end, or every heater of a bathroom in a lease or a
+   run with no end. true or false #}
+{% macro boost_running(room) -%}
+{%- if room_valves(room) | from_json -%}
+{{- (is_state('timer.room_boost_' ~ room, 'active') or is_state('input_boolean.room_boost_no_end_' ~ room, 'on')) | to_json -}}
+{%- else -%}
+{%- set ns = namespace(all=true) -%}
+{%- for device in room_heaters(room) | from_json -%}
+  {%- set ns.all = ns.all and (is_state('timer.heat_' ~ device, 'active') or heater_no_end(device) | from_json) -%}
+{%- endfor -%}
+{{- ns.all | to_json -}}
+{%- endif -%}
 {%- endmacro %}

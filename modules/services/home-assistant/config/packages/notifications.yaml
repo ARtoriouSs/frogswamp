@@ -115,6 +115,24 @@ input_text:
   notification_timed_heat:
     name: "Notify: Timed heat didn't turn off"
     max: 255
+  notification_mode_ended:
+    name: "Notify: Mode ended"
+    max: 255
+  notification_mode_ended_day_off:
+    name: "Notify: Mode ended: Day off"
+    max: 255
+  notification_mode_ended_vacation:
+    name: "Notify: Mode ended: Vacation"
+    max: 255
+  notification_mode_ended_guests_in_living_room:
+    name: "Notify: Mode ended: Guests in the living room"
+    max: 255
+  notification_mode_ended_guests_in_office:
+    name: "Notify: Mode ended: Guests in the office"
+    max: 255
+  notification_mode_ended_arm_mode:
+    name: "Notify: Mode ended: Arm mode"
+    max: 255
   notification_suggest_vacation:
     name: "Notify: Suggest Vacation"
     max: 255

@@ -14,6 +14,79 @@ input_boolean:
   desk_location_paused:
     name: Desk location rule paused
     icon: mdi:map-marker-off
+  # Standing breaks (automations/desk.yaml), set on the Schedule tab: on/off, start and length of each.
+  # No initial, so HA keeps what is set there. The first start sets 09:00, 11:00 (both off), 13:00, 15:00, 17:00, 30 min
+  desk_breaks_ready:
+    name: Standing breaks set up
+    icon: mdi:check
+  desk_break_1:
+    name: Standing break 1
+    icon: mdi:desk
+  desk_break_2:
+    name: Standing break 2
+    icon: mdi:desk
+  desk_break_3:
+    name: Standing break 3
+    icon: mdi:desk
+  desk_break_4:
+    name: Standing break 4
+    icon: mdi:desk
+  desk_break_5:
+    name: Standing break 5
+    icon: mdi:desk
+
+# Start and length of each standing break. A length is kept from 10 min to 4 h
+input_datetime:
+  desk_break_1_start:
+    name: Standing break 1 start
+    icon: mdi:clock-start
+    has_date: false
+    has_time: true
+  desk_break_1_length:
+    name: Standing break 1 length
+    icon: mdi:timer-outline
+    has_date: false
+    has_time: true
+  desk_break_2_start:
+    name: Standing break 2 start
+    icon: mdi:clock-start
+    has_date: false
+    has_time: true
+  desk_break_2_length:
+    name: Standing break 2 length
+    icon: mdi:timer-outline
+    has_date: false
+    has_time: true
+  desk_break_3_start:
+    name: Standing break 3 start
+    icon: mdi:clock-start
+    has_date: false
+    has_time: true
+  desk_break_3_length:
+    name: Standing break 3 length
+    icon: mdi:timer-outline
+    has_date: false
+    has_time: true
+  desk_break_4_start:
+    name: Standing break 4 start
+    icon: mdi:clock-start
+    has_date: false
+    has_time: true
+  desk_break_4_length:
+    name: Standing break 4 length
+    icon: mdi:timer-outline
+    has_date: false
+    has_time: true
+  desk_break_5_start:
+    name: Standing break 5 start
+    icon: mdi:clock-start
+    has_date: false
+    has_time: true
+  desk_break_5_length:
+    name: Standing break 5 length
+    icon: mdi:timer-outline
+    has_date: false
+    has_time: true
 
 # Only Aleksander's location counts, nobody else uses the desk. Like in the presence automations,
 # unknown and unavailable don't count as away

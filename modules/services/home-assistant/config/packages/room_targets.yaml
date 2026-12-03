@@ -61,11 +61,11 @@ input_number:
     unit_of_measurement: "°C"
 
   # How long a Boost, a towel heat or a floor warming button runs. Set before the start, or while it runs to move its end.
-  # Back to 2 h when the run ends (automations/room_targets.yaml)
+  # 0 = no end: it runs until it is tapped off. Back to 2 h when a run ends, 0 stays (automations/room_targets.yaml)
   boost_hours_living_room:
     name: Living room Boost hours
     icon: mdi:fire
-    min: 1
+    min: 0
     max: 6
     step: 1
     initial: 2
@@ -74,7 +74,7 @@ input_number:
   boost_hours_bedroom:
     name: Bedroom Boost hours
     icon: mdi:fire
-    min: 1
+    min: 0
     max: 6
     step: 1
     initial: 2
@@ -83,7 +83,7 @@ input_number:
   boost_hours_office:
     name: Office Boost hours
     icon: mdi:fire
-    min: 1
+    min: 0
     max: 6
     step: 1
     initial: 2
@@ -92,7 +92,7 @@ input_number:
   boost_hours_master_bathroom:
     name: Master bathroom Boost hours
     icon: mdi:fire
-    min: 1
+    min: 0
     max: 6
     step: 1
     initial: 2
@@ -101,7 +101,7 @@ input_number:
   boost_hours_guest_bathroom:
     name: Guest bathroom Boost hours
     icon: mdi:fire
-    min: 1
+    min: 0
     max: 6
     step: 1
     initial: 2
@@ -110,7 +110,7 @@ input_number:
   heat_hours_towel_master:
     name: Master towel heat hours
     icon: mdi:radiator
-    min: 1
+    min: 0
     max: 6
     step: 1
     initial: 2
@@ -119,7 +119,7 @@ input_number:
   heat_hours_towel_guest:
     name: Guest towel heat hours
     icon: mdi:radiator
-    min: 1
+    min: 0
     max: 6
     step: 1
     initial: 2
@@ -128,7 +128,7 @@ input_number:
   heat_hours_floor_master:
     name: Master floor warming hours
     icon: mdi:heating-coil
-    min: 1
+    min: 0
     max: 6
     step: 1
     initial: 2
@@ -137,7 +137,7 @@ input_number:
   heat_hours_floor_guest:
     name: Guest floor warming hours
     icon: mdi:heating-coil
-    min: 1
+    min: 0
     max: 6
     step: 1
     initial: 2
@@ -190,6 +190,16 @@ input_boolean:
   room_target_on_towel_guest:
     name: Guest towel heat on for the target
     icon: mdi:radiator
+  # A valve room's Boost with no end (hours 0): its valves stay at 30 °C until it is tapped off
+  room_boost_no_end_living_room:
+    name: Living room Boost with no end
+    icon: mdi:fire
+  room_boost_no_end_bedroom:
+    name: Bedroom Boost with no end
+    icon: mdi:fire
+  room_boost_no_end_office:
+    name: Office Boost with no end
+    icon: mdi:fire
 
 # A Boost of the valve rooms. The valves count down on their own too, this keeps the end for the cards and
 # for a changed length

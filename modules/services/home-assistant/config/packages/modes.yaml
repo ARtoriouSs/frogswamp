@@ -14,13 +14,14 @@ input_boolean:
     name: Guests in the office
     icon: mdi:account-multiple
 
-# How many days a mode turned on by hand lasts: 1 is until tomorrow 12:00, 2 until the day after. Set before the start,
-# or while it is on to move its end. Back to 1 when the mode ends (automations/modes.yaml)
+# How many days a mode turned on by hand lasts: 1 is until tomorrow 12:00, 2 until the day after, 0 = no end, until it
+# is turned off. Set before the start, or while it is on to move its end. Back to 1 when the mode ends, Arm mode back to 0
+# (automations/modes.yaml). Arm mode itself is in packages/security.yaml
 input_number:
   mode_days_day_off:
     name: Day off days
     icon: mdi:beach
-    min: 1
+    min: 0
     max: 30
     step: 1
     mode: box
@@ -28,7 +29,7 @@ input_number:
   mode_days_vacation:
     name: Vacation days
     icon: mdi:airplane
-    min: 1
+    min: 0
     max: 30
     step: 1
     mode: box
@@ -36,7 +37,7 @@ input_number:
   mode_days_guests_in_living_room:
     name: Guests in the living room days
     icon: mdi:account-multiple
-    min: 1
+    min: 0
     max: 30
     step: 1
     mode: box
@@ -44,7 +45,7 @@ input_number:
   mode_days_guests_in_office:
     name: Guests in the office days
     icon: mdi:account-multiple
-    min: 1
+    min: 0
     max: 30
     step: 1
     mode: box
@@ -52,6 +53,15 @@ input_number:
 
 # When a mode ends, always at 12:00. Any other time of day (1970, or the first start's midnight) means no end is set:
 # the mode is off, or only the calendar keeps it on
+  mode_days_arm_mode:
+    name: Arm mode days
+    icon: mdi:shield-home
+    min: 0
+    max: 100
+    step: 1
+    mode: box
+    unit_of_measurement: d
+
 input_datetime:
   mode_end_day_off:
     name: Day off end
@@ -71,6 +81,11 @@ input_datetime:
   mode_end_guests_in_office:
     name: Guests in the office end
     icon: mdi:account-multiple
+    has_date: true
+    has_time: true
+  mode_end_arm_mode:
+    name: Arm mode end
+    icon: mdi:shield-home
     has_date: true
     has_time: true
 

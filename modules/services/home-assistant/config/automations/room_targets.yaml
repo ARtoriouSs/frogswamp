@@ -1,5 +1,5 @@
 # Room targets (packages/room_targets.yaml). The radiator valves get the room's target as their setpoint and heat
-# until the room is there. The bathrooms have no valves: they heat by Boost, the floor and the towel heat together, when
+# until the room is there, or at 30 °C during a Boost with no end. The bathrooms have no valves: they heat by Boost, the floor and the towel heat together, when
 # the room is more than 2 °C under the target, until it is there. Leases (timed heat, schedules) take priority
 
 - id: repo_room_targets_valves
@@ -16,6 +16,9 @@
         - input_boolean.room_target_paused_living_room
         - input_boolean.room_target_paused_bedroom
         - input_boolean.room_target_paused_office
+        - input_boolean.room_boost_no_end_living_room
+        - input_boolean.room_boost_no_end_bedroom
+        - input_boolean.room_boost_no_end_office
     # The end of a Boost
     - trigger: state
       entity_id:
@@ -74,6 +77,8 @@
           - variables:
               target: "{{ states('sensor.room_target_now_' ~ repeat.item.room) | float(none) }}"
               paused: "{{ is_state('input_boolean.room_target_paused_' ~ repeat.item.room, 'on') }}"
+              # A Boost with no end: 30 °C until it is tapped off
+              no_end: "{{ is_state('input_boolean.room_boost_no_end_' ~ repeat.item.room, 'on') }}"
               valve_state: "{{ states(repeat.item.valve) }}"
               setpoint: "{{ state_attr(repeat.item.valve, 'temperature') | float(none) }}"
               # A new setpoint would end a running Boost
@@ -81,6 +86,17 @@
           - choose:
               - conditions: "{{ valve_state in ['unavailable', 'unknown'] or boosting }}"
                 sequence: []
+              - conditions: "{{ no_end }}"
+                sequence:
+                  - if: "{{ valve_state != 'heat' or setpoint != 30 }}"
+                    then:
+                      - action: climate.set_temperature
+                        continue_on_error: true
+                        target:
+                          entity_id: "{{ repeat.item.valve }}"
+                        data:
+                          temperature: 30
+                          hvac_mode: heat
               - conditions: "{{ paused and valve_state != 'off' }}"
                 sequence:
                   - action: climate.set_hvac_mode
@@ -154,6 +170,7 @@
     - "{{ trigger.from_state is not none and trigger.from_state.state == 'heat' and trigger.to_state.state == 'heat' }}"
     - "{{ setpoint is not none and (setpoint - states(now_entity) | float(0)) | abs >= 0.25 }}"
     - "{{ is_state('input_boolean.room_target_paused_' ~ room, 'off') and is_state(boost_entity, 'disabled') }}"
+    - "{{ is_state('input_boolean.room_boost_no_end_' ~ room, 'off') }}"
     - >-
       {{ now() - [states[now_entity].last_changed, states[target_entity].last_changed,
                   states[boost_entity].last_changed] | max > timedelta(minutes=2) }}
@@ -196,24 +213,7 @@
     - trigger: homeassistant
       event: start
   variables:
-    heaters:
-      - device: floor_master
-        room: master_bathroom
-        sensor: sensor.master_bathroom_temperature_sensor_temperature
-        switch: switch.master_floor_warming
-      - device: towel_master
-        room: master_bathroom
-        sensor: sensor.master_bathroom_temperature_sensor_temperature
-        switch: switch.master_bathroom_towel_heat_relay
-      # sensor.guest_bathroom_temperature is the towel heater's own sensor, it reads warmer while the towel heats
-      - device: floor_guest
-        room: guest_bathroom
-        sensor: sensor.guest_bathroom_temperature
-        switch: switch.guest_floor_warming
-      - device: towel_guest
-        room: guest_bathroom
-        sensor: sensor.guest_bathroom_temperature
-        switch: switch.guest_towel_heat
+    heaters: "{% from 'heating.jinja' import bathroom_heaters %}{{ bathroom_heaters() | from_json }}"
   actions:
     - repeat:
         for_each: "{{ heaters }}"
@@ -350,6 +350,7 @@
 
 # A Boost, towel heat or floor warming length changed while it runs: its end moves by the change, so the run lasts the new length
 # from its start. An end that is already past ends it now. Before a start the length is only kept for it.
+# 0 makes a running one go on with no end, and from 0 a run with no end gets a lease of the new length from now.
 # Only a change by a person counts: script.heat_lease writes the real length of a run it starts, that moves nothing
 - id: repo_room_targets_lease_length
   alias: "Room targets: Boost and timed heat length changed"
@@ -372,57 +373,82 @@
         - unknown
   variables:
     name: "{{ trigger.entity_id.split('.')[1] }}"
-    change: "{{ (trigger.to_state.state | float(0) - trigger.from_state.state | float(0)) * 3600 }}"
+    hours: "{{ trigger.to_state.state | int(0) }}"
+    before: "{{ trigger.from_state.state | int(0) }}"
+    change: "{{ (hours - before) * 3600 }}"
+    boost: "{{ name.startswith('boost_hours_') }}"
     room: "{{ name | replace('boost_hours_', '') }}"
+    devices: >-
+      {% from 'heating.jinja' import room_heaters %}
+      {{ room_heaters(room) | from_json if boost else [name | replace('heat_hours_', '')] }}
+    valves: "{% from 'heating.jinja' import room_valves %}{{ room_valves(room) | from_json if boost else [] }}"
     # The timers this length drives
     timers: >-
-      {{ {'boost_hours_living_room': ['timer.room_boost_living_room'],
-          'boost_hours_bedroom': ['timer.room_boost_bedroom'],
-          'boost_hours_office': ['timer.room_boost_office'],
-          'boost_hours_master_bathroom': ['timer.heat_floor_master', 'timer.heat_towel_master'],
-          'boost_hours_guest_bathroom': ['timer.heat_floor_guest', 'timer.heat_towel_guest'],
-          'heat_hours_towel_master': ['timer.heat_towel_master'],
-          'heat_hours_towel_guest': ['timer.heat_towel_guest'],
-          'heat_hours_floor_master': ['timer.heat_floor_master'],
-          'heat_hours_floor_guest': ['timer.heat_floor_guest']}[name] }}
-    valves: "{% from 'heating.jinja' import room_valves %}{{ room_valves(room) | from_json }}"
+      {{ ['timer.room_boost_' ~ room] if valves else devices | map('regex_replace', '^', 'timer.heat_') | list }}
+    in_lease: "{{ timers | map('states') | select('eq', 'active') | list | count == timers | count }}"
+    no_end: >-
+      {% from 'heating.jinja' import boost_running, heater_no_end %}
+      {{ (boost and boost_running(room) | from_json and not in_lease)
+         or (not boost and heater_no_end(devices[0]) | from_json) }}
   conditions:
-    - "{{ trigger.to_state.context.user_id is not none }}"
-    - "{{ change != 0 and timers | map('states') | select('eq', 'active') | list | count == timers | count }}"
+    - "{{ trigger.to_state.context.user_id is not none and change != 0 and (in_lease or (before == 0 and no_end)) }}"
   actions:
-    - repeat:
-        for_each: "{{ timers }}"
-        sequence:
-          - variables:
-              left: "{{ (as_datetime(state_attr(repeat.item, 'finishes_at')) - now()).total_seconds() + change }}"
-          - if: "{{ left > 60 }}"
-            then:
-              - action: timer.start
-                target:
-                  entity_id: "{{ repeat.item }}"
-                data:
-                  duration: "{{ left | int }}"
-            else:
-              # finish, not cancel: the end of a lease turns the heater off (automations/timed_heat.yaml)
-              - action: timer.finish
-                target:
-                  entity_id: "{{ repeat.item }}"
-    # The valves count down on their own, so they get the new time left in minutes
-    - if: "{{ valves | count > 0 and is_state(timers[0], 'active') }}"
-      then:
+    - choose:
+        # To no end, or from no end to a lease from now
+        - conditions: "{{ hours == 0 or before == 0 }}"
+          sequence:
+            - if: "{{ boost }}"
+              then:
+                - action: script.room_boost_start
+                  data:
+                    room: "{{ room }}"
+                    hours: "{{ hours }}"
+              else:
+                - if: "{{ hours == 0 }}"
+                  then:
+                    - action: script.heat_no_end
+                      data:
+                        device: "{{ devices[0] }}"
+                  else:
+                    - action: script.heat_lease
+                      data:
+                        device: "{{ devices[0] }}"
+                        duration: "{{ '%02d:00:00' % hours }}"
+                        force: true
+      default:
         - repeat:
-            for_each: "{{ valves }}"
+            for_each: "{{ timers }}"
             sequence:
-              - action: number.set_value
-                continue_on_error: true
-                target:
-                  entity_id: "number.{{ repeat.item }}_temporary_mode_duration"
-                data:
-                  value: >-
-                    {{ [1, ((as_datetime(state_attr(timers[0], 'finishes_at')) - now()).total_seconds() / 60) | round(0) | int] | max }}
+              - variables:
+                  left: "{{ (as_datetime(state_attr(repeat.item, 'finishes_at')) - now()).total_seconds() + change }}"
+              - if: "{{ left > 60 }}"
+                then:
+                  - action: timer.start
+                    target:
+                      entity_id: "{{ repeat.item }}"
+                    data:
+                      duration: "{{ left | int }}"
+                else:
+                  # finish, not cancel: the end of a lease turns the heater off (automations/timed_heat.yaml)
+                  - action: timer.finish
+                    target:
+                      entity_id: "{{ repeat.item }}"
+        # The valves count down on their own, so they get the new time left in minutes
+        - if: "{{ valves | count > 0 and is_state(timers[0], 'active') }}"
+          then:
+            - repeat:
+                for_each: "{{ valves }}"
+                sequence:
+                  - action: number.set_value
+                    continue_on_error: true
+                    target:
+                      entity_id: "number.{{ repeat.item }}_temporary_mode_duration"
+                    data:
+                      value: >-
+                        {{ [1, ((as_datetime(state_attr(timers[0], 'finishes_at')) - now()).total_seconds() / 60) | round(0) | int] | max }}
 
 # The end of a run: a valve Boost's Timer mode ends (the valve should already have stopped by itself), and the
-# length goes back to 2 h for the next tap
+# length goes back to 2 h for the next tap, unless it is 0 (no end)
 - id: repo_room_targets_lease_end
   alias: "Room targets: Boost and towel heat ended"
   description: Ends the valves' Timer mode and sets the length back to 2 h
@@ -456,8 +482,13 @@
         - action: script.room_boost_valves_stop
           data:
             room: "{{ trigger.entity_id | replace('timer.room_boost_', '') }}"
-    - action: input_number.set_value
-      target:
-        entity_id: "{{ hours }}"
-      data:
-        value: 2
+    # No end (0) is kept for the next tap too
+    - variables:
+        back_to_2: "{{ ([hours] if hours is string else hours) | reject('is_state', '0.0') | list }}"
+    - if: "{{ back_to_2 | count > 0 }}"
+      then:
+        - action: input_number.set_value
+          target:
+            entity_id: "{{ back_to_2 }}"
+          data:
+            value: 2

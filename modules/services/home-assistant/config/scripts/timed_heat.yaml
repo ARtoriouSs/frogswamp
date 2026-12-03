@@ -89,7 +89,8 @@ heat_lease:
               data:
                 value: "{{ hours }}"
 
-# The button. Starts a lease even if the heater is on by hand, or ends the one in progress and turns it off
+# The button. Starts a lease even if the heater is on by hand, or ends the one in progress and turns it off.
+# With hours 0 it turns the heater on with no end, and a tap while it is on like that turns it off
 heat_timed_press:
   alias: "Timed heat: button"
   icon: mdi:timer-outline
@@ -98,8 +99,11 @@ heat_timed_press:
     device:
       required: true
       example: towel_master
+  variables:
+    hours: "{{ states('input_number.heat_hours_' ~ device) | int(2) }}"
+    no_end: "{% from 'heating.jinja' import heater_no_end %}{{ heater_no_end(device) | from_json }}"
   sequence:
-    - if: "{{ is_state('timer.heat_' ~ device, 'active') }}"
+    - if: "{{ is_state('timer.heat_' ~ device, 'active') or (hours == 0 and no_end) }}"
       then:
         - action: timer.cancel
           target:
@@ -111,6 +115,12 @@ heat_timed_press:
             variables:
               device: "{{ device }}"
       else:
+        - if: "{{ hours == 0 }}"
+          then:
+            - action: script.heat_no_end
+              data:
+                device: "{{ device }}"
+            - stop: No end
         # An offline heater wouldn't start, so no countdown for it. The card says Offline
         - condition: template
           value_template: "{{ states('binary_sensor.heat_off_' ~ device) not in ['unavailable', 'unknown'] }}"
@@ -125,7 +135,7 @@ heat_timed_press:
           target:
             entity_id: "timer.heat_{{ device }}"
           data:
-            duration: "{{ '%02d:00:00' % (states('input_number.heat_hours_' ~ device) | int(2)) }}"
+            duration: "{{ '%02d:00:00' % hours }}"
 
 # For the voice phrases (packages/voice_intents.yaml). Without minutes 2 h, but a longer lease that is running stays
 heat_by_voice:
@@ -196,11 +206,7 @@ heat_timed_off:
       example: towel_master
   variables:
     heater: "{% from 'heating.jinja' import heater_switch %}{{ heater_switch(device) }}"
-    label: >-
-      {{ {'towel_master': 'Master towel heat',
-          'towel_guest': 'Guest towel heat',
-          'floor_master': 'Master floor warming',
-          'floor_guest': 'Guest floor warming'}[device] }}
+    label: "{% from 'heating.jinja' import heater_label %}{{ heater_label(device) }}"
     confirmed: "binary_sensor.heat_off_{{ device }}"
   sequence:
     - repeat:

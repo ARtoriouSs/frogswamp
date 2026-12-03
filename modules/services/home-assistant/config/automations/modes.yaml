@@ -1,4 +1,4 @@
-# Vacation on also turns the devices off. The master towel heat relay is turned off in towel_heat.yaml.
+# Vacation on also turns the devices off and ends a valve Boost with no end. The master towel heat relay is turned off in towel_heat.yaml.
 # Vacation off wakes the floor thermostats, at the 18 °C of off: the floors heat again with their schedules.
 # Their screens go off with Vacation and come back with it. Nothing else turns on again. The cube stays on
 - id: repo_modes_vacation_off
@@ -24,6 +24,13 @@
     - action: script.thermostat_backlight_set
       data:
         level: vacation
+    # A valve Boost with no end would keep a room at 30 °C
+    - action: input_boolean.turn_off
+      target:
+        entity_id:
+          - input_boolean.room_boost_no_end_living_room
+          - input_boolean.room_boost_no_end_bedroom
+          - input_boolean.room_boost_no_end_office
 
 - id: repo_modes_vacation_end_floors
   alias: "Modes: floor thermostats back on Vacation off"
@@ -100,8 +107,8 @@
                     target:
                       entity_id: "{{ repeat.item.switch }}"
 
-# A mode turned on by hand ends at 12:00, input_number.mode_days_<mode> days from today. One turned on by the calendar
-# gets no end, its event ends it
+# A mode turned on by hand ends at 12:00, input_number.mode_days_<mode> days from today, or never with 0 days. One turned
+# on by the calendar gets no end, its event ends it
 - id: repo_modes_days_start
   alias: "Modes: set the end when a mode turns on"
   mode: queued
@@ -112,6 +119,7 @@
         - input_boolean.vacation
         - input_boolean.guests_in_living_room
         - input_boolean.guests_in_office
+        - input_boolean.arm_mode
       from: "off"
       to: "on"
   variables:
@@ -125,14 +133,17 @@
           data:
             value: 1
       else:
+        - variables:
+            days: "{{ states('input_number.mode_days_' ~ mode_name) | int(1) }}"
         - action: input_datetime.set_datetime
           target:
             entity_id: "input_datetime.mode_end_{{ mode_name }}"
           data:
-            datetime: "{{ (now().date() + timedelta(days=states('input_number.mode_days_' ~ mode_name) | int(1))) ~ ' 12:00:00' }}"
+            datetime: "{{ ((now().date() + timedelta(days=days)) ~ ' 12:00:00') if days > 0 else '1970-01-01 00:00:00' }}"
 
-# Days changed while the mode is on: its end moves by the change, an end already past turns the mode off.
-# A mode that only the calendar keeps on gets an end with the first +, and loses it back at 1 day
+# Days changed while the mode is on: its end moves by the change, an end already past turns the mode off. 0 takes the end
+# away, from 0 the end is the new days from today. A mode that only the calendar keeps on gets an end with the first +,
+# and loses it back at 1 day
 - id: repo_modes_days_changed
   alias: "Modes: move the end when the days change"
   mode: queued
@@ -143,6 +154,7 @@
         - input_number.mode_days_vacation
         - input_number.mode_days_guests_in_living_room
         - input_number.mode_days_guests_in_office
+        - input_number.mode_days_arm_mode
       not_from:
         - unavailable
         - unknown
@@ -163,7 +175,7 @@
     - "{{ is_state('input_boolean.' ~ mode_name, 'on') and change != 0 and (has_end or change > 0) }}"
   actions:
     - choose:
-        - conditions: "{{ by_calendar and days == 1 }}"
+        - conditions: "{{ days == 0 or (by_calendar and days == 1) }}"
           sequence:
             - action: input_datetime.set_datetime
               target:
@@ -192,6 +204,7 @@
         - input_boolean.vacation
         - input_boolean.guests_in_living_room
         - input_boolean.guests_in_office
+        - input_boolean.arm_mode
       from: "on"
       to: "off"
   variables:
@@ -206,9 +219,10 @@
       target:
         entity_id: "input_number.mode_days_{{ mode_name }}"
       data:
-        value: 1
+        value: "{{ 0 if mode_name == 'arm_mode' else 1 }}"
 
-# Also at HA start, for a 12:00 that passed while HA was down. During an event the mode stays on, the event ends it
+# Also at HA start, for a 12:00 that passed while HA was down. During an event the mode stays on, the event ends it.
+# A mode this turns off sends Mode ended (Notifications tab). Turned off by hand it sends nothing
 - id: repo_modes_days_end
   alias: "Modes: end at midday"
   mode: queued
@@ -224,6 +238,7 @@
           - vacation
           - guests_in_living_room
           - guests_in_office
+          - arm_mode
         sequence:
           - variables:
               end_entity: "input_datetime.mode_end_{{ repeat.item }}"
@@ -244,6 +259,15 @@
                     data:
                       value: 1
                 else:
+                  # Before the off: that clears the end
+                  - action: script.send_notification
+                    data:
+                      id: mode_ended
+                      key: "{{ repeat.item }}"
+                      title: "{{ state_attr('input_boolean.' ~ repeat.item, 'friendly_name') }} ended"
+                      message: "Its days ran out at {{ state_attr(end_entity, 'timestamp') | timestamp_custom('%a %d.%m, %H:%M') }}"
+                      data:
+                        tag: "mode-ended-{{ repeat.item }}"
                   - action: input_boolean.turn_off
                     target:
                       entity_id: "input_boolean.{{ repeat.item }}"

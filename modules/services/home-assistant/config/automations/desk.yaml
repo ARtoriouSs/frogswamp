@@ -1,16 +1,28 @@
-# Standing breaks: three leases of 30 minutes a day on workdays (Workday integration, no holidays).
+# Standing breaks: up to five leases a day on workdays (Workday integration, no holidays), each at its start for its length,
+# set on the Schedule tab (packages/desk.yaml). Only the breaks that are on count.
 # Day off and Vacation stop it, and script.desk_lease skips it while Aleksander is away
 - id: repo_desk_schedule
   alias: "Desk: schedule"
-  description: Workdays, a 30 minute lease at 13:00, 15:00 and 17:00
+  description: Workdays, a lease at each standing break that is on, for its length
   mode: queued
   triggers:
     - trigger: time
-      at:
-        - "13:00:00"
-        - "15:00:00"
-        - "17:00:00"
+      at: input_datetime.desk_break_1_start
+      id: "1"
+    - trigger: time
+      at: input_datetime.desk_break_2_start
+      id: "2"
+    - trigger: time
+      at: input_datetime.desk_break_3_start
+      id: "3"
+    - trigger: time
+      at: input_datetime.desk_break_4_start
+      id: "4"
+    - trigger: time
+      at: input_datetime.desk_break_5_start
+      id: "5"
   conditions:
+    - "{{ is_state('input_boolean.desk_break_' ~ trigger.id, 'on') }}"
     - condition: state
       entity_id:
         - input_boolean.day_off
@@ -22,6 +34,48 @@
       state: "on"
   actions:
     - action: script.desk_lease
+      data:
+        duration: >-
+          {% set length = as_timedelta(states('input_datetime.desk_break_' ~ trigger.id ~ '_length')) %}
+          {% set seconds = length.total_seconds() | int if length else 1800 %}
+          {% set seconds = ([600, seconds, 14400] | sort)[1] %}
+          {{ '%02d:%02d:00' % (seconds // 3600, seconds % 3600 // 60) }}
+
+# An input without initial starts at 00:00 and off, so the first start sets the breaks once
+- id: repo_desk_breaks_first_values
+  alias: "Desk: first standing breaks"
+  triggers:
+    - trigger: homeassistant
+      event: start
+  conditions:
+    - condition: state
+      entity_id: input_boolean.desk_breaks_ready
+      state: "off"
+  actions:
+    - repeat:
+        for_each:
+          - {break: 1, start: "09:00:00", on: false}
+          - {break: 2, start: "11:00:00", on: false}
+          - {break: 3, start: "13:00:00", on: true}
+          - {break: 4, start: "15:00:00", on: true}
+          - {break: 5, start: "17:00:00", on: true}
+        sequence:
+          - action: input_datetime.set_datetime
+            target:
+              entity_id: "input_datetime.desk_break_{{ repeat.item.break }}_start"
+            data:
+              time: "{{ repeat.item.start }}"
+          - action: input_datetime.set_datetime
+            target:
+              entity_id: "input_datetime.desk_break_{{ repeat.item.break }}_length"
+            data:
+              time: "00:30:00"
+          - action: "input_boolean.turn_{{ 'on' if repeat.item.on else 'off' }}"
+            target:
+              entity_id: "input_boolean.desk_break_{{ repeat.item.break }}"
+    - action: input_boolean.turn_on
+      target:
+        entity_id: input_boolean.desk_breaks_ready
 
 # The desk doesn't move while Aleksander is away, so a lease that ended then finishes on the way back
 # (or the location rule is paused). The start trigger catches a lease that ended while HA was down
