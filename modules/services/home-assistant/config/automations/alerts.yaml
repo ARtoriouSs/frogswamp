@@ -415,6 +415,26 @@
         data:
           tag: "ink-{{ trigger.entity_id }}"
 
+- id: repo_alert_phone_battery_evening
+  alias: "Alert: phone battery won't last till the evening"
+  description: At 16:00 the phone is below 50% and not charging
+  triggers:
+    - trigger: time
+      at: "16:00:00"
+  conditions:
+    - condition: numeric_state
+      entity_id: sensor.pixel_7_battery_level
+      below: 50
+    - "{{ not is_state('binary_sensor.pixel_7_is_charging', 'on') }}"
+  actions:
+    - action: script.send_notification
+      data:
+        id: phone_battery_evening
+        title: Charge the phone
+        message: "The battery is at {{ states('sensor.pixel_7_battery_level') }}%, it won't last till the evening"
+        data:
+          tag: phone-battery-evening
+
 # Same as the ink alert: only a real drop below 20% counts, so it comes once per drop and again only after a
 # new battery. The radiator valves have their own alert below for their message, under the same Battery low row. A new battery device goes here and under
 # Battery low in custom_templates/notifications.jinja (the test-notification-catalog check compares them)
@@ -431,6 +451,10 @@
         - sensor.master_bathroom_temperature_sensor_battery
         - sensor.balcony_temperature_sensor_battery
         - sensor.office_switch_battery
+        - sensor.living_room_balcony_window_sensor_battery
+        - sensor.living_room_kitchen_window_sensor_battery
+        - sensor.bedroom_window_sensor_battery
+        - sensor.office_window_sensor_battery
       not_from:
         - unavailable
         - unknown

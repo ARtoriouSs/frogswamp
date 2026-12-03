@@ -79,6 +79,18 @@ input_text:
   notification_battery_low_sensor_office_switch_battery:
     name: "Notify: Battery low: Office switch"
     max: 255
+  notification_battery_low_sensor_living_room_balcony_window_sensor_battery:
+    name: "Notify: Battery low: Window sensor living room, balcony"
+    max: 255
+  notification_battery_low_sensor_living_room_kitchen_window_sensor_battery:
+    name: "Notify: Battery low: Window sensor living room, kitchen"
+    max: 255
+  notification_battery_low_sensor_bedroom_window_sensor_battery:
+    name: "Notify: Battery low: Window sensor bedroom"
+    max: 255
+  notification_battery_low_sensor_office_window_sensor_battery:
+    name: "Notify: Battery low: Window sensor office"
+    max: 255
   notification_battery_low_sensor_living_room_balcony_trv_battery:
     name: "Notify: Battery low: Radiator valve living room, balcony"
     max: 255
@@ -126,6 +138,9 @@ input_text:
     max: 255
   notification_phone_warm_charge:
     name: "Notify: Phone charges while warm"
+    max: 255
+  notification_phone_battery_evening:
+    name: "Notify: Phone won't last till the evening"
     max: 255
   notification_device_offline:
     name: "Notify: Device offline"

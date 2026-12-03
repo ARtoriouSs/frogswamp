@@ -96,6 +96,7 @@ Every notification HA sends goes through `script.send_notification` (`config/pac
 | Log today's food | At 22:00, eaten today is under 75 % of the calories goal, so the day wouldn't be full |
 | Internet was down | Router WAN back on after at least 1 min down. Also written to the logbook |
 | Printer ink low | A cartridge drops below 15% |
+| Charge the phone | At 16:00, the Pixel is below 50% and not charging |
 | Fridge or freezer door open | The fridge door is open for 3 min, or the freezer door for 1 min. Works without Arm mode |
 | Window open while heating | `automations/windows.yaml`: a window is open for 1 min while a radiator valve of its room is in heat mode and `sensor.outside_temperature` is under the room's temperature. Once per opening |
 | Room temperature changed, window open | `automations/windows.yaml`: a window is open for 10 min or more and the room is over 2 °C warmer or colder than when it opened. Once per opening. Rooms use the living room screen, `sensor.bedroom_temperature` and the office valve's own sensor |

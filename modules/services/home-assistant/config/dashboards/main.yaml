@@ -27,15 +27,16 @@ card_templates:
       {% set end = state_attr('input_datetime.mode_end_' ~ mode, 'timestamp') | float(0) %}
       {% set days = states(entity) | int(1) %}
       {% if is_state('input_boolean.' ~ mode, 'on') %}
-        {%- if end > as_timestamp(now()) %}On · until {{ end | timestamp_custom('%a %d.%m, %H:%M') }}
-        {%- elif is_state('binary_sensor.calendar_' ~ mode ~ '_today', 'on') %}On · until the calendar ends it
-        {%- else %}On · no end set{% endif %}
-      {%- else %}Off · {{ days }} {{ 'day' if days == 1 else 'days' }}, until {{ (now() + timedelta(days=days)).strftime('%a %d.%m') }}, 12:00{% endif %}
+        {%- if end > as_timestamp(now()) %}Until {{ end | timestamp_custom('%a %d.%m, %H:%M') }}
+        {%- elif is_state('binary_sensor.calendar_' ~ mode ~ '_today', 'on') %}On, by the calendar
+        {%- else %}On, no end set{% endif %}
+      {%- else %}Off · till {{ (now() + timedelta(days=days)).strftime('%a %d.%m') }}{% endif %}
     icon: mdi:beach
     color: "{{ 'green' if is_state(entity | replace('input_number.mode_days_', 'input_boolean.'), 'on') else 'disabled' }}"
+    vertical: true
     grid_options:
-      columns: 12
-      rows: 2
+      columns: 6
+      rows: 3
     features_position: bottom
     features:
       - type: numeric-input
@@ -5689,6 +5690,10 @@ views:
               rows: 1
           - <<: *guests_living_room
             primary: Guests
+            vertical: false
+            grid_options:
+              columns: 12
+              rows: 2
           - <<: *leak
             primary: Water leak
           - type: heading
@@ -6221,6 +6226,10 @@ views:
               rows: 1
           - <<: *guests_office
             primary: Guests
+            vertical: false
+            grid_options:
+              columns: 12
+              rows: 2
           - type: heading
             heading: Climate
             heading_style: subtitle
