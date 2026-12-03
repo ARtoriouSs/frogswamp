@@ -8,12 +8,6 @@ let
   cfg = config.frogswamp.homeAssistant;
   stateDir = "/var/lib/home-assistant";
   configDir = ./config;
-  hacsPin = import ./hacs.nix;
-  hacs = pkgs.fetchzip {
-    url = "https://github.com/hacs/integration/releases/download/${hacsPin.version}/hacs.zip";
-    inherit (hacsPin) hash;
-    stripRoot = false;
-  };
   # Mounted as /dev/bus/usb in the container, see the Bluetooth recovery below
   usbWatchDir = "/run/home-assistant/usb-watch";
   repoOwned = [
@@ -48,12 +42,7 @@ in
       default = ./ui-snapshot;
       description = "Files copied by `just ha-pull`; they seed the UI-owned files on a fresh install";
     };
-    hacs = lib.mkOption {
-      type = lib.types.bool;
-      default = false;
-      description = "HACS (community store), pinned in hacs.nix and mounted read-only. What it installs goes to the writable custom_components/";
-    };
-    cubematrix.enable = lib.mkEnableOption "the Yeelight Cube Matrix presets from config/cubematrix (the integration itself is installed by HACS)";
+    cubematrix.enable = lib.mkEnableOption "the Yeelight Cube Matrix presets from config/cubematrix (the integration itself is installed by HA's Marketplace)";
     speedtest = lib.mkEnableOption "Ookla's speedtest CLI in the container, run by HA on demand (packages/speedtest.yaml). Unfree: the host allows ookla-speedtest";
     recoverBluetooth = lib.mkOption {
       type = lib.types.bool;
@@ -93,7 +82,6 @@ in
           "/var/lib/nutrition-sync/www:/nutrition:ro"
           "${../nutrition/frogswamp_files}:/config/custom_components/frogswamp_files:ro"
         ]
-        ++ lib.optional cfg.hacs "${hacs}:/config/custom_components/hacs:ro"
         # a static binary, so the file alone is enough
         ++ lib.optional cfg.speedtest "${pkgs.ookla-speedtest}/bin/speedtest:/usr/local/bin/speedtest:ro"
         ++ lib.optional cfg.cubematrix.enable "${./config/cubematrix}:/config/cubematrix:ro"
@@ -116,7 +104,7 @@ in
         user = "root";
         group = "root";
       };
-      # integrations installed by HACS land here (HACS itself is mounted in it)
+      # integrations installed by HA's Marketplace land here
       "${stateDir}/custom_components".d = {
         mode = "0755";
         user = "root";

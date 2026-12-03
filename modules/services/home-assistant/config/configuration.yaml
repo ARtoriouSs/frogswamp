@@ -44,8 +44,9 @@ frontend:
     - /local/frogswamp/calendar-resize.js
     - /local/frogswamp/daily-chart.js?v=24
     - /local/frogswamp/notification-settings.js?v=6
-    # Installed through HACS, its config is custom-sidebar-config.yaml
-    - /hacsfiles/custom-sidebar/custom-sidebar-plugin.js
+    # Installed through the Marketplace, its config is custom-sidebar-config.yaml. The -public file reads that file,
+    # the folder's custom-sidebar.js only waits for it
+    - /local/community/custom-sidebar/custom-sidebar-plugin-public.js
   themes: !include_dir_merge_named themes
 
 lovelace:

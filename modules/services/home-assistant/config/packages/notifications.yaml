@@ -282,9 +282,6 @@ input_text:
   notification_integration_down_google_translate:
     name: "Notify: Integration down: Google Translate TTS"
     max: 255
-  notification_integration_down_hacs:
-    name: "Notify: Integration down: HACS"
-    max: 255
   notification_integration_down_holiday:
     name: "Notify: Integration down: Holidays"
     max: 255
@@ -302,6 +299,9 @@ input_text:
     max: 255
   notification_integration_down_kodi:
     name: "Notify: Integration down: Kodi"
+    max: 255
+  notification_integration_down_marketplace:
+    name: "Notify: Integration down: Marketplace"
     max: 255
   notification_integration_down_mobile_app:
     name: "Notify: Integration down: Mobile app"

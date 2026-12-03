@@ -1,4 +1,4 @@
-# Estimated power and energy (HACS integration Powercalc, needs an HA restart to change). These are not
+# Estimated power and energy (Marketplace integration Powercalc, needs an HA restart to change). These are not
 # measurements: rated power while a device is on, nothing more. Counting starts when a sensor is first created.
 # Floors: 170 W/m², master 2 m², guest 1 m², counted only while the thermostat really heats
 powercalc:

@@ -61,7 +61,6 @@
     tailscale.enable = true;
     homeAssistant = {
       enable = true;
-      hacs = true;
       cubematrix.enable = true;
       speedtest = true;
     };

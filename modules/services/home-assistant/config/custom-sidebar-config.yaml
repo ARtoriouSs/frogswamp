@@ -1,4 +1,4 @@
-# Custom Sidebar (HACS plugin, loaded by extra_module_url in configuration.yaml).
+# Custom Sidebar (Marketplace plugin, loaded by extra_module_url in configuration.yaml).
 # Mounted to /config/www/, where the plugin reads it from. Docs: https://elchininet.github.io/custom-sidebar/
 # Items are matched by href, so the Russian UI names don't matter. `divider` draws a line below the item.
 # Don't reorder or hide items in the HA profile as well: it clashes with this file
@@ -50,9 +50,9 @@ order:
     order: 8
     divider: true
 
-  - item: /hacs
+  - item: /marketplace
     match: href
-    name: HACS
+    name: Marketplace
     order: 9
   - item: /neonplan3d
     match: href
@@ -143,7 +143,7 @@ exceptions:
       - item: /history
         match: href
         hide: true
-      - item: /hacs
+      - item: /marketplace
         match: href
         hide: true
       - item: /neonplan3d
