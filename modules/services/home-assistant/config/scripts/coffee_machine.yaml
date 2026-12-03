@@ -24,7 +24,7 @@ coffee_order:
     Makes one coffee drink now. drink: its English name, e.g. Flat white, Cappuccino, Latte macchiato, Caffè latte,
     Espresso; a wrong name returns the list. Optional: amount_ml (mL, or min / max), milk (90, 80 or 70: percent
     of milk), two_cups (true / false), strength (1 to 5), aroma (fine, balanced, distinctive); leave out what the speaker didn't ask for. Read the choices first with
-    "Coffee options". Ask whether the cup is in place before calling. Answers with accepted and a note to say, or
+    "Coffee options". Answers with accepted and a note to say, or
     accepted false and an error to say
   icon: mdi:coffee
   mode: single
@@ -304,6 +304,17 @@ coffee_order_run:
             id: coffee_order
             title: Кофе с другими настройками
             message: "{{ name }}: крепость или аромат сбросились при запуске"
+
+# For the voice assistant, the Maintenance card and taking the tray out for 5 s reset the counter directly
+coffee_drip_tray_reset:
+  alias: "Coffee machine drip tray emptied"
+  description: Sets the coffee machine's count of rinses since the drip tray was emptied back to 0
+  icon: mdi:tray
+  mode: single
+  sequence:
+    - action: counter.reset
+      target:
+        entity_id: counter.coffee_drip_tray
 
 # The official integration loads a drink's options (amount, milk, two cups) only when the selected drink changes or
 # at its own start with the machine on. After an HA restart with the machine off they stay unavailable for the drink

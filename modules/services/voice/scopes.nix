@@ -47,6 +47,7 @@ in
           "script__fridge_filter_reset"
           "script__car_part_reset"
           "script__maintenance_status"
+          "script__coffee_drip_tray_reset"
           "script__coffee_rinse_milk"
           "script__coffee_calc_n_clean"
           "script__robot_clean_room"

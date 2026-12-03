@@ -167,10 +167,11 @@
   actions:
     - action: script.coffee_reload_options
 
-# The official sensor is used only while Home Connect Local is unavailable
+# The official sensor is used only while Home Connect Local is unavailable, it knows only empty.
+# Nearly empty right after empty is a refill, not an alert
 - id: repo_coffee_machine_water_tank_empty
   alias: "Alert: coffee machine water tank empty"
-  description: The machine reports an empty water tank
+  description: The machine reports an empty or nearly empty water tank
   mode: queued
   triggers:
     - trigger: state
@@ -180,6 +181,14 @@
       not_from:
         - unavailable
         - unknown
+    - trigger: state
+      id: local
+      entity_id: sensor.living_room_coffee_machine_local_water_tank
+      to: nearly_empty
+      not_from:
+        - unavailable
+        - unknown
+        - empty
     - trigger: state
       id: official
       entity_id: sensor.living_room_coffee_machine_water_tank_empty
@@ -192,6 +201,6 @@
       data:
         id: coffee_water_tank
         title: Coffee machine
-        message: The water tank is empty
+        message: "The water tank is {{ 'nearly empty' if trigger.to_state.state == 'nearly_empty' else 'empty' }}"
         data:
           tag: coffee-water-tank
