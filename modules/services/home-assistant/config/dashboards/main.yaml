@@ -691,12 +691,17 @@ views:
             <<: *temperature
             entity: sensor.room_temperature_bedroom
             primary: Bedroom
-            secondary: "{{ 'Unavailable' if states(entity) in ['unavailable', 'unknown'] else states(entity) ~ ' °C' }}"
+            # The value and the sensors picked for the room (Room temperature sensors on the Climate tab)
+            secondary: &room_temperature_secondary >-
+              {% from 'room_temperature.jinja' import room_sensor_names %}
+              {{- 'Unavailable' if states(entity) in ['unavailable', 'unknown'] else states(entity) ~ ' °C' }}
+              {%- if entity.startswith('sensor.room_temperature_') %} · {{ room_sensor_names(entity[24:]) }}{% endif %}
+            multiline_secondary: true
             icon: mdi:bed
             vertical: true
             grid_options:
               columns: 4
-              rows: 2
+              rows: 3
             tap_action:
               action: more-info
           - <<: *room_temperature
@@ -724,6 +729,9 @@ views:
             primary: Balcony
             icon: mdi:balcony
             color: light-blue
+            grid_options:
+              columns: 4
+              rows: 2
           - <<: *room_temperature
             entity: sensor.garage_audi_a5_sportback_outside_temperature
             primary: Garage / Car
@@ -5187,7 +5195,7 @@ views:
             <<: *temperature
             entity: sensor.room_temperature_living_room
             primary: Temperature
-            secondary: "{{ 'Unavailable' if states(entity) in ['unavailable', 'unknown'] else states(entity) ~ ' °C' }}"
+            secondary: *room_temperature_secondary
             icon: mdi:thermometer
             grid_options:
               columns: 6
@@ -5661,7 +5669,7 @@ views:
           - <<: *temperature
             entity: sensor.room_temperature_bedroom
             primary: Temperature
-            secondary: "{{ 'Unavailable' if states(entity) in ['unavailable', 'unknown'] else states(entity) ~ ' °C' }}"
+            secondary: *room_temperature_secondary
             icon: mdi:thermometer
           - <<: *room_target_bedroom
             primary: Target
@@ -5716,7 +5724,7 @@ views:
           - <<: *temperature
             entity: sensor.room_temperature_office
             primary: Temperature
-            secondary: "{{ 'Unavailable' if states(entity) in ['unavailable', 'unknown'] else states(entity) ~ ' °C' }}"
+            secondary: *room_temperature_secondary
             icon: mdi:thermometer
           - <<: *room_target_office
             primary: Target
@@ -5970,7 +5978,7 @@ views:
           - type: custom:mushroom-template-card
             entity: sensor.room_temperature_guest_bathroom
             primary: Temperature
-            secondary: "{{ 'Unavailable' if states(entity) in ['unavailable', 'unknown'] else states(entity) ~ ' °C' }}"
+            secondary: *room_temperature_secondary
             icon: mdi:thermometer
             color: >-
               {% set value = states(entity) | float(none) %}
@@ -6037,7 +6045,7 @@ views:
           - <<: *temperature
             entity: sensor.room_temperature_hall
             primary: Temperature
-            secondary: "{{ 'Unavailable' if states(entity) in ['unavailable', 'unknown'] else states(entity) ~ ' °C' }}"
+            secondary: *room_temperature_secondary
             icon: mdi:thermometer
           - type: heading
             heading: Network
@@ -6867,7 +6875,7 @@ views:
           - <<: *temperature
             entity: sensor.room_temperature_office
             primary: Temperature
-            secondary: "{{ 'Unavailable' if states(entity) in ['unavailable', 'unknown'] else states(entity) ~ ' °C' }}"
+            secondary: *room_temperature_secondary
             icon: mdi:thermometer
           - <<: *room_target_office
             primary: Target
@@ -6887,7 +6895,7 @@ views:
           - type: custom:mushroom-template-card
             entity: sensor.room_temperature_guest_bathroom
             primary: Temperature
-            secondary: "{{ 'Unavailable' if states(entity) in ['unavailable', 'unknown'] else states(entity) ~ ' °C' }}"
+            secondary: *room_temperature_secondary
             icon: mdi:thermometer
             color: >-
               {% set value = states(entity) | float(none) %}

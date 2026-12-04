@@ -22,3 +22,13 @@
 {{ (ns.values | sum / ns.values | count + states('input_number.room_temperature_adjustment_' ~ room) | float(0)) | round(1) }}
 {%- endif -%}
 {%- endmacro %}
+
+{# The picked sensors' names for the dashboard, without " Temperature", and the adjustment when it isn't 0 #}
+{% macro room_sensor_names(room) -%}
+{%- set ns = namespace(names=[]) -%}
+{%- for entity_id in room_sensors(room) | from_json -%}
+  {%- set ns.names = ns.names + [(state_attr(entity_id, 'friendly_name') or entity_id) | regex_replace(' [Tt]emperature$', '')] -%}
+{%- endfor -%}
+{%- set adjustment = states('input_number.room_temperature_adjustment_' ~ room) | float(0) -%}
+{{ ns.names | join(', ') if ns.names else 'No sensor' }}{{ ', %+.1f °C' | format(adjustment) if adjustment else '' }}
+{%- endmacro %}
