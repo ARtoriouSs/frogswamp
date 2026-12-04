@@ -11,11 +11,136 @@ input_select:
       - Year
     initial: Day
 
-# Room temperatures from the bathroom thermostats. Their sensors hang outside, by the bathroom doors,
-# and are set to show the air there, not the floor. The thermostats stay in the bathrooms, these
-# sensors go to the rooms (areas can only be set in the UI, see README)
+# Each room's temperature comes from the sensors picked for it on the Climate tab: one gives its value, more give
+# their average, then the room's adjustment is added (the guest towel heater reads ~10 °C too warm, so -10).
+# Every automation that needs a room's temperature reads sensor.room_temperature_<room> below.
+# The picks are entity ids with commas between them. No initial, so HA restores them. A fresh install fills them
+# once (automations/room_temperature.yaml)
+input_text:
+  room_sensors_living_room:
+    name: Living room temperature sensors
+    icon: mdi:sofa
+    max: 255
+  room_sensors_bedroom:
+    name: Bedroom temperature sensors
+    icon: mdi:bed
+    max: 255
+  room_sensors_office:
+    name: Office temperature sensors
+    icon: mdi:chair-rolling
+    max: 255
+  room_sensors_master_bathroom:
+    name: Master bathroom temperature sensors
+    icon: mdi:shower-head
+    max: 255
+  room_sensors_guest_bathroom:
+    name: Guest bathroom temperature sensors
+    icon: mdi:shower
+    max: 255
+  room_sensors_hall:
+    name: Hall temperature sensors
+    icon: mdi:wardrobe-outline
+    max: 255
+
+input_number:
+  room_temperature_adjustment_living_room:
+    name: Living room temperature adjustment
+    icon: mdi:thermometer-plus
+    min: -20
+    max: 20
+    step: 0.1
+    mode: box
+    unit_of_measurement: "°C"
+  room_temperature_adjustment_bedroom:
+    name: Bedroom temperature adjustment
+    icon: mdi:thermometer-plus
+    min: -20
+    max: 20
+    step: 0.1
+    mode: box
+    unit_of_measurement: "°C"
+  room_temperature_adjustment_office:
+    name: Office temperature adjustment
+    icon: mdi:thermometer-plus
+    min: -20
+    max: 20
+    step: 0.1
+    mode: box
+    unit_of_measurement: "°C"
+  room_temperature_adjustment_master_bathroom:
+    name: Master bathroom temperature adjustment
+    icon: mdi:thermometer-plus
+    min: -20
+    max: 20
+    step: 0.1
+    mode: box
+    unit_of_measurement: "°C"
+  room_temperature_adjustment_guest_bathroom:
+    name: Guest bathroom temperature adjustment
+    icon: mdi:thermometer-plus
+    min: -20
+    max: 20
+    step: 0.1
+    mode: box
+    unit_of_measurement: "°C"
+  room_temperature_adjustment_hall:
+    name: Hall temperature adjustment
+    icon: mdi:thermometer-plus
+    min: -20
+    max: 20
+    step: 0.1
+    mode: box
+    unit_of_measurement: "°C"
+
+input_boolean:
+  # Off only before the first start, when the picks and adjustments get their first values
+  room_sensors_ready:
+    name: Room temperature sensors set up
+    icon: mdi:check
+
 template:
   - sensor:
+      # The room temperatures. A room without a picked sensor that has a value is unavailable
+      - &room_temperature
+        name: Living room temperature
+        unique_id: repo_room_temperature_living_room
+        default_entity_id: sensor.room_temperature_living_room
+        device_class: temperature
+        state_class: measurement
+        unit_of_measurement: "°C"
+        state: "{% from 'room_temperature.jinja' import room_temperature %}{{ room_temperature('living_room') }}"
+        availability: "{% from 'room_temperature.jinja' import room_temperature %}{{ room_temperature('living_room') != '' }}"
+      - <<: *room_temperature
+        name: Bedroom temperature
+        unique_id: repo_room_temperature_bedroom
+        default_entity_id: sensor.room_temperature_bedroom
+        state: "{% from 'room_temperature.jinja' import room_temperature %}{{ room_temperature('bedroom') }}"
+        availability: "{% from 'room_temperature.jinja' import room_temperature %}{{ room_temperature('bedroom') != '' }}"
+      - <<: *room_temperature
+        name: Office temperature
+        unique_id: repo_room_temperature_office
+        default_entity_id: sensor.room_temperature_office
+        state: "{% from 'room_temperature.jinja' import room_temperature %}{{ room_temperature('office') }}"
+        availability: "{% from 'room_temperature.jinja' import room_temperature %}{{ room_temperature('office') != '' }}"
+      - <<: *room_temperature
+        name: Master bathroom temperature
+        unique_id: repo_room_temperature_master_bathroom
+        default_entity_id: sensor.room_temperature_master_bathroom
+        state: "{% from 'room_temperature.jinja' import room_temperature %}{{ room_temperature('master_bathroom') }}"
+        availability: "{% from 'room_temperature.jinja' import room_temperature %}{{ room_temperature('master_bathroom') != '' }}"
+      - <<: *room_temperature
+        name: Guest bathroom temperature
+        unique_id: repo_room_temperature_guest_bathroom
+        default_entity_id: sensor.room_temperature_guest_bathroom
+        state: "{% from 'room_temperature.jinja' import room_temperature %}{{ room_temperature('guest_bathroom') }}"
+        availability: "{% from 'room_temperature.jinja' import room_temperature %}{{ room_temperature('guest_bathroom') != '' }}"
+      - <<: *room_temperature
+        name: Hall temperature
+        unique_id: repo_room_temperature_hall
+        default_entity_id: sensor.room_temperature_hall
+        state: "{% from 'room_temperature.jinja' import room_temperature %}{{ room_temperature('hall') }}"
+        availability: "{% from 'room_temperature.jinja' import room_temperature %}{{ room_temperature('hall') != '' }}"
+
       # Graphs can't read the weather entity's attribute, so it needs its own sensor
       - name: Outside temperature
         unique_id: repo_outside_temperature
@@ -31,14 +156,16 @@ template:
         unit_of_measurement: "%"
         state: "{{ state_attr('weather.forecast_home_assistant', 'humidity') }}"
         availability: "{{ state_attr('weather.forecast_home_assistant', 'humidity') is number }}"
-      - name: Bedroom temperature
+      # The bathroom thermostats' air sensors hang outside, by the bathroom doors, and are set to show the air
+      # there, not the floor. These keep their long-term statistics for the All sensors chart
+      - name: Master thermostat air temperature
         unique_id: repo_bedroom_temperature
         device_class: temperature
         state_class: measurement
         unit_of_measurement: "°C"
         state: "{{ state_attr('climate.thermostat_master_local', 'current_temperature') }}"
         availability: "{{ state_attr('climate.thermostat_master_local', 'current_temperature') is number }}"
-      - name: Hall temperature
+      - name: Guest thermostat air temperature
         unique_id: repo_hall_temperature
         device_class: temperature
         state_class: measurement
@@ -47,9 +174,9 @@ template:
         availability: "{{ state_attr('climate.thermostat_guest_local', 'current_temperature') is number }}"
 
       # The towel heater's sensor sits by its electronics and reads ~15 °C too warm. Its own correction
-      # is set to -5 (the most it allows, in the Tuya app or HA), the other -10 is here. Not in the Home
-      # average
-      - name: Guest bathroom temperature
+      # is set to -5 (the most it allows, in the Tuya app or HA), the other -10 is here. For the All sensors
+      # chart, the room itself takes the heater's value with its own adjustment
+      - name: Guest towel heat temperature
         unique_id: repo_guest_bathroom_temperature
         device_class: temperature
         state_class: measurement
@@ -57,21 +184,21 @@ template:
         state: "{{ (state_attr('climate.guest_bathroom_towel_heat_guest', 'current_temperature') - 10) | round(1) }}"
         availability: "{{ state_attr('climate.guest_bathroom_towel_heat_guest', 'current_temperature') is number }}"
 
-      # Average of the rooms, a room that is offline is left out. Not the balcony and not the guest bathroom.
-      # Add new room sensors to the list
+      # Average of the rooms, a room that is unavailable is left out. Not the office and the guest bathroom,
+      # their sensors sit by a heater. Add new rooms to the list
       - name: Home temperature
         unique_id: repo_home_temperature
         device_class: temperature
         state_class: measurement
         unit_of_measurement: "°C"
         state: >-
-          {% set values = ['sensor.bedroom_temperature', 'sensor.hall_temperature', 'sensor.living_room_temperature_screen_temperature',
-              'sensor.master_bathroom_temperature_sensor_temperature']
+          {% set values = ['sensor.room_temperature_bedroom', 'sensor.room_temperature_hall', 'sensor.room_temperature_living_room',
+              'sensor.room_temperature_master_bathroom']
              | map('states') | map('float', none) | reject('none') | list %}
           {{ (values | sum / values | count) | round(1) }}
         availability: >-
-          {{ ['sensor.bedroom_temperature', 'sensor.hall_temperature', 'sensor.living_room_temperature_screen_temperature',
-              'sensor.master_bathroom_temperature_sensor_temperature']
+          {{ ['sensor.room_temperature_bedroom', 'sensor.room_temperature_hall', 'sensor.room_temperature_living_room',
+              'sensor.room_temperature_master_bathroom']
              | map('states') | map('float', none) | reject('none') | list | count > 0 }}
 
       # Average of the rooms with a humidity sensor, like Home temperature
@@ -87,3 +214,89 @@ template:
         availability: >-
           {{ ['sensor.living_room_temperature_screen_humidity', 'sensor.master_bathroom_temperature_sensor_humidity']
              | map('states') | map('float', none) | reject('none') | list | count > 0 }}
+
+  # A radiator valve's own sensor without its calibration, for a room that has it among its sensors
+  # (automations/radiator_valves.yaml sets the calibration from the room). A report less than 10 s after a new
+  # calibration may still have the old one in it, so it keeps the last value
+  - variables:
+      local: sensor.living_room_balcony_trv_local_temperature
+      calibration: number.living_room_balcony_trv_local_temperature_calibration
+    triggers:
+      - trigger: state
+        entity_id: sensor.living_room_balcony_trv_local_temperature
+        not_to:
+          - unavailable
+          - unknown
+      - trigger: homeassistant
+        event: start
+      - trigger: event
+        event_type: event_template_reloaded
+    sensor:
+      - &valve_raw
+        name: Living room balcony valve raw temperature
+        unique_id: repo_valve_raw_temperature_living_room_balcony_trv
+        default_entity_id: sensor.living_room_balcony_trv_raw_temperature
+        device_class: temperature
+        state_class: measurement
+        unit_of_measurement: "°C"
+        state: >-
+          {% set shown = states(local) | float(none) %}
+          {% set offset = states(calibration) | float(none) %}
+          {% set fresh = states[local] is not none and states[calibration] is not none
+             and states[local].last_updated > states[calibration].last_changed + timedelta(seconds=10) %}
+          {% if shown is none or offset is none or (this.state | is_number and not fresh) %}{{ this.state }}
+          {% else %}{{ (shown - offset) | round(1) }}{% endif %}
+  - variables:
+      local: sensor.living_room_kitchen_trv_local_temperature
+      calibration: number.living_room_kitchen_trv_local_temperature_calibration
+    triggers:
+      - trigger: state
+        entity_id: sensor.living_room_kitchen_trv_local_temperature
+        not_to:
+          - unavailable
+          - unknown
+      - trigger: homeassistant
+        event: start
+      - trigger: event
+        event_type: event_template_reloaded
+    sensor:
+      - <<: *valve_raw
+        name: Living room kitchen valve raw temperature
+        unique_id: repo_valve_raw_temperature_living_room_kitchen_trv
+        default_entity_id: sensor.living_room_kitchen_trv_raw_temperature
+  - variables:
+      local: sensor.bedroom_trv_local_temperature
+      calibration: number.bedroom_trv_local_temperature_calibration
+    triggers:
+      - trigger: state
+        entity_id: sensor.bedroom_trv_local_temperature
+        not_to:
+          - unavailable
+          - unknown
+      - trigger: homeassistant
+        event: start
+      - trigger: event
+        event_type: event_template_reloaded
+    sensor:
+      - <<: *valve_raw
+        name: Bedroom valve raw temperature
+        unique_id: repo_valve_raw_temperature_bedroom_trv
+        default_entity_id: sensor.bedroom_trv_raw_temperature
+  - variables:
+      local: sensor.office_trv_local_temperature
+      calibration: number.office_trv_local_temperature_calibration
+    triggers:
+      - trigger: state
+        entity_id: sensor.office_trv_local_temperature
+        not_to:
+          - unavailable
+          - unknown
+      - trigger: homeassistant
+        event: start
+      - trigger: event
+        event_type: event_template_reloaded
+    sensor:
+      - <<: *valve_raw
+        name: Office valve raw temperature
+        unique_id: repo_valve_raw_temperature_office_trv
+        default_entity_id: sensor.office_trv_raw_temperature

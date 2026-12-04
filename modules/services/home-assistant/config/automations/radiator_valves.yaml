@@ -1,15 +1,38 @@
 # The radiator valves (Sonoff TRV-ZBT) sit on the radiator, so their own sensor reads the radiator, not the room.
-# This sends a room sensor's temperature to them. A valve uses it only while its Temperature sensor is
-# remote_temperature, and goes back to its own sensor when the values stop coming, so they are also sent every
-# 15 min and when the valve is back online. The office has no room sensor, its valve uses its own
+# Each valve heats by its room's temperature (sensor.room_temperature_<room>, from the sensors picked on the
+# Climate tab, packages/room_temperature.yaml).
+# When the valve's own sensor isn't one of the room's sensors, the valve gets the room temperature and its
+# Temperature sensor is remote_temperature. It uses the value only while the values keep coming, so they are also
+# sent every 15 min and when the valve is back online.
+# When its own sensor is one of them, a sent value would replace the value the room temperature is made of. So the
+# valve stays on local_temperature and gets the gap as its calibration: shown = own + (room - own). The room
+# temperature counts the valve's own sensor without the calibration (sensor.<valve>_raw_temperature)
 - id: repo_radiator_valves_room_temperature
-  alias: "Radiator valves: send the room temperature"
-  description: The living room valves get the living room screen's temperature
+  alias: "Radiator valves: heat by the room temperature"
+  description: Sends each valve its room's temperature, or sets its calibration when its own sensor is one of the room's sensors
   mode: queued
   max: 10
   triggers:
     - trigger: state
-      entity_id: sensor.living_room_temperature_screen_temperature
+      entity_id:
+        - sensor.room_temperature_living_room
+        - sensor.room_temperature_bedroom
+        - sensor.room_temperature_office
+      not_to:
+        - unavailable
+        - unknown
+    - trigger: state
+      entity_id:
+        - input_text.room_sensors_living_room
+        - input_text.room_sensors_bedroom
+        - input_text.room_sensors_office
+    # A calibration waits for the valve's next report, see the condition below
+    - trigger: state
+      entity_id:
+        - sensor.living_room_balcony_trv_local_temperature
+        - sensor.living_room_kitchen_trv_local_temperature
+        - sensor.bedroom_trv_local_temperature
+        - sensor.office_trv_local_temperature
       not_to:
         - unavailable
         - unknown
@@ -17,6 +40,8 @@
       entity_id:
         - climate.living_room_balcony_trv
         - climate.living_room_kitchen_trv
+        - climate.bedroom_trv
+        - climate.office_trv
       from: unavailable
     - trigger: time_pattern
       minutes: /15
@@ -25,73 +50,81 @@
   variables:
     valves:
       - valve: living_room_balcony_trv
-        source: sensor.living_room_temperature_screen_temperature
+        room: living_room
       - valve: living_room_kitchen_trv
-        source: sensor.living_room_temperature_screen_temperature
+        room: living_room
+      - valve: bedroom_trv
+        room: bedroom
+      - valve: office_trv
+        room: office
   actions:
     - repeat:
         for_each: "{{ valves }}"
         sequence:
           - variables:
-              temperature: "{{ states(repeat.item.source) | float(none) }}"
+              local: "sensor.{{ repeat.item.valve }}_local_temperature"
+              select: "select.{{ repeat.item.valve }}_temperature_sensor_select"
+              calibration: "number.{{ repeat.item.valve }}_local_temperature_calibration"
+              room: "{{ states('sensor.room_temperature_' ~ repeat.item.room) | float(none) }}"
+              own: "{% from 'room_temperature.jinja' import room_sensors %}{{ local in room_sensors(repeat.item.room) | from_json }}"
               asked: >-
                 {{ trigger.platform != 'state'
-                   or trigger.entity_id in [repeat.item.source, 'climate.' ~ repeat.item.valve] }}
-          - if: "{{ asked and temperature is not none and 0 < temperature < 99.9 and not is_state('climate.' ~ repeat.item.valve, 'unavailable') }}"
+                   or trigger.entity_id in ['sensor.room_temperature_' ~ repeat.item.room, 'input_text.room_sensors_' ~ repeat.item.room,
+                                            'climate.' ~ repeat.item.valve, local] }}
+          - if: "{{ asked and room is not none and 0 < room < 99.9 and not is_state('climate.' ~ repeat.item.valve, 'unavailable') }}"
             then:
-              - action: number.set_value
-                continue_on_error: true
-                target:
-                  entity_id: "number.{{ repeat.item.valve }}_external_temperature_input"
-                data:
-                  value: "{{ temperature | round(1) }}"
-
-# The bedroom valve controls by the average of its own sensor and the master thermostat's air sensor by the
-# bathroom door (sensor.bedroom_temperature, whole degrees). With remote_temperature the valve reports the sent
-# value instead of its own, so it stays on its own sensor and gets half the gap as its calibration:
-# shown = own + (master - own) / 2
-- id: repo_radiator_valves_bedroom_average
-  alias: "Radiator valves: bedroom uses the average temperature"
-  description: The bedroom valve's calibration is half the gap between its own sensor and the master thermostat's
-  mode: queued
-  max: 5
-  triggers:
-    - trigger: state
-      entity_id:
-        - sensor.bedroom_temperature
-        - sensor.bedroom_trv_local_temperature
-      not_to:
-        - unavailable
-        - unknown
-    - trigger: homeassistant
-      event: start
-  variables:
-    local: sensor.bedroom_trv_local_temperature
-    calibration: number.bedroom_trv_local_temperature_calibration
-    master: "{{ states('sensor.bedroom_temperature') | float(none) }}"
-    shown: "{{ states(local) | float(none) }}"
-    offset: "{{ states(calibration) | float(none) }}"
-    # The shown temperature already has the calibration in it
-    wanted: >-
-      {% if master is not none and shown is not none and offset is not none %}
-        {{ ([-10, ((master - (shown - offset)) / 2 / 0.2) | round(0) * 0.2, 10] | sort)[1] | round(1) }}
-      {% endif %}
-  conditions:
-    - "{{ wanted | is_number }}"
-    - condition: state
-      entity_id: select.bedroom_trv_temperature_sensor_select
-      state: local_temperature
-    # After a new calibration the valve reports its temperature with it a bit later. Until then the shown
-    # temperature still has the old one, so this waits for that report
-    - "{{ states[local].last_reported > states[calibration].last_changed + timedelta(seconds=10) }}"
-    # Less battery: small changes are skipped
-    - "{{ (wanted | float - offset) | abs >= 0.4 }}"
-  actions:
-    - action: number.set_value
-      target:
-        entity_id: "{{ calibration }}"
-      data:
-        value: "{{ wanted }}"
+              - if: "{{ own }}"
+                then:
+                  - if: "{{ not is_state(select, 'local_temperature') }}"
+                    then:
+                      - action: select.select_option
+                        continue_on_error: true
+                        target:
+                          entity_id: "{{ select }}"
+                        data:
+                          option: local_temperature
+                  - variables:
+                      own_value: "{{ states('sensor.' ~ repeat.item.valve ~ '_raw_temperature') | float(none) }}"
+                      offset: "{{ states(calibration) | float(none) }}"
+                      wanted: >-
+                        {% if own_value is not none and offset is not none %}
+                          {{ ([-10, ((room - own_value) / 0.2) | round(0) * 0.2, 10] | sort)[1] | round(1) }}
+                        {% endif %}
+                  # After a new calibration the valve reports its temperature with it a bit later, this waits for
+                  # that report. Small changes are skipped, for the battery
+                  - if: >-
+                      {{ wanted | is_number and states[local] is not none and states[calibration] is not none
+                         and states[local].last_reported > states[calibration].last_changed + timedelta(seconds=10)
+                         and (wanted | float - offset) | abs >= 0.4 }}
+                    then:
+                      - action: number.set_value
+                        continue_on_error: true
+                        target:
+                          entity_id: "{{ calibration }}"
+                        data:
+                          value: "{{ wanted }}"
+                else:
+                  # The calibration would count twice if the valve added it to the sent value
+                  - if: "{{ not is_state(select, 'remote_temperature') }}"
+                    then:
+                      - action: select.select_option
+                        continue_on_error: true
+                        target:
+                          entity_id: "{{ select }}"
+                        data:
+                          option: remote_temperature
+                      - action: number.set_value
+                        continue_on_error: true
+                        target:
+                          entity_id: "{{ calibration }}"
+                        data:
+                          value: 0
+                  - action: number.set_value
+                    continue_on_error: true
+                    target:
+                      entity_id: "number.{{ repeat.item.valve }}_external_temperature_input"
+                    data:
+                      value: "{{ room | round(1) }}"
 
 # A valve that stays closed through the non-heating season can get its radiator pin stuck. A calibration runs
 # the pin all the way open and closed, so it runs once a month on the last day, May to September, at noon.

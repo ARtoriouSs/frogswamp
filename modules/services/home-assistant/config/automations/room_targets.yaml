@@ -198,8 +198,8 @@
   triggers:
     - trigger: state
       entity_id:
-        - sensor.master_bathroom_temperature_sensor_temperature
-        - sensor.guest_bathroom_temperature
+        - sensor.room_temperature_master_bathroom
+        - sensor.room_temperature_guest_bathroom
         - sensor.room_target_now_master_bathroom
         - sensor.room_target_now_guest_bathroom
         - input_boolean.room_target_paused_master_bathroom

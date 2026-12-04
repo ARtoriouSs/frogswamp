@@ -1,0 +1,24 @@
+{# The sensors picked for a room, as a list of entity ids #}
+{% macro room_sensors(room) -%}
+{{- states('input_text.room_sensors_' ~ room).split(',') | map('trim') | select('search', '^[a-z_]+\\.') | list | to_json -}}
+{%- endmacro %}
+
+{# One picked sensor's value. A thermostat or a heater gives its current_temperature. A radiator valve's own sensor
+   counts without its calibration (sensor.<valve>_raw_temperature), because HA sets that calibration from the room #}
+{% macro sensor_value(entity_id) -%}
+{%- if entity_id.startswith('climate.') %}{{ state_attr(entity_id, 'current_temperature') }}
+{%- elif entity_id.endswith('_trv_local_temperature') %}{{ states(entity_id | replace('_local_temperature', '_raw_temperature')) }}
+{%- else %}{{ states(entity_id) }}{% endif -%}
+{%- endmacro %}
+
+{# A room's temperature: the average of its picked sensors that have a value, plus its adjustment. Empty when none has #}
+{% macro room_temperature(room) -%}
+{%- set ns = namespace(values=[]) -%}
+{%- for entity_id in room_sensors(room) | from_json -%}
+  {%- set value = sensor_value(entity_id) | float(none) -%}
+  {%- if value is not none %}{% set ns.values = ns.values + [value] %}{% endif -%}
+{%- endfor -%}
+{%- if ns.values -%}
+{{ (ns.values | sum / ns.values | count + states('input_number.room_temperature_adjustment_' ~ room) | float(0)) | round(1) }}
+{%- endif -%}
+{%- endmacro %}

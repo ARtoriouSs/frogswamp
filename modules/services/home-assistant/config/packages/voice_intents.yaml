@@ -106,9 +106,9 @@ intent_script:
     speech:
       # ru: 23.5 is said as "23,5 градуса"; whole numbers get the right form: 21 градус, 22 градуса, 25 градусов
       text: >-
-        {% set t = states({'bedroom': 'sensor.bedroom_temperature', 'hall': 'sensor.hall_temperature',
-            'living_room': 'sensor.living_room_temperature_screen_temperature',
-            'master_bathroom': 'sensor.master_bathroom_temperature_sensor_temperature',
+        {% set t = states({'bedroom': 'sensor.room_temperature_bedroom', 'hall': 'sensor.room_temperature_hall',
+            'living_room': 'sensor.room_temperature_living_room',
+            'master_bathroom': 'sensor.room_temperature_master_bathroom',
             'balcony': 'sensor.balcony_temperature_sensor_temperature'}[room]) %}
         {% if lang == 'en' %}
         {%- set name = {'bedroom': 'bedroom', 'hall': 'hall', 'living_room': 'living room',

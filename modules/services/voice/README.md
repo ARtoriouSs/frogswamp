@@ -69,7 +69,7 @@ Every exposed entity has Russian aliases, often also English ones (*Settings →
 | открой / закрой шторы | open / close the curtains | scenes *Curtains - open / close* |
 | включи / выключи тёплый пол в гостевом санузле … | turn on / off the floor heating in the guest bathroom … | on: `script.heat_by_voice`, off: the guest or master thermostat |
 | включи / выключи полотенцесушитель в … | turn on / off the towel heater in the … | on: `script.heat_by_voice`, off: guest towel heat or master relay |
-| какая температура в спальне / прихожей | what's the temperature in the bedroom / hall | answers from `sensor.bedroom_temperature` / `sensor.hall_temperature` |
+| какая температура в спальне / прихожей | what's the temperature in the bedroom / hall | answers from `sensor.room_temperature_bedroom` / `sensor.room_temperature_hall` |
 
 Heat turns on for 2 h. "на час", "на полтора часа", "на 3 часа" ("for 3 hours") set the length, "без ограничения по времени", "без таймера", "пока не выключу" ("without a time limit") turn it on without a lease. A length that isn't in the `heat_minutes` list goes to Claude, which makes a voice job. Without a length a longer lease that is running stays; a length that is said is exact.
 

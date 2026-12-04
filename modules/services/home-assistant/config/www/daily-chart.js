@@ -1818,6 +1818,151 @@ class FrogTimeline extends WellnessCard {
   }
 }
 
+// The temperature sensors of each room (packages/room_temperature.yaml): the picked ones are entity ids with commas
+// in input_text.room_sensors_<room>, the adjustment is input_number.room_temperature_adjustment_<room> and the
+// result sensor.room_temperature_<room>. A room lists the temperature sensors of its area, and the climate entities
+// there whose device has no temperature sensor (a thermostat, a towel heater), then its extra ones
+//   type: custom:frog-room-sensors
+//   rooms:
+//     - room: bedroom
+//       name: Bedroom
+//       area: spalnia
+//       extra: [climate.thermostat_master_local]   (optional)
+//       exclude: [sensor.fridge_temperature]        (optional)
+const ROOM_TEXT_MAX = 255;
+
+const escapeHtml = (text) => String(text).replace(/[&<>"]/g, (char) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[char]);
+
+const pickedSensors = (hass, room) =>
+  (hass.states[`input_text.room_sensors_${room}`]?.state || "")
+    .split(",")
+    .map((id) => id.trim())
+    .filter((id) => /^[a-z_]+\./.test(id));
+
+const sensorTemperature = (hass, entityId) => {
+  const state = hass.states[entityId];
+  if (!state) return null;
+  const value = parseFloat(entityId.startsWith("climate.") ? state.attributes.current_temperature : state.state);
+  return Number.isFinite(value) ? value : null;
+};
+
+const roomSensorOptions = (hass, room) => {
+  const entries = Object.values(hass.entities || {});
+  const areaOf = (entry) => entry.area_id || hass.devices?.[entry.device_id]?.area_id;
+  const usable = (entry) => hass.states[entry.entity_id] && !entry.hidden && !entry.entity_category && entry.platform !== "template";
+  const sensors = entries.filter(
+    (entry) => usable(entry) && entry.entity_id.startsWith("sensor.") && hass.states[entry.entity_id].attributes.device_class === "temperature"
+  );
+  const withSensor = new Set(sensors.map((entry) => entry.device_id).filter(Boolean));
+  const climates = entries.filter(
+    (entry) =>
+      usable(entry) && entry.entity_id.startsWith("climate.") && "current_temperature" in hass.states[entry.entity_id].attributes && !withSensor.has(entry.device_id)
+  );
+  const exclude = new Set(room.exclude || []);
+  const inArea = [...sensors, ...climates].filter((entry) => areaOf(entry) === room.area).map((entry) => entry.entity_id);
+  return [...new Set([...inArea, ...(room.extra || [])])].filter((id) => hass.states[id] && !exclude.has(id));
+};
+
+class FrogRoomSensors extends HTMLElement {
+  setConfig(config) {
+    if (!config.rooms?.length) throw new Error("rooms is required");
+    config.rooms.forEach((room) => {
+      if (!room.room || !room.area) throw new Error("every room needs room and area");
+    });
+    this.config = config;
+    this.key = null;
+  }
+
+  set hass(hass) {
+    this._hass = hass;
+    if (!this.shadowRoot) {
+      this.attachShadow({ mode: "open" });
+      this.shadowRoot.addEventListener("change", (event) => this.changed(event.target));
+      this.shadowRoot.addEventListener("click", (event) => {
+        const button = event.target.closest?.("[data-remove]");
+        if (button) this.save(button.dataset.room, pickedSensors(this._hass, button.dataset.room).filter((id) => id !== button.dataset.remove));
+      });
+    }
+    this.rooms = this.config.rooms.map((room) => {
+      const picked = pickedSensors(hass, room.room);
+      const options = roomSensorOptions(hass, room);
+      const item = (id) => ({ id, name: hass.states[id]?.attributes.friendly_name || id, value: sensorTemperature(hass, id) });
+      return {
+        ...room,
+        picked: picked.map(item),
+        options: options.filter((id) => !picked.includes(id)).map(item),
+        adjustment: hass.states[`input_number.room_temperature_adjustment_${room.room}`]?.state,
+        result: hass.states[`sensor.room_temperature_${room.room}`]?.state,
+      };
+    });
+    const key = JSON.stringify(this.rooms);
+    // A redraw would close an open list or drop a number being typed, so it waits until they lose focus
+    if (key === this.key || this.shadowRoot.activeElement) return;
+    this.key = key;
+    this.render();
+  }
+
+  getCardSize() {
+    return 1 + this.config.rooms.length * 2;
+  }
+
+  save(room, ids) {
+    this._hass.callService("input_text", "set_value", { entity_id: `input_text.room_sensors_${room}`, value: ids.join(",") });
+  }
+
+  changed(target) {
+    const room = target.dataset?.room;
+    if (!room) return;
+    if (target.tagName === "SELECT" && target.value) {
+      const ids = [...pickedSensors(this._hass, room), target.value];
+      if (ids.join(",").length <= ROOM_TEXT_MAX) this.save(room, ids);
+    } else if (target.tagName === "INPUT") {
+      const value = Math.min(20, Math.max(-20, Number(target.value) || 0));
+      this._hass.callService("input_number", "set_value", { entity_id: `input_number.room_temperature_adjustment_${room}`, value });
+    }
+    target.blur();
+  }
+
+  render() {
+    const degrees = (value) => (value === null || value === undefined || !Number.isFinite(Number(value)) ? "–" : `${formatValue(Number(value))} °C`);
+    const rooms = this.rooms
+      .map((room) => {
+        const used = room.picked.map((item) => item.id).join(",").length;
+        const chips = room.picked
+          .map(
+            (item) =>
+              `<span class="chip">${escapeHtml(item.name)} <b>${degrees(item.value)}</b><button data-room="${room.room}" data-remove="${item.id}" title="Remove">×</button></span>`
+          )
+          .join("");
+        const options = room.options
+          .map((item) => `<option value="${item.id}"${used + item.id.length + 1 > ROOM_TEXT_MAX ? " disabled" : ""}>${escapeHtml(item.name)} · ${degrees(item.value)}</option>`)
+          .join("");
+        const add = room.options.length ? `<select data-room="${room.room}"><option value="">+ Sensor</option>${options}</select>` : "";
+        return `<div class="room">
+          <div class="head"><span>${escapeHtml(room.name || room.room)}</span><b>${degrees(room.result)}</b></div>
+          <div class="chips">${chips || '<span class="empty">No sensor</span>'}${add}</div>
+          <label>Adjustment <input type="number" min="-20" max="20" step="0.1" value="${escapeHtml(room.adjustment ?? 0)}" data-room="${room.room}"> °C</label>
+        </div>`;
+      })
+      .join("");
+    this.shadowRoot.innerHTML = `<style>${STYLE}${ROOM_STYLE}</style><ha-card>${this.config.title ? `<div class="title">${escapeHtml(this.config.title)}</div>` : ""}${rooms}</ha-card>`;
+  }
+}
+
+const ROOM_STYLE = `
+  .room { padding: 8px 0; border-top: 1px solid var(--divider-color); font-size: 14px; }
+  .room:first-of-type { border-top: none; }
+  .head { display: flex; justify-content: space-between; font-weight: 500; margin-bottom: 6px; }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-bottom: 6px; }
+  .chip { display: inline-flex; align-items: center; gap: 4px; padding: 2px 4px 2px 10px; border-radius: 12px; background: var(--secondary-background-color); font-size: 13px; }
+  .chip button { border: none; background: none; color: var(--secondary-text-color); font-size: 16px; cursor: pointer; padding: 0 4px; }
+  .empty { color: var(--secondary-text-color); font-size: 13px; }
+  select, input { font: inherit; font-size: 13px; color: var(--primary-text-color); background: var(--card-background-color); border: 1px solid var(--divider-color); border-radius: 6px; padding: 3px 6px; }
+  select { max-width: 100%; }
+  input { width: 70px; }
+  label { color: var(--secondary-text-color); font-size: 13px; }
+`;
+
 const RANGES = [
   ["Day", "Day"],
   ["Week", "Week"],
@@ -1987,3 +2132,4 @@ defineWhenReady("frog-nutrition-total", FrogNutritionTotal);
 defineWhenReady("frog-standing-total", FrogStandingTotal);
 defineWhenReady("frog-climate-chart", FrogClimateChart);
 defineWhenReady("frog-timeline", FrogTimeline);
+defineWhenReady("frog-room-sensors", FrogRoomSensors);

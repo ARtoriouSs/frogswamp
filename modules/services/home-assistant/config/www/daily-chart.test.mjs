@@ -52,7 +52,7 @@ const load = () => {
   context.window = { ...context, addEventListener() {}, removeEventListener() {}, dispatchEvent() {} };
   vm.createContext(context);
   vm.runInContext(
-    `${source}\nglobalThis.t = { dropJumps, activityIntervals, healthValue, heartLine, burnedLine, exerciseLine, period, startOfDay, addDays, FrogDailyChart, FrogActivityTimeline, isoDate, nutritionTotal, stepColor, standingTotal, standingColor, formatHours, stateIntervals, barLines, historyPoints, linePeriod, FrogClimateChart, FrogTimeline, onIntervals, risingLine, sumLines, dayBars };`,
+    `${source}\nglobalThis.t = { dropJumps, activityIntervals, healthValue, heartLine, burnedLine, exerciseLine, period, startOfDay, addDays, FrogDailyChart, FrogActivityTimeline, isoDate, nutritionTotal, stepColor, standingTotal, standingColor, formatHours, stateIntervals, barLines, historyPoints, linePeriod, FrogClimateChart, FrogTimeline, onIntervals, risingLine, sumLines, dayBars, roomSensorOptions, pickedSensors, sensorTemperature };`,
     context
   );
   return context.t;
@@ -381,4 +381,42 @@ test("timeline: uptime as the share of the known time on, offline drawn in its o
 
 test("timeline: a row needs states (YAML reads on: as true)", () => {
   assert.throws(() => new t.FrogTimeline().setConfig({ rows: [{ name: "A", true: "binary_sensor.a" }] }));
+});
+
+const roomHass = {
+  states: {
+    "input_text.room_sensors_bedroom": { state: "climate.thermostat_master_local, sensor.bedroom_trv_local_temperature" },
+    "input_text.room_sensors_hall": { state: "unknown" },
+    "sensor.bedroom_trv_local_temperature": { state: "21.4", attributes: { device_class: "temperature" } },
+    "climate.bedroom_trv": { state: "heat", attributes: { current_temperature: 21.4 } },
+    "climate.thermostat_master_local": { state: "heat", attributes: { current_temperature: null } },
+    "sensor.thermostat_master_local_floor_temperature": { state: "25", attributes: { device_class: "temperature" } },
+    "sensor.bedroom_temperature": { state: "22", attributes: { device_class: "temperature" } },
+    "sensor.bedroom_trv_battery": { state: "90", attributes: { device_class: "battery" } },
+    "sensor.fridge_temperature": { state: "4", attributes: { device_class: "temperature" } },
+  },
+  entities: {
+    "sensor.bedroom_trv_local_temperature": { entity_id: "sensor.bedroom_trv_local_temperature", device_id: "trv" },
+    "climate.bedroom_trv": { entity_id: "climate.bedroom_trv", device_id: "trv" },
+    "climate.thermostat_master_local": { entity_id: "climate.thermostat_master_local", device_id: "thermostat" },
+    "sensor.thermostat_master_local_floor_temperature": { entity_id: "sensor.thermostat_master_local_floor_temperature", device_id: "thermostat", entity_category: "diagnostic" },
+    "sensor.bedroom_temperature": { entity_id: "sensor.bedroom_temperature", area_id: "spalnia", platform: "template" },
+    "sensor.bedroom_trv_battery": { entity_id: "sensor.bedroom_trv_battery", device_id: "trv" },
+    "sensor.fridge_temperature": { entity_id: "sensor.fridge_temperature", area_id: "spalnia" },
+  },
+  devices: { trv: { area_id: "spalnia" }, thermostat: { area_id: "master_bathroom" } },
+};
+
+test("room sensor options: area sensors, climate only without a sensor, extra, exclude", () => {
+  const room = { area: "spalnia", extra: ["climate.thermostat_master_local"], exclude: ["sensor.fridge_temperature"] };
+  assert.deepEqual(plain(t.roomSensorOptions(roomHass, room)), ["sensor.bedroom_trv_local_temperature", "climate.thermostat_master_local"]);
+  assert.deepEqual(plain(t.roomSensorOptions(roomHass, { area: "master_bathroom" })), ["climate.thermostat_master_local"]);
+});
+
+test("picked room sensors and their values", () => {
+  assert.deepEqual(plain(t.pickedSensors(roomHass, "bedroom")), ["climate.thermostat_master_local", "sensor.bedroom_trv_local_temperature"]);
+  assert.deepEqual(plain(t.pickedSensors(roomHass, "hall")), []);
+  assert.equal(t.sensorTemperature(roomHass, "sensor.bedroom_trv_local_temperature"), 21.4);
+  assert.equal(t.sensorTemperature(roomHass, "climate.thermostat_master_local"), null);
+  assert.equal(t.sensorTemperature(roomHass, "sensor.missing"), null);
 });

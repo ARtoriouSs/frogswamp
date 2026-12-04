@@ -1,5 +1,4 @@
-# Window alerts. Each window uses its room's sensor: the living room screen, the master thermostat's air sensor in
-# the bedroom, and the radiator valve in the office (it has no room sensor)
+# Window alerts. Each window uses its room's temperature (sensor.room_temperature_<room>, packages/room_temperature.yaml)
 
 # Once per opening: open for 1 min while a valve of the room is in heat mode and it is colder outside than inside
 - id: repo_window_open_heating
@@ -12,7 +11,7 @@
       for: "00:01:00"
       variables: &window_living_room_balcony
         window: Living room balcony window
-        temperature: sensor.living_room_temperature_screen_temperature
+        temperature: sensor.room_temperature_living_room
         valves:
           - climate.living_room_balcony_trv
           - climate.living_room_kitchen_trv
@@ -22,7 +21,7 @@
       for: "00:01:00"
       variables: &window_living_room_kitchen
         window: Living room kitchen window
-        temperature: sensor.living_room_temperature_screen_temperature
+        temperature: sensor.room_temperature_living_room
         valves:
           - climate.living_room_balcony_trv
           - climate.living_room_kitchen_trv
@@ -32,7 +31,7 @@
       for: "00:01:00"
       variables: &window_bedroom
         window: Bedroom window
-        temperature: sensor.bedroom_temperature
+        temperature: sensor.room_temperature_bedroom
         valves:
           - climate.bedroom_trv
     - trigger: state
@@ -41,7 +40,7 @@
       for: "00:01:00"
       variables: &window_office
         window: Office window
-        temperature: sensor.office_trv_local_temperature
+        temperature: sensor.room_temperature_office
         valves:
           - climate.office_trv
   variables:

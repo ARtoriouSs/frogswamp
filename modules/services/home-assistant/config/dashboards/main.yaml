@@ -686,9 +686,10 @@ views:
               rows: 1
             tap_action:
               action: more-info
+          # Each room's temperature from the sensors picked for it under Room temperature sensors below
           - &room_temperature
             <<: *temperature
-            entity: sensor.bedroom_temperature
+            entity: sensor.room_temperature_bedroom
             primary: Bedroom
             secondary: "{{ 'Unavailable' if states(entity) in ['unavailable', 'unknown'] else states(entity) ~ ' °C' }}"
             icon: mdi:bed
@@ -699,24 +700,23 @@ views:
             tap_action:
               action: more-info
           - <<: *room_temperature
-            entity: sensor.living_room_temperature_screen_temperature
+            entity: sensor.room_temperature_living_room
             primary: Living room
             icon: mdi:sofa
-          # No room sensor in the office, the radiator valve's own
           - <<: *room_temperature
-            entity: sensor.office_trv_local_temperature
+            entity: sensor.room_temperature_office
             primary: Office
             icon: mdi:chair-rolling
           - <<: *room_temperature
-            entity: sensor.hall_temperature
+            entity: sensor.room_temperature_hall
             primary: Hall
             icon: mdi:wardrobe-outline
           - <<: *room_temperature
-            entity: sensor.master_bathroom_temperature_sensor_temperature
+            entity: sensor.room_temperature_master_bathroom
             primary: Master bath
             icon: mdi:shower-head
           - <<: *room_temperature
-            entity: sensor.guest_bathroom_temperature
+            entity: sensor.room_temperature_guest_bathroom
             primary: Guest bath
             icon: mdi:shower
           - <<: *room_temperature
@@ -741,7 +741,7 @@ views:
             grid_options:
               columns: 4
               rows: 2
-          # Each room's temperature (bedroom: the average the valve uses) and its target, dashed. The targets have no
+          # Each room's temperature (from 2026-12-04, before that see All sensors) and its target, dashed. The targets have no
           # long-term statistics: raw states, so the last 31 days only. A tap on a name in the legend hides or shows it
           - type: custom:frog-climate-chart
             title: All rooms
@@ -749,23 +749,23 @@ views:
             unit: °C
             series:
               - &room_line_living_room
-                entity: sensor.living_room_temperature_screen_temperature
+                entity: sensor.room_temperature_living_room
                 name: Living room
                 color: "#f59e0b"
               - &room_line_bedroom
-                entity: sensor.bedroom_trv_local_temperature
+                entity: sensor.room_temperature_bedroom
                 name: Bedroom
                 color: "#8b5cf6"
               - &room_line_office
-                entity: sensor.office_trv_local_temperature
+                entity: sensor.room_temperature_office
                 name: Office
                 color: "#10b981"
               - &room_line_master_bathroom
-                entity: sensor.master_bathroom_temperature_sensor_temperature
+                entity: sensor.room_temperature_master_bathroom
                 name: Master bath
                 color: "#3b82f6"
               - &room_line_guest_bathroom
-                entity: sensor.guest_bathroom_temperature
+                entity: sensor.room_temperature_guest_bathroom
                 name: Guest bath
                 color: "#ec4899"
               - &target_line_living_room
@@ -798,6 +798,37 @@ views:
                 name: Guest bath target
                 history: true
                 dashed: true
+          # Which sensors make each room's temperature: one gives its value, more their average, then the
+          # adjustment is added. Every automation uses it (packages/room_temperature.yaml). A room lists the
+          # temperature sensors of its area, the thermostats also go to the bathrooms, the hall and the bedroom
+          - type: custom:frog-room-sensors
+            title: Room temperature sensors
+            rooms:
+              - room: living_room
+                name: Living room
+                area: gostinaia
+                exclude:
+                  - sensor.living_room_refrigerator_fridge_temperature
+                  - sensor.living_room_refrigerator_freezer_temperature
+              - room: bedroom
+                name: Bedroom
+                area: spalnia
+                extra: &thermostats [climate.thermostat_master_local, climate.thermostat_guest_local]
+              - room: office
+                name: Office
+                area: office
+              - room: master_bathroom
+                name: Master bath
+                area: master_bathroom
+                extra: *thermostats
+              - room: guest_bathroom
+                name: Guest bath
+                area: guest_bathroom
+                extra: *thermostats
+              - room: hall
+                name: Hall
+                area: hall
+                extra: *thermostats
           - type: custom:frog-climate-chart
             title: Outside
             range: input_select.climate_range
@@ -1143,7 +1174,7 @@ views:
             icon: mdi:chart-line
           # What each device measures, every valve and sensor on its own line. The towel heater's own sensor reads
           # ~15 °C too warm while it heats, so it is sensor.guest_bathroom_temperature (it minus 10). The thermostats'
-          # air sensors hang by the bathroom doors
+          # air sensors hang by the bathroom doors. The valves show their sensor with the calibration HA sets
           - type: custom:frog-climate-chart
             title: All sensors
             range: input_select.climate_range
@@ -5133,7 +5164,7 @@ views:
             heading_style: subtitle
           - &room_now_temperature
             <<: *temperature
-            entity: sensor.living_room_temperature_screen_temperature
+            entity: sensor.room_temperature_living_room
             primary: Temperature
             secondary: "{{ 'Unavailable' if states(entity) in ['unavailable', 'unknown'] else states(entity) ~ ' °C' }}"
             icon: mdi:thermometer
@@ -5606,14 +5637,10 @@ views:
           - type: heading
             heading: Climate
             heading_style: subtitle
-          # The master thermostat's air sensor, and the average with the valve's own sensor that the valve heats by
-          # (automations/radiator_valves.yaml)
           - <<: *temperature
-            entity: sensor.bedroom_temperature
+            entity: sensor.room_temperature_bedroom
             primary: Temperature
-            secondary: >-
-              {{ 'Unavailable' if states(entity) in ['unavailable', 'unknown'] else states(entity) ~ ' °C' }}
-              {{- ' · avg ' ~ states('sensor.bedroom_trv_local_temperature') ~ ' °C' if is_number(states('sensor.bedroom_trv_local_temperature')) }}
+            secondary: "{{ 'Unavailable' if states(entity) in ['unavailable', 'unknown'] else states(entity) ~ ' °C' }}"
             icon: mdi:thermometer
           - <<: *room_target_bedroom
             primary: Target
@@ -5665,11 +5692,10 @@ views:
           - type: heading
             heading: Climate
             heading_style: subtitle
-          # No room sensor here, so the radiator valve's own
           - <<: *temperature
-            entity: sensor.office_trv_local_temperature
+            entity: sensor.room_temperature_office
             primary: Temperature
-            secondary: "{{ 'Unavailable' if states(entity) in ['unavailable', 'unknown'] else states(entity) ~ ' °C · by the radiator' }}"
+            secondary: "{{ 'Unavailable' if states(entity) in ['unavailable', 'unknown'] else states(entity) ~ ' °C' }}"
             icon: mdi:thermometer
           - <<: *room_target_office
             primary: Target
@@ -5817,7 +5843,7 @@ views:
             heading: Climate
             heading_style: subtitle
           - <<: *room_now_temperature
-            entity: sensor.master_bathroom_temperature_sensor_temperature
+            entity: sensor.room_temperature_master_bathroom
           - <<: *room_now_humidity
             entity: sensor.master_bathroom_temperature_sensor_humidity
           - <<: *room_target_master
@@ -5920,9 +5946,8 @@ views:
           - type: heading
             heading: Climate
             heading_style: subtitle
-          # From the towel heater's sensor, see packages/room_temperature.yaml
           - type: custom:mushroom-template-card
-            entity: sensor.guest_bathroom_temperature
+            entity: sensor.room_temperature_guest_bathroom
             primary: Temperature
             secondary: "{{ 'Unavailable' if states(entity) in ['unavailable', 'unknown'] else states(entity) ~ ' °C' }}"
             icon: mdi:thermometer
@@ -5989,7 +6014,7 @@ views:
             heading: Climate
             heading_style: subtitle
           - <<: *temperature
-            entity: sensor.hall_temperature
+            entity: sensor.room_temperature_hall
             primary: Temperature
             secondary: "{{ 'Unavailable' if states(entity) in ['unavailable', 'unknown'] else states(entity) ~ ' °C' }}"
             icon: mdi:thermometer
@@ -6818,11 +6843,10 @@ views:
           - type: heading
             heading: Climate
             heading_style: subtitle
-          # No room sensor here, so the radiator valve's own
           - <<: *temperature
-            entity: sensor.office_trv_local_temperature
+            entity: sensor.room_temperature_office
             primary: Temperature
-            secondary: "{{ 'Unavailable' if states(entity) in ['unavailable', 'unknown'] else states(entity) ~ ' °C · by the radiator' }}"
+            secondary: "{{ 'Unavailable' if states(entity) in ['unavailable', 'unknown'] else states(entity) ~ ' °C' }}"
             icon: mdi:thermometer
           - <<: *room_target_office
             primary: Target
@@ -6839,9 +6863,8 @@ views:
           - type: heading
             heading: Climate
             heading_style: subtitle
-          # From the towel heater's sensor, see packages/room_temperature.yaml
           - type: custom:mushroom-template-card
-            entity: sensor.guest_bathroom_temperature
+            entity: sensor.room_temperature_guest_bathroom
             primary: Temperature
             secondary: "{{ 'Unavailable' if states(entity) in ['unavailable', 'unknown'] else states(entity) ~ ' °C' }}"
             icon: mdi:thermometer

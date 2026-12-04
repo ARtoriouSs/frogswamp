@@ -1,15 +1,15 @@
 {# Every bathroom heater. device names its timer and helpers (timer.heat_<device>, input_boolean.heat_run_<device>…).
-   sensor is the room's temperature: the guest one is the towel heater's own sensor, it reads warmer while the towel heats #}
+   sensor is the room's temperature (packages/room_temperature.yaml) #}
 {% macro bathroom_heaters() -%}
 {{- [
   {'device': 'floor_master', 'kind': 'floor', 'room': 'master_bathroom', 'label': 'Master floor warming',
-   'switch': 'switch.master_floor_warming', 'sensor': 'sensor.master_bathroom_temperature_sensor_temperature'},
+   'switch': 'switch.master_floor_warming', 'sensor': 'sensor.room_temperature_master_bathroom'},
   {'device': 'towel_master', 'kind': 'towel', 'room': 'master_bathroom', 'label': 'Master towel heat',
-   'switch': 'switch.master_bathroom_towel_heat_relay', 'sensor': 'sensor.master_bathroom_temperature_sensor_temperature'},
+   'switch': 'switch.master_bathroom_towel_heat_relay', 'sensor': 'sensor.room_temperature_master_bathroom'},
   {'device': 'floor_guest', 'kind': 'floor', 'room': 'guest_bathroom', 'label': 'Guest floor warming',
-   'switch': 'switch.guest_floor_warming', 'sensor': 'sensor.guest_bathroom_temperature'},
+   'switch': 'switch.guest_floor_warming', 'sensor': 'sensor.room_temperature_guest_bathroom'},
   {'device': 'towel_guest', 'kind': 'towel', 'room': 'guest_bathroom', 'label': 'Guest towel heat',
-   'switch': 'switch.guest_towel_heat', 'sensor': 'sensor.guest_bathroom_temperature'},
+   'switch': 'switch.guest_towel_heat', 'sensor': 'sensor.room_temperature_guest_bathroom'},
 ] | to_json -}}
 {%- endmacro %}
 
