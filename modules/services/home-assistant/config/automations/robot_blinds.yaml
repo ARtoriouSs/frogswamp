@@ -1,7 +1,8 @@
 # The living room blinds go up a bit while the robot vacuum cleans there, and down again 15 min after it left or stopped,
 # or at once when the whole job is done and it's docked. A mop wash in the middle is docked too, but the job is still on.
 # Back within the 15 min (a mop wash takes about 5) they stay up. A fully open door blind is left alone both ways.
-# Works on Vacation too, unlike the scheduled moves. Night is binary_sensor.blinds_night (packages/blinds.yaml)
+# Works on Vacation too, unlike the scheduled moves. Night is binary_sensor.blinds_night (packages/blinds.yaml).
+# Only while input_boolean.robot_touches_blinds_zone is on: Start on the Hall tab turns it off for the Kitchen zone
 - id: repo_robot_blinds
   alias: "Blinds: up while the robot cleans the living room"
   mode: queued
@@ -19,10 +20,16 @@
     - trigger: template
       value_template: "{{ is_state('vacuum.roborock_qrevo_5ae', 'docked') and is_state('binary_sensor.roborock_qrevo_5ae_cleaning', 'off') }}"
       for: "00:00:05"
+    # The rooms after a Kitchen zone, the robot may still be in the living room
+    - trigger: state
+      entity_id: input_boolean.robot_touches_blinds_zone
+      to: "on"
     - trigger: homeassistant
       event: start
   variables:
-    cleaning: "{{ is_state('binary_sensor.robot_vacuum_cleaning_the_living_room', 'on') }}"
+    cleaning: >-
+      {{ is_state('binary_sensor.robot_vacuum_cleaning_the_living_room', 'on')
+         and is_state('input_boolean.robot_touches_blinds_zone', 'on') }}
     done: "{{ is_state('vacuum.roborock_qrevo_5ae', 'docked') and is_state('binary_sensor.roborock_qrevo_5ae_cleaning', 'off') }}"
     raised: "{{ is_state('input_boolean.robot_blinds_raised', 'on') }}"
   actions:

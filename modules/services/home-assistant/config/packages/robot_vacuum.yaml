@@ -89,6 +89,11 @@ input_boolean:
   # room turns the whole home off and the other way round, and with nothing left the whole home is on again
   # (automations/robot_vacuum.yaml). The room names are the ones in the Roborock app. Kitchen and Around the table
   # are zones, not rooms in the app: their corners are in script.robot_clean_selected
+  # On while the robot's job may need the living room blinds up (automations/robot_blinds.yaml). Start turns it off
+  # for a zone run without Around the table (the Kitchen); it is on again when that cleaning ends
+  robot_touches_blinds_zone:
+    name: Robot vacuum touches the blinds zone
+    icon: mdi:blinds
   robot_area_whole_home:
     name: Robot vacuum whole home
     icon: mdi:home
