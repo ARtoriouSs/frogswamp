@@ -45,7 +45,7 @@ const load = () => {
   context.window = { ...context, addEventListener() {}, removeEventListener() {}, dispatchEvent() {} };
   vm.createContext(context);
   vm.runInContext(
-    `${source}\nglobalThis.t = { dropJumps, activityIntervals, healthValue, heartLine, burnedLine, exerciseLine, period, startOfDay, addDays, FrogDailyChart, FrogActivityTimeline, isoDate, nutritionTotal, stepColor, standingTotal, standingColor, formatHours, stateIntervals };`,
+    `${source}\nglobalThis.t = { dropJumps, activityIntervals, healthValue, heartLine, burnedLine, exerciseLine, period, startOfDay, addDays, FrogDailyChart, FrogActivityTimeline, isoDate, nutritionTotal, stepColor, standingTotal, standingColor, formatHours, stateIntervals, barLines, historyPoints, linePeriod, FrogClimateChart };`,
     context
   );
   return context.t;
@@ -246,4 +246,65 @@ test("a value more than 10 % off the last kept one is dropped", () => {
   const first = [40, 80, 80.4].map((value, i) => ({ time: i, value }));
   assert.deepEqual(plain(t.dropJumps(first, 0.1)).map((point) => point.value), [80, 80.4]);
   assert.equal(t.dropJumps(points, undefined), points);
+});
+
+test("climate bars: one per bucket, the total adds up the others", () => {
+  const p = t.period("Week", 0);
+  const stats = {
+    "sensor.a": [{ start: p.start, change: 1.5 }, { start: t.addDays(p.start, 1), change: 2 }],
+    "sensor.b": [{ start: p.start, change: 0.5 }],
+  };
+  const series = [{ entity: "sensor.a" }, { entity: "sensor.b" }, { total: true }];
+  const [a, b, total] = plain(t.barLines(series, stats, p));
+  assert.deepEqual(a.map((point) => [point.time, point.end, point.value]), [
+    [p.start, t.addDays(p.start, 1), 1.5],
+    [t.addDays(p.start, 1), t.addDays(p.start, 2), 2],
+  ]);
+  assert.equal(b.length, 1);
+  assert.deepEqual(total.map((point) => point.value), [2, 2]);
+});
+
+test("climate bars: a week that starts before the period is cut to it", () => {
+  const p = t.period("3 months", 0);
+  const before = t.addDays(p.start, -3);
+  const [line] = plain(t.barLines([{ entity: "sensor.a" }], { "sensor.a": [{ start: before, change: 4 }] }, p));
+  assert.deepEqual([line[0].time, line[0].end], [p.start, t.addDays(before, 7)]);
+});
+
+test("climate raw line: an attribute's states held until the next one", () => {
+  const entries = [
+    { s: "heat", a: { current_temperature: 21 }, lu: at(10, 0) / 1000 },
+    { s: "heat", a: { current_temperature: "x" }, lu: at(10, 6) / 1000 },
+    { s: "heat", a: { current_temperature: 22.5 }, lu: at(10, 12) / 1000 },
+  ];
+  const line = plain(t.historyPoints(entries, "current_temperature", at(10, 0), at(10, 18)));
+  assert.equal(t.historyPoints(entries, "current_temperature", at(10, 0), at(10, 18))[0].value, 21);
+  assert.deepEqual(line.at(-1), { time: at(10, 18), value: 22.5 });
+  assert.deepEqual(plain(t.historyPoints([{ s: "19.5", lu: at(10, 0) / 1000 }], undefined, at(10, 0), at(10, 1)))[0].value, 19.5);
+});
+
+test("climate lines: 5-minute statistics for recent days, hourly for Week and Month, daily after", () => {
+  assert.equal(t.linePeriod(t.period("Day", 0)), "5minute");
+  assert.equal(t.linePeriod(t.period("Day", 20)), "hour");
+  assert.equal(t.linePeriod(t.period("Week", 0)), "hour");
+  assert.equal(t.linePeriod(t.period("Month", 1)), "hour");
+  assert.equal(t.linePeriod(t.period("Year", 0)), "day");
+});
+
+test("climate chart: a hidden series is not drawn and its values don't set the scale", () => {
+  const card = new t.FrogClimateChart();
+  card.setConfig({ title: "Test", series: [{ entity: "sensor.a", name: "A", color: "#f00" }, { entity: "sensor.b", name: "B", color: "#00f" }] });
+  const p = t.period("Day", 0);
+  card.period = p;
+  card.data = { statPeriod: "5minute", stats: {}, history: {} };
+  card.drawn = [
+    [{ time: p.start + 1000, value: 20 }, { time: p.start + 2000, value: 21 }],
+    [{ time: p.start + 1000, value: -18 }],
+  ];
+  card.hidden.add("B");
+  const svg = card.chart(600, p, card.drawn);
+  assert.ok(svg.includes('stroke="#f00"'));
+  assert.ok(!svg.includes('stroke="#00f"'));
+  assert.ok(!svg.includes(">-"));
+  assert.ok(!card.hoverAt(p.start + 1500).html.includes("B:"));
 });

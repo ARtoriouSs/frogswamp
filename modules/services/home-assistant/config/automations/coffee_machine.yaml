@@ -201,6 +201,6 @@
       data:
         id: coffee_water_tank
         title: Coffee machine
-        message: "The water tank is {{ 'nearly empty' if trigger.to_state.state == 'nearly_empty' else 'empty' }}"
+        message: The water tank is almost empty, please refill it
         data:
           tag: coffee-water-tank

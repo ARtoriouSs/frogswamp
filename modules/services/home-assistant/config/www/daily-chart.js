@@ -1,4 +1,4 @@
-// The Wellness and Energy charts. Loaded by frontend.extra_module_url in configuration.yaml. The cards with the same
+// The Wellness, Energy and Climate charts. Loaded by frontend.extra_module_url in configuration.yaml. The cards with the same
 // `range` entity share one view: the range from that input_select and a back/forward offset kept in this browser.
 // All cards share the hover time, so hovering one chart draws the same moment on all of them.
 //
@@ -1362,6 +1362,288 @@ class FrogStandingTotal extends WellnessCard {
   }
 }
 
+// The statistics period of each bar of a bar chart, and how long a statistic of a line chart lasts
+const BUCKETS = { Day: "hour", Week: "day", Month: "day", "3 months": "week", Year: "month" };
+const STAT_MS = { "5minute": FIVE_MINUTES_MS, hour: HOUR_MS, day: DAY_MS };
+
+// Lines use 5-minute statistics for a recent Day, hourly ones for Week and Month (and older days), daily ones after that
+const linePeriod = (p, now = Date.now()) => {
+  if (p.isDay) return p.start >= addDays(startOfDay(now), -(FIVE_MINUTE_DAYS - 1)) ? "5minute" : "hour";
+  return p.range === "Week" || p.range === "Month" ? "hour" : "day";
+};
+
+const bucketEnd = (time, bucket) => {
+  if (bucket === "hour") return time + HOUR_MS;
+  if (bucket === "day") return addDays(time, 1);
+  if (bucket === "week") return addDays(time, 7);
+  const date = new Date(time);
+  return new Date(date.getFullYear(), date.getMonth() + 1, 1).getTime();
+};
+
+// One bar per bucket for each series, from the change statistics. A total series adds up all the others
+const barLines = (series, stats, p) => {
+  const bucket = BUCKETS[p.range] || "day";
+  const lines = series.map((line) =>
+    line.total
+      ? null
+      : (stats[line.entity] || [])
+          .filter((stat) => stat.change !== null && stat.change !== undefined)
+          .map((stat) => ({ time: Math.max(statTime(stat), p.start), end: Math.min(bucketEnd(statTime(stat), bucket), p.end), value: stat.change }))
+  );
+  const sums = new Map();
+  for (const point of lines.flat()) {
+    if (!point) continue;
+    const sum = sums.get(point.time) ?? { ...point, value: 0 };
+    sum.value += point.value;
+    sums.set(point.time, sum);
+  }
+  const total = [...sums.values()].sort((a, b) => a.time - b.time);
+  return lines.map((line) => line ?? total);
+};
+
+// A line of raw states (or of an attribute, e.g. a thermostat's current_temperature), each held until the next
+const historyPoints = (entries, attribute, start, until) => {
+  const values = (entries || [])
+    .map((entry) => ({ time: historyTime(entry), value: parseFloat(attribute ? entry.a?.[attribute] : entry.s) }))
+    .filter((entry) => Number.isFinite(entry.value));
+  const initial = values.length && values[0].time <= start ? values.shift().value : null;
+  return steps(initial, values, start, until);
+};
+
+const loadHidden = (key) => {
+  try {
+    return JSON.parse(globalThis.localStorage?.getItem(`frog-chart-hidden:${key}`) || "[]");
+  } catch {
+    return [];
+  }
+};
+
+const saveHidden = (key, hidden) => {
+  try {
+    globalThis.localStorage?.setItem(`frog-chart-hidden:${key}`, JSON.stringify([...hidden]));
+  } catch {
+    // Private mode, the choice lasts until a reload
+  }
+};
+
+//   type: custom:frog-climate-chart       lines of statistics or raw states over time, or bars of a total per hour
+//   title: Inside                         (Day), day (Week, Month), week (3 months) or month (Year)
+//   range: input_select.climate_range
+//   unit: °C                              (optional, h shows hours and minutes)
+//   bars: true                            (optional, bars of the change statistics instead of lines)
+//   height: 240                           (optional)
+//   series:
+//     - entity: sensor.bedroom_temperature   (mean statistics)
+//       name: Bedroom
+//       color: "#8b5cf6"
+//       dashed: true                      (optional)
+//       history: true                     (optional, raw states for an entity without statistics: the last 31 days)
+//       attribute: current_temperature    (optional, an attribute's raw states, e.g. of a climate entity)
+//     - total: true                       (bars only, the sum of the other series)
+//       name: Total
+// A tap on a name in the legend hides or shows its series, kept in this browser
+class FrogClimateChart extends WellnessCard {
+  setConfig(config) {
+    if (!Array.isArray(config.series)) throw new Error("series is required");
+    super.setConfig(config);
+    this.hidden = new Set(loadHidden(this.key));
+  }
+
+  get key() {
+    return this.config.key || this.config.title || "";
+  }
+
+  get height() {
+    return this.config.height || HEIGHT;
+  }
+
+  watched() {
+    return [];
+  }
+
+  isRaw(line) {
+    return Boolean(line.history || line.attribute);
+  }
+
+  fetch(p) {
+    const { series, bars } = this.config;
+    const until = Math.min(Date.now(), p.end);
+    const statIds = series.filter((line) => line.entity && !line.total && !this.isRaw(line)).map((line) => line.entity);
+    const raw = bars ? [] : series.filter((line) => line.entity && this.isRaw(line));
+    const statPeriod = bars ? BUCKETS[p.range] || "day" : linePeriod(p);
+    const stats = statIds.length
+      ? this._hass.callWS({
+          type: "recorder/statistics_during_period",
+          start_time: new Date(p.start).toISOString(),
+          end_time: new Date(p.end).toISOString(),
+          statistic_ids: [...new Set(statIds)],
+          period: statPeriod,
+          types: [bars ? "change" : "mean"],
+        })
+      : Promise.resolve({});
+    // Attributes need the full states
+    const attributes = raw.some((line) => line.attribute);
+    const history =
+      raw.length && p.start < until
+        ? this._hass.callWS({
+            type: "history/history_during_period",
+            start_time: new Date(p.start).toISOString(),
+            end_time: new Date(until).toISOString(),
+            entity_ids: [...new Set(raw.map((line) => line.entity))],
+            minimal_response: !attributes,
+            no_attributes: !attributes,
+            significant_changes_only: false,
+          })
+        : Promise.resolve({});
+    return Promise.all([stats, history]).then(([stats, history]) => ({ stats, history, statPeriod }));
+  }
+
+  lines(p) {
+    const { series, bars } = this.config;
+    const { stats, history, statPeriod } = this.data;
+    if (bars) return barLines(series, stats, p);
+    const until = Math.min(Date.now(), p.end);
+    const half = STAT_MS[statPeriod] / 2;
+    return series.map((line) => {
+      if (this.isRaw(line)) return historyPoints(history[line.entity], line.attribute, p.start, until);
+      return (stats[line.entity] || [])
+        .filter((stat) => stat.mean !== null && stat.mean !== undefined)
+        .map((stat) => ({ time: statTime(stat) + half, value: stat.mean }));
+    });
+  }
+
+  visible(index) {
+    return !this.hidden.has(this.config.series[index].name);
+  }
+
+  render() {
+    const root = this.shadowRoot;
+    if (!root || !this.config || !this.period) return;
+    const p = this.period;
+    const width = Math.max(this.clientWidth - 32, 200);
+    this.plot = null;
+    let body;
+    if (this.error) body = `<div class="note">${this.error}</div>`;
+    else if (!this.data) body = `<div class="note">Loading…</div>`;
+    else {
+      this.drawn = this.lines(p);
+      body = this.drawn.some((line, index) => line.length && this.visible(index))
+        ? this.chart(width, p, this.drawn)
+        : `<div class="note">No data for this period</div>`;
+    }
+    const legend = this.config.series
+      .map((line, index) => {
+        const dot = line.dashed ? `background:transparent;border:2px dashed ${line.color};box-sizing:border-box` : `background:${line.color}`;
+        return `<span class="toggle${this.visible(index) ? "" : " off"}" data-index="${index}"><i style="${dot}"></i>${line.name}</span>`;
+      })
+      .join("");
+    root.innerHTML = `<style>${STYLE}
+      .note { height: ${this.height}px; }
+      .toggle { cursor: pointer; user-select: none; }
+      .toggle.off { opacity: 0.4; text-decoration: line-through; }
+    </style><ha-card>${this.header()}<div class="legend">${legend}</div>${body}</ha-card>`;
+    this.wire();
+    root.querySelectorAll(".toggle").forEach((node) =>
+      node.addEventListener("click", () => {
+        const { name } = this.config.series[node.dataset.index];
+        if (this.hidden.has(name)) this.hidden.delete(name);
+        else this.hidden.add(name);
+        saveHidden(this.key, this.hidden);
+        this.render();
+      })
+    );
+  }
+
+  chart(width, p, lines) {
+    const { series, bars } = this.config;
+    const height = this.height;
+    const shown = lines.map((_, index) => index).filter((index) => this.visible(index));
+    const values = shown.flatMap((index) => lines[index].map((point) => point.value));
+    let low = Math.min(...values);
+    let high = Math.max(...values);
+    const margin = (high - low) * 0.1 || Math.abs(high) * 0.1 || 1;
+    // Bars start at 0, lines fit their values (outside can be below 0)
+    low = bars ? 0 : low - margin;
+    high += margin;
+    const plotWidth = width - PAD.left - PAD.right;
+    const plotHeight = height - PAD.top - PAD.bottom;
+    const x = xAxis(p, PAD.left, plotWidth);
+    const y = (value) => PAD.top + (1 - (value - low) / (high - low)) * plotHeight;
+    this.plot = { p, left: PAD.left, width: plotWidth, top: PAD.top, bottom: PAD.top + plotHeight, svgWidth: width, x };
+
+    let svg = "";
+    for (let i = 0; i <= 4; i++) {
+      const top = PAD.top + (plotHeight * (4 - i)) / 4;
+      svg += `<line class="grid" x1="${PAD.left}" x2="${width - PAD.right}" y1="${top}" y2="${top}"/>`;
+      svg += `<text x="${PAD.left - 6}" y="${top + 4}" text-anchor="end">${formatValue(low + ((high - low) * i) / 4)}</text>`;
+    }
+    for (const tick of ticks(p, plotWidth))
+      svg += `<text x="${x(tick.time)}" y="${height - 6}" text-anchor="${tick.left ? "start" : "middle"}">${tick.label}</text>`;
+
+    if (bars) {
+      shown.forEach((index, column) => {
+        for (const point of lines[index]) {
+          const slot = x(point.end) - x(point.time);
+          const barWidth = Math.max(1, (slot * 0.8) / shown.length - (shown.length > 1 && slot > 24 ? 1 : 0));
+          const left = x(point.time) + (slot - barWidth * shown.length) / 2 + column * barWidth;
+          const top = y(point.value);
+          svg += `<rect x="${left}" y="${top}" width="${barWidth}" height="${Math.max(0, y(0) - top)}" fill="${series[index].color}"/>`;
+        }
+      });
+    } else {
+      // A statistics line breaks where the sensor sent nothing for a while
+      const gap = 3 * STAT_MS[this.data.statPeriod];
+      shown.forEach((index) => {
+        const line = lines[index];
+        if (!line.length) return;
+        const { color, dashed, width: lineWidth = dashed ? 1.5 : 2 } = series[index];
+        const raw = this.isRaw(series[index]);
+        const path = line.map((point, i) => `${i && (raw || point.time - line[i - 1].time <= gap) ? "L" : "M"}${x(point.time)},${y(point.value)}`).join("");
+        svg += `<path d="${path}" fill="none" stroke="${color}" stroke-width="${lineWidth}" stroke-linejoin="round"${dashed ? ' stroke-dasharray="6 4"' : ""}/>`;
+      });
+    }
+    svg += `<line class="cursor" style="display:none"/>`;
+    return `<div class="plot"><svg class="chart" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}">${svg}</svg><div class="tip"></div></div>`;
+  }
+
+  format(value, line) {
+    if (value === null || value === undefined) return "–";
+    const unit = line.unit ?? this.config.unit;
+    if (unit === "h") return formatHours(value);
+    return `${formatValue(value)}${unit ? ` ${unit}` : ""}`;
+  }
+
+  hoverAt(time) {
+    const { x, p } = this.plot;
+    const { series, bars } = this.config;
+    let label;
+    const rows = series
+      .map((line, index) => {
+        if (!this.visible(index)) return "";
+        const points = this.drawn[index];
+        let value;
+        if (bars) {
+          const point = points.find((point) => point.time <= time && time < point.end);
+          value = point?.value;
+        } else value = valueAt(points, time);
+        return `<div><i style="background:${line.color}"></i>${line.name}: ${this.format(value, line)}</div>`;
+      })
+      .join("");
+    if (bars) {
+      const bucket = BUCKETS[p.range];
+      const start = bucket === "hour" ? time - (time % HOUR_MS) : bucket === "day" ? startOfDay(time) : null;
+      if (bucket === "hour") label = `${formatTime(start)}–${formatTime(start + HOUR_MS)}`;
+      else if (bucket === "day") label = formatDay(start);
+      else if (bucket === "month") label = formatMonth(time, "long");
+      else {
+        const point = this.drawn.flat().find((point) => point.time <= time && time < point.end);
+        label = point ? `${formatDay(point.time)} – ${formatDay(addDays(point.end, -1))}` : formatDay(time);
+      }
+    } else label = p.isDay ? formatTime(time) : p.range === "Week" || p.range === "Month" ? `${formatDay(time)} ${formatTime(time)}` : formatDay(time);
+    return { x: x(time), html: `<b>${label}</b>${rows}` };
+  }
+}
+
 const RANGES = [
   ["Day", "Day"],
   ["Week", "Week"],
@@ -1529,3 +1811,4 @@ defineWhenReady("frog-activity-timeline", FrogActivityTimeline);
 defineWhenReady("frog-wellness-nav", FrogWellnessNav);
 defineWhenReady("frog-nutrition-total", FrogNutritionTotal);
 defineWhenReady("frog-standing-total", FrogStandingTotal);
+defineWhenReady("frog-climate-chart", FrogClimateChart);
