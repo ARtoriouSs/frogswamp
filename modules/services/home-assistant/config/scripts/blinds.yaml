@@ -5,7 +5,8 @@
 # The button scripts below start blinds_run and return at once. It starts one script per blind, each in
 # restart mode: a new command cancels what is left of its own blind's previous one. Door commands touch only
 # the door blind, and the blinds don't wait for each other
-# (with the door open, the other two finish Reset long before it does)
+# (with the door open, the other two finish Reset long before it does).
+# While the balcony window is open the door blind doesn't travel, only its slats turn
 blinds_run:
   alias: "Blinds: run a move"
   icon: mdi:blinds
@@ -20,11 +21,26 @@ blinds_run:
       selector:
         boolean:
   sequence:
-    - repeat:
-        for_each: >-
-          {% set door_open = state_attr('cover.blinds_left_door_local', 'current_position') | int(0) >= 95 %}
+    - variables:
+        door_open: "{{ state_attr('cover.blinds_left_door_local', 'current_position') | int(0) >= 95 }}"
+        blinds: >-
           {{ ['left_door'] if move in ['open_door', 'close_door']
              else (['middle', 'right'] if keep_open_door | default(false) and door_open else ['left_door', 'middle', 'right']) }}
+        # The balcony window open: the door blind could catch on it, so it only turns its slats and stops
+        door_held: >-
+          {{ 'left_door' in blinds and move not in ['slats_open', 'slats_close', 'slats_reset', 'stop']
+             and is_state('binary_sensor.living_room_balcony_window_sensor_contact', 'on') }}
+    - if: "{{ door_held }}"
+      then:
+        - action: script.send_notification
+          data:
+            id: blinds_window_open
+            title: Balcony blind didn't move
+            message: The balcony window is open. Close it and try again, the slats still turn
+            data:
+              tag: blinds-window-open
+    - repeat:
+        for_each: "{{ blinds | reject('eq', 'left_door') | list if door_held else blinds }}"
         sequence:
           - action: script.turn_on
             target:

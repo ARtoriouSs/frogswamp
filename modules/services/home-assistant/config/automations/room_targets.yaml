@@ -4,7 +4,7 @@
 
 - id: repo_room_targets_valves
   alias: "Room targets: valves follow the target"
-  description: Sets each radiator valve to its room's target in heat mode, or off while the room is paused
+  description: Sets each radiator valve to its room's target in heat mode, or off while the room is paused or a window of it is open
   mode: queued
   max: 10
   triggers:
@@ -19,6 +19,9 @@
         - input_boolean.room_boost_no_end_living_room
         - input_boolean.room_boost_no_end_bedroom
         - input_boolean.room_boost_no_end_office
+        - binary_sensor.window_valves_off_living_room
+        - binary_sensor.window_valves_off_bedroom
+        - binary_sensor.window_valves_off_office
     # The end of a Boost
     - trigger: state
       entity_id:
@@ -77,6 +80,8 @@
           - variables:
               target: "{{ states('sensor.room_target_now_' ~ repeat.item.room) | float(none) }}"
               paused: "{{ is_state('input_boolean.room_target_paused_' ~ repeat.item.room, 'on') }}"
+              # A window of the room is open for 1 min (packages/window_time.yaml)
+              window_open: "{{ is_state('binary_sensor.window_valves_off_' ~ repeat.item.room, 'on') }}"
               # A Boost with no end: 30 °C until it is tapped off
               no_end: "{{ is_state('input_boolean.room_boost_no_end_' ~ repeat.item.room, 'on') }}"
               valve_state: "{{ states(repeat.item.valve) }}"
@@ -84,7 +89,28 @@
               # A new setpoint would end a running Boost
               boosting: "{{ states(repeat.item.valve | replace('climate.', 'select.') ~ '_temporary_mode_mode') not in ['disabled', 'unavailable', 'unknown'] }}"
           - choose:
-              - conditions: "{{ valve_state in ['unavailable', 'unknown'] or boosting }}"
+              - conditions: "{{ valve_state in ['unavailable', 'unknown'] }}"
+                sequence: []
+              # An open window ends the valve's timed Boost, so it isn't left in it while off
+              - conditions: "{{ window_open }}"
+                sequence:
+                  - if: "{{ boosting }}"
+                    then:
+                      - action: select.select_option
+                        continue_on_error: true
+                        target:
+                          entity_id: "{{ repeat.item.valve | replace('climate.', 'select.') ~ '_temporary_mode_mode' }}"
+                        data:
+                          option: disabled
+                  - if: "{{ valve_state != 'off' }}"
+                    then:
+                      - action: climate.set_hvac_mode
+                        continue_on_error: true
+                        target:
+                          entity_id: "{{ repeat.item.valve }}"
+                        data:
+                          hvac_mode: "off"
+              - conditions: "{{ boosting }}"
                 sequence: []
               - conditions: "{{ no_end }}"
                 sequence:
