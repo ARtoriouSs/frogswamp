@@ -417,6 +417,8 @@ test("picked room sensors and their values", () => {
   assert.deepEqual(plain(t.pickedSensors(roomHass, "bedroom")), ["climate.thermostat_master_local", "sensor.bedroom_trv_local_temperature"]);
   assert.deepEqual(plain(t.pickedSensors(roomHass, "hall")), []);
   assert.equal(t.sensorTemperature(roomHass, "sensor.bedroom_trv_local_temperature"), 21.4);
+  const withRaw = { states: { ...roomHass.states, "sensor.bedroom_trv_raw_temperature": { state: "20.1", attributes: {} } } };
+  assert.equal(t.sensorTemperature(withRaw, "sensor.bedroom_trv_local_temperature"), 20.1);
   assert.equal(t.sensorTemperature(roomHass, "climate.thermostat_master_local"), null);
   assert.equal(t.sensorTemperature(roomHass, "sensor.missing"), null);
 });

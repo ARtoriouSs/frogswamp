@@ -1839,8 +1839,10 @@ const pickedSensors = (hass, room) =>
     .map((id) => id.trim())
     .filter((id) => /^[a-z_]+\./.test(id));
 
+// Like the room temperature: a valve's own sensor without the calibration HA sets
 const sensorTemperature = (hass, entityId) => {
-  const state = hass.states[entityId];
+  const raw = entityId.endsWith("_trv_local_temperature") && entityId.replace("_local_temperature", "_raw_temperature");
+  const state = hass.states[(raw && hass.states[raw] && raw) || entityId];
   if (!state) return null;
   const value = parseFloat(entityId.startsWith("climate.") ? state.attributes.current_temperature : state.state);
   return Number.isFinite(value) ? value : null;
