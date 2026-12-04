@@ -1446,7 +1446,7 @@ class FrogClimateChart extends WellnessCard {
   setConfig(config) {
     if (!Array.isArray(config.series)) throw new Error("series is required");
     super.setConfig(config);
-    this.hidden = new Set(loadHidden(this.key));
+    this.hiddenNames = new Set(loadHidden(this.key));
   }
 
   get key() {
@@ -1513,7 +1513,7 @@ class FrogClimateChart extends WellnessCard {
   }
 
   visible(index) {
-    return !this.hidden.has(this.config.series[index].name);
+    return !this.hiddenNames.has(this.config.series[index].name);
   }
 
   render() {
@@ -1546,9 +1546,9 @@ class FrogClimateChart extends WellnessCard {
     root.querySelectorAll(".toggle").forEach((node) =>
       node.addEventListener("click", () => {
         const { name } = this.config.series[node.dataset.index];
-        if (this.hidden.has(name)) this.hidden.delete(name);
-        else this.hidden.add(name);
-        saveHidden(this.key, this.hidden);
+        if (this.hiddenNames.has(name)) this.hiddenNames.delete(name);
+        else this.hiddenNames.add(name);
+        saveHidden(this.key, this.hiddenNames);
         this.render();
       })
     );

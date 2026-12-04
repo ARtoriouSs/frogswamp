@@ -11,6 +11,13 @@ const load = () => {
     constructor() {
       this.clientWidth = 600;
     }
+    // Like the browser's: hidden is always a boolean
+    set hidden(value) {
+      this.isHidden = Boolean(value);
+    }
+    get hidden() {
+      return Boolean(this.isHidden);
+    }
     attachShadow() {
       const root = { innerHTML: "", querySelector: () => null };
       this.shadowRoot = root;
@@ -301,7 +308,7 @@ test("climate chart: a hidden series is not drawn and its values don't set the s
     [{ time: p.start + 1000, value: 20 }, { time: p.start + 2000, value: 21 }],
     [{ time: p.start + 1000, value: -18 }],
   ];
-  card.hidden.add("B");
+  card.hiddenNames.add("B");
   const svg = card.chart(600, p, card.drawn);
   assert.ok(svg.includes('stroke="#f00"'));
   assert.ok(!svg.includes('stroke="#00f"'));
