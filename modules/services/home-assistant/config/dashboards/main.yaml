@@ -6244,6 +6244,14 @@ views:
             grid_options:
               columns: 6
               rows: 1
+          - <<: *robot_area
+            entity: input_boolean.robot_area_couch
+            primary: Couch
+            secondary: Zone
+            icon: mdi:sofa-outline
+            grid_options:
+              columns: 6
+              rows: 1
           - type: custom:mushroom-template-card
             entity: vacuum.roborock_qrevo_5ae
             primary: Start
@@ -6251,7 +6259,7 @@ views:
               {% set ns = namespace(names=[]) %}
               {% for key, name in [('living_room', 'Living room'), ('bedroom', 'Bedroom'), ('office', 'Office'), ('hall', 'Hall'),
                                    ('master_bathroom', 'Master bath'), ('guest_bathroom', 'Guest bath'), ('kitchen', 'Kitchen'),
-                                   ('around_the_table', 'Around the table')]
+                                   ('around_the_table', 'Around the table'), ('couch', 'Couch')]
                     if is_state('input_boolean.robot_area_' ~ key, 'on') %}
                 {% set ns.names = ns.names + [name] %}
               {% endfor %}

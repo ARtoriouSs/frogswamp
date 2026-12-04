@@ -69,6 +69,8 @@ robot_clean_selected:
       kitchen: [22736, 18380, 24423, 22208]
       # The Kitchen's second measured corner and the opposite one by the table
       around_the_table: [21249, 20374, 22936, 22008]
+      # The measured corners [20367, 22268, 23305, 24187], 10 cm wider on each side
+      couch: [20267, 22168, 23405, 24287]
   sequence:
     - variables:
         rooms: >-
