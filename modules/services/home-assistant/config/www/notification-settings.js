@@ -211,7 +211,7 @@ class FrogNotificationSettings extends HTMLElement {
       .level input { width: 48px; height: 22px; box-sizing: border-box; padding: 0 4px; cursor: text; font: inherit; text-align: center;
         color: var(--primary-text-color); background: transparent; border: 1px solid var(--divider-color); border-radius: 6px; }
       .level input::placeholder { color: var(--secondary-text-color); opacity: 0.7; }
-      .level input.time { width: 82px; }
+      .level input.time { width: 104px; }
       button {
         all: unset; width: 18px; height: 18px; flex: none; border-radius: 50%; text-align: center; font-size: 12px;
         line-height: 18px; cursor: help; color: var(--text-primary-color, #fff); background: var(--primary-color);
