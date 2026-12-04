@@ -1,5 +1,6 @@
 # Master bathroom towel heat, through its Zigbee relay (the heater itself stays on, the relay gives it power).
-# Nights only: from 1 h before bedtime, like the floor warming, for 3 h (packages/schedule.yaml). The schedule
+# Nights only, at the time and for the length picked on the Schedule tab (packages/timings.yaml; 1 h before bedtime,
+# 3 h, by default). The schedule
 # only asks for a lease (script.heat_lease) and never turns the heater off, the end of the lease does.
 # sensor.next_bedtime picks the workday or the weekend bedtime by the next day.
 # Vacation on turns it off. Vacation off doesn't turn it on, the next night does.
@@ -14,9 +15,7 @@
   triggers: &towel_heat_triggers
     - trigger: time
       id: on_night
-      at:
-        entity_id: sensor.next_bedtime
-        offset: "-01:00:00"
+      at: sensor.time_towel_master
     - trigger: state
       id: off_vacation_start
       entity_id: input_boolean.vacation
@@ -40,6 +39,7 @@
         - action: script.heat_lease
           data:
             device: "{{ device }}"
+            duration: "{% from 'timings.jinja' import duration %}{{ duration('towel_master') }}"
 
 - id: repo_towel_heat_guest_schedule
   alias: "Towel heat: guest schedule"

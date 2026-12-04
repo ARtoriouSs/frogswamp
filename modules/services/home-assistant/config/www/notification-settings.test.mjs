@@ -163,6 +163,8 @@ test("a scheduled alert row has a time field with its hours and minutes", () => 
   card.open = new Set();
   card._hass = { states: { "input_datetime.phone_battery_evening": { state: "16:00:00" } }, entities: {}, devices: {} };
   const item = { id: "phone_battery_evening", title: "Phone", hint: "h", default: "push_admin", time: "input_datetime.phone_battery_evening" };
-  assert.match(card.row(item, null, ["push_admin"]), /type="time" class="time" data-time="input_datetime.phone_battery_evening" value="16:00"/);
+  const row = card.row(item, null, ["push_admin"]);
+  assert.match(row, /data-time="input_datetime.phone_battery_evening" data-part="hour"[^>]*>.*<option selected>16<\/option>/);
+  assert.match(row, /data-part="minute"[^>]*>(?:(?!<\/select>).)*<option selected>00<\/option>/);
   assert.doesNotMatch(card.row({ ...item, time: undefined }, null, ["push_admin"]), /data-time/);
 });

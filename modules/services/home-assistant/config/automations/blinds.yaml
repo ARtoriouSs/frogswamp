@@ -1,13 +1,14 @@
-# Curtains and blinds on a schedule, through the scripts in scripts/blinds.yaml (Tuya Local).
+# Curtains and blinds on a schedule, through the scripts in scripts/blinds.yaml (Tuya Local). The times are
+# picked on the Schedule tab (packages/timings.yaml).
 # The blinds' evening close and morning open follow binary_sensor.blinds_night (packages/blinds.yaml).
 # Vacation stops all of them; Guests in the living room stops the morning opening
 # While the blinds are up for the robot vacuum the blinds' ones are skipped: robot_blinds.yaml closes them after it,
 # with the move that fits the time
 - id: repo_curtains_close_sunset
-  alias: "Curtains: close at sunset"
+  alias: "Curtains: evening close"
   triggers:
-    - trigger: sun
-      event: sunset
+    - trigger: time
+      at: sensor.time_curtains_close
   conditions:
     - condition: state
       entity_id: input_boolean.vacation
@@ -16,7 +17,7 @@
     - action: script.curtains_close
 
 - id: repo_blinds_close_evening
-  alias: "Blinds: full close 2 h after sunset"
+  alias: "Blinds: evening full close"
   triggers:
     - trigger: state
       entity_id: binary_sensor.blinds_night
@@ -47,7 +48,7 @@
     - action: script.blinds_full_close
 
 - id: repo_blinds_open_morning
-  alias: "Blinds: open 1 h after sunrise"
+  alias: "Blinds: morning open"
   triggers:
     - trigger: state
       entity_id: binary_sensor.blinds_night

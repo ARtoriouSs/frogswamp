@@ -1,0 +1,94 @@
+# An input without initial starts at its minimum or first option, so the first start sets the schedule pickers once
+# to the times used before them (packages/timings.yaml)
+- id: repo_timings_first_values
+  alias: "Schedule times: first values"
+  triggers:
+    - trigger: homeassistant
+      event: start
+    - trigger: event
+      event_type: automation_reloaded
+  conditions:
+    - condition: state
+      entity_id: input_boolean.timings_ready
+      state: "off"
+  variables:
+    pickers:
+      - {key: blinds_close, anchor: Sunset, offset: 120, time: "18:00:00"}
+      - {key: blinds_open, anchor: Sunrise, offset: 60, time: "08:30:00"}
+      - {key: curtains_close, anchor: Sunset, offset: 0, time: "16:00:00"}
+      - {key: floor_master_morning, anchor: Wakeup, offset: -60, time: "08:30:00", duration: 3}
+      - {key: floor_master_night, anchor: Bedtime, offset: -60, time: "23:00:00", duration: 3}
+      - {key: floor_guest_morning, anchor: Wakeup, offset: -60, time: "08:30:00", duration: 3}
+      - {key: floor_guest_night, anchor: Bedtime, offset: -60, time: "23:00:00", duration: 3}
+      - {key: towel_master, anchor: Bedtime, offset: -60, time: "23:00:00", duration: 3}
+      - {key: morning_target_start, anchor: Wakeup, offset: -60, time: "08:30:00"}
+      - {key: morning_target_end, anchor: Wakeup, offset: 60, time: "10:30:00"}
+      - {key: night_target_start, anchor: Bedtime, offset: 120, time: "02:00:00"}
+      - {key: screens_dim, anchor: Bedtime, offset: 60, time: "01:00:00"}
+      - {key: screens_bright, anchor: Wakeup, offset: 0, time: "09:30:00"}
+      - {key: cube_night_on, anchor: Bedtime, offset: 0, time: "00:00:00"}
+      - {key: cube_night_off, anchor: Wakeup, offset: 0, time: "09:30:00"}
+  actions:
+    - repeat:
+        for_each: "{{ pickers }}"
+        sequence:
+          - action: input_select.select_option
+            target:
+              entity_id: "input_select.time_anchor_{{ repeat.item.key }}"
+            data:
+              option: "{{ repeat.item.anchor }}"
+          - action: input_number.set_value
+            target:
+              entity_id: "input_number.time_offset_{{ repeat.item.key }}"
+            data:
+              value: "{{ repeat.item.offset }}"
+          - action: input_datetime.set_datetime
+            target:
+              entity_id: "input_datetime.time_at_{{ repeat.item.key }}"
+            data:
+              time: "{{ repeat.item.time }}"
+          - if: "{{ repeat.item.duration is defined }}"
+            then:
+              - action: input_number.set_value
+                target:
+                  entity_id: "input_number.time_duration_{{ repeat.item.key }}"
+                data:
+                  value: "{{ repeat.item.duration }}"
+    - action: input_number.set_value
+      target:
+        entity_id: input_number.time_offset_meeting_sign
+      data:
+        value: -10
+    - action: input_boolean.turn_on
+      target:
+        entity_id: input_boolean.timings_ready
+
+# A set time has no adjustment
+- id: repo_timings_set_time_no_adjustment
+  alias: "Schedule times: no adjustment with a set time"
+  mode: queued
+  triggers:
+    - trigger: state
+      entity_id:
+        - input_select.time_anchor_blinds_close
+        - input_select.time_anchor_blinds_open
+        - input_select.time_anchor_curtains_close
+        - input_select.time_anchor_floor_master_morning
+        - input_select.time_anchor_floor_master_night
+        - input_select.time_anchor_floor_guest_morning
+        - input_select.time_anchor_floor_guest_night
+        - input_select.time_anchor_towel_master
+        - input_select.time_anchor_morning_target_start
+        - input_select.time_anchor_morning_target_end
+        - input_select.time_anchor_night_target_start
+        - input_select.time_anchor_screens_dim
+        - input_select.time_anchor_screens_bright
+        - input_select.time_anchor_cube_night_on
+        - input_select.time_anchor_cube_night_off
+      to: Time
+  actions:
+    - action: input_number.set_value
+      target:
+        entity_id: "{{ trigger.entity_id | replace('input_select.time_anchor_', 'input_number.time_offset_') }}"
+      data:
+        value: 0

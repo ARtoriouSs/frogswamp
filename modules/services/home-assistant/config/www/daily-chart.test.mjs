@@ -52,7 +52,7 @@ const load = () => {
   context.window = { ...context, addEventListener() {}, removeEventListener() {}, dispatchEvent() {} };
   vm.createContext(context);
   vm.runInContext(
-    `${source}\nglobalThis.t = { dropJumps, activityIntervals, healthValue, heartLine, burnedLine, exerciseLine, period, startOfDay, addDays, FrogDailyChart, FrogActivityTimeline, isoDate, nutritionTotal, stepColor, standingTotal, standingColor, formatHours, stateIntervals, barLines, historyPoints, linePeriod, FrogClimateChart, FrogTimeline, onIntervals, risingLine, sumLines, dayBars, roomSensorOptions, pickedSensors, sensorTemperature };`,
+    `${source}\nglobalThis.t = { dropJumps, activityIntervals, healthValue, heartLine, burnedLine, exerciseLine, period, startOfDay, addDays, FrogDailyChart, FrogActivityTimeline, isoDate, nutritionTotal, stepColor, standingTotal, standingColor, formatHours, stateIntervals, barLines, historyPoints, linePeriod, FrogClimateChart, FrogTimeline, onIntervals, risingLine, sumLines, dayBars, roomSensorOptions, pickedSensors, sensorTemperature, offsetParts, offsetMinutes };`,
     context
   );
   return context.t;
@@ -421,4 +421,13 @@ test("picked room sensors and their values", () => {
   assert.equal(t.sensorTemperature(withRaw, "sensor.bedroom_trv_local_temperature"), 20.1);
   assert.equal(t.sensorTemperature(roomHass, "climate.thermostat_master_local"), null);
   assert.equal(t.sensorTemperature(roomHass, "sensor.missing"), null);
+});
+
+test("schedule adjustment as sign, hours and minutes, and back within the limits", () => {
+  assert.deepEqual(plain(t.offsetParts(-70)), { sign: -1, hours: 1, minutes: 10 });
+  assert.deepEqual(plain(t.offsetParts(120)), { sign: 1, hours: 2, minutes: 0 });
+  assert.deepEqual(plain(t.offsetParts("unknown")), { sign: 1, hours: 0, minutes: 0 });
+  assert.equal(t.offsetMinutes(-1, 1, 10), -70);
+  assert.equal(t.offsetMinutes(1, 10, 30), 600);
+  assert.equal(t.offsetMinutes(-1, 3, 30, 180), -180);
 });

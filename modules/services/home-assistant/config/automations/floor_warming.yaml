@@ -1,24 +1,18 @@
-# Both bathroom floors, through script.floor_warming_set (Tuya Local). Timings come from packages/schedule.yaml:
-# from 1 h before wakeup and from 1 h before bedtime, 3 h each. The schedule only asks for a lease (script.heat_lease)
-# and never turns the floor off, the end of the lease does.
-# sensor.first_wakeup and sensor.next_bedtime already know their day, holidays get the weekend timings.
-# Vacation stops it. One automation per bathroom (each has its own area),
-# the second one reuses the first one's schedule
+# Both bathroom floors, through script.floor_warming_set (Tuya Local). Each floor starts in the morning and at night,
+# at the times and for the lengths picked on the Schedule tab (packages/timings.yaml; 1 h before wakeup and 1 h
+# before bedtime, 3 h, by default). The schedule only asks for a lease (script.heat_lease) and never turns the floor
+# off, the end of the lease does. Vacation stops it. One automation per bathroom (each has its own area)
 - id: repo_floor_warming_guest_schedule
   alias: "Floor warming: guest schedule"
   description: Guest bathroom floor
   mode: queued
-  triggers: &floor_warming_triggers
+  triggers:
     - trigger: time
-      id: on_morning
-      at:
-        entity_id: sensor.first_wakeup
-        offset: "-01:00:00"
+      id: morning
+      at: sensor.time_floor_guest_morning
     - trigger: time
-      id: on_night
-      at:
-        entity_id: sensor.next_bedtime
-        offset: "-01:00:00"
+      id: night
+      at: sensor.time_floor_guest_night
   variables:
     bathroom: guest
   conditions: &floor_warming_conditions
@@ -29,12 +23,19 @@
     - action: script.heat_lease
       data:
         device: "floor_{{ bathroom }}"
+        duration: "{% from 'timings.jinja' import duration %}{{ duration('floor_' ~ bathroom ~ '_' ~ trigger.id) }}"
 
 - id: repo_floor_warming_master_schedule
   alias: "Floor warming: master schedule"
   description: Master bathroom floor
   mode: queued
-  triggers: *floor_warming_triggers
+  triggers:
+    - trigger: time
+      id: morning
+      at: sensor.time_floor_master_morning
+    - trigger: time
+      id: night
+      at: sensor.time_floor_master_night
   variables:
     bathroom: master
   conditions: *floor_warming_conditions

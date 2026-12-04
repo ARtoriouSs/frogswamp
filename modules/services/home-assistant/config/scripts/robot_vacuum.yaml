@@ -2,13 +2,14 @@
 robot_clean_room:
   alias: "Robot vacuum: clean a room"
   description: >-
-    Sends the robot vacuum to clean one room now, with the current cleaning mode, mop route and mop water.
-    room is one of: Living room, Bedroom, Office, Hall, Master bathroom, Guest bathroom
+    Sends the robot vacuum to clean one or more rooms now, in this order, with the current cleaning mode, mop route
+    and mop water. room is one of: Living room, Bedroom, Office, Hall, Master bathroom, Guest bathroom; more rooms
+    with commas between them, e.g. Office, Hall
   icon: mdi:robot-vacuum
   mode: single
   fields:
     room:
-      description: The room's name in the Roborock app
+      description: The room's name in the Roborock app, or several names with commas
       required: true
       example: Office
       selector:
@@ -21,15 +22,29 @@ robot_clean_room:
     - variables:
         segments: >-
           {% set ns = namespace(ids=[]) %}
-          {% for map in found['vacuum.roborock_qrevo_5ae'].maps %}
-            {% for id, name in map.rooms.items() if name | lower == room | lower %}
-              {% set ns.ids = ns.ids + [id | int] %}
+          {% for wanted in room.split(',') | map('trim') | reject('eq', '') %}
+            {% set inner = namespace(id=none) %}
+            {% for map in found['vacuum.roborock_qrevo_5ae'].maps %}
+              {% for id, name in map.rooms.items() if inner.id is none and name | lower == wanted | lower %}
+                {% set inner.id = id | int %}
+              {% endfor %}
             {% endfor %}
+            {% if inner.id is not none and inner.id not in ns.ids %}{% set ns.ids = ns.ids + [inner.id] %}{% endif %}
           {% endfor %}
-          {{ ns.ids[:1] }}
-    - if: "{{ segments | count == 0 }}"
+          {{ ns.ids }}
+        missing: >-
+          {% set ns = namespace(names=[]) %}
+          {% for wanted in room.split(',') | map('trim') | reject('eq', '') %}
+            {% set ns2 = namespace(hit=false) %}
+            {% for map in found['vacuum.roborock_qrevo_5ae'].maps %}
+              {% for id, name in map.rooms.items() if name | lower == wanted | lower %}{% set ns2.hit = true %}{% endfor %}
+            {% endfor %}
+            {% if not ns2.hit %}{% set ns.names = ns.names + [wanted] %}{% endif %}
+          {% endfor %}
+          {{ ns.names }}
+    - if: "{{ segments | count == 0 or missing | count > 0 }}"
       then:
-        - stop: "The Roborock map has no room with this name"
+        - stop: "The Roborock map has no room with one of these names"
           error: true
     - action: vacuum.send_command
       target:
@@ -39,6 +54,61 @@ robot_clean_room:
         params:
           - segments: "{{ segments }}"
             repeat: 1
+
+# Start on the Hall tab: the whole home, or the rooms and zones picked there (packages/robot_vacuum.yaml). Rooms and
+# zones need different commands, so the zones go first and the rooms after the robot has finished them.
+# A zone is [x1, y1, x2, y2] in the robot's map (mm), read at two opposite corners with
+# roborock.get_vacuum_current_position: the robot's center, so the real edge is about 17 cm further out
+robot_clean_selected:
+  alias: "Robot vacuum: clean the picked rooms"
+  icon: mdi:robot-vacuum
+  mode: single
+  variables:
+    zone_corners:
+      # The measured corners [22936, 18580, 24223, 22008], 20 cm wider on each side so it reaches the walls
+      kitchen: [22736, 18380, 24423, 22208]
+  sequence:
+    - variables:
+        rooms: >-
+          {% set ns = namespace(names=[]) %}
+          {% for key, name in [('living_room', 'Living room'), ('bedroom', 'Bedroom'), ('office', 'Office'), ('hall', 'Hall'),
+                               ('master_bathroom', 'Master bathroom'), ('guest_bathroom', 'Guest bathroom')]
+                if is_state('input_boolean.robot_area_' ~ key, 'on') %}
+            {% set ns.names = ns.names + [name] %}
+          {% endfor %}
+          {{ ns.names | join(', ') }}
+        zones: >-
+          {% set ns = namespace(zones=[]) %}
+          {% for key, corners in zone_corners.items() if is_state('input_boolean.robot_area_' ~ key, 'on') %}
+            {% set ns.zones = ns.zones + [corners + [1]] %}
+          {% endfor %}
+          {{ ns.zones }}
+    - if: "{{ is_state('input_boolean.robot_area_whole_home', 'on') or (rooms == '' and zones | count == 0) }}"
+      then:
+        - action: vacuum.start
+          target:
+            entity_id: vacuum.roborock_qrevo_5ae
+        - stop: Whole home
+    - if: "{{ zones | count > 0 }}"
+      then:
+        - action: vacuum.send_command
+          target:
+            entity_id: vacuum.roborock_qrevo_5ae
+          data:
+            command: app_zoned_clean
+            params: "{{ zones }}"
+        - if: "{{ rooms != '' }}"
+          then:
+            - wait_template: "{{ is_state('binary_sensor.roborock_qrevo_5ae_cleaning', 'on') }}"
+              timeout: "00:03:00"
+            - wait_template: "{{ is_state('binary_sensor.roborock_qrevo_5ae_cleaning', 'off') }}"
+              timeout: "03:00:00"
+              continue_on_timeout: false
+    - if: "{{ rooms != '' }}"
+      then:
+        - action: script.robot_clean_room
+          data:
+            room: "{{ rooms }}"
 
 # For the voice assistant, which has no tools for selects and no vacuum stop
 robot_control:

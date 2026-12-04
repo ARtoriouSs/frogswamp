@@ -221,8 +221,9 @@ input_text:
     max: 255
 
 # The targets the heating works to: the set ones plus the night or the morning change. The inputs keep the set targets.
-# Morning: 1 h before the first wakeup to 1 h after it. Night: 2 h after bedtime to the start of the morning.
-# Not on Vacation
+# Morning and night start and end at the times picked on the Schedule tab (packages/timings.yaml): morning from 1 h
+# before the first wakeup to 1 h after it, night from 2 h after bedtime to the start of the morning, by default.
+# A window is on while its next end comes before its next start. Not on Vacation
 template:
   - sensor:
       - name: Night heating start
@@ -230,10 +231,8 @@ template:
         default_entity_id: sensor.night_heating_start
         icon: mdi:weather-night
         device_class: timestamp
-        state: >-
-          {% set bedtime = as_datetime(states('sensor.next_bedtime'), none) %}
-          {{ (bedtime + timedelta(hours=2)).isoformat() if bedtime else none }}
-        availability: "{{ has_value('sensor.next_bedtime') }}"
+        state: "{{ states('sensor.time_night_target_start') }}"
+        availability: "{{ has_value('sensor.time_night_target_start') }}"
       # Until the first values are set (automations/room_targets.yaml) the inputs are at their minimum, so they don't count
       - name: Room target change
         unique_id: repo_room_target_change
@@ -281,15 +280,14 @@ template:
         default_entity_id: binary_sensor.morning_warmup
         icon: mdi:weather-sunset-up
         state: >-
-          {% set wakeup = as_datetime(states('sensor.first_wakeup'), none) %}
-          {{ wakeup is not none and is_state('input_boolean.vacation', 'off')
-             and wakeup - timedelta(hours=1) <= now() < wakeup + timedelta(hours=1) }}
+          {% set start = as_datetime(states('sensor.time_morning_target_start'), none) %}
+          {% set end = as_datetime(states('sensor.time_morning_target_end'), none) %}
+          {{ start is not none and end is not none and is_state('input_boolean.vacation', 'off') and end < start }}
       - name: Night heating
         unique_id: repo_night_heating
         default_entity_id: binary_sensor.night_heating
         icon: mdi:weather-night
         state: >-
-          {% set wakeup = as_datetime(states('sensor.first_wakeup'), none) %}
-          {% set start = as_datetime(states('sensor.night_heating_start'), none) %}
-          {{ wakeup is not none and start is not none and is_state('input_boolean.vacation', 'off')
-             and start <= now() < wakeup - timedelta(hours=1) }}
+          {% set start = as_datetime(states('sensor.time_night_target_start'), none) %}
+          {% set end = as_datetime(states('sensor.time_morning_target_start'), none) %}
+          {{ start is not none and end is not none and is_state('input_boolean.vacation', 'off') and end < start }}

@@ -85,6 +85,34 @@ input_boolean:
   robot_blinds_raised:
     name: Blinds raised for the robot vacuum
     icon: mdi:blinds
+  # What Start on the Hall tab cleans (script.robot_clean_selected): the whole home, or one or more rooms. Picking a
+  # room turns the whole home off and the other way round, and with nothing left the whole home is on again
+  # (automations/robot_vacuum.yaml). The room names are the ones in the Roborock app. Kitchen is a zone, not a room
+  # in the app: its corners are in script.robot_clean_selected
+  robot_area_whole_home:
+    name: Robot vacuum whole home
+    icon: mdi:home
+  robot_area_living_room:
+    name: Robot vacuum Living room
+    icon: mdi:sofa
+  robot_area_bedroom:
+    name: Robot vacuum Bedroom
+    icon: mdi:bed
+  robot_area_office:
+    name: Robot vacuum Office
+    icon: mdi:chair-rolling
+  robot_area_hall:
+    name: Robot vacuum Hall
+    icon: mdi:wardrobe-outline
+  robot_area_master_bathroom:
+    name: Robot vacuum Master bathroom
+    icon: mdi:shower-head
+  robot_area_guest_bathroom:
+    name: Robot vacuum Guest bathroom
+    icon: mdi:shower
+  robot_area_kitchen:
+    name: Robot vacuum Kitchen
+    icon: mdi:countertop
 timer:
   robot_blinds_close:
     name: Blinds close after the robot vacuum

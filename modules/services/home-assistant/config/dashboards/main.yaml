@@ -921,10 +921,10 @@ views:
             entity: input_number.room_target_change_night
             primary: Night target
             secondary: >-
-              {% set start = as_timestamp(states('sensor.night_heating_start'), none) %}
-              {% set wakeup = as_timestamp(states('sensor.first_wakeup'), none) %}
+              {% set start = as_timestamp(states('sensor.time_night_target_start'), none) %}
+              {% set end = as_timestamp(states('sensor.time_morning_target_start'), none) %}
               {{ '%+.1f' | format(states(entity) | float(0)) }} °C
-              {%- if start and wakeup %} · {{ start | timestamp_custom('%H:%M') }}–{{ (wakeup - 3600) | timestamp_custom('%H:%M') }}{% endif %}
+              {%- if start and end %} · {{ start | timestamp_custom('%H:%M') }}–{{ end | timestamp_custom('%H:%M') }}{% endif %}
               {{- ' · on' if is_state('binary_sensor.night_heating', 'on') and is_state('input_boolean.room_target_change_night_paused', 'off') }}
             icon: mdi:weather-night
             color: "{{ 'indigo' if is_state('binary_sensor.night_heating', 'on') and is_state('input_boolean.room_target_change_night_paused', 'off') else 'disabled' }}"
@@ -955,9 +955,10 @@ views:
             entity: input_number.room_target_change_morning
             primary: Morning target
             secondary: >-
-              {% set wakeup = as_timestamp(states('sensor.first_wakeup'), none) %}
+              {% set start = as_timestamp(states('sensor.time_morning_target_start'), none) %}
+              {% set end = as_timestamp(states('sensor.time_morning_target_end'), none) %}
               {{ '%+.1f' | format(states(entity) | float(0)) }} °C
-              {%- if wakeup %} · {{ (wakeup - 3600) | timestamp_custom('%H:%M') }}–{{ (wakeup + 3600) | timestamp_custom('%H:%M') }}{% endif %}
+              {%- if start and end %} · {{ start | timestamp_custom('%H:%M') }}–{{ end | timestamp_custom('%H:%M') }}{% endif %}
               {{- ' · on' if is_state('binary_sensor.morning_warmup', 'on') and is_state('input_boolean.room_target_change_morning_paused', 'off') }}
             icon: mdi:weather-sunset-up
             color: "{{ 'amber' if is_state('binary_sensor.morning_warmup', 'on') and is_state('input_boolean.room_target_change_morning_paused', 'off') else 'disabled' }}"
@@ -2282,6 +2283,57 @@ views:
             entity: automation.cube_green_dot_at_night_and_on_vacation
             primary: Night green dot
             icon: mdi:weather-night
+
+      # When the scheduled automations run: a set time, or wakeup, bedtime, sunset or sunrise with an adjustment.
+      # The right side shows the next time (packages/timings.yaml)
+      - type: grid
+        column_span: 2
+        cards:
+          - type: heading
+            heading: Times
+            icon: mdi:clock-edit-outline
+          - type: custom:frog-time-pickers
+            grid_options:
+              columns: full
+            rows:
+              - key: blinds_close
+                name: Blinds evening close
+              - key: blinds_open
+                name: Blinds morning open
+              - key: curtains_close
+                name: Curtains close
+              - key: floor_master_morning
+                name: Master floor, morning
+                duration: true
+              - key: floor_master_night
+                name: Master floor, night
+                duration: true
+              - key: floor_guest_morning
+                name: Guest floor, morning
+                duration: true
+              - key: floor_guest_night
+                name: Guest floor, night
+                duration: true
+              - key: towel_master
+                name: Towel heat (guest too, with guests)
+                duration: true
+              - key: morning_target_start
+                name: Morning target start
+              - key: morning_target_end
+                name: Morning target end
+              - key: night_target_start
+                name: Night target start (ends at the morning start)
+              - key: screens_dim
+                name: Thermostat screens dim
+              - key: screens_bright
+                name: Thermostat screens bright
+              - key: cube_night_on
+                name: Cube night on
+              - key: cube_night_off
+                name: Cube night off
+              - key: meeting_sign
+                name: Meeting sign on the cube
+                before: 180
 
   - title: Security
     path: security
@@ -6118,14 +6170,90 @@ views:
               columns: 6
               rows: 2
           - type: heading
-            heading: Clean a room
+            heading: Clean
             heading_style: subtitle
-          - *robot_room_living_room
-          - *robot_room_bedroom
-          - *robot_room_office
-          - *robot_room_hall
-          - *robot_room_master_bathroom
-          - *robot_room_guest_bathroom
+          # Pick the whole home, or one or more rooms and zones, then Start (script.robot_clean_selected). Zones go
+          # first, then the rooms in this order. The room tabs keep their one-room buttons
+          - &robot_area
+            type: custom:mushroom-template-card
+            entity: input_boolean.robot_area_whole_home
+            primary: Whole home
+            icon: mdi:home
+            color: "{{ 'blue' if is_state(entity, 'on') else 'disabled' }}"
+            grid_options:
+              columns: 12
+              rows: 1
+            tap_action:
+              action: toggle
+          - <<: *robot_area
+            entity: input_boolean.robot_area_living_room
+            primary: Living room
+            icon: mdi:sofa
+            grid_options:
+              columns: 4
+              rows: 1
+          - <<: *robot_area
+            entity: input_boolean.robot_area_bedroom
+            primary: Bedroom
+            icon: mdi:bed
+            grid_options:
+              columns: 4
+              rows: 1
+          - <<: *robot_area
+            entity: input_boolean.robot_area_office
+            primary: Office
+            icon: mdi:chair-rolling
+            grid_options:
+              columns: 4
+              rows: 1
+          - <<: *robot_area
+            entity: input_boolean.robot_area_hall
+            primary: Hall
+            icon: mdi:wardrobe-outline
+            grid_options:
+              columns: 4
+              rows: 1
+          - <<: *robot_area
+            entity: input_boolean.robot_area_master_bathroom
+            primary: Master bath
+            icon: mdi:shower-head
+            grid_options:
+              columns: 4
+              rows: 1
+          - <<: *robot_area
+            entity: input_boolean.robot_area_guest_bathroom
+            primary: Guest bath
+            icon: mdi:shower
+            grid_options:
+              columns: 4
+              rows: 1
+          # A zone in the living room, not a room in the Roborock app (script.robot_clean_selected)
+          - <<: *robot_area
+            entity: input_boolean.robot_area_kitchen
+            primary: Kitchen
+            secondary: Zone
+            icon: mdi:countertop
+          - type: custom:mushroom-template-card
+            entity: vacuum.roborock_qrevo_5ae
+            primary: Start
+            secondary: >-
+              {% set ns = namespace(names=[]) %}
+              {% for key, name in [('living_room', 'Living room'), ('bedroom', 'Bedroom'), ('office', 'Office'), ('hall', 'Hall'),
+                                   ('master_bathroom', 'Master bath'), ('guest_bathroom', 'Guest bath'), ('kitchen', 'Kitchen')]
+                    if is_state('input_boolean.robot_area_' ~ key, 'on') %}
+                {% set ns.names = ns.names + [name] %}
+              {% endfor %}
+              {{ 'Whole home' if is_state('input_boolean.robot_area_whole_home', 'on') or not ns.names else ns.names | join(', ') }}
+            icon: mdi:play
+            color: "{{ 'green' if has_value(entity) else 'disabled' }}"
+            grid_options:
+              columns: 12
+              rows: 1
+            tap_action:
+              action: perform-action
+              perform_action: script.robot_clean_selected
+              confirmation:
+                text: Start cleaning the picked area?
           - type: heading
             heading: Map
             heading_style: subtitle

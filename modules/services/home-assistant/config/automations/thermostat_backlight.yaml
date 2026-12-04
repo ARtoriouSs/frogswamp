@@ -1,17 +1,14 @@
-# Thermostat screens: dim 1 h after bedtime, back at wakeup. Vacation keeps them off (automations/modes.yaml)
+# Thermostat screens: dim and back at the times picked on the Schedule tab (1 h after bedtime and at wakeup by default). Vacation keeps them off (automations/modes.yaml)
 - id: repo_thermostat_backlight_schedule
   alias: "Thermostat screens: night and day brightness"
   mode: queued
   triggers:
     - trigger: time
       id: wakeup
-      at:
-        entity_id: sensor.first_wakeup
+      at: sensor.time_screens_bright
     - trigger: time
       id: night
-      at:
-        entity_id: sensor.next_bedtime
-        offset: "01:00:00"
+      at: sensor.time_screens_dim
   conditions:
     - condition: state
       entity_id: input_boolean.vacation

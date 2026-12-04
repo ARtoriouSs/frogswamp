@@ -5,7 +5,7 @@
 # Quiet mode, from bedtime to wakeup, during Vacation and while nobody is home: only a green dot at 0%.
 # Frogs and problem signs stop, event animations still play at 100%
 
-# Bedtime and wakeup turn Cube night on and off (packages/schedule.yaml). The background tells if the cube is dimmed now: the dot means it is.
+# Cube night goes on and off at the times picked on the Schedule tab (bedtime and wakeup by default). The background tells if the cube is dimmed now: the dot means it is.
 # A wakeup missed while HA was down is not caught up, the cube stays dimmed until the next one or until
 # Cube night is turned off by hand
 - id: repo_cube_quiet
@@ -14,10 +14,10 @@
   triggers:
     - trigger: time
       id: night_start
-      at: sensor.next_bedtime
+      at: sensor.time_cube_night_on
     - trigger: time
       id: night_end
-      at: sensor.first_wakeup
+      at: sensor.time_cube_night_off
     # Cube night also by hand, e.g. after a missed wakeup
     - trigger: state
       id: mode

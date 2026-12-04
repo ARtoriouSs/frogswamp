@@ -1,0 +1,63 @@
+# What Start on the Hall tab cleans: the whole home or the picked rooms and zones, never nothing (packages/robot_vacuum.yaml)
+- id: repo_robot_vacuum_pick_areas
+  alias: "Robot vacuum: whole home or rooms"
+  mode: queued
+  triggers:
+    - trigger: state
+      entity_id: input_boolean.robot_area_whole_home
+      to: "on"
+      id: home
+    - trigger: state
+      entity_id:
+        - input_boolean.robot_area_living_room
+        - input_boolean.robot_area_bedroom
+        - input_boolean.robot_area_office
+        - input_boolean.robot_area_hall
+        - input_boolean.robot_area_master_bathroom
+        - input_boolean.robot_area_guest_bathroom
+        - input_boolean.robot_area_kitchen
+      to: "on"
+      id: room
+    - trigger: state
+      entity_id:
+        - input_boolean.robot_area_whole_home
+        - input_boolean.robot_area_living_room
+        - input_boolean.robot_area_bedroom
+        - input_boolean.robot_area_office
+        - input_boolean.robot_area_hall
+        - input_boolean.robot_area_master_bathroom
+        - input_boolean.robot_area_guest_bathroom
+        - input_boolean.robot_area_kitchen
+      to: "off"
+      id: "off"
+    - trigger: homeassistant
+      event: start
+      id: "off"
+  variables:
+    rooms:
+      - input_boolean.robot_area_living_room
+      - input_boolean.robot_area_bedroom
+      - input_boolean.robot_area_office
+      - input_boolean.robot_area_hall
+      - input_boolean.robot_area_master_bathroom
+      - input_boolean.robot_area_guest_bathroom
+      - input_boolean.robot_area_kitchen
+  actions:
+    - choose:
+        - conditions: "{{ trigger.id == 'home' }}"
+          sequence:
+            - action: input_boolean.turn_off
+              target:
+                entity_id: "{{ rooms }}"
+        - conditions: "{{ trigger.id == 'room' }}"
+          sequence:
+            - action: input_boolean.turn_off
+              target:
+                entity_id: input_boolean.robot_area_whole_home
+        - conditions: >-
+            {{ trigger.id == 'off' and is_state('input_boolean.robot_area_whole_home', 'off')
+               and rooms | select('is_state', 'on') | list | count == 0 }}
+          sequence:
+            - action: input_boolean.turn_on
+              target:
+                entity_id: input_boolean.robot_area_whole_home

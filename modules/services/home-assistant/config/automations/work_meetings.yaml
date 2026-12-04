@@ -55,16 +55,16 @@
       data:
         duration: "{{ seconds | timestamp_custom('%H:%M:%S', false) }}"
 
-# Only for meetings that will raise the desk, and not while the cube is quiet
+# Only for meetings that will raise the desk, and not while the cube is quiet. The minutes before the meeting are
+# picked on the Schedule tab (10 by default). A calendar trigger's offset can't come from a helper, so this looks
+# every minute for a meeting that starts that many minutes later (the calendar is a local copy, no API call)
 - id: repo_work_meetings_cube
   alias: "Work meetings: sign on the cube"
-  description: The meeting sign, 10 minutes before a meeting
+  description: The meeting sign, the picked minutes before a meeting
   mode: queued
   triggers:
-    - trigger: calendar
-      entity_id: calendar.work_meetings
-      event: start
-      offset: "-00:10:00"
+    - trigger: time_pattern
+      minutes: /1
   conditions:
     - condition: state
       entity_id:
@@ -77,9 +77,23 @@
     - condition: state
       entity_id: binary_sensor.desk_automations_allowed
       state: "on"
-    # Out of Office
-    - "{{ not trigger.calendar_event.all_day }}"
   actions:
+    - variables:
+        window_start: "{{ (now().replace(second=0, microsecond=0) - timedelta(minutes=states('input_number.time_offset_meeting_sign') | float(-10))).isoformat() }}"
+        window_end: "{{ (as_datetime(window_start) + timedelta(minutes=1)).isoformat() }}"
+    - action: calendar.get_events
+      target:
+        entity_id: calendar.work_meetings
+      data:
+        start_date_time: "{{ window_start }}"
+        end_date_time: "{{ window_end }}"
+      response_variable: calendar_events
+    # Only a meeting that starts in this minute, not an all-day event (Out of Office)
+    - condition: template
+      value_template: >-
+        {{ calendar_events['calendar.work_meetings'].events | selectattr('start', 'search', 'T')
+           | map(attribute='start') | map('as_datetime') | select('>=', as_datetime(window_start))
+           | select('<', as_datetime(window_end)) | list | count > 0 }}
     - action: script.cube_event
       data:
         preset: meeting

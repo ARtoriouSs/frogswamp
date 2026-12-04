@@ -1,0 +1,41 @@
+{# The next time of a schedule picker (packages/timings.yaml): its anchor (a set time, wakeup, bedtime, sunset or
+   sunrise) plus its adjustment. A time that has just passed is kept for 1 min, so a time trigger on the sensor
+   still fires before it moves on.
+   Wakeup and bedtime move to the next day before an adjusted time after them has come (wakeup at 14:00, bedtime
+   at noon), so the last passed one counts too (sensor.previous_wakeup, sensor.previous_bedtime). Without it the
+   day before is a guess. One day later is a guess for the next one until the sensor moves on.
+   Sunset and sunrise today and tomorrow take the time of the next one, a few minutes off at most #}
+{% macro next_time(key) -%}
+{%- set anchor = states('input_select.time_anchor_' ~ key) -%}
+{%- set offset = timedelta(minutes=0 if anchor == 'Time' else states('input_number.time_offset_' ~ key) | float(0)) -%}
+{%- set ns = namespace(times=[], best=none) -%}
+{%- if anchor in ['Wakeup', 'Bedtime'] -%}
+  {%- set name = anchor | lower -%}
+  {%- set current = as_datetime(states('sensor.first_wakeup' if anchor == 'Wakeup' else 'sensor.next_bedtime'), none) -%}
+  {%- set previous = as_datetime(states('sensor.previous_' ~ name), none) -%}
+  {%- if current is not none -%}
+    {%- set ns.times = [current, current + timedelta(days=1), previous if previous is not none else current - timedelta(days=1)] -%}
+  {%- endif -%}
+{%- else -%}
+  {%- if anchor == 'Time' -%}
+    {%- set clock = states('input_datetime.time_at_' ~ key) -%}
+  {%- else -%}
+    {%- set sun = as_datetime(state_attr('sun.sun', 'next_setting' if anchor == 'Sunset' else 'next_rising'), none) -%}
+    {%- set clock = as_local(sun).strftime('%H:%M:%S') if sun is not none else '' -%}
+  {%- endif -%}
+  {%- if clock is match('\\d\\d:\\d\\d') -%}
+    {%- set ns.times = [today_at(clock[:5]) - timedelta(days=1), today_at(clock[:5]), today_at(clock[:5]) + timedelta(days=1)] -%}
+  {%- endif -%}
+{%- endif -%}
+{%- for time in ns.times -%}
+  {%- set at = as_local(time) + offset -%}
+  {%- if at > now() - timedelta(minutes=1) and (ns.best is none or at < ns.best) %}{% set ns.best = at %}{% endif -%}
+{%- endfor -%}
+{{ ns.best.isoformat() if ns.best is not none else '' }}
+{%- endmacro %}
+
+{# A picker's duration as HH:MM:SS, for script.heat_lease #}
+{% macro duration(key) -%}
+{%- set minutes = (states('input_number.time_duration_' ~ key) | float(3) * 60) | int -%}
+{{ '%02d:%02d:00' % (minutes // 60, minutes % 60) }}
+{%- endmacro %}

@@ -1965,6 +1965,140 @@ const ROOM_STYLE = `
   label { color: var(--secondary-text-color); font-size: 13px; }
 `;
 
+// Schedule times (packages/timings.yaml): per picker an anchor (a set time, wakeup, bedtime, sunset or sunrise),
+// the set time, an adjustment of -10 h to +10 h and, for a heater, its length. The selects are 24 h on every
+// browser. The adjustment is only open with an anchor, a set time has none (an automation sets it to 0).
+//   type: custom:frog-time-pickers
+//   rows:
+//     - key: blinds_close
+//       name: Blinds close
+//       duration: true          (optional, input_number.time_duration_<key> in hours)
+//     - key: meeting_sign
+//       name: Meeting sign
+//       before: 180             (only minutes before something, up to this many)
+const OFFSET_MAX = 600;
+
+// Minutes as sign, hours and minutes, and back, kept inside -max..max
+const offsetParts = (minutes) => {
+  const value = Math.round(Number(minutes) || 0);
+  return { sign: value < 0 ? -1 : 1, hours: Math.floor(Math.abs(value) / 60), minutes: Math.abs(value) % 60 };
+};
+const offsetMinutes = (sign, hours, minutes, max = OFFSET_MAX) => Math.max(-max, Math.min(max, sign * (Number(hours) * 60 + Number(minutes))));
+
+const selectHtml = (name, values, current, disabled, label = (value) => value) =>
+  `<select data-part="${name}"${disabled ? " disabled" : ""}>${values
+    .map((value) => `<option value="${value}"${String(value) === String(current) ? " selected" : ""}>${label(value)}</option>`)
+    .join("")}</select>`;
+
+const range = (from, to, step = 1) => Array.from({ length: Math.floor((to - from) / step) + 1 }, (_, i) => from + i * step);
+
+class FrogTimePickers extends HTMLElement {
+  setConfig(config) {
+    if (!config.rows?.length) throw new Error("rows is required");
+    this.config = config;
+    this.key = null;
+  }
+
+  set hass(hass) {
+    this._hass = hass;
+    if (!this.shadowRoot) {
+      this.attachShadow({ mode: "open" });
+      this.shadowRoot.addEventListener("change", (event) => this.changed(event.target));
+    }
+    const state = (id) => hass.states[id]?.state;
+    this.rows = this.config.rows.map((row) => ({
+      ...row,
+      anchor: state(`input_select.time_anchor_${row.key}`),
+      options: hass.states[`input_select.time_anchor_${row.key}`]?.attributes.options || [],
+      at: state(`input_datetime.time_at_${row.key}`),
+      offset: state(`input_number.time_offset_${row.key}`),
+      length: state(`input_number.time_duration_${row.key}`),
+      next: state(`sensor.time_${row.key}`),
+    }));
+    const key = JSON.stringify(this.rows);
+    if (key === this.key || this.shadowRoot.activeElement) return;
+    this.key = key;
+    this.render();
+  }
+
+  getCardSize() {
+    return 1 + this.config.rows.length * 2;
+  }
+
+  call(domain, service, data) {
+    this._hass.callService(domain, service, data);
+  }
+
+  changed(target) {
+    const box = target.closest?.("[data-key]");
+    if (!box) return;
+    const key = box.dataset.key;
+    const part = (name) => box.querySelector(`[data-part="${name}"]`)?.value;
+    const name = target.dataset.part;
+    if (name === "anchor") this.call("input_select", "select_option", { entity_id: `input_select.time_anchor_${key}`, option: target.value });
+    else if (name === "hour" || name === "minute")
+      this.call("input_datetime", "set_datetime", { entity_id: `input_datetime.time_at_${key}`, time: `${part("hour")}:${part("minute")}:00` });
+    else if (["sign", "offset_hours", "offset_minutes"].includes(name)) {
+      const before = Number(box.dataset.before) || 0;
+      const sign = before ? -1 : Number(part("sign"));
+      const value = offsetMinutes(sign, part("offset_hours"), part("offset_minutes"), before || OFFSET_MAX);
+      this.call("input_number", "set_value", { entity_id: `input_number.time_offset_${key}`, value });
+    } else if (name === "length") this.call("input_number", "set_value", { entity_id: `input_number.time_duration_${key}`, value: Number(target.value) });
+    target.blur();
+  }
+
+  render() {
+    const two = (value) => String(value).padStart(2, "0");
+    const next = (value) => {
+      const time = Date.parse(value);
+      if (!Number.isFinite(time)) return "–";
+      const label = formatTime(time);
+      return startOfDay(time) === startOfDay(Date.now()) ? label : `${new Date(time).toLocaleDateString("en-GB", { weekday: "short" })} ${label}`;
+    };
+    const rows = this.rows
+      .map((row) => {
+        const parts = offsetParts(row.offset);
+        if (row.before) {
+          const hours = selectHtml("offset_hours", range(0, Math.floor(row.before / 60)), parts.hours, false, (h) => `${h} h`);
+          const minutes = selectHtml("offset_minutes", range(0, 55, 5), parts.minutes - (parts.minutes % 5), false, (m) => `${two(m)} min`);
+          return `<div class="row" data-key="${row.key}" data-before="${row.before}"><div class="head"><span>${escapeHtml(row.name)}</span></div>
+            <div class="controls">${hours}${minutes}<span class="unit">before</span></div></div>`;
+        }
+        const fixed = row.anchor === "Time";
+        const [hour = "00", minute = "00"] = (row.at || "").split(":");
+        const anchor = selectHtml("anchor", row.options, row.anchor, false);
+        const clock = `<span class="group${fixed ? "" : " off"}">${selectHtml("hour", range(0, 23).map(two), hour, !fixed)}:${selectHtml("minute", range(0, 59).map(two), minute, !fixed)}</span>`;
+        const offset = `<span class="group${fixed ? " off" : ""}">${selectHtml("sign", [1, -1], fixed ? 1 : parts.sign, fixed, (v) => (v > 0 ? "+" : "−"))}${selectHtml(
+          "offset_hours",
+          range(0, 10),
+          fixed ? 0 : parts.hours,
+          fixed,
+          (h) => `${h} h`
+        )}${selectHtml("offset_minutes", range(0, 55, 5), fixed ? 0 : parts.minutes - (parts.minutes % 5), fixed, (m) => `${two(m)} min`)}</span>`;
+        const length = row.duration
+          ? `<span class="group"><span class="unit">for</span>${selectHtml("length", range(1, 12).map((v) => v / 2), Number(row.length), false, (v) => `${Math.floor(v)}:${two((v % 1) * 60)} h`)}</span>`
+          : "";
+        return `<div class="row" data-key="${row.key}"><div class="head"><span>${escapeHtml(row.name)}</span><b>${next(row.next)}</b></div>
+          <div class="controls">${anchor}${clock}${offset}${length}</div></div>`;
+      })
+      .join("");
+    this.shadowRoot.innerHTML = `<style>${STYLE}${TIME_STYLE}</style><ha-card>${this.config.title ? `<div class="title">${escapeHtml(this.config.title)}</div>` : ""}${rows}</ha-card>`;
+  }
+}
+
+const TIME_STYLE = `
+  .row { padding: 8px 0; border-top: 1px solid var(--divider-color); font-size: 14px; }
+  .row:first-of-type { border-top: none; }
+  .head { display: flex; justify-content: space-between; margin-bottom: 6px; }
+  .head b { font-weight: 500; color: var(--secondary-text-color); }
+  .controls { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; }
+  .group { display: inline-flex; gap: 2px; align-items: center; }
+  .group.off { opacity: 0.45; }
+  .unit { color: var(--secondary-text-color); font-size: 13px; margin: 0 2px; }
+  select { font: inherit; font-size: 13px; color: var(--primary-text-color); background: var(--card-background-color); border: 1px solid var(--divider-color); border-radius: 6px; padding: 3px 4px; }
+  select:disabled { cursor: default; }
+`;
+
 const RANGES = [
   ["Day", "Day"],
   ["Week", "Week"],
@@ -2135,3 +2269,4 @@ defineWhenReady("frog-standing-total", FrogStandingTotal);
 defineWhenReady("frog-climate-chart", FrogClimateChart);
 defineWhenReady("frog-timeline", FrogTimeline);
 defineWhenReady("frog-room-sensors", FrogRoomSensors);
+defineWhenReady("frog-time-pickers", FrogTimePickers);

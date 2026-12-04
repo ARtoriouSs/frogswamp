@@ -145,7 +145,14 @@ class FrogNotificationSettings extends HTMLElement {
   // When a scheduled alert runs, an input_datetime that holds "16:00:00"
   timeField(item, child) {
     if (!item.time || child) return "";
-    return `<label class="level">at<input type="time" class="time" data-time="${escape(item.time)}" value="${escape((this.value(item.time) || "").slice(0, 5))}" aria-label="${escape(item.title)}: time"></label>`;
+    // Selects, so it is 24 h on every browser
+    const [hour = "00", minute = "00"] = (this.value(item.time) || "").split(":");
+    const two = (value) => String(value).padStart(2, "0");
+    const select = (part, count, current) =>
+      `<select class="time" data-time="${escape(item.time)}" data-part="${part}" aria-label="${escape(item.title)}: ${part}">${Array.from({ length: count }, (_, i) => two(i))
+        .map((value) => `<option${value === current ? " selected" : ""}>${value}</option>`)
+        .join("")}</select>`;
+    return `<label class="level">at${select("hour", 24, hour)}:${select("minute", 60, minute)}</label>`;
   }
 
   value(helper) {
@@ -211,7 +218,7 @@ class FrogNotificationSettings extends HTMLElement {
       .level input { width: 48px; height: 22px; box-sizing: border-box; padding: 0 4px; cursor: text; font: inherit; text-align: center;
         color: var(--primary-text-color); background: transparent; border: 1px solid var(--divider-color); border-radius: 6px; }
       .level input::placeholder { color: var(--secondary-text-color); opacity: 0.7; }
-      .level input.time { width: 104px; }
+      .level select.time { font: inherit; color: var(--primary-text-color); background: transparent; border: 1px solid var(--divider-color); border-radius: 6px; padding: 1px 2px; }
       button {
         all: unset; width: 18px; height: 18px; flex: none; border-radius: 50%; text-align: center; font-size: 12px;
         line-height: 18px; cursor: help; color: var(--text-primary-color, #fff); background: var(--primary-color);
@@ -231,7 +238,7 @@ class FrogNotificationSettings extends HTMLElement {
     root.querySelectorAll("button[data-hint]").forEach((button) => this.wireHint(button));
     root.querySelectorAll("input[data-token]").forEach((box) => box.addEventListener("change", () => this.save(box.dataset.helper)));
     root.querySelectorAll("input[data-level]").forEach((field) => field.addEventListener("change", () => this.saveLevel(field)));
-    root.querySelectorAll("input[data-time]").forEach((field) => field.addEventListener("change", () => this.saveTime(field)));
+    root.querySelectorAll("select[data-time]").forEach((field) => field.addEventListener("change", () => this.saveTime(field)));
     root.querySelectorAll("input[data-own]").forEach((box) => box.addEventListener("change", () => this.setOwn(box)));
     root.querySelectorAll("[data-action]").forEach((button) => button.addEventListener("click", () => this.act(button.dataset)));
     this.owner = null;
@@ -283,7 +290,8 @@ class FrogNotificationSettings extends HTMLElement {
   }
 
   saveTime(field) {
-    if (/^\d{2}:\d{2}$/.test(field.value)) this._hass.callService("input_datetime", "set_datetime", { entity_id: field.dataset.time, time: `${field.value}:00` });
+    const part = (name) => field.parentElement.querySelector(`select[data-part="${name}"]`).value;
+    this._hass.callService("input_datetime", "set_datetime", { entity_id: field.dataset.time, time: `${part("hour")}:${part("minute")}:00` });
   }
 
   saveLevel(field) {
