@@ -244,7 +244,7 @@ template:
           {% set offset = states(calibration) | float(none) %}
           {% set fresh = states[local] is not none and states[calibration] is not none
              and states[local].last_updated > states[calibration].last_changed + timedelta(seconds=10) %}
-          {% if shown is none or offset is none or (this.state | is_number and not fresh) %}{{ this.state }}
+          {% if shown is none or offset is none or (this.state | is_number and not fresh) %}{{ this.state if this.state | is_number else none }}
           {% else %}{{ (shown - offset) | round(1) }}{% endif %}
   - variables:
       local: sensor.living_room_kitchen_trv_local_temperature
