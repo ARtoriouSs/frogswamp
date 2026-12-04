@@ -340,7 +340,7 @@ test("rising lines add up into a total that holds each line's last value", () =>
 
 test("time chart: Day from the raw states is lines rising from midnight, with the total", () => {
   const card = new t.FrogClimateChart();
-  card.setConfig({ title: "Heat", bars: true, series: [{ on: "binary_sensor.a", name: "A" }, { on: "binary_sensor.b", name: "B" }, { total: true, name: "Total" }] });
+  card.setConfig({ title: "Heat", bars: true, series: [{ states: "binary_sensor.a", name: "A" }, { states: "binary_sensor.b", name: "B" }, { total: true, name: "Total" }] });
   const p = t.period("Day", 1);
   card.period = p;
   card.data = {

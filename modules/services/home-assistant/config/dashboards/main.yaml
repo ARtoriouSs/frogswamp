@@ -1221,35 +1221,35 @@ views:
             bars: true
             series:
               - entity: sensor.heating_total_living_room_balcony_trv
-                on: binary_sensor.heating_living_room_balcony_trv
+                states: binary_sensor.heating_living_room_balcony_trv
                 name: Living room balcony
                 color: "#f59e0b"
               - entity: sensor.heating_total_living_room_kitchen_trv
-                on: binary_sensor.heating_living_room_kitchen_trv
+                states: binary_sensor.heating_living_room_kitchen_trv
                 name: Living room kitchen
                 color: "#fcd34d"
               - entity: sensor.heating_total_bedroom_trv
-                on: binary_sensor.heating_bedroom_trv
+                states: binary_sensor.heating_bedroom_trv
                 name: Bedroom
                 color: "#8b5cf6"
               - entity: sensor.heating_total_office_trv
-                on: binary_sensor.heating_office_trv
+                states: binary_sensor.heating_office_trv
                 name: Office
                 color: "#10b981"
               - entity: sensor.heating_total_floor_master
-                on: binary_sensor.heating_floor_master
+                states: binary_sensor.heating_floor_master
                 name: Master floor
                 color: "#3b82f6"
               - entity: sensor.heating_total_floor_guest
-                on: binary_sensor.heating_floor_guest
+                states: binary_sensor.heating_floor_guest
                 name: Guest floor
                 color: "#ec4899"
               - entity: sensor.heating_total_towel_master
-                on: binary_sensor.heating_towel_master
+                states: binary_sensor.heating_towel_master
                 name: Master towel
                 color: "#93c5fd"
               - entity: sensor.heating_total_towel_guest
-                on: binary_sensor.heating_towel_guest
+                states: binary_sensor.heating_towel_guest
                 name: Guest towel
                 color: "#f9a8d4"
               - total: true
@@ -1263,19 +1263,19 @@ views:
             on_text: heating
             rows:
               - name: Living room
-                on: [binary_sensor.heating_living_room_balcony_trv, binary_sensor.heating_living_room_kitchen_trv]
+                states: [binary_sensor.heating_living_room_balcony_trv, binary_sensor.heating_living_room_kitchen_trv]
                 color: "#f59e0b"
               - name: Bedroom
-                on: binary_sensor.heating_bedroom_trv
+                states: binary_sensor.heating_bedroom_trv
                 color: "#8b5cf6"
               - name: Office
-                on: binary_sensor.heating_office_trv
+                states: binary_sensor.heating_office_trv
                 color: "#10b981"
               - name: Master bath
-                on: [binary_sensor.heating_floor_master, binary_sensor.heating_towel_master]
+                states: [binary_sensor.heating_floor_master, binary_sensor.heating_towel_master]
                 color: "#3b82f6"
               - name: Guest bath
-                on: [binary_sensor.heating_floor_guest, binary_sensor.heating_towel_guest]
+                states: [binary_sensor.heating_floor_guest, binary_sensor.heating_towel_guest]
                 color: "#ec4899"
           - type: heading
             heading: ""
@@ -1291,15 +1291,15 @@ views:
             bars: true
             series:
               - entity: sensor.window_open_total_living_room
-                on: [binary_sensor.living_room_balcony_window_sensor_contact, binary_sensor.living_room_kitchen_window_sensor_contact]
+                states: [binary_sensor.living_room_balcony_window_sensor_contact, binary_sensor.living_room_kitchen_window_sensor_contact]
                 name: Living room
                 color: "#f59e0b"
               - entity: sensor.window_open_total_bedroom
-                on: binary_sensor.bedroom_window_sensor_contact
+                states: binary_sensor.bedroom_window_sensor_contact
                 name: Bedroom
                 color: "#8b5cf6"
               - entity: sensor.window_open_total_office
-                on: binary_sensor.office_window_sensor_contact
+                states: binary_sensor.office_window_sensor_contact
                 name: Office
                 color: "#10b981"
           - type: custom:frog-climate-timeline
@@ -1308,13 +1308,13 @@ views:
             on_text: open
             rows:
               - name: Living room
-                on: [binary_sensor.living_room_balcony_window_sensor_contact, binary_sensor.living_room_kitchen_window_sensor_contact]
+                states: [binary_sensor.living_room_balcony_window_sensor_contact, binary_sensor.living_room_kitchen_window_sensor_contact]
                 color: "#f59e0b"
               - name: Bedroom
-                on: binary_sensor.bedroom_window_sensor_contact
+                states: binary_sensor.bedroom_window_sensor_contact
                 color: "#8b5cf6"
               - name: Office
-                on: binary_sensor.office_window_sensor_contact
+                states: binary_sensor.office_window_sensor_contact
                 color: "#10b981"
 
       - type: grid

@@ -1509,7 +1509,7 @@ const historyRequest = (hass, entities, start, until) =>
 //       dashed: true                      (optional)
 //       history: true                     (optional, raw states for an entity without statistics: the last 31 days)
 //       attribute: current_temperature    (optional, an attribute's raw states, e.g. of a climate entity)
-//       on: [binary_sensor.a, binary_sensor.b]   (bars only, optional: Day, Week and Month in the last 31 days count
+//       states: [binary_sensor.a, binary_sensor.b]   (bars only, optional: Day, Week and Month in the last 31 days count
 //                                         the hours any of them was on from the raw states, so they also work before
 //                                         the statistics have data)
 //     - total: true                       (bars only, the sum of the other series)
@@ -1547,14 +1547,14 @@ class FrogClimateChart extends WellnessCard {
   // Time totals counted from the raw states of the on entities
   fromStates(p) {
     const { bars, series } = this.config;
-    return Boolean(bars) && ["Day", "Week", "Month"].includes(p.range) && p.start >= rawFrom() && series.every((line) => line.total || line.on);
+    return Boolean(bars) && ["Day", "Week", "Month"].includes(p.range) && p.start >= rawFrom() && series.every((line) => line.total || line.states);
   }
 
   fetch(p) {
     const { series, bars } = this.config;
     const until = Math.min(Date.now(), p.end);
     if (this.fromStates(p))
-      return historyRequest(this._hass, series.flatMap((line) => [line.on || []].flat()), p.start, until).then((history) => ({ history, stats: {} }));
+      return historyRequest(this._hass, series.flatMap((line) => [line.states || []].flat()), p.start, until).then((history) => ({ history, stats: {} }));
     const statIds = series.filter((line) => line.entity && !line.total && !this.isRaw(line)).map((line) => line.entity);
     const raw = bars ? [] : series.filter((line) => line.entity && this.isRaw(line));
     const statPeriod = bars ? (p.isDay ? linePeriod(p) : BUCKETS[p.range] || "day") : linePeriod(p);
@@ -1592,7 +1592,7 @@ class FrogClimateChart extends WellnessCard {
     if (bars && this.fromStates(p)) {
       const lines = series.map((line) => {
         if (line.total) return null;
-        const blocks = onIntervals(history, line.on, p.start, until);
+        const blocks = onIntervals(history, line.states, p.start, until);
         return p.isDay ? risingLine(blocks, p.start, until) : dayBars(blocks, p);
       });
       return p.isDay ? withTotal(lines, sumLines) : withTotal(lines, (parts) => parts[0].map((point, i) => ({ ...point, value: parts.reduce((sum, part) => sum + part[i].value, 0) })));
@@ -1768,11 +1768,12 @@ const TIMELINE_BAR = 14;
 //   on_text: heating                      (optional, the hover text while on)
 //   rows:
 //     - name: Living room
-//       on: [binary_sensor.heating_living_room_balcony_trv, binary_sensor.heating_living_room_kitchen_trv]
+//       states: [binary_sensor.heating_living_room_balcony_trv, binary_sensor.heating_living_room_kitchen_trv]
 //       color: "#f59e0b"
 class FrogClimateTimeline extends WellnessCard {
   setConfig(config) {
-    if (!Array.isArray(config.rows)) throw new Error("rows is required");
+    // Not "on:", YAML reads that key as true
+    if (!Array.isArray(config.rows) || !config.rows.every((row) => row.states)) throw new Error("rows with states are required");
     super.setConfig(config);
   }
 
@@ -1781,12 +1782,12 @@ class FrogClimateTimeline extends WellnessCard {
   }
 
   watched(p) {
-    return p.isDay ? this.config.rows.flatMap((row) => [row.on].flat()) : [];
+    return p.isDay ? this.config.rows.flatMap((row) => [row.states].flat()) : [];
   }
 
   fetch(p) {
     const from = Math.max(p.start, rawFrom());
-    return historyRequest(this._hass, this.config.rows.flatMap((row) => [row.on].flat()), from, Math.min(Date.now(), p.end));
+    return historyRequest(this._hass, this.config.rows.flatMap((row) => [row.states].flat()), from, Math.min(Date.now(), p.end));
   }
 
   render() {
@@ -1805,7 +1806,7 @@ class FrogClimateTimeline extends WellnessCard {
     else {
       const plotWidth = width - PAD.left - PAD.right;
       const x = xAxis(p, PAD.left, plotWidth);
-      this.blocks = rows.map((row) => onIntervals(this.data, row.on, p.start, until));
+      this.blocks = rows.map((row) => onIntervals(this.data, row.states, p.start, until));
       this.plot = { p, left: PAD.left, width: plotWidth, top: 0, bottom: height, svgWidth: width, x };
       let svg = "";
       rows.forEach((row, i) => {
