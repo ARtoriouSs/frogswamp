@@ -36,6 +36,8 @@ input_select:
       - Day
       - Week
       - Month
+      - 3 months
+      - Year
     initial: Day
 
 template:
@@ -44,11 +46,13 @@ template:
         unique_id: repo_uptime_blinds_right
         device_class: connectivity
         state: "{{ not is_state('cover.blinds_right_local', 'unavailable') }}"
-        # The share of time online for the range picked in input_select.uptime_range
+        # The share of time online for the range picked in input_select.uptime_range. The offline sensors go back a
+        # month at most, so 3 months and Year use the month
         attributes: &uptime_attributes
           uptime: >-
             {% set device = this.entity_id.split('.')[1] | replace('_online', '') %}
-            {% set offline = states('sensor.' ~ device ~ '_offline_' ~ states('input_select.uptime_range') | lower) %}
+            {% set range = states('input_select.uptime_range') | lower %}
+            {% set offline = states('sensor.' ~ device ~ '_offline_' ~ ('month' if range in ['3 months', 'year'] else range)) %}
             {{ (100 - offline | float(0)) | round(1) if offline | is_number else none }}
       - name: Blinds middle online
         unique_id: repo_uptime_blinds_middle

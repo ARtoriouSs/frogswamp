@@ -52,7 +52,7 @@ const load = () => {
   context.window = { ...context, addEventListener() {}, removeEventListener() {}, dispatchEvent() {} };
   vm.createContext(context);
   vm.runInContext(
-    `${source}\nglobalThis.t = { dropJumps, activityIntervals, healthValue, heartLine, burnedLine, exerciseLine, period, startOfDay, addDays, FrogDailyChart, FrogActivityTimeline, isoDate, nutritionTotal, stepColor, standingTotal, standingColor, formatHours, stateIntervals, barLines, historyPoints, linePeriod, FrogClimateChart, FrogClimateTimeline, onIntervals, risingLine, sumLines, dayBars };`,
+    `${source}\nglobalThis.t = { dropJumps, activityIntervals, healthValue, heartLine, burnedLine, exerciseLine, period, startOfDay, addDays, FrogDailyChart, FrogActivityTimeline, isoDate, nutritionTotal, stepColor, standingTotal, standingColor, formatHours, stateIntervals, barLines, historyPoints, linePeriod, FrogClimateChart, FrogTimeline, onIntervals, risingLine, sumLines, dayBars };`,
     context
   );
   return context.t;
@@ -356,4 +356,29 @@ test("time chart: Day from the raw states is lines rising from midnight, with th
   assert.equal(total.at(-1).value, 2);
   assert.ok(!card.isBars(p));
   assert.ok(card.isBars(t.period("Week", 0)));
+});
+
+test("timeline: uptime as the share of the known time on, offline drawn in its own colour", () => {
+  const card = new t.FrogTimeline();
+  card.setConfig({ title: "Uptime", value: "percent", color: "#0f0", off_color: "#f00", rows: [{ name: "TV", states: "binary_sensor.tv_online" }] });
+  const p = t.period("Day", 1);
+  card.period = p;
+  card.clientWidth = 600;
+  // Unknown for the first 4 h, then 15 h online and 5 h offline: 75 %
+  card.data = {
+    "binary_sensor.tv_online": [
+      { s: "on", lu: (p.start + 4 * 3600000) / 1000 },
+      { s: "off", lu: (p.start + 19 * 3600000) / 1000 },
+    ],
+  };
+  card.attachShadow();
+  card.render();
+  const html = card.shadowRoot.innerHTML;
+  assert.ok(html.includes(">75 %<"), html);
+  assert.ok(html.includes('fill="#f00"'));
+  assert.ok(card.hoverAt(p.start + 20 * 3600000).html.includes("off 19:00–00:00, 5 h"));
+});
+
+test("timeline: a row needs states (YAML reads on: as true)", () => {
+  assert.throws(() => new t.FrogTimeline().setConfig({ rows: [{ name: "A", true: "binary_sensor.a" }] }));
 });

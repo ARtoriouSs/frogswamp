@@ -372,16 +372,7 @@ const loadActivity = (hass, activity, p) => {
   const from = Math.max(p.start, rawStart);
   if (from >= p.end) return Promise.resolve({ sleep: [], exercise: [] });
   const google = activity.health ? loadHealthDetails({ start: addDays(from, -1), end: p.end }) : Promise.resolve({});
-  const history = hass
-    .callWS({
-      type: "history/history_during_period",
-      start_time: new Date(from).toISOString(),
-      end_time: new Date(Math.min(Date.now(), addDays(p.end, 2))).toISOString(),
-      entity_ids: [activity.watch, activity.sleep],
-      minimal_response: false,
-      no_attributes: false,
-      significant_changes_only: false,
-    });
+  const history = historyRequest(hass, [activity.watch, activity.sleep], from, Math.min(Date.now(), addDays(p.end, 2)), { attributes: true });
   return Promise.all([history, google]).then(([history, google]) => activityIntervals(history, activity, google));
 };
 
@@ -448,6 +439,53 @@ const ticks = (p, plotWidth) => {
   const all = days(p);
   const every = Math.ceil(all.length / Math.max(1, Math.floor(plotWidth / 48)));
   return all.filter((_, i) => i % every === 0).map((day) => ({ time: day + DAY_MS / 2, label: formatDay(day) }));
+};
+
+// The WebSocket reads every card makes. Entities may be lists and may repeat; nothing to read gives {}
+const historyRequest = (hass, entities, start, end, { attributes = false } = {}) => {
+  const ids = [...new Set(entities.flat().filter(Boolean))];
+  return ids.length && start < end
+    ? hass.callWS({
+        type: "history/history_during_period",
+        start_time: new Date(start).toISOString(),
+        end_time: new Date(end).toISOString(),
+        entity_ids: ids,
+        minimal_response: !attributes,
+        no_attributes: !attributes,
+        significant_changes_only: false,
+      })
+    : Promise.resolve({});
+};
+
+const statisticsRequest = (hass, entities, start, end, period, types) => {
+  const ids = [...new Set(entities.flat().filter(Boolean))];
+  return ids.length
+    ? hass.callWS({
+        type: "recorder/statistics_during_period",
+        start_time: new Date(start).toISOString(),
+        end_time: new Date(end).toISOString(),
+        statistic_ids: ids,
+        period,
+        types: [...new Set(types)],
+      })
+    : Promise.resolve({});
+};
+
+// The labels under a plot, at height y
+const tickLabels = (p, x, plotWidth, y) =>
+  ticks(p, plotWidth)
+    .map((tick) => `<text x="${x(tick.time)}" y="${y}" text-anchor="${tick.left ? "start" : "middle"}">${tick.label}</text>`)
+    .join("");
+
+// A grey track with blocks {from, to, color} on it, cut to the track
+const trackSvg = (blocks, x, { left, width, top = 0, height }) => {
+  let svg = `<rect class="track" x="${left}" y="${top}" width="${width}" height="${height}" rx="3"/>`;
+  for (const { from, to, color } of blocks) {
+    const start = Math.max(x(from), left);
+    const end = Math.min(x(to), left + width);
+    if (end > start - 1) svg += `<rect x="${start}" y="${top}" width="${Math.max(end - start, 1)}" height="${height}" fill="${color}"/>`;
+  }
+  return svg;
 };
 
 const STYLE = `
@@ -661,16 +699,7 @@ class FrogDailyChart extends WellnessCard {
     const entities = series.filter((line) => line.entity);
     const ids = entities.flatMap((line) => [line.entity, line.measured?.sum, line.measured?.count].flat().filter(Boolean));
     const types = entities.flatMap((line) => [line.stat || "mean", ...(line.measured ? ["change"] : [])]);
-    const stats = ids.length
-      ? this._hass.callWS({
-          type: "recorder/statistics_during_period",
-          start_time: new Date(p.start).toISOString(),
-          end_time: new Date(p.end).toISOString(),
-          statistic_ids: [...new Set(ids)],
-          period: "day",
-          types: [...new Set(types)],
-        })
-      : Promise.resolve({});
+    const stats = statisticsRequest(this._hass, ids, p.start, p.end, "day", types);
     const rows = url ? fetchCsv(url) : Promise.resolve([]);
     const health = this.hasHealth ? loadHealthDays() : Promise.resolve(undefined);
     return Promise.all([rows, stats, this.loadSleep(p), health]).then(([rows, stats, activity, health]) => ({ rows, stats, activity, health }));
@@ -680,34 +709,15 @@ class FrogDailyChart extends WellnessCard {
   fetchDay(p) {
     const { sheet, series } = this.config;
     const statLines = series.filter((line) => line.entity && !line.day && !line.sleep && !line.health);
-    const historyIds = [...new Set([this.config.day_timeline?.entity, ...series.flatMap((line) => [line.day?.history, line.day?.time_in])].filter(Boolean))];
+    const historyIds = [this.config.day_timeline?.entity, ...series.flatMap((line) => [line.day?.history, line.day?.time_in])];
     const fine = p.start >= addDays(startOfDay(Date.now()), -(FIVE_MINUTE_DAYS - 1));
     const mealsUrl =
       sheet && series.some((line) => line.column !== undefined && line.day !== false && !line.day?.daily)
         ? this._hass.states[sheet.source]?.attributes.meals_url
         : null;
     const rowsUrl = sheet && series.some((line) => line.day?.daily) ? this._hass.states[sheet.source]?.attributes.url : null;
-    const stats = statLines.length
-      ? this._hass.callWS({
-          type: "recorder/statistics_during_period",
-          start_time: new Date(p.start).toISOString(),
-          end_time: new Date(p.end).toISOString(),
-          statistic_ids: [...new Set(statLines.flatMap((line) => [line.entity].flat()))],
-          period: fine ? "5minute" : "hour",
-          types: [...new Set(statLines.map((line) => line.stat || "mean"))],
-        })
-      : Promise.resolve({});
-    const history = historyIds.length
-      ? this._hass.callWS({
-          type: "history/history_during_period",
-          start_time: new Date(p.start).toISOString(),
-          end_time: new Date(p.end).toISOString(),
-          entity_ids: historyIds,
-          minimal_response: true,
-          no_attributes: true,
-          significant_changes_only: false,
-        })
-      : Promise.resolve({});
+    const stats = statisticsRequest(this._hass, statLines.map((line) => line.entity), p.start, p.end, fine ? "5minute" : "hour", statLines.map((line) => line.stat || "mean"));
+    const history = historyRequest(this._hass, historyIds, p.start, p.end);
     // Today's meals change all the time, older ones come from the shared cache
     const meals = mealsUrl ? fetchCsv(mealsUrl, this.view.offset === 0 ? 0 : CACHE_MS) : Promise.resolve(null);
     const detail = series.some((line) => line.day?.health) ? loadHealthDay(p.start) : Promise.resolve(null);
@@ -924,9 +934,8 @@ class FrogDailyChart extends WellnessCard {
     const x = xAxis(p, PAD.left, plotWidth);
     this.blocks = blocks;
     this.plot = { p, left: PAD.left, width: plotWidth, top: 0, bottom: height, svgWidth: width, x, at: x };
-    let svg = `<rect class="track" x="${PAD.left}" y="0" width="${plotWidth}" height="${height}" rx="3"/>`;
-    for (const block of blocks) svg += `<rect x="${x(block.from)}" y="0" width="${Math.max(x(block.to) - x(block.from), 1)}" height="${height}" fill="${color}"/>`;
-    for (const tick of ticks(p, plotWidth)) svg += `<text x="${x(tick.time)}" y="${height + 16}" text-anchor="middle">${tick.label}</text>`;
+    let svg = trackSvg(blocks.map((block) => ({ ...block, color })), x, { left: PAD.left, width: plotWidth, height });
+    svg += tickLabels(p, x, plotWidth, height + 16);
     svg += `<line class="cursor" style="display:none"/>`;
     const total = blocks.reduce((sum, block) => sum + (block.to - block.from), 0) / HOUR_MS;
     return `<div class="hint">${total ? `In total ${formatHours(total)}` : "Not up on this day"}</div>
@@ -980,8 +989,7 @@ class FrogDailyChart extends WellnessCard {
         svg += `<text x="${position}" y="${top + 4}" text-anchor="${anchor}">${formatValue(value)}</text>`;
       }
     }
-    for (const tick of ticks(p, plotWidth))
-      svg += `<text x="${x(tick.time)}" y="${HEIGHT - 6}" text-anchor="${tick.left ? "start" : "middle"}">${tick.label}</text>`;
+    svg += tickLabels(p, x, plotWidth, HEIGHT - 6);
 
     // Bars side by side in each day, or one stacked column
     const bars = series.map((_, index) => index).filter((index) => this.isBar(index));
@@ -1090,18 +1098,12 @@ class FrogActivityTimeline extends WellnessCard {
       const plotWidth = width - PAD.left - PAD.right;
       const x = xAxis(p, PAD.left, plotWidth);
       this.plot = { p, left: PAD.left, width: plotWidth, top: 0, bottom: height, svgWidth: width, x };
-      let svg = `<rect class="track" x="${PAD.left}" y="0" width="${plotWidth}" height="${height}" rx="3"/>`;
       const blocks = [
-        ...this.data.sleep.map((interval) => [interval, STAGE_COLOR[interval.stage] || SLEEP_COLOR]),
-        ...this.data.exercise.map((interval) => [interval, EXERCISE_COLOR]),
+        ...this.data.sleep.map((interval) => ({ ...interval, color: STAGE_COLOR[interval.stage] || SLEEP_COLOR })),
+        ...this.data.exercise.map((interval) => ({ ...interval, color: EXERCISE_COLOR })),
       ];
-      for (const [interval, color] of blocks)
-        for (const part of clip([interval], p.start, until)) {
-          const left = x(part.from);
-          svg += `<rect x="${left}" y="0" width="${Math.max(x(part.to) - left, 1)}" height="${height}" fill="${color}"/>`;
-        }
-      for (const tick of ticks(p, plotWidth))
-        svg += `<text x="${x(tick.time)}" y="${height + 16}" text-anchor="${tick.left ? "start" : "middle"}">${tick.label}</text>`;
+      let svg = trackSvg(clip(blocks, p.start, until), x, { left: PAD.left, width: plotWidth, height });
+      svg += tickLabels(p, x, plotWidth, height + 16);
       svg += `<line class="cursor" style="display:none"/>`;
       body = `<div class="plot"><svg class="chart" width="${width}" height="${height + 20}" viewBox="0 0 ${width} ${height + 20}">${svg}</svg><div class="tip"></div></div>`;
     }
@@ -1180,6 +1182,23 @@ const FULL_DAY_RULE =
   "A day is full when its calories are 75–200 % of that day's calories goal. Only full days count in the totals and on the charts, today always";
 
 const cssColor = (name) => (!name ? "var(--disabled-color)" : name.startsWith("#") ? name : `var(--${name}-color)`);
+
+// An icon, a line, a text and a bar filled to percent: the Nutrition and Standing totals
+const progressCard = ({ color, icon, title, primary, secondary, percent }) => `<style>
+      :host { display: block; height: 100%; }
+      ha-card { height: 100%; box-sizing: border-box; padding: 8px 12px; display: flex; align-items: center; gap: 10px; }
+      .icon { flex: none; width: 36px; height: 36px; border-radius: 50%; display: flex; align-items: center; justify-content: center;
+              --mdc-icon-size: 20px; color: ${color}; background: color-mix(in srgb, ${color} 20%, transparent); }
+      .info { flex: 1; min-width: 0; }
+      .primary { font-size: 14px; font-weight: 500; line-height: 18px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+      .secondary { font-size: 12px; line-height: 16px; color: var(--secondary-text-color); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+      .bar { height: 6px; margin-top: 4px; border-radius: 3px; background: var(--divider-color); overflow: hidden; }
+      .fill { height: 100%; border-radius: 3px; background: ${color}; transition: width 0.4s; }
+    </style><ha-card title="${title}">
+      <div class="icon"><ha-icon icon="${icon}"></ha-icon></div>
+      <div class="info"><div class="primary">${primary}</div><div class="secondary">${secondary}</div>
+        <div class="bar"><div class="fill" style="width:${Math.min(percent ?? 0, 100)}%"></div></div></div>
+    </ha-card>`;
 const formatAmount = (value) => Math.round(value).toLocaleString("ru-RU");
 
 class FrogNutritionTotal extends WellnessCard {
@@ -1243,21 +1262,7 @@ class FrogNutritionTotal extends WellnessCard {
     }
     const color = cssColor(percent === null ? null : stepColor(steps, percent));
     const title = `${p.isDay ? "Against this day's goal" : `Against the goals of ${total.days} full days`}. ${FULL_DAY_RULE}`;
-    root.innerHTML = `<style>
-      :host { display: block; height: 100%; }
-      ha-card { height: 100%; box-sizing: border-box; padding: 8px 12px; display: flex; align-items: center; gap: 10px; }
-      .icon { flex: none; width: 36px; height: 36px; border-radius: 50%; display: flex; align-items: center; justify-content: center;
-              --mdc-icon-size: 20px; color: ${color}; background: color-mix(in srgb, ${color} 20%, transparent); }
-      .info { flex: 1; min-width: 0; }
-      .primary { font-size: 14px; font-weight: 500; line-height: 18px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-      .secondary { font-size: 12px; line-height: 16px; color: var(--secondary-text-color); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-      .bar { height: 6px; margin-top: 4px; border-radius: 3px; background: var(--divider-color); overflow: hidden; }
-      .fill { height: 100%; border-radius: 3px; background: ${color}; transition: width 0.4s; }
-    </style><ha-card title="${title}">
-      <div class="icon"><ha-icon icon="${icon || "mdi:food-apple"}"></ha-icon></div>
-      <div class="info"><div class="primary">${label} · ${where}</div><div class="secondary">${text}</div>
-        <div class="bar"><div class="fill" style="width:${Math.min(percent ?? 0, 100)}%"></div></div></div>
-    </ha-card>`;
+    root.innerHTML = progressCard({ color, icon: icon || "mdi:food-apple", title, primary: `${label} · ${where}`, secondary: text, percent });
   }
 }
 
@@ -1306,14 +1311,7 @@ class FrogStandingTotal extends WellnessCard {
   }
 
   fetch(p) {
-    return this._hass.callWS({
-      type: "recorder/statistics_during_period",
-      start_time: new Date(p.start).toISOString(),
-      end_time: new Date(p.end).toISOString(),
-      statistic_ids: [this.config.entity, this.config.goal],
-      period: "day",
-      types: ["max", "mean"],
-    });
+    return statisticsRequest(this._hass, [this.config.entity, this.config.goal], p.start, p.end, "day", ["max", "mean"]);
   }
 
   set hass(hass) {
@@ -1344,21 +1342,14 @@ class FrogStandingTotal extends WellnessCard {
       if (!p.isDay && total.days) text += ` · ${total.days} working d`;
     }
     const color = cssColor(percent === null ? null : standingColor(percent));
-    root.innerHTML = `<style>
-      :host { display: block; height: 100%; }
-      ha-card { height: 100%; box-sizing: border-box; padding: 8px 12px; display: flex; align-items: center; gap: 10px; }
-      .icon { flex: none; width: 36px; height: 36px; border-radius: 50%; display: flex; align-items: center; justify-content: center;
-              --mdc-icon-size: 20px; color: ${color}; background: color-mix(in srgb, ${color} 20%, transparent); }
-      .info { flex: 1; min-width: 0; }
-      .primary { font-size: 14px; font-weight: 500; line-height: 18px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-      .secondary { font-size: 12px; line-height: 16px; color: var(--secondary-text-color); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-      .bar { height: 6px; margin-top: 4px; border-radius: 3px; background: var(--divider-color); overflow: hidden; }
-      .fill { height: 100%; border-radius: 3px; background: ${color}; }
-    </style><ha-card title="Against ${hours} h per working day: weekends, holidays, Day off and Vacation don't count. Today counts in full">
-      <div class="icon"><ha-icon icon="mdi:human-handsup"></ha-icon></div>
-      <div class="info"><div class="primary">${title} · ${where}</div><div class="secondary">${text}</div>
-        <div class="bar"><div class="fill" style="width:${Math.min(percent ?? 0, 100)}%"></div></div></div>
-    </ha-card>`;
+    root.innerHTML = progressCard({
+      color,
+      icon: "mdi:human-handsup",
+      title: `Against ${hours} h per working day: weekends, holidays, Day off and Vacation don't count. Today counts in full`,
+      primary: `${title} · ${where}`,
+      secondary: text,
+      percent,
+    });
   }
 }
 
@@ -1482,19 +1473,6 @@ const saveHidden = (key, hidden) => {
   }
 };
 
-const historyRequest = (hass, entities, start, until) =>
-  entities.length && start < until
-    ? hass.callWS({
-        type: "history/history_during_period",
-        start_time: new Date(start).toISOString(),
-        end_time: new Date(until).toISOString(),
-        entity_ids: [...new Set(entities)],
-        minimal_response: true,
-        no_attributes: true,
-        significant_changes_only: false,
-      })
-    : Promise.resolve({});
-
 //   type: custom:frog-climate-chart       lines of statistics or raw states over time, or time totals
 //   title: Inside
 //   range: input_select.climate_range
@@ -1554,34 +1532,14 @@ class FrogClimateChart extends WellnessCard {
     const { series, bars } = this.config;
     const until = Math.min(Date.now(), p.end);
     if (this.fromStates(p))
-      return historyRequest(this._hass, series.flatMap((line) => [line.states || []].flat()), p.start, until).then((history) => ({ history, stats: {} }));
+      return historyRequest(this._hass, series.map((line) => line.states), p.start, until).then((history) => ({ history, stats: {} }));
     const statIds = series.filter((line) => line.entity && !line.total && !this.isRaw(line)).map((line) => line.entity);
     const raw = bars ? [] : series.filter((line) => line.entity && this.isRaw(line));
     const statPeriod = bars ? (p.isDay ? linePeriod(p) : BUCKETS[p.range] || "day") : linePeriod(p);
-    const stats = statIds.length
-      ? this._hass.callWS({
-          type: "recorder/statistics_during_period",
-          start_time: new Date(p.start).toISOString(),
-          end_time: new Date(p.end).toISOString(),
-          statistic_ids: [...new Set(statIds)],
-          period: statPeriod,
-          types: [bars ? "change" : "mean"],
-        })
-      : Promise.resolve({});
+    const stats = statisticsRequest(this._hass, statIds, p.start, p.end, statPeriod, [bars ? "change" : "mean"]);
     // Attributes need the full states
     const attributes = raw.some((line) => line.attribute);
-    const history =
-      raw.length && p.start < until
-        ? this._hass.callWS({
-            type: "history/history_during_period",
-            start_time: new Date(p.start).toISOString(),
-            end_time: new Date(until).toISOString(),
-            entity_ids: [...new Set(raw.map((line) => line.entity))],
-            minimal_response: !attributes,
-            no_attributes: !attributes,
-            significant_changes_only: false,
-          })
-        : Promise.resolve({});
+    const history = historyRequest(this._hass, raw.map((line) => line.entity), p.start, until, { attributes });
     return Promise.all([stats, history]).then(([stats, history]) => ({ stats, history, statPeriod }));
   }
 
@@ -1686,8 +1644,7 @@ class FrogClimateChart extends WellnessCard {
       svg += `<line class="grid" x1="${PAD.left}" x2="${width - PAD.right}" y1="${top}" y2="${top}"/>`;
       svg += `<text x="${PAD.left - 6}" y="${top + 4}" text-anchor="end">${formatValue(low + ((high - low) * i) / 4)}</text>`;
     }
-    for (const tick of ticks(p, plotWidth))
-      svg += `<text x="${x(tick.time)}" y="${height - 6}" text-anchor="${tick.left ? "start" : "middle"}">${tick.label}</text>`;
+    svg += tickLabels(p, x, plotWidth, height - 6);
 
     if (bars) {
       shown.forEach((index, column) => {
@@ -1762,15 +1719,20 @@ class FrogClimateChart extends WellnessCard {
 const TIMELINE_ROW = 30;
 const TIMELINE_BAR = 14;
 
-//   type: custom:frog-climate-timeline    one line per row with blocks while any of its entities is on, from the raw
-//   title: Heating                        states (the last 31 days), and the hours on in the period on the right
+//   type: custom:frog-timeline            one line per row with blocks while any of its entities is on, from the raw
+//   title: Heating by room                states (the last 31 days), and on the right the hours on in the period
 //   range: input_select.climate_range
-//   on_text: heating                      (optional, the hover text while on)
+//   color: "#ef4444"                      (optional, the blocks of every row, a row's own color wins)
+//   off_color: "#ef4444"                  (optional, also draw the blocks while off, e.g. offline)
+//   on_text: heating                      (optional, the hover text while on, and off_text while off)
+//   value: percent                        (optional, the share of the period on instead of the hours, e.g. uptime;
+//                                         only the time with a known state counts)
 //   rows:
 //     - name: Living room
 //       states: [binary_sensor.heating_living_room_balcony_trv, binary_sensor.heating_living_room_kitchen_trv]
-//       color: "#f59e0b"
-class FrogClimateTimeline extends WellnessCard {
+//       color: "#f59e0b"                  (optional)
+//       off_color: ""                     (optional, "" draws nothing while off, e.g. a PC that is turned off)
+class FrogTimeline extends WellnessCard {
   setConfig(config) {
     // Not "on:", YAML reads that key as true
     if (!Array.isArray(config.rows) || !config.rows.every((row) => row.states)) throw new Error("rows with states are required");
@@ -1782,44 +1744,55 @@ class FrogClimateTimeline extends WellnessCard {
   }
 
   watched(p) {
-    return p.isDay ? this.config.rows.flatMap((row) => [row.states].flat()) : [];
+    return p.isDay ? this.config.rows.map((row) => row.states).flat() : [];
   }
 
   fetch(p) {
-    const from = Math.max(p.start, rawFrom());
-    return historyRequest(this._hass, this.config.rows.flatMap((row) => [row.states].flat()), from, Math.min(Date.now(), p.end));
+    return historyRequest(this._hass, this.config.rows.map((row) => row.states), Math.max(p.start, rawFrom()), Math.min(Date.now(), p.end));
+  }
+
+  // The hours on, or the share of the known time on
+  total(row, p, until) {
+    const on = hoursIn(row.on, p.start, until);
+    if (this.config.value !== "percent") return formatHours(on);
+    const known = on + hoursIn(row.off, p.start, until);
+    return known ? `${formatValue((on / known) * 100)} %` : "–";
   }
 
   render() {
     const root = this.shadowRoot;
     if (!root || !this.config || !this.period) return;
     const p = this.period;
-    const { rows } = this.config;
+    const { rows, color, off_color: offColor } = this.config;
     const width = Math.max(this.clientWidth - 32, 200);
     const until = Math.min(Date.now(), p.end);
     const height = rows.length * TIMELINE_ROW;
+    const note = (text) => `<div class="note" style="height:${height}px">${text}</div>`;
     this.plot = null;
     let body;
-    if (this.error) body = `<div class="note" style="height:${height}px">${this.error}</div>`;
-    else if (!this.data) body = `<div class="note" style="height:${height}px">Loading…</div>`;
-    else if (p.end <= rawFrom()) body = `<div class="note" style="height:${height}px">HA keeps raw states for ${RAW_DAYS} days, there is nothing for this period</div>`;
+    if (this.error) body = note(this.error);
+    else if (!this.data) body = note("Loading…");
+    else if (p.end <= rawFrom()) body = note(`HA keeps raw states for ${RAW_DAYS} days, there is nothing for this period`);
     else {
       const plotWidth = width - PAD.left - PAD.right;
       const x = xAxis(p, PAD.left, plotWidth);
-      this.blocks = rows.map((row) => onIntervals(this.data, row.states, p.start, until));
+      this.rows = rows.map((row) => ({
+        ...row,
+        color: row.color || color || EXERCISE_COLOR,
+        offColor: row.off_color ?? offColor,
+        on: onIntervals(this.data, row.states, p.start, until),
+        off: onIntervals(this.data, row.states, p.start, until, "off"),
+      }));
       this.plot = { p, left: PAD.left, width: plotWidth, top: 0, bottom: height, svgWidth: width, x };
       let svg = "";
-      rows.forEach((row, i) => {
+      this.rows.forEach((row, i) => {
         const top = i * TIMELINE_ROW;
-        const bar = top + TIMELINE_ROW - TIMELINE_BAR - 2;
+        const blocks = [...(row.offColor ? row.off.map((block) => ({ ...block, color: row.offColor })) : []), ...row.on.map((block) => ({ ...block, color: row.color }))];
         svg += `<text x="${PAD.left}" y="${top + 11}">${row.name}</text>`;
-        svg += `<text x="${width - PAD.right}" y="${top + 11}" text-anchor="end">${formatHours(hoursIn(this.blocks[i], p.start, until))}</text>`;
-        svg += `<rect class="track" x="${PAD.left}" y="${bar}" width="${plotWidth}" height="${TIMELINE_BAR}" rx="3"/>`;
-        for (const block of this.blocks[i])
-          svg += `<rect x="${x(block.from)}" y="${bar}" width="${Math.max(x(block.to) - x(block.from), 1)}" height="${TIMELINE_BAR}" fill="${row.color}"/>`;
+        svg += `<text x="${width - PAD.right}" y="${top + 11}" text-anchor="end">${this.total(row, p, until)}</text>`;
+        svg += trackSvg(blocks, x, { left: PAD.left, width: plotWidth, top: top + TIMELINE_ROW - TIMELINE_BAR - 2, height: TIMELINE_BAR });
       });
-      for (const tick of ticks(p, plotWidth))
-        svg += `<text x="${x(tick.time)}" y="${height + 14}" text-anchor="${tick.left ? "start" : "middle"}">${tick.label}</text>`;
+      svg += tickLabels(p, x, plotWidth, height + 14);
       svg += `<line class="cursor" style="display:none"/>`;
       body = `<div class="plot"><svg class="chart" width="${width}" height="${height + 20}" viewBox="0 0 ${width} ${height + 20}">${svg}</svg><div class="tip"></div></div>`;
     }
@@ -1830,12 +1803,15 @@ class FrogClimateTimeline extends WellnessCard {
 
   hoverAt(time) {
     const { x, p } = this.plot;
-    const onText = this.config.on_text || "on";
-    const rows = this.config.rows
-      .map((row, i) => {
-        const block = this.blocks[i].find((b) => b.from <= time && time < b.to);
-        const text = block ? `${onText} ${formatTime(block.from)}–${formatTime(block.to)}, ${formatHours((block.to - block.from) / HOUR_MS)}` : "–";
-        return `<div><i style="background:${row.color}"></i>${row.name}: ${text}</div>`;
+    const { on_text: onText = "on", off_text: offText = "off" } = this.config;
+    const span = (block, text) => `${text} ${formatTime(block.from)}–${formatTime(block.to)}, ${formatHours((block.to - block.from) / HOUR_MS)}`;
+    const inside = (block) => block.from <= time && time < block.to;
+    const rows = this.rows
+      .map((row) => {
+        const on = row.on.find(inside);
+        const off = row.off.find(inside);
+        const text = on ? span(on, onText) : off ? span(off, offText) : "–";
+        return `<div><i style="background:${on ? row.color : off && row.offColor ? row.offColor : "var(--divider-color)"}"></i>${row.name}: ${text}</div>`;
       })
       .join("");
     return { x: x(time), html: `<b>${p.isDay ? formatTime(time) : `${formatDay(time)} ${formatTime(time)}`}</b>${rows}` };
@@ -2010,4 +1986,4 @@ defineWhenReady("frog-wellness-nav", FrogWellnessNav);
 defineWhenReady("frog-nutrition-total", FrogNutritionTotal);
 defineWhenReady("frog-standing-total", FrogStandingTotal);
 defineWhenReady("frog-climate-chart", FrogClimateChart);
-defineWhenReady("frog-climate-timeline", FrogClimateTimeline);
+defineWhenReady("frog-timeline", FrogTimeline);
