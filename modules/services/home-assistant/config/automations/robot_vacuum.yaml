@@ -16,6 +16,7 @@
         - input_boolean.robot_area_master_bathroom
         - input_boolean.robot_area_guest_bathroom
         - input_boolean.robot_area_kitchen
+        - input_boolean.robot_area_around_the_table
       to: "on"
       id: room
     - trigger: state
@@ -28,6 +29,7 @@
         - input_boolean.robot_area_master_bathroom
         - input_boolean.robot_area_guest_bathroom
         - input_boolean.robot_area_kitchen
+        - input_boolean.robot_area_around_the_table
       to: "off"
       id: "off"
     - trigger: homeassistant
@@ -42,6 +44,7 @@
       - input_boolean.robot_area_master_bathroom
       - input_boolean.robot_area_guest_bathroom
       - input_boolean.robot_area_kitchen
+      - input_boolean.robot_area_around_the_table
   actions:
     - choose:
         - conditions: "{{ trigger.id == 'home' }}"

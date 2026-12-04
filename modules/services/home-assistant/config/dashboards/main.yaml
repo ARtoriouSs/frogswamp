@@ -6227,19 +6227,31 @@ views:
             grid_options:
               columns: 4
               rows: 1
-          # A zone in the living room, not a room in the Roborock app (script.robot_clean_selected)
+          # Zones in the living room, not rooms in the Roborock app (script.robot_clean_selected)
           - <<: *robot_area
             entity: input_boolean.robot_area_kitchen
             primary: Kitchen
             secondary: Zone
             icon: mdi:countertop
+            grid_options:
+              columns: 6
+              rows: 1
+          - <<: *robot_area
+            entity: input_boolean.robot_area_around_the_table
+            primary: Around the table
+            secondary: Zone
+            icon: mdi:table-chair
+            grid_options:
+              columns: 6
+              rows: 1
           - type: custom:mushroom-template-card
             entity: vacuum.roborock_qrevo_5ae
             primary: Start
             secondary: >-
               {% set ns = namespace(names=[]) %}
               {% for key, name in [('living_room', 'Living room'), ('bedroom', 'Bedroom'), ('office', 'Office'), ('hall', 'Hall'),
-                                   ('master_bathroom', 'Master bath'), ('guest_bathroom', 'Guest bath'), ('kitchen', 'Kitchen')]
+                                   ('master_bathroom', 'Master bath'), ('guest_bathroom', 'Guest bath'), ('kitchen', 'Kitchen'),
+                                   ('around_the_table', 'Around the table')]
                     if is_state('input_boolean.robot_area_' ~ key, 'on') %}
                 {% set ns.names = ns.names + [name] %}
               {% endfor %}

@@ -67,6 +67,8 @@ robot_clean_selected:
     zone_corners:
       # The measured corners [22936, 18580, 24223, 22008], 20 cm wider on each side so it reaches the walls
       kitchen: [22736, 18380, 24423, 22208]
+      # The Kitchen's second measured corner and the opposite one by the table
+      around_the_table: [21249, 20374, 22936, 22008]
   sequence:
     - variables:
         rooms: >-
