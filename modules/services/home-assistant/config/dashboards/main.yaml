@@ -1260,18 +1260,22 @@ views:
           - type: custom:frog-timeline
             title: Heating by room
             range: input_select.climate_range
-            color: "#ef4444"
             on_text: heating
             rows:
               - name: Living room
+                color: "#f59e0b"
                 states: [binary_sensor.heating_living_room_balcony_trv, binary_sensor.heating_living_room_kitchen_trv]
               - name: Bedroom
+                color: "#8b5cf6"
                 states: binary_sensor.heating_bedroom_trv
               - name: Office
+                color: "#10b981"
                 states: binary_sensor.heating_office_trv
               - name: Master bath
+                color: "#3b82f6"
                 states: [binary_sensor.heating_floor_master, binary_sensor.heating_towel_master]
               - name: Guest bath
+                color: "#ec4899"
                 states: [binary_sensor.heating_floor_guest, binary_sensor.heating_towel_guest]
           - type: heading
             heading: ""
@@ -1301,14 +1305,16 @@ views:
           - type: custom:frog-timeline
             title: Windows open by room
             range: input_select.climate_range
-            color: "#3b82f6"
             on_text: open
             rows:
               - name: Living room
+                color: "#f59e0b"
                 states: [binary_sensor.living_room_balcony_window_sensor_contact, binary_sensor.living_room_kitchen_window_sensor_contact]
               - name: Bedroom
+                color: "#8b5cf6"
                 states: binary_sensor.bedroom_window_sensor_contact
               - name: Office
+                color: "#10b981"
                 states: binary_sensor.office_window_sensor_contact
 
       - type: grid
