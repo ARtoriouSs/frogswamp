@@ -52,7 +52,7 @@ const load = () => {
   context.window = { ...context, addEventListener() {}, removeEventListener() {}, dispatchEvent() {} };
   vm.createContext(context);
   vm.runInContext(
-    `${source}\nglobalThis.t = { dropJumps, activityIntervals, healthValue, heartLine, burnedLine, exerciseLine, period, startOfDay, addDays, FrogDailyChart, FrogActivityTimeline, isoDate, nutritionTotal, stepColor, standingTotal, standingColor, formatHours, stateIntervals, barLines, historyPoints, linePeriod, FrogClimateChart };`,
+    `${source}\nglobalThis.t = { dropJumps, activityIntervals, healthValue, heartLine, burnedLine, exerciseLine, period, startOfDay, addDays, FrogDailyChart, FrogActivityTimeline, isoDate, nutritionTotal, stepColor, standingTotal, standingColor, formatHours, stateIntervals, barLines, historyPoints, linePeriod, FrogClimateChart, FrogClimateTimeline, onIntervals, risingLine, sumLines, dayBars };`,
     context
   );
   return context.t;
@@ -314,4 +314,46 @@ test("climate chart: a hidden series is not drawn and its values don't set the s
   assert.ok(!svg.includes('stroke="#00f"'));
   assert.ok(!svg.includes(">-"));
   assert.ok(!card.hoverAt(p.start + 1500).html.includes("B:"));
+});
+
+test("on time: entities merged into blocks while any is on", () => {
+  const history = {
+    "binary_sensor.a": [{ s: "off", lu: at(10, 0) / 1000 }, { s: "on", lu: at(10, 8) / 1000 }, { s: "off", lu: at(10, 10) / 1000 }],
+    "binary_sensor.b": [{ s: "on", lu: at(10, 9) / 1000 }, { s: "off", lu: at(10, 11) / 1000 }, { s: "on", lu: at(10, 14) / 1000 }],
+  };
+  const blocks = plain(t.onIntervals(history, ["binary_sensor.a", "binary_sensor.b"], at(10, 0), at(10, 15)));
+  assert.deepEqual(blocks, [
+    { from: at(10, 8), to: at(10, 11) },
+    { from: at(10, 14), to: at(10, 15) },
+  ]);
+  const line = plain(t.risingLine(blocks, at(10, 0), at(10, 16)));
+  assert.deepEqual(line.map((point) => point.value), [0, 0, 3, 3, 4, 4]);
+  const p = { start: at(10, 0), end: at(12, 0) };
+  assert.deepEqual(plain(t.dayBars(blocks, p)).map((point) => point.value), [4, 0]);
+});
+
+test("rising lines add up into a total that holds each line's last value", () => {
+  const a = [{ time: 0, value: 0 }, { time: 10, value: 1 }];
+  const b = [{ time: 0, value: 0 }, { time: 5, value: 2 }, { time: 20, value: 3 }];
+  assert.deepEqual(plain(t.sumLines([a, b])).map((point) => [point.time, point.value]), [[0, 0], [5, 2], [10, 3], [20, 4]]);
+});
+
+test("time chart: Day from the raw states is lines rising from midnight, with the total", () => {
+  const card = new t.FrogClimateChart();
+  card.setConfig({ title: "Heat", bars: true, series: [{ on: "binary_sensor.a", name: "A" }, { on: "binary_sensor.b", name: "B" }, { total: true, name: "Total" }] });
+  const p = t.period("Day", 1);
+  card.period = p;
+  card.data = {
+    history: {
+      "binary_sensor.a": [{ s: "on", lu: (p.start + 3600000) / 1000 }, { s: "off", lu: (p.start + 7200000) / 1000 }],
+      "binary_sensor.b": [{ s: "on", lu: (p.start + 5400000) / 1000 }, { s: "off", lu: (p.start + 9000000) / 1000 }],
+    },
+    stats: {},
+  };
+  const [a, b, total] = card.lines(p);
+  assert.equal(a.at(-1).value, 1);
+  assert.equal(b.at(-1).value, 1);
+  assert.equal(total.at(-1).value, 2);
+  assert.ok(!card.isBars(p));
+  assert.ok(card.isBars(t.period("Week", 0)));
 });

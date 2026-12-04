@@ -1380,6 +1380,22 @@ const bucketEnd = (time, bucket) => {
   return new Date(date.getFullYear(), date.getMonth() + 1, 1).getTime();
 };
 
+// HA keeps raw states this long: a period that starts after this can be counted from them
+const rawFrom = (now = Date.now()) => addDays(startOfDay(now), -(RAW_DAYS - 1));
+
+// Values that hold until the next one, added up into one line: each time takes the last value of every line
+const sumLines = (lines) => {
+  const times = [...new Set(lines.flat().map((point) => point.time))].sort((a, b) => a - b);
+  const last = lines.map(() => 0);
+  const index = lines.map(() => 0);
+  return times.map((time) => {
+    lines.forEach((line, i) => {
+      while (index[i] < line.length && line[index[i]].time <= time) last[i] = line[index[i]++].value;
+    });
+    return { time, value: last.reduce((sum, value) => sum + value, 0) };
+  });
+};
+
 // One bar per bucket for each series, from the change statistics. A total series adds up all the others
 const barLines = (series, stats, p) => {
   const bucket = BUCKETS[p.range] || "day";
@@ -1390,16 +1406,56 @@ const barLines = (series, stats, p) => {
           .filter((stat) => stat.change !== null && stat.change !== undefined)
           .map((stat) => ({ time: Math.max(statTime(stat), p.start), end: Math.min(bucketEnd(statTime(stat), bucket), p.end), value: stat.change }))
   );
-  const sums = new Map();
-  for (const point of lines.flat()) {
-    if (!point) continue;
-    const sum = sums.get(point.time) ?? { ...point, value: 0 };
-    sum.value += point.value;
-    sums.set(point.time, sum);
-  }
-  const total = [...sums.values()].sort((a, b) => a.time - b.time);
-  return lines.map((line) => line ?? total);
+  return withTotal(lines, (points) => {
+    const sums = new Map();
+    for (const point of points.flat()) {
+      const sum = sums.get(point.time) ?? { ...point, value: 0 };
+      sum.value += point.value;
+      sums.set(point.time, sum);
+    }
+    return [...sums.values()].sort((a, b) => a.time - b.time);
+  });
 };
+
+// The total series (null in lines) made from the others
+const withTotal = (lines, add) => {
+  const parts = lines.filter(Boolean);
+  return lines.map((line) => line ?? add(parts));
+};
+
+// Time blocks in which any of the entities was on, merged, cut to start..until
+const onIntervals = (history, entities, start, until, state = "on") => {
+  const blocks = [entities]
+    .flat()
+    .flatMap((entity) => stateIntervals(history[entity] || [], state, start, until))
+    .sort((a, b) => a.from - b.from);
+  const merged = [];
+  for (const block of blocks) {
+    const last = merged[merged.length - 1];
+    if (last && block.from <= last.to) last.to = Math.max(last.to, block.to);
+    else merged.push({ ...block });
+  }
+  return merged;
+};
+
+const hoursIn = (blocks, from, to) => blocks.reduce((sum, block) => sum + Math.max(0, Math.min(block.to, to) - Math.max(block.from, from)), 0) / HOUR_MS;
+
+// Hours on since start, rising while on: a point at each start and end of a block and at until
+const risingLine = (blocks, start, until) => {
+  const points = [{ time: start, value: 0 }];
+  let total = 0;
+  for (const block of blocks) {
+    points.push({ time: block.from, value: total });
+    total += (block.to - block.from) / HOUR_MS;
+    points.push({ time: block.to, value: total });
+  }
+  points.push({ time: until, value: total });
+  return points;
+};
+
+// Hours on per day of the period, as bars
+const dayBars = (blocks, p) =>
+  days(p).map((day) => ({ time: day, end: addDays(day, 1), value: hoursIn(blocks, day, addDays(day, 1)) }));
 
 // A line of raw states (or of an attribute, e.g. a thermostat's current_temperature), each held until the next
 const historyPoints = (entries, attribute, start, until) => {
@@ -1426,19 +1482,36 @@ const saveHidden = (key, hidden) => {
   }
 };
 
-//   type: custom:frog-climate-chart       lines of statistics or raw states over time, or bars of a total per hour
-//   title: Inside                         (Day), day (Week, Month), week (3 months) or month (Year)
+const historyRequest = (hass, entities, start, until) =>
+  entities.length && start < until
+    ? hass.callWS({
+        type: "history/history_during_period",
+        start_time: new Date(start).toISOString(),
+        end_time: new Date(until).toISOString(),
+        entity_ids: [...new Set(entities)],
+        minimal_response: true,
+        no_attributes: true,
+        significant_changes_only: false,
+      })
+    : Promise.resolve({});
+
+//   type: custom:frog-climate-chart       lines of statistics or raw states over time, or time totals
+//   title: Inside
 //   range: input_select.climate_range
 //   unit: °C                              (optional, h shows hours and minutes)
-//   bars: true                            (optional, bars of the change statistics instead of lines)
+//   bars: true                            (optional, totals of the change statistics: Day as lines rising from
+//                                         midnight, bars per day (Week, Month), week (3 months) or month (Year))
 //   height: 240                           (optional)
 //   series:
-//     - entity: sensor.bedroom_temperature   (mean statistics)
+//     - entity: sensor.bedroom_temperature   (mean statistics, or change with bars)
 //       name: Bedroom
 //       color: "#8b5cf6"
 //       dashed: true                      (optional)
 //       history: true                     (optional, raw states for an entity without statistics: the last 31 days)
 //       attribute: current_temperature    (optional, an attribute's raw states, e.g. of a climate entity)
+//       on: [binary_sensor.a, binary_sensor.b]   (bars only, optional: Day, Week and Month in the last 31 days count
+//                                         the hours any of them was on from the raw states, so they also work before
+//                                         the statistics have data)
 //     - total: true                       (bars only, the sum of the other series)
 //       name: Total
 // A tap on a name in the legend hides or shows its series, kept in this browser
@@ -1446,6 +1519,7 @@ class FrogClimateChart extends WellnessCard {
   setConfig(config) {
     if (!Array.isArray(config.series)) throw new Error("series is required");
     super.setConfig(config);
+    // Not "hidden": every element has its own hidden flag
     this.hiddenNames = new Set(loadHidden(this.key));
   }
 
@@ -1465,12 +1539,25 @@ class FrogClimateChart extends WellnessCard {
     return Boolean(line.history || line.attribute);
   }
 
+  // Bars except on Day, which shows the hours rising through the day
+  isBars(p) {
+    return Boolean(this.config.bars) && !p.isDay;
+  }
+
+  // Time totals counted from the raw states of the on entities
+  fromStates(p) {
+    const { bars, series } = this.config;
+    return Boolean(bars) && ["Day", "Week", "Month"].includes(p.range) && p.start >= rawFrom() && series.every((line) => line.total || line.on);
+  }
+
   fetch(p) {
     const { series, bars } = this.config;
     const until = Math.min(Date.now(), p.end);
+    if (this.fromStates(p))
+      return historyRequest(this._hass, series.flatMap((line) => [line.on || []].flat()), p.start, until).then((history) => ({ history, stats: {} }));
     const statIds = series.filter((line) => line.entity && !line.total && !this.isRaw(line)).map((line) => line.entity);
     const raw = bars ? [] : series.filter((line) => line.entity && this.isRaw(line));
-    const statPeriod = bars ? BUCKETS[p.range] || "day" : linePeriod(p);
+    const statPeriod = bars ? (p.isDay ? linePeriod(p) : BUCKETS[p.range] || "day") : linePeriod(p);
     const stats = statIds.length
       ? this._hass.callWS({
           type: "recorder/statistics_during_period",
@@ -1501,8 +1588,29 @@ class FrogClimateChart extends WellnessCard {
   lines(p) {
     const { series, bars } = this.config;
     const { stats, history, statPeriod } = this.data;
-    if (bars) return barLines(series, stats, p);
     const until = Math.min(Date.now(), p.end);
+    if (bars && this.fromStates(p)) {
+      const lines = series.map((line) => {
+        if (line.total) return null;
+        const blocks = onIntervals(history, line.on, p.start, until);
+        return p.isDay ? risingLine(blocks, p.start, until) : dayBars(blocks, p);
+      });
+      return p.isDay ? withTotal(lines, sumLines) : withTotal(lines, (parts) => parts[0].map((point, i) => ({ ...point, value: parts.reduce((sum, part) => sum + part[i].value, 0) })));
+    }
+    if (bars && p.isDay) {
+      // Running totals from midnight, each statistic counted at its end
+      const step = STAT_MS[statPeriod];
+      const lines = series.map((line) => {
+        if (line.total) return null;
+        let total = 0;
+        const points = (stats[line.entity] || [])
+          .filter((stat) => stat.change !== null && stat.change !== undefined)
+          .map((stat) => ({ time: Math.min(statTime(stat) + step, until), value: (total += stat.change) }));
+        return [{ time: p.start, value: 0 }, ...points];
+      });
+      return withTotal(lines, sumLines);
+    }
+    if (bars) return barLines(series, stats, p);
     const half = STAT_MS[statPeriod] / 2;
     return series.map((line) => {
       if (this.isRaw(line)) return historyPoints(history[line.entity], line.attribute, p.start, until);
@@ -1555,15 +1663,16 @@ class FrogClimateChart extends WellnessCard {
   }
 
   chart(width, p, lines) {
-    const { series, bars } = this.config;
+    const { series } = this.config;
+    const bars = this.isBars(p);
     const height = this.height;
     const shown = lines.map((_, index) => index).filter((index) => this.visible(index));
     const values = shown.flatMap((index) => lines[index].map((point) => point.value));
     let low = Math.min(...values);
     let high = Math.max(...values);
     const margin = (high - low) * 0.1 || Math.abs(high) * 0.1 || 1;
-    // Bars start at 0, lines fit their values (outside can be below 0)
-    low = bars ? 0 : low - margin;
+    // Time totals start at 0, the other lines fit their values (outside can be below 0)
+    low = this.config.bars ? 0 : low - margin;
     high += margin;
     const plotWidth = width - PAD.left - PAD.right;
     const plotHeight = height - PAD.top - PAD.bottom;
@@ -1592,7 +1701,7 @@ class FrogClimateChart extends WellnessCard {
       });
     } else {
       // A statistics line breaks where the sensor sent nothing for a while
-      const gap = 3 * STAT_MS[this.data.statPeriod];
+      const gap = this.config.bars ? Infinity : 3 * STAT_MS[this.data.statPeriod];
       shown.forEach((index) => {
         const line = lines[index];
         if (!line.length) return;
@@ -1615,25 +1724,31 @@ class FrogClimateChart extends WellnessCard {
 
   hoverAt(time) {
     const { x, p } = this.plot;
-    const { series, bars } = this.config;
-    let label;
+    const { series } = this.config;
+    const bars = this.isBars(p);
+    // A rising line between two points: the value at that time, not the last point's
+    const between = (points) => {
+      const after = points.findIndex((point) => point.time > time);
+      if (after <= 0) return after === 0 ? null : points.length && time <= points[points.length - 1].time ? points[points.length - 1].value : null;
+      const before = points[after - 1];
+      const next = points[after];
+      return before.value + ((next.value - before.value) * (time - before.time)) / (next.time - before.time || 1);
+    };
     const rows = series
       .map((line, index) => {
         if (!this.visible(index)) return "";
         const points = this.drawn[index];
         let value;
-        if (bars) {
-          const point = points.find((point) => point.time <= time && time < point.end);
-          value = point?.value;
-        } else value = valueAt(points, time);
+        if (bars) value = points.find((point) => point.time <= time && time < point.end)?.value;
+        else if (this.config.bars) value = between(points);
+        else value = valueAt(points, time);
         return `<div><i style="background:${line.color}"></i>${line.name}: ${this.format(value, line)}</div>`;
       })
       .join("");
+    let label;
     if (bars) {
       const bucket = BUCKETS[p.range];
-      const start = bucket === "hour" ? time - (time % HOUR_MS) : bucket === "day" ? startOfDay(time) : null;
-      if (bucket === "hour") label = `${formatTime(start)}–${formatTime(start + HOUR_MS)}`;
-      else if (bucket === "day") label = formatDay(start);
+      if (bucket === "day") label = formatDay(startOfDay(time));
       else if (bucket === "month") label = formatMonth(time, "long");
       else {
         const point = this.drawn.flat().find((point) => point.time <= time && time < point.end);
@@ -1641,6 +1756,88 @@ class FrogClimateChart extends WellnessCard {
       }
     } else label = p.isDay ? formatTime(time) : p.range === "Week" || p.range === "Month" ? `${formatDay(time)} ${formatTime(time)}` : formatDay(time);
     return { x: x(time), html: `<b>${label}</b>${rows}` };
+  }
+}
+
+const TIMELINE_ROW = 30;
+const TIMELINE_BAR = 14;
+
+//   type: custom:frog-climate-timeline    one line per row with blocks while any of its entities is on, from the raw
+//   title: Heating                        states (the last 31 days), and the hours on in the period on the right
+//   range: input_select.climate_range
+//   on_text: heating                      (optional, the hover text while on)
+//   rows:
+//     - name: Living room
+//       on: [binary_sensor.heating_living_room_balcony_trv, binary_sensor.heating_living_room_kitchen_trv]
+//       color: "#f59e0b"
+class FrogClimateTimeline extends WellnessCard {
+  setConfig(config) {
+    if (!Array.isArray(config.rows)) throw new Error("rows is required");
+    super.setConfig(config);
+  }
+
+  getCardSize() {
+    return 1 + this.config.rows.length;
+  }
+
+  watched(p) {
+    return p.isDay ? this.config.rows.flatMap((row) => [row.on].flat()) : [];
+  }
+
+  fetch(p) {
+    const from = Math.max(p.start, rawFrom());
+    return historyRequest(this._hass, this.config.rows.flatMap((row) => [row.on].flat()), from, Math.min(Date.now(), p.end));
+  }
+
+  render() {
+    const root = this.shadowRoot;
+    if (!root || !this.config || !this.period) return;
+    const p = this.period;
+    const { rows } = this.config;
+    const width = Math.max(this.clientWidth - 32, 200);
+    const until = Math.min(Date.now(), p.end);
+    const height = rows.length * TIMELINE_ROW;
+    this.plot = null;
+    let body;
+    if (this.error) body = `<div class="note" style="height:${height}px">${this.error}</div>`;
+    else if (!this.data) body = `<div class="note" style="height:${height}px">Loading…</div>`;
+    else if (p.end <= rawFrom()) body = `<div class="note" style="height:${height}px">HA keeps raw states for ${RAW_DAYS} days, there is nothing for this period</div>`;
+    else {
+      const plotWidth = width - PAD.left - PAD.right;
+      const x = xAxis(p, PAD.left, plotWidth);
+      this.blocks = rows.map((row) => onIntervals(this.data, row.on, p.start, until));
+      this.plot = { p, left: PAD.left, width: plotWidth, top: 0, bottom: height, svgWidth: width, x };
+      let svg = "";
+      rows.forEach((row, i) => {
+        const top = i * TIMELINE_ROW;
+        const bar = top + TIMELINE_ROW - TIMELINE_BAR - 2;
+        svg += `<text x="${PAD.left}" y="${top + 11}">${row.name}</text>`;
+        svg += `<text x="${width - PAD.right}" y="${top + 11}" text-anchor="end">${formatHours(hoursIn(this.blocks[i], p.start, until))}</text>`;
+        svg += `<rect class="track" x="${PAD.left}" y="${bar}" width="${plotWidth}" height="${TIMELINE_BAR}" rx="3"/>`;
+        for (const block of this.blocks[i])
+          svg += `<rect x="${x(block.from)}" y="${bar}" width="${Math.max(x(block.to) - x(block.from), 1)}" height="${TIMELINE_BAR}" fill="${row.color}"/>`;
+      });
+      for (const tick of ticks(p, plotWidth))
+        svg += `<text x="${x(tick.time)}" y="${height + 14}" text-anchor="${tick.left ? "start" : "middle"}">${tick.label}</text>`;
+      svg += `<line class="cursor" style="display:none"/>`;
+      body = `<div class="plot"><svg class="chart" width="${width}" height="${height + 20}" viewBox="0 0 ${width} ${height + 20}">${svg}</svg><div class="tip"></div></div>`;
+    }
+    const hint = p.start < rawFrom() && p.end > rawFrom() ? `<div class="hint">Only the last ${RAW_DAYS} days: HA keeps raw states that long</div>` : "";
+    root.innerHTML = `<style>${STYLE}</style><ha-card>${this.header()}${body}${hint}</ha-card>`;
+    this.wire();
+  }
+
+  hoverAt(time) {
+    const { x, p } = this.plot;
+    const onText = this.config.on_text || "on";
+    const rows = this.config.rows
+      .map((row, i) => {
+        const block = this.blocks[i].find((b) => b.from <= time && time < b.to);
+        const text = block ? `${onText} ${formatTime(block.from)}–${formatTime(block.to)}, ${formatHours((block.to - block.from) / HOUR_MS)}` : "–";
+        return `<div><i style="background:${row.color}"></i>${row.name}: ${text}</div>`;
+      })
+      .join("");
+    return { x: x(time), html: `<b>${p.isDay ? formatTime(time) : `${formatDay(time)} ${formatTime(time)}`}</b>${rows}` };
   }
 }
 
@@ -1812,3 +2009,4 @@ defineWhenReady("frog-wellness-nav", FrogWellnessNav);
 defineWhenReady("frog-nutrition-total", FrogNutritionTotal);
 defineWhenReady("frog-standing-total", FrogStandingTotal);
 defineWhenReady("frog-climate-chart", FrogClimateChart);
+defineWhenReady("frog-climate-timeline", FrogClimateTimeline);

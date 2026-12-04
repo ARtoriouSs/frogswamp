@@ -1,0 +1,49 @@
+# How long each room's windows are open, for the Climate tab's Windows chart. The chart counts Day, Week and Month
+# from the raw states, the "total" copies give the statistics for 3 months and Year (like packages/heating_time.yaml)
+template:
+  - binary_sensor:
+      - name: Living room window open
+        unique_id: repo_window_open_living_room
+        default_entity_id: binary_sensor.window_open_living_room
+        device_class: window
+        state: >-
+          {{ is_state('binary_sensor.living_room_balcony_window_sensor_contact', 'on')
+             or is_state('binary_sensor.living_room_kitchen_window_sensor_contact', 'on') }}
+  - sensor:
+      - &window_total
+        name: Living room window open total
+        unique_id: repo_window_open_total_living_room
+        default_entity_id: sensor.window_open_total_living_room
+        device_class: duration
+        state_class: total_increasing
+        unit_of_measurement: h
+        state: "{{ states('sensor.living_room_window_open_today') | float(0) }}"
+      - <<: *window_total
+        name: Bedroom window open total
+        unique_id: repo_window_open_total_bedroom
+        default_entity_id: sensor.window_open_total_bedroom
+        state: "{{ states('sensor.bedroom_window_open_today') | float(0) }}"
+      - <<: *window_total
+        name: Office window open total
+        unique_id: repo_window_open_total_office
+        default_entity_id: sensor.window_open_total_office
+        state: "{{ states('sensor.office_window_open_today') | float(0) }}"
+
+sensor:
+  - &window_today
+    platform: history_stats
+    name: Living room window open today
+    unique_id: repo_window_open_today_living_room
+    entity_id: binary_sensor.window_open_living_room
+    state: "on"
+    type: time
+    start: "{{ today_at() }}"
+    end: "{{ now() }}"
+  - <<: *window_today
+    name: Bedroom window open today
+    unique_id: repo_window_open_today_bedroom
+    entity_id: binary_sensor.bedroom_window_sensor_contact
+  - <<: *window_today
+    name: Office window open today
+    unique_id: repo_window_open_today_office
+    entity_id: binary_sensor.office_window_sensor_contact

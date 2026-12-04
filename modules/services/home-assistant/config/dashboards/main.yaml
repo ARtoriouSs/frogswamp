@@ -741,33 +741,63 @@ views:
             grid_options:
               columns: 4
               rows: 2
-          # A tap on a name in the legend hides or shows its line
+          # Each room's temperature (bedroom: the average the valve uses) and its target, dashed. The targets have no
+          # long-term statistics: raw states, so the last 31 days only. A tap on a name in the legend hides or shows it
           - type: custom:frog-climate-chart
-            title: Inside
+            title: All rooms
             range: input_select.climate_range
             unit: °C
             series:
-              - entity: sensor.home_temperature
-                name: Home
-                color: "#ef4444"
-              - entity: sensor.living_room_temperature_screen_temperature
+              - &room_line_living_room
+                entity: sensor.living_room_temperature_screen_temperature
                 name: Living room
                 color: "#f59e0b"
-              - entity: sensor.bedroom_temperature
+              - &room_line_bedroom
+                entity: sensor.bedroom_trv_local_temperature
                 name: Bedroom
                 color: "#8b5cf6"
-              - entity: sensor.office_trv_local_temperature
+              - &room_line_office
+                entity: sensor.office_trv_local_temperature
                 name: Office
                 color: "#10b981"
-              - entity: sensor.hall_temperature
-                name: Hall
-                color: "#64748b"
-              - entity: sensor.master_bathroom_temperature_sensor_temperature
+              - &room_line_master_bathroom
+                entity: sensor.master_bathroom_temperature_sensor_temperature
                 name: Master bath
                 color: "#3b82f6"
-              - entity: sensor.guest_bathroom_temperature
+              - &room_line_guest_bathroom
+                entity: sensor.guest_bathroom_temperature
                 name: Guest bath
                 color: "#ec4899"
+              - &target_line_living_room
+                <<: *room_line_living_room
+                entity: sensor.room_target_now_living_room
+                name: Living room target
+                history: true
+                dashed: true
+              - &target_line_bedroom
+                <<: *room_line_bedroom
+                entity: sensor.room_target_now_bedroom
+                name: Bedroom target
+                history: true
+                dashed: true
+              - &target_line_office
+                <<: *room_line_office
+                entity: sensor.room_target_now_office
+                name: Office target
+                history: true
+                dashed: true
+              - &target_line_master_bathroom
+                <<: *room_line_master_bathroom
+                entity: sensor.room_target_now_master_bathroom
+                name: Master bath target
+                history: true
+                dashed: true
+              - &target_line_guest_bathroom
+                <<: *room_line_guest_bathroom
+                entity: sensor.room_target_now_guest_bathroom
+                name: Guest bath target
+                history: true
+                dashed: true
           - type: custom:frog-climate-chart
             title: Outside
             range: input_select.climate_range
@@ -1111,66 +1141,9 @@ views:
           - type: heading
             heading: Charts
             icon: mdi:chart-line
-          # Each room's temperature (bedroom: the average the valve uses) and its target, dashed. The targets have no
-          # long-term statistics: raw states, so the last 31 days only. A tap on a name in the legend hides or shows it
-          - type: custom:frog-climate-chart
-            title: All rooms
-            range: input_select.climate_range
-            unit: °C
-            series:
-              - &room_line_living_room
-                entity: sensor.living_room_temperature_screen_temperature
-                name: Living room
-                color: "#f59e0b"
-              - &room_line_bedroom
-                entity: sensor.bedroom_trv_local_temperature
-                name: Bedroom
-                color: "#8b5cf6"
-              - &room_line_office
-                entity: sensor.office_trv_local_temperature
-                name: Office
-                color: "#10b981"
-              - &room_line_master_bathroom
-                entity: sensor.master_bathroom_temperature_sensor_temperature
-                name: Master bath
-                color: "#3b82f6"
-              - &room_line_guest_bathroom
-                entity: sensor.guest_bathroom_temperature
-                name: Guest bath
-                color: "#ec4899"
-              - &target_line_living_room
-                <<: *room_line_living_room
-                entity: sensor.room_target_now_living_room
-                name: Living room target
-                history: true
-                dashed: true
-              - &target_line_bedroom
-                <<: *room_line_bedroom
-                entity: sensor.room_target_now_bedroom
-                name: Bedroom target
-                history: true
-                dashed: true
-              - &target_line_office
-                <<: *room_line_office
-                entity: sensor.room_target_now_office
-                name: Office target
-                history: true
-                dashed: true
-              - &target_line_master_bathroom
-                <<: *room_line_master_bathroom
-                entity: sensor.room_target_now_master_bathroom
-                name: Master bath target
-                history: true
-                dashed: true
-              - &target_line_guest_bathroom
-                <<: *room_line_guest_bathroom
-                entity: sensor.room_target_now_guest_bathroom
-                name: Guest bath target
-                history: true
-                dashed: true
           # What each device measures, every valve and sensor on its own line. The towel heater's own sensor reads
-          # ~15 °C too warm while it heats (Guest bath above is it minus 10), and the thermostats' air sensors hang by
-          # the bathroom doors. The towel heater has no statistics: raw states, the last 31 days only
+          # ~15 °C too warm while it heats, so it is sensor.guest_bathroom_temperature (it minus 10). The thermostats'
+          # air sensors hang by the bathroom doors
           - type: custom:frog-climate-chart
             title: All sensors
             range: input_select.climate_range
@@ -1201,9 +1174,8 @@ views:
               - entity: sensor.hall_temperature
                 name: Guest thermostat (hall air)
                 color: "#64748b"
-              - entity: climate.guest_bathroom_towel_heat_guest
-                attribute: current_temperature
-                name: Guest towel heat
+              - entity: sensor.guest_bathroom_temperature
+                name: Guest towel heat (−10 °C)
                 color: "#ec4899"
               - *target_line_living_room
               - *target_line_bedroom
@@ -1239,8 +1211,9 @@ views:
                 dashed: true
           - type: heading
             heading: ""
-          # Hours each valve was open and each floor and towel heater heated, per hour (Day), day (Week, Month), week
-          # (3 months) or month (Year). Total is all of them added up. packages/heating_time.yaml
+          # Hours each valve was open and each floor and towel heater heated: Day rising from midnight, then per day
+          # (Week, Month), week (3 months) or month (Year). Total is all of them added up. Day, Week and Month in the
+          # last 31 days count the binary sensors' raw states, the rest the statistics. packages/heating_time.yaml
           - type: custom:frog-climate-chart
             title: Heating time
             range: input_select.climate_range
@@ -1248,32 +1221,101 @@ views:
             bars: true
             series:
               - entity: sensor.heating_total_living_room_balcony_trv
+                on: binary_sensor.heating_living_room_balcony_trv
                 name: Living room balcony
                 color: "#f59e0b"
               - entity: sensor.heating_total_living_room_kitchen_trv
+                on: binary_sensor.heating_living_room_kitchen_trv
                 name: Living room kitchen
                 color: "#fcd34d"
               - entity: sensor.heating_total_bedroom_trv
+                on: binary_sensor.heating_bedroom_trv
                 name: Bedroom
                 color: "#8b5cf6"
               - entity: sensor.heating_total_office_trv
+                on: binary_sensor.heating_office_trv
                 name: Office
                 color: "#10b981"
               - entity: sensor.heating_total_floor_master
+                on: binary_sensor.heating_floor_master
                 name: Master floor
                 color: "#3b82f6"
               - entity: sensor.heating_total_floor_guest
+                on: binary_sensor.heating_floor_guest
                 name: Guest floor
                 color: "#ec4899"
               - entity: sensor.heating_total_towel_master
+                on: binary_sensor.heating_towel_master
                 name: Master towel
                 color: "#93c5fd"
               - entity: sensor.heating_total_towel_guest
+                on: binary_sensor.heating_towel_guest
                 name: Guest towel
                 color: "#f9a8d4"
               - total: true
                 name: Total
                 color: "#ef4444"
+          # When each room heats: any of its valves, or the bathroom's floor or towel heater. Raw states, the last
+          # 31 days. The hours on the right are the period's
+          - type: custom:frog-climate-timeline
+            title: Heating by room
+            range: input_select.climate_range
+            on_text: heating
+            rows:
+              - name: Living room
+                on: [binary_sensor.heating_living_room_balcony_trv, binary_sensor.heating_living_room_kitchen_trv]
+                color: "#f59e0b"
+              - name: Bedroom
+                on: binary_sensor.heating_bedroom_trv
+                color: "#8b5cf6"
+              - name: Office
+                on: binary_sensor.heating_office_trv
+                color: "#10b981"
+              - name: Master bath
+                on: [binary_sensor.heating_floor_master, binary_sensor.heating_towel_master]
+                color: "#3b82f6"
+              - name: Guest bath
+                on: [binary_sensor.heating_floor_guest, binary_sensor.heating_towel_guest]
+                color: "#ec4899"
+          - type: heading
+            heading: ""
+          - type: heading
+            heading: Windows
+            icon: mdi:window-open-variant
+          # Hours a window of each room was open, like Heating time. The living room counts while either window is
+          # open. packages/window_time.yaml
+          - type: custom:frog-climate-chart
+            title: Open window time
+            range: input_select.climate_range
+            unit: h
+            bars: true
+            series:
+              - entity: sensor.window_open_total_living_room
+                on: [binary_sensor.living_room_balcony_window_sensor_contact, binary_sensor.living_room_kitchen_window_sensor_contact]
+                name: Living room
+                color: "#f59e0b"
+              - entity: sensor.window_open_total_bedroom
+                on: binary_sensor.bedroom_window_sensor_contact
+                name: Bedroom
+                color: "#8b5cf6"
+              - entity: sensor.window_open_total_office
+                on: binary_sensor.office_window_sensor_contact
+                name: Office
+                color: "#10b981"
+          - type: custom:frog-climate-timeline
+            title: Windows open by room
+            range: input_select.climate_range
+            on_text: open
+            rows:
+              - name: Living room
+                on: [binary_sensor.living_room_balcony_window_sensor_contact, binary_sensor.living_room_kitchen_window_sensor_contact]
+                color: "#f59e0b"
+              - name: Bedroom
+                on: binary_sensor.bedroom_window_sensor_contact
+                color: "#8b5cf6"
+              - name: Office
+                on: binary_sensor.office_window_sensor_contact
+                color: "#10b981"
 
       - type: grid
         cards:
