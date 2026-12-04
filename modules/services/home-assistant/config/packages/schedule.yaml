@@ -41,9 +41,33 @@ input_datetime:
     has_time: true
     initial: "22:00:00"
 
-# The wakeup of the coming morning: the phone alarm if it rings on that morning from 04:00 to before 12:00,
-# otherwise the fallback for that day. The morning changes at 13:00, after the last possible "wakeup + 1 h" trigger.
-# The phone moves on to its next alarm as soon as one rings, so a wakeup that has passed is kept until 13:00.
+  # Fixed times of single automations, set on the Schedule tab (the two alerts also on the Notifications tab).
+  # No initial, so HA keeps what is set there. The first start sets them (automations/schedule.yaml)
+  blinds_close_night:
+    name: Blinds full close at night
+    icon: mdi:blinds
+    has_date: false
+    has_time: true
+  phone_battery_evening:
+    name: Phone battery evening check
+    icon: mdi:cellphone-charging
+    has_date: false
+    has_time: true
+  car_part_check:
+    name: Car part due check
+    icon: mdi:car-wrench
+    has_date: false
+    has_time: true
+
+input_boolean:
+  # Off only before the first start, when the fixed times get their values
+  fixed_times_ready:
+    name: Fixed times set up
+    icon: mdi:check
+
+# The wakeup of the coming morning: the phone alarm if it rings on that morning from 04:00 to before 13:00,
+# otherwise the fallback for that day. The morning changes at 14:00, after the last possible "wakeup + 1 h" trigger.
+# The phone moves on to its next alarm as soon as one rings, so a wakeup that has passed is kept until 14:00.
 # Without this the fallback would become the wakeup and fire its triggers a second time that morning.
 # An afternoon alarm hides a later morning one until it rings, because the phone reports only the closest alarm
 template:
@@ -58,14 +82,14 @@ template:
           - sensor.calendar_modes
           - binary_sensor.calendar_day_off_today
       - trigger: time
-        at: "13:00:00"
+        at: "14:00:00"
       - trigger: homeassistant
         event: start
       - trigger: event
         event_type: event_template_reloaded
     actions:
       - variables:
-          morning: "{{ ((now() - timedelta(hours=13)).date() + timedelta(days=1)) | string }}"
+          morning: "{{ ((now() - timedelta(hours=14)).date() + timedelta(days=1)) | string }}"
       - action: workday.check_date
         target:
           entity_id: binary_sensor.workday_sensor_pl
@@ -92,7 +116,7 @@ template:
                       or state_attr('input_datetime.mode_end_day_off', 'timestamp') | float(0) >= as_timestamp(as_local(as_datetime(morning ~ ' 12:00:00'))))) %}
           {% set is_workday = workday['binary_sensor.workday_sensor_pl'].workday and not is_day_off %}
           {% set fallback = states('input_datetime.wakeup_workday' if is_workday else 'input_datetime.wakeup_weekend') %}
-          {% if alarm and alarm.date() | string == morning and 4 <= alarm.hour < 12 and alarm > now() %}
+          {% if alarm and alarm.date() | string == morning and 4 <= alarm.hour < 13 and alarm > now() %}
             {{ alarm.isoformat() }}
           {# 1 minute of margin, in case the phone reports its next alarm just before this one rings #}
           {% elif current_is_this_morning and (current <= now() + timedelta(minutes=1) or phone_state == 'unavailable') %}

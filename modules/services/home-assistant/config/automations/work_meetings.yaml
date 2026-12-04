@@ -86,7 +86,7 @@
         repeat: forever
         duration: 30
 
-# The morning is 04:00 to 12:00, like for sensor.wakeup. The calendar isn't read during a day off, so it is read first, e.g. on Sunday evening.
+# The morning is 04:00 to 13:00, like for sensor.wakeup. The calendar isn't read during a day off, so it is read first, e.g. on Sunday evening.
 # No alarm at all counts as a late one
 - id: repo_work_meetings_alarm_reminder
   alias: "Work meetings: reminder to set the alarm"
@@ -111,7 +111,7 @@
         entity_id: calendar.work_meetings
       data:
         start_date_time: "{{ today_at('04:00') + timedelta(days=1) }}"
-        end_date_time: "{{ today_at('12:00') + timedelta(days=1) }}"
+        end_date_time: "{{ today_at('13:00') + timedelta(days=1) }}"
       response_variable: calendar_events
     - variables:
         first_meeting: >-

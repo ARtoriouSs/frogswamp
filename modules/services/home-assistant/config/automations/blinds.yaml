@@ -31,12 +31,12 @@
   actions:
     - action: script.blinds_full_close
 
-# Again at night, in case they were opened in the evening
+# Again at night, in case they were opened in the evening. The time is on the Schedule tab (02:00 by default)
 - id: repo_blinds_close_night
-  alias: "Blinds: full close at 02:00"
+  alias: "Blinds: full close at night"
   triggers:
     - trigger: time
-      at: "02:00:00"
+      at: input_datetime.blinds_close_night
   conditions:
     - condition: state
       entity_id:

@@ -156,3 +156,13 @@ test("a battery row has a level field, a device without its own level shows the 
   assert.match(child(), /value="45" placeholder="30"/);
   assert.doesNotMatch(card.row({ ...item, level: undefined }, null, ["push_admin"]), /data-level/);
 });
+
+test("a scheduled alert row has a time field with its hours and minutes", () => {
+  const card = new t.FrogNotificationSettings();
+  card.config = { catalog: "sensor.catalog" };
+  card.open = new Set();
+  card._hass = { states: { "input_datetime.phone_battery_evening": { state: "16:00:00" } }, entities: {}, devices: {} };
+  const item = { id: "phone_battery_evening", title: "Phone", hint: "h", default: "push_admin", time: "input_datetime.phone_battery_evening" };
+  assert.match(card.row(item, null, ["push_admin"]), /type="time" class="time" data-time="input_datetime.phone_battery_evening" value="16:00"/);
+  assert.doesNotMatch(card.row({ ...item, time: undefined }, null, ["push_admin"]), /data-time/);
+});

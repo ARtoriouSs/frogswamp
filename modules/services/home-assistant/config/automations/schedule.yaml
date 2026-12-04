@@ -1,0 +1,27 @@
+# An input without initial starts at 00:00, so the first start sets the fixed times once (packages/schedule.yaml)
+- id: repo_fixed_times_first_values
+  alias: "Schedule: first fixed times"
+  triggers:
+    - trigger: homeassistant
+      event: start
+    - trigger: event
+      event_type: automation_reloaded
+  conditions:
+    - condition: state
+      entity_id: input_boolean.fixed_times_ready
+      state: "off"
+  actions:
+    - repeat:
+        for_each:
+          - {entity: input_datetime.blinds_close_night, time: "02:00:00"}
+          - {entity: input_datetime.phone_battery_evening, time: "16:00:00"}
+          - {entity: input_datetime.car_part_check, time: "18:00:00"}
+        sequence:
+          - action: input_datetime.set_datetime
+            target:
+              entity_id: "{{ repeat.item.entity }}"
+            data:
+              time: "{{ repeat.item.time }}"
+    - action: input_boolean.turn_on
+      target:
+        entity_id: input_boolean.fixed_times_ready

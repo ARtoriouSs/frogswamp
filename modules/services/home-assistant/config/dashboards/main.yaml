@@ -1857,6 +1857,27 @@ views:
             grid_options:
               columns: 12
               rows: 1
+          - type: heading
+            heading: ""
+          # Times of single automations (packages/schedule.yaml). The two alerts are also on the Notifications tab
+          - type: heading
+            heading: Fixed times
+            icon: mdi:clock-outline
+          - <<: *time
+            entity: input_datetime.blinds_close_night
+            secondary: Blinds night close
+            icon: mdi:blinds
+            color: blue-grey
+          - <<: *time
+            entity: input_datetime.phone_battery_evening
+            secondary: Phone battery check
+            icon: mdi:cellphone-charging
+            color: blue-grey
+          - <<: *time
+            entity: input_datetime.car_part_check
+            secondary: Car part due check
+            icon: mdi:car-wrench
+            color: blue-grey
 
       - type: grid
         column_span: 2

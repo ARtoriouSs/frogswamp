@@ -429,10 +429,10 @@
 
 - id: repo_alert_phone_battery_evening
   alias: "Alert: phone battery won't last till the evening"
-  description: At 16:00 the phone is below the level from the Notifications tab (50% by default) and not charging
+  description: At the time from the Schedule and Notifications tabs (16:00 by default) the phone is below the level from the Notifications tab (50% by default) and not charging
   triggers:
     - trigger: time
-      at: "16:00:00"
+      at: input_datetime.phone_battery_evening
   conditions:
     - >-
       {% from 'notifications.jinja' import notification_level %}
@@ -733,13 +733,14 @@
         data:
           tag: "car-part-km-{{ trigger.entity_id }}"
 
-# days_left changes at midnight, so this looks once a day. 29 is the first day under a month, so it fires once
+# days_left changes at midnight, so this looks once a day, at the time from the Schedule and Notifications tabs
+# (18:00 by default). 29 is the first day under a month, so it fires once
 - id: repo_alert_car_part_days
   alias: "Alert: car part due in a month"
   description: A car part or the inspection has less than a month left
   triggers:
     - trigger: time
-      at: "10:00:00"
+      at: input_datetime.car_part_check
   variables:
     due: >-
       {{ ['sensor.car_oil', 'sensor.car_air_filter', 'sensor.car_cabin_filter', 'sensor.car_inspection']

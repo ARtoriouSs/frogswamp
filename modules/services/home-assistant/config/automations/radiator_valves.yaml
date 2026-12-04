@@ -127,14 +127,14 @@
                       value: "{{ room | round(1) }}"
 
 # A valve that stays closed through the non-heating season can get its radiator pin stuck. A calibration runs
-# the pin all the way open and closed, so it runs once a month on the last day, May to September, at noon.
+# the pin all the way open and closed, so it runs once a month on the last day, May to September, at 14:00.
 # One valve after another. A calibration that fails is reported by repo_alert_radiator_valve_problem
 - id: repo_radiator_valves_summer_exercise
   alias: "Radiator valves: summer pin exercise"
   description: Calibrates every radiator valve on the last day of each month from May to September, so the pins don't stick
   triggers:
     - trigger: time
-      at: "12:00:00"
+      at: "14:00:00"
   conditions:
     - "{{ now().month in [5, 6, 7, 8, 9] and (now() + timedelta(days=1)).day == 1 }}"
   actions:

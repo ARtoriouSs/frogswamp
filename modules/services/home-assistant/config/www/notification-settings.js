@@ -94,7 +94,8 @@ class FrogNotificationSettings extends HTMLElement {
     const items = this.items();
     const helpers = items.flatMap((item) => [this.helper(item.id), ...(item.children || []).map((child) => this.helper(item.id, child.key))]);
     const levels = items.filter((item) => item.level).flatMap((item) => [undefined, ...(item.children || []).map((child) => child.key)].map((child) => this.levelHelper(item.id, child)));
-    const key = JSON.stringify([items, [...helpers, ...levels].map((helper) => hass.states[helper]?.state)]);
+    const times = items.map((item) => item.time).filter(Boolean);
+    const key = JSON.stringify([items, [...helpers, ...levels, ...times].map((helper) => hass.states[helper]?.state)]);
     if (key !== this.key) {
       this.key = key;
       this.render(items);
@@ -139,6 +140,12 @@ class FrogNotificationSettings extends HTMLElement {
     return `<label class="level">${escape(item.level_text)}<input type="number" min="1" max="100" step="1" inputmode="numeric" data-level="${escape(helper)}" value="${
       levelValue(this.value(helper)) || ""
     }" placeholder="${parent || item.level}" title="${escape(title)}" aria-label="${escape((child || item).title)}: battery level">%</label>`;
+  }
+
+  // When a scheduled alert runs, an input_datetime that holds "16:00:00"
+  timeField(item, child) {
+    if (!item.time || child) return "";
+    return `<label class="level">at<input type="time" class="time" data-time="${escape(item.time)}" value="${escape((this.value(item.time) || "").slice(0, 5))}" aria-label="${escape(item.title)}: time"></label>`;
   }
 
   value(helper) {
@@ -204,6 +211,7 @@ class FrogNotificationSettings extends HTMLElement {
       .level input { width: 48px; height: 22px; box-sizing: border-box; padding: 0 4px; cursor: text; font: inherit; text-align: center;
         color: var(--primary-text-color); background: transparent; border: 1px solid var(--divider-color); border-radius: 6px; }
       .level input::placeholder { color: var(--secondary-text-color); opacity: 0.7; }
+      .level input.time { width: 82px; }
       button {
         all: unset; width: 18px; height: 18px; flex: none; border-radius: 50%; text-align: center; font-size: 12px;
         line-height: 18px; cursor: help; color: var(--text-primary-color, #fff); background: var(--primary-color);
@@ -223,6 +231,7 @@ class FrogNotificationSettings extends HTMLElement {
     root.querySelectorAll("button[data-hint]").forEach((button) => this.wireHint(button));
     root.querySelectorAll("input[data-token]").forEach((box) => box.addEventListener("change", () => this.save(box.dataset.helper)));
     root.querySelectorAll("input[data-level]").forEach((field) => field.addEventListener("change", () => this.saveLevel(field)));
+    root.querySelectorAll("input[data-time]").forEach((field) => field.addEventListener("change", () => this.saveTime(field)));
     root.querySelectorAll("input[data-own]").forEach((box) => box.addEventListener("change", () => this.setOwn(box)));
     root.querySelectorAll("[data-action]").forEach((button) => button.addEventListener("click", () => this.act(button.dataset)));
     this.owner = null;
@@ -263,7 +272,7 @@ class FrogNotificationSettings extends HTMLElement {
         : this.notice === helper
           ? '<span class="note">Nobody is picked</span>'
           : `<button class="test" data-action="ask" ${data}>Test</button>`;
-    return `<span class="title${child ? " child" : ""}">${toggle}${ownBox}${escape(title)}${hint}${this.levelField(item, child)}${label}${test}</span>${CHANNELS.map(([, , columns], channel) =>
+    return `<span class="title${child ? " child" : ""}">${toggle}${ownBox}${escape(title)}${hint}${this.levelField(item, child)}${this.timeField(item, child)}${label}${test}</span>${CHANNELS.map(([, , columns], channel) =>
       columns.map(([token], index) => box(token, channel + index)).join("")
     ).join("<span></span>")}`;
   }
@@ -271,6 +280,10 @@ class FrogNotificationSettings extends HTMLElement {
   save(helper) {
     const tokens = [...this.shadowRoot.querySelectorAll(`input[data-token][data-helper="${helper}"]`)].filter((box) => box.checked).map((box) => box.dataset.token);
     this._hass.callService("input_text", "set_value", { entity_id: helper, value: writeValue(tokens) });
+  }
+
+  saveTime(field) {
+    if (/^\d{2}:\d{2}$/.test(field.value)) this._hass.callService("input_datetime", "set_datetime", { entity_id: field.dataset.time, time: `${field.value}:00` });
   }
 
   saveLevel(field) {
