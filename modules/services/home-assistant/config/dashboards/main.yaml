@@ -465,6 +465,287 @@ card_templates:
         room: Guest bathroom
       confirmation:
         text: "Clean: Guest bathroom?"
+  # Coffee machine (Remote, Living room and Guest tabs)
+  # Two cards, one shown at a time: only turning off asks first
+  - &coffee_power
+    <<: *toggle
+    entity: switch.living_room_coffee_machine_power
+    primary: Coffee machine
+    secondary: >-
+      {% set operation = states('sensor.living_room_coffee_machine_operation_state') %}
+      {% if is_state(entity, 'unavailable') %}Unavailable
+      {% elif is_state(entity, 'off') %}Off
+      {% elif operation == 'run' %}Making · {{ states('sensor.living_room_coffee_machine_program_progress') }} %
+      {% else %}{{ state_translated('sensor.living_room_coffee_machine_operation_state') }}
+      {% endif %}
+    icon: mdi:coffee-maker
+    color: "{{ 'brown' if is_state(entity, 'on') else 'disabled' }}"
+    vertical: false
+    grid_options:
+      columns: 6
+      rows: 1
+    visibility:
+      - condition: state
+        entity: switch.living_room_coffee_machine_power
+        state: "on"
+    tap_action:
+      action: perform-action
+      perform_action: switch.turn_off
+      target:
+        entity_id: switch.living_room_coffee_machine_power
+      confirmation:
+        text: "Turn off the coffee machine?"
+  - &coffee_power_on
+    <<: *coffee_power
+    visibility:
+      - condition: state
+        entity: switch.living_room_coffee_machine_power
+        state_not: "on"
+    tap_action:
+      action: perform-action
+      perform_action: switch.turn_on
+      target:
+        entity_id: switch.living_room_coffee_machine_power
+  - &coffee_drink
+    type: custom:mushroom-template-card
+    entity: input_select.coffee_beverage
+    primary: Drink
+    secondary: "{{ states(entity) }}"
+    icon: mdi:coffee
+    color: brown
+    features_position: bottom
+    features:
+      - type: select-options
+    grid_options:
+      columns: 12
+      rows: 2
+    tap_action:
+      action: more-info
+  # Set through Home Connect Local, the cloud API refuses. They belong to the drink selected on the machine,
+  # not every drink has an aroma
+  - &coffee_strength
+    type: conditional
+    conditions:
+      - condition: state
+        entity: select.living_room_coffee_machine_local_coffee_strength
+        state_not:
+          - unavailable
+          - unknown
+    card:
+      type: custom:mushroom-template-card
+      entity: select.living_room_coffee_machine_local_coffee_strength
+      primary: Strength
+      secondary: "{{ state_translated(entity) }}"
+      icon: mdi:coffee-maker-outline
+      color: brown
+      features_position: bottom
+      features:
+        - type: select-options
+      tap_action:
+        action: more-info
+    grid_options:
+      columns: 12
+      rows: 2
+  - &coffee_aroma
+    type: conditional
+    conditions:
+      - condition: state
+        entity: select.living_room_coffee_machine_local_aroma_select
+        state_not:
+          - unavailable
+          - unknown
+    card:
+      type: custom:mushroom-template-card
+      entity: select.living_room_coffee_machine_local_aroma_select
+      primary: Aroma
+      secondary: "{{ state_translated(entity) }}"
+      icon: mdi:scent
+      color: brown
+      features_position: bottom
+      features:
+        - type: select-options
+      tap_action:
+        action: more-info
+    grid_options:
+      columns: 12
+      rows: 2
+  # Read only (Home Connect Alt), shown only while Home Connect Local is down
+  - &coffee_taste
+    type: conditional
+    conditions:
+      - condition: state
+        entity: select.living_room_coffee_machine_local_coffee_strength
+        state:
+          - unavailable
+          - unknown
+      - condition: state
+        entity: sensor.living_room_coffee_machine_strength_alt
+        state_not:
+          - unavailable
+          - unknown
+    card:
+      type: custom:mushroom-template-card
+      entity: sensor.living_room_coffee_machine_strength_alt
+      primary: Strength · aroma
+      secondary: >-
+        {{ states(entity) | regex_findall('(\\d+)$') | first | default('?') }} of 5
+        {%- set aroma = states('sensor.living_room_coffee_machine_aroma_alt') %}
+        {%- if has_value('sensor.living_room_coffee_machine_aroma_alt') %} · {{ aroma.split('.')[-1] | capitalize }}{% endif %}
+      icon: mdi:coffee-maker-outline
+      color: brown
+      tap_action:
+        action: none
+    grid_options:
+      columns: 12
+      rows: 1
+  # The machine's own options for the selected drink, so they show only while it is on and the drink has them:
+  # milk only for milk drinks, the amount range is the drink's. Picking another drink resets them
+  - &coffee_amount
+    type: conditional
+    conditions:
+      - condition: state
+        entity: number.living_room_coffee_machine_fill_quantity
+        state_not:
+          - unavailable
+          - unknown
+    card:
+      type: custom:mushroom-template-card
+      entity: number.living_room_coffee_machine_fill_quantity
+      primary: Amount
+      secondary: "{{ states(entity) | int(0) }} mL"
+      icon: mdi:cup-outline
+      color: brown
+      features_position: bottom
+      features:
+        - type: numeric-input
+          style: buttons
+      tap_action:
+        action: more-info
+    grid_options:
+      columns: 12
+      rows: 2
+  - &coffee_milk
+    type: conditional
+    conditions:
+      - condition: state
+        entity: select.living_room_coffee_machine_coffee_milk_ratio
+        state_not:
+          - unavailable
+          - unknown
+    card:
+      type: custom:mushroom-template-card
+      entity: select.living_room_coffee_machine_coffee_milk_ratio
+      primary: Milk
+      secondary: "{{ state_translated(entity) }}"
+      icon: mdi:cup
+      color: brown
+      features_position: bottom
+      features:
+        - type: select-options
+      tap_action:
+        action: more-info
+    grid_options:
+      columns: 12
+      rows: 2
+  # Runs the script itself and not script.turn_on, so a machine that isn't ready shows its error here
+  - &coffee_make
+    <<: *run
+    entity: script.coffee_make
+    primary: "Make {{ states('input_select.coffee_beverage') | lower }}"
+    icon: mdi:coffee-to-go
+    color: brown
+    grid_options:
+      columns: 6
+      rows: 1
+    tap_action:
+      action: perform-action
+      perform_action: script.coffee_make
+      confirmation:
+        text: "Is the cup under the spout?"
+  # Two cups at once, for the drink selected on the machine. Shown only while that drink has it
+  - &coffee_two_cups
+    type: conditional
+    conditions:
+      - condition: state
+        entity: switch.living_room_coffee_machine_multiple_beverages
+        state_not:
+          - unavailable
+          - unknown
+    card:
+      <<: *toggle
+      entity: switch.living_room_coffee_machine_multiple_beverages
+      primary: Two cups
+      icon: mdi:coffee-outline
+      color: "{{ 'brown' if is_state(entity, 'on') else 'disabled' }}"
+      vertical: false
+      tap_action:
+        action: toggle
+    grid_options:
+      columns: 12
+      rows: 1
+  # Start / pause runs the drink selected on the machine with its own settings (Home Connect Alt),
+  # Stop ends any running program (the official integration)
+  - &coffee_button
+    <<: *run
+    entity: button.living_room_coffee_machine_start_pause_alt
+    primary: Start / pause
+    icon: mdi:play-pause
+    color: brown
+    grid_options:
+      columns: 6
+      rows: 1
+    tap_action:
+      action: perform-action
+      perform_action: button.press
+      target:
+        entity_id: button.living_room_coffee_machine_start_pause_alt
+  - &coffee_stop
+    <<: *coffee_button
+    entity: button.living_room_coffee_machine_stop_program
+    primary: Stop
+    icon: mdi:stop
+    tap_action:
+      action: perform-action
+      perform_action: button.press
+      target:
+        entity_id: button.living_room_coffee_machine_stop_program
+      confirmation:
+        text: "Stop the running program?"
+  # Robot vacuum: pick the whole home, rooms or zones, then Start (Hall and Remote tabs)
+  - &robot_area
+    type: custom:mushroom-template-card
+    entity: input_boolean.robot_area_whole_home
+    primary: Whole home
+    icon: mdi:home
+    color: "{{ 'blue' if is_state(entity, 'on') else 'disabled' }}"
+    grid_options:
+      columns: 12
+      rows: 1
+    tap_action:
+      action: toggle
+  - &robot_start
+    type: custom:mushroom-template-card
+    entity: vacuum.roborock_qrevo_5ae
+    primary: Start
+    secondary: >-
+      {% set ns = namespace(names=[]) %}
+      {% for key, name in [('living_room', 'Living room'), ('bedroom', 'Bedroom'), ('office', 'Office'), ('hall', 'Hall'),
+                           ('master_bathroom', 'Master bath'), ('guest_bathroom', 'Guest bath'), ('kitchen', 'Kitchen'),
+                           ('around_the_table', 'Around the table'), ('couch', 'Couch')]
+            if is_state('input_boolean.robot_area_' ~ key, 'on') %}
+        {% set ns.names = ns.names + [name] %}
+      {% endfor %}
+      {{ 'Whole home' if is_state('input_boolean.robot_area_whole_home', 'on') or not ns.names else ns.names | join(', ') }}
+    icon: mdi:play
+    color: "{{ 'green' if has_value(entity) else 'disabled' }}"
+    grid_options:
+      columns: 12
+      rows: 1
+    tap_action:
+      action: perform-action
+      perform_action: script.robot_clean_selected
+      confirmation:
+        text: Start cleaning the picked area?
 # Views are shown by user ID (Settings → People → the user, or the auth list). Guest sees only the Guest view
 views:
   # Phone remote: the Quick access buttons, big, one column even on a wide screen
@@ -547,6 +828,69 @@ views:
               perform_action: script.turn_on
               target:
                 entity_id: script.blinds_slats_close
+          # The same cards as on the Living room tab, without Calc'n'Clean and Rinse milk
+          - type: heading
+            heading: Coffee machine
+            icon: mdi:coffee-maker
+          - *coffee_power
+          - *coffee_power_on
+          - *coffee_make
+          - *coffee_drink
+          - *coffee_strength
+          - *coffee_aroma
+          - *coffee_taste
+          - *coffee_amount
+          - *coffee_milk
+          - *coffee_two_cups
+          - *coffee_button
+          - *coffee_stop
+          # Pick rooms, then Start: nothing picked cleans the whole home (the Hall tab has zones and settings)
+          - type: heading
+            heading: Robot vacuum
+            icon: mdi:robot-vacuum
+          - <<: *robot_area
+            entity: input_boolean.robot_area_living_room
+            primary: Living room
+            icon: mdi:sofa
+            grid_options:
+              columns: 4
+              rows: 1
+          - <<: *robot_area
+            entity: input_boolean.robot_area_bedroom
+            primary: Bedroom
+            icon: mdi:bed
+            grid_options:
+              columns: 4
+              rows: 1
+          - <<: *robot_area
+            entity: input_boolean.robot_area_office
+            primary: Office
+            icon: mdi:chair-rolling
+            grid_options:
+              columns: 4
+              rows: 1
+          - <<: *robot_area
+            entity: input_boolean.robot_area_hall
+            primary: Hall
+            icon: mdi:wardrobe-outline
+            grid_options:
+              columns: 4
+              rows: 1
+          - <<: *robot_area
+            entity: input_boolean.robot_area_master_bathroom
+            primary: Master bath
+            icon: mdi:shower-head
+            grid_options:
+              columns: 4
+              rows: 1
+          - <<: *robot_area
+            entity: input_boolean.robot_area_guest_bathroom
+            primary: Guest bath
+            icon: mdi:shower
+            grid_options:
+              columns: 4
+              rows: 1
+          - *robot_start
           - type: heading
             heading: Master Bedroom
             icon: mdi:bed
@@ -5304,9 +5648,40 @@ views:
           - <<: *robot_room_living_room
             primary: Clean room
             icon: mdi:robot-vacuum
-            grid_options:
-              columns: 12
-              rows: 1
+          # One zone at once (script.robot_clean_selected with areas), the Hall tab's picks stay as they are
+          - <<: *robot_room_living_room
+            primary: Clean kitchen
+            icon: mdi:countertop
+            tap_action:
+              action: perform-action
+              perform_action: script.robot_clean_selected
+              data:
+                areas:
+                  - kitchen
+              confirmation:
+                text: "Clean kitchen?"
+          - <<: *robot_room_living_room
+            primary: Clean table
+            icon: mdi:table-chair
+            tap_action:
+              action: perform-action
+              perform_action: script.robot_clean_selected
+              data:
+                areas:
+                  - around_the_table
+              confirmation:
+                text: "Clean table?"
+          - <<: *robot_room_living_room
+            primary: Clean couch
+            icon: mdi:sofa-outline
+            tap_action:
+              action: perform-action
+              perform_action: script.robot_clean_selected
+              data:
+                areas:
+                  - couch
+              confirmation:
+                text: "Clean couch?"
           - <<: *guests_living_room
             primary: Guests
             vertical: false
@@ -5444,251 +5819,19 @@ views:
           - type: heading
             heading: Coffee machine
             heading_style: subtitle
-          # Two cards, one shown at a time: only turning off asks first
-          - &coffee_power
-            <<: *toggle
-            entity: switch.living_room_coffee_machine_power
-            primary: Coffee machine
-            secondary: >-
-              {% set operation = states('sensor.living_room_coffee_machine_operation_state') %}
-              {% if is_state(entity, 'unavailable') %}Unavailable
-              {% elif is_state(entity, 'off') %}Off
-              {% elif operation == 'run' %}Making · {{ states('sensor.living_room_coffee_machine_program_progress') }} %
-              {% else %}{{ state_translated('sensor.living_room_coffee_machine_operation_state') }}
-              {% endif %}
-            icon: mdi:coffee-maker
-            color: "{{ 'brown' if is_state(entity, 'on') else 'disabled' }}"
-            vertical: false
-            grid_options:
-              columns: 12
-              rows: 1
-            visibility:
-              - condition: state
-                entity: switch.living_room_coffee_machine_power
-                state: "on"
-            tap_action:
-              action: perform-action
-              perform_action: switch.turn_off
-              target:
-                entity_id: switch.living_room_coffee_machine_power
-              confirmation:
-                text: "Turn off the coffee machine?"
-          - &coffee_power_on
-            <<: *coffee_power
-            visibility:
-              - condition: state
-                entity: switch.living_room_coffee_machine_power
-                state_not: "on"
-            tap_action:
-              action: perform-action
-              perform_action: switch.turn_on
-              target:
-                entity_id: switch.living_room_coffee_machine_power
-          - &coffee_drink
-            type: custom:mushroom-template-card
-            entity: input_select.coffee_beverage
-            primary: Drink
-            secondary: "{{ states(entity) }}"
-            icon: mdi:coffee
-            color: brown
-            features_position: bottom
-            features:
-              - type: select-options
-            grid_options:
-              columns: 12
-              rows: 2
-            tap_action:
-              action: more-info
-          # Set through Home Connect Local, the cloud API refuses. They belong to the drink selected on the machine,
-          # not every drink has an aroma
-          - &coffee_strength
-            type: conditional
-            conditions:
-              - condition: state
-                entity: select.living_room_coffee_machine_local_coffee_strength
-                state_not:
-                  - unavailable
-                  - unknown
-            card:
-              type: custom:mushroom-template-card
-              entity: select.living_room_coffee_machine_local_coffee_strength
-              primary: Strength
-              secondary: "{{ state_translated(entity) }}"
-              icon: mdi:coffee-maker-outline
-              color: brown
-              features_position: bottom
-              features:
-                - type: select-options
-              tap_action:
-                action: more-info
-            grid_options:
-              columns: 12
-              rows: 2
-          - &coffee_aroma
-            type: conditional
-            conditions:
-              - condition: state
-                entity: select.living_room_coffee_machine_local_aroma_select
-                state_not:
-                  - unavailable
-                  - unknown
-            card:
-              type: custom:mushroom-template-card
-              entity: select.living_room_coffee_machine_local_aroma_select
-              primary: Aroma
-              secondary: "{{ state_translated(entity) }}"
-              icon: mdi:scent
-              color: brown
-              features_position: bottom
-              features:
-                - type: select-options
-              tap_action:
-                action: more-info
-            grid_options:
-              columns: 12
-              rows: 2
-          # Read only (Home Connect Alt), shown only while Home Connect Local is down
-          - &coffee_taste
-            type: conditional
-            conditions:
-              - condition: state
-                entity: select.living_room_coffee_machine_local_coffee_strength
-                state:
-                  - unavailable
-                  - unknown
-              - condition: state
-                entity: sensor.living_room_coffee_machine_strength_alt
-                state_not:
-                  - unavailable
-                  - unknown
-            card:
-              type: custom:mushroom-template-card
-              entity: sensor.living_room_coffee_machine_strength_alt
-              primary: Strength · aroma
-              secondary: >-
-                {{ states(entity) | regex_findall('(\\d+)$') | first | default('?') }} of 5
-                {%- set aroma = states('sensor.living_room_coffee_machine_aroma_alt') %}
-                {%- if has_value('sensor.living_room_coffee_machine_aroma_alt') %} · {{ aroma.split('.')[-1] | capitalize }}{% endif %}
-              icon: mdi:coffee-maker-outline
-              color: brown
-              tap_action:
-                action: none
-            grid_options:
-              columns: 12
-              rows: 1
-          # The machine's own options for the selected drink, so they show only while it is on and the drink has them:
-          # milk only for milk drinks, the amount range is the drink's. Picking another drink resets them
-          - &coffee_amount
-            type: conditional
-            conditions:
-              - condition: state
-                entity: number.living_room_coffee_machine_fill_quantity
-                state_not:
-                  - unavailable
-                  - unknown
-            card:
-              type: custom:mushroom-template-card
-              entity: number.living_room_coffee_machine_fill_quantity
-              primary: Amount
-              secondary: "{{ states(entity) | int(0) }} mL"
-              icon: mdi:cup-outline
-              color: brown
-              features_position: bottom
-              features:
-                - type: numeric-input
-                  style: buttons
-              tap_action:
-                action: more-info
-            grid_options:
-              columns: 12
-              rows: 2
-          - &coffee_milk
-            type: conditional
-            conditions:
-              - condition: state
-                entity: select.living_room_coffee_machine_coffee_milk_ratio
-                state_not:
-                  - unavailable
-                  - unknown
-            card:
-              type: custom:mushroom-template-card
-              entity: select.living_room_coffee_machine_coffee_milk_ratio
-              primary: Milk
-              secondary: "{{ state_translated(entity) }}"
-              icon: mdi:cup
-              color: brown
-              features_position: bottom
-              features:
-                - type: select-options
-              tap_action:
-                action: more-info
-            grid_options:
-              columns: 12
-              rows: 2
-          # Runs the script itself and not script.turn_on, so a machine that isn't ready shows its error here
-          - &coffee_make
-            <<: *run
-            entity: script.coffee_make
-            primary: "Make {{ states('input_select.coffee_beverage') | lower }}"
-            icon: mdi:coffee-to-go
-            color: brown
-            grid_options:
-              columns: 12
-              rows: 1
-            tap_action:
-              action: perform-action
-              perform_action: script.coffee_make
-              confirmation:
-                text: "Is the cup under the spout?"
-          # Two cups at once, for the drink selected on the machine. Shown only while that drink has it
-          - &coffee_two_cups
-            type: conditional
-            conditions:
-              - condition: state
-                entity: switch.living_room_coffee_machine_multiple_beverages
-                state_not:
-                  - unavailable
-                  - unknown
-            card:
-              <<: *toggle
-              entity: switch.living_room_coffee_machine_multiple_beverages
-              primary: Two cups
-              icon: mdi:coffee-outline
-              color: "{{ 'brown' if is_state(entity, 'on') else 'disabled' }}"
-              vertical: false
-              tap_action:
-                action: toggle
-            grid_options:
-              columns: 12
-              rows: 1
-          # Start / pause runs the drink selected on the machine with its own settings (Home Connect Alt),
-          # Stop ends any running program (the official integration)
-          - &coffee_button
-            <<: *run
-            entity: button.living_room_coffee_machine_start_pause_alt
-            primary: Start / pause
-            icon: mdi:play-pause
-            color: brown
-            grid_options:
-              columns: 6
-              rows: 1
-            tap_action:
-              action: perform-action
-              perform_action: button.press
-              target:
-                entity_id: button.living_room_coffee_machine_start_pause_alt
-          - &coffee_stop
-            <<: *coffee_button
-            entity: button.living_room_coffee_machine_stop_program
-            primary: Stop
-            icon: mdi:stop
-            tap_action:
-              action: perform-action
-              perform_action: button.press
-              target:
-                entity_id: button.living_room_coffee_machine_stop_program
-              confirmation:
-                text: "Stop the running program?"
+          # Off/on and Make side by side, the cards live in card_templates
+          - *coffee_power
+          - *coffee_power_on
+          - *coffee_make
+          - *coffee_drink
+          - *coffee_strength
+          - *coffee_aroma
+          - *coffee_taste
+          - *coffee_amount
+          - *coffee_milk
+          - *coffee_two_cups
+          - *coffee_button
+          - *coffee_stop
           - <<: *coffee_button
             entity: script.coffee_calc_n_clean
             primary: Calc'n'Clean
@@ -6249,17 +6392,7 @@ views:
             heading_style: subtitle
           # Pick the whole home, or one or more rooms and zones, then Start (script.robot_clean_selected). Zones go
           # first, then the rooms in this order. The room tabs keep their one-room buttons
-          - &robot_area
-            type: custom:mushroom-template-card
-            entity: input_boolean.robot_area_whole_home
-            primary: Whole home
-            icon: mdi:home
-            color: "{{ 'blue' if is_state(entity, 'on') else 'disabled' }}"
-            grid_options:
-              columns: 12
-              rows: 1
-            tap_action:
-              action: toggle
+          - *robot_area
           - <<: *robot_area
             entity: input_boolean.robot_area_living_room
             primary: Living room
@@ -6327,28 +6460,7 @@ views:
             grid_options:
               columns: 6
               rows: 1
-          - type: custom:mushroom-template-card
-            entity: vacuum.roborock_qrevo_5ae
-            primary: Start
-            secondary: >-
-              {% set ns = namespace(names=[]) %}
-              {% for key, name in [('living_room', 'Living room'), ('bedroom', 'Bedroom'), ('office', 'Office'), ('hall', 'Hall'),
-                                   ('master_bathroom', 'Master bath'), ('guest_bathroom', 'Guest bath'), ('kitchen', 'Kitchen'),
-                                   ('around_the_table', 'Around the table'), ('couch', 'Couch')]
-                    if is_state('input_boolean.robot_area_' ~ key, 'on') %}
-                {% set ns.names = ns.names + [name] %}
-              {% endfor %}
-              {{ 'Whole home' if is_state('input_boolean.robot_area_whole_home', 'on') or not ns.names else ns.names | join(', ') }}
-            icon: mdi:play
-            color: "{{ 'green' if has_value(entity) else 'disabled' }}"
-            grid_options:
-              columns: 12
-              rows: 1
-            tap_action:
-              action: perform-action
-              perform_action: script.robot_clean_selected
-              confirmation:
-                text: Start cleaning the picked area?
+          - *robot_start
           - type: heading
             heading: Map
             heading_style: subtitle
@@ -6998,6 +7110,8 @@ views:
             grid_options:
               columns: 6
               rows: 1
+          - *window_living_room_balcony
+          - *window_living_room_kitchen
           - *scene
           - <<: *scene
             entity: script.blinds_full_close_open
@@ -7075,6 +7189,7 @@ views:
             heading_style: subtitle
           - *coffee_power
           - *coffee_power_on
+          - *coffee_make
           - *coffee_drink
           - *coffee_strength
           - *coffee_aroma
@@ -7082,7 +7197,6 @@ views:
           - *coffee_amount
           - *coffee_milk
           - *coffee_two_cups
-          - *coffee_make
           - *coffee_button
           - *coffee_stop
           - *coffee_rinse_milk
@@ -7109,6 +7223,7 @@ views:
             grid_options:
               columns: 6
               rows: 1
+          - *window_office
           - type: heading
             heading: Guest bathroom
             icon: mdi:shower
