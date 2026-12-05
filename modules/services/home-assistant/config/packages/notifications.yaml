@@ -22,6 +22,9 @@ input_text:
   notification_arm_mode:
     name: "Notify: Arm mode alert"
     max: 255
+  notification_robot_auto_clean:
+    name: "Notify: Robot cleaning while away"
+    max: 255
   notification_vacation_window_open:
     name: "Notify: Window open when Vacation starts"
     max: 255
@@ -562,6 +565,7 @@ script:
             {% set ns = namespace(out={}) %}
             {% if 'tag' in android %}{% set ns.out = dict(ns.out, tag=android.tag) %}{% endif %}
             {% if 'clickAction' in android %}{% set ns.out = dict(ns.out, url=android.clickAction) %}{% endif %}
+            {% if 'actions' in android %}{% set ns.out = dict(ns.out, actions=android.actions) %}{% endif %}
             {% if android.get('channel') == 'alarm_stream' or android.get('priority') == 'high' %}
               {% set ns.out = dict(ns.out, push={'interruption-level': 'time-sensitive'}) %}
             {% endif %}

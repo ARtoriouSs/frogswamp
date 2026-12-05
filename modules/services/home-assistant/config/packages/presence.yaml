@@ -37,6 +37,20 @@ template:
         state: "{{ distance('person.natallia_radziuk') | round(2) }}"
         availability: "{{ distance('person.natallia_radziuk') is number }}"
   - binary_sensor:
+      # Each person at the gym or more than 1 km away, so nobody comes back soon. For the robot (automations/cleaning.yaml)
+      - name: Both out of range
+        unique_id: repo_both_out_of_range
+        default_entity_id: binary_sensor.both_out_of_range
+        icon: mdi:map-marker-radius-outline
+        state: >-
+          {% set ns = namespace(out=0) %}
+          {% for person, distance in [('person.aleksander_cieslowski', 'sensor.aleksander_distance_from_home'),
+                                      ('person.natallia_radziuk', 'sensor.natallia_distance_from_home')] %}
+            {% if is_state(person, 'Gym') or (not is_state(person, 'home') and states(distance) | float(0) > 1) %}
+              {% set ns.out = ns.out + 1 %}
+            {% endif %}
+          {% endfor %}
+          {{ ns.out == 2 }}
       # Both out of home and more than 1 km away. Also the sidebar's "Far away" (www/presence-sidebar.js)
       - name: Both far away
         unique_id: repo_both_far_away

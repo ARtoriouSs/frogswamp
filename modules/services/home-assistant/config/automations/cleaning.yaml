@@ -84,3 +84,80 @@
     - action: input_boolean.turn_on
       target:
         entity_id: input_boolean.cleaning_ready
+
+# Both at the gym or more than 1 km away for 10 min: the robot cleans the rooms not cleaned for more than 2 days, all
+# in smart mode. Not with guests, on Vacation, or while the location rules are paused (Schedule tab). The push has
+# Cancel and dock (the automation below). Smart mode stays set after the run
+- id: repo_cleaning_robot_when_out
+  alias: "Cleaning: robot when both are out"
+  triggers:
+    - trigger: state
+      entity_id: binary_sensor.both_out_of_range
+      to: "on"
+      for: "00:10:00"
+  variables:
+    names:
+      living_room: Living room
+      bedroom: Bedroom
+      office: Office
+      hall: Hall
+      master_bathroom: Master bathroom
+      guest_bathroom: Guest bathroom
+    rooms: >-
+      {% set ns = namespace(keys=[]) %}
+      {% for key in names %}
+        {% if state_attr('input_datetime.last_cleaned_' ~ key, 'timestamp') | float(0) < as_timestamp(now()) - 2 * 86400 %}
+          {% set ns.keys = ns.keys + [key] %}
+        {% endif %}
+      {% endfor %}
+      {{ ns.keys }}
+  conditions:
+    - condition: state
+      entity_id:
+        - input_boolean.location_paused
+        - input_boolean.guests
+        - input_boolean.vacation
+      state: "off"
+    - condition: state
+      entity_id: vacuum.roborock_qrevo_5ae
+      state: docked
+    - "{{ rooms | count > 0 }}"
+  actions:
+    - action: script.robot_settings
+      data:
+        suction: SmartPlan
+        cleaning_mode: smart_mode
+        mop_water: smart_mode
+        mop_route: smart_mode
+    - action: script.robot_clean_selected
+      data:
+        areas: "{{ rooms }}"
+    - action: script.send_notification
+      data:
+        id: robot_auto_clean
+        title: Robot vacuum started
+        message: "Both are out. Cleaning: {{ names.items() | selectattr('0', 'in', rooms) | map(attribute='1') | join(', ') }}"
+        data:
+          tag: robot-auto-clean
+          actions:
+            - action: ROBOT_AUTO_CLEAN_CANCEL
+              title: Cancel and dock
+
+- id: repo_cleaning_robot_when_out_cancel
+  alias: "Cleaning: cancel the robot from the push"
+  triggers:
+    - trigger: event
+      event_type: mobile_app_notification_action
+      event_data:
+        action: ROBOT_AUTO_CLEAN_CANCEL
+  actions:
+    - action: vacuum.return_to_base
+      target:
+        entity_id: vacuum.roborock_qrevo_5ae
+    - action: script.send_notification
+      data:
+        id: robot_auto_clean
+        title: Robot vacuum cancelled
+        message: Going back to the dock
+        data:
+          tag: robot-auto-clean
