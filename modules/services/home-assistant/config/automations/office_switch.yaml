@@ -7,32 +7,33 @@
   mode: restart
   triggers:
     - &press
-      trigger: mqtt
-      topic: zigbee2mqtt/office_switch/action
+      <<: &press_base
+        trigger: mqtt
+        topic: zigbee2mqtt/office_switch/action
       payload: "off"
       id: previous_frog
-    - <<: *press
+    - <<: *press_base
       payload: "on"
       id: next_frog
-    - <<: *press
+    - <<: *press_base
       payload: brightness_move_down
       id: dimmer
-    - <<: *press
+    - <<: *press_base
       payload: brightness_move_up
       id: brighter
-    - <<: *press
+    - <<: *press_base
       payload: brightness_stop
       id: stop
-    - <<: *press
+    - <<: *press_base
       payload: arrow_left_click
       id: desk_down
-    - <<: *press
+    - <<: *press_base
       payload: arrow_right_click
       id: desk_up
-    - <<: *press
+    - <<: *press_base
       payload: arrow_left_hold
       id: blinds_full_close
-    - <<: *press
+    - <<: *press_base
       payload: arrow_right_hold
       id: blinds_full_close_open
   variables:

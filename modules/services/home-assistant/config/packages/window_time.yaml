@@ -19,37 +19,39 @@ template:
       # A window of the room is open for 1 min: its valves are off until it closes (automations/room_targets.yaml).
       # Never on while input_boolean.window_valves_paused is on
       - &valves_off
+        <<: &valves_off_base
+          icon: mdi:radiator-off
+          delay_on: "00:01:00"
         name: Living room window valves off
         unique_id: repo_window_valves_off_living_room
         default_entity_id: binary_sensor.window_valves_off_living_room
-        icon: mdi:radiator-off
-        delay_on: "00:01:00"
         state: "{{ is_state('binary_sensor.window_open_living_room', 'on') and is_state('input_boolean.window_valves_paused', 'off') }}"
-      - <<: *valves_off
+      - <<: *valves_off_base
         name: Bedroom window valves off
         unique_id: repo_window_valves_off_bedroom
         default_entity_id: binary_sensor.window_valves_off_bedroom
         state: "{{ is_state('binary_sensor.bedroom_window_sensor_contact', 'on') and is_state('input_boolean.window_valves_paused', 'off') }}"
-      - <<: *valves_off
+      - <<: *valves_off_base
         name: Office window valves off
         unique_id: repo_window_valves_off_office
         default_entity_id: binary_sensor.window_valves_off_office
         state: "{{ is_state('binary_sensor.office_window_sensor_contact', 'on') and is_state('input_boolean.window_valves_paused', 'off') }}"
   - sensor:
       - &window_total
+        <<: &window_total_base
+          device_class: duration
+          state_class: total_increasing
+          unit_of_measurement: h
         name: Living room window open total
         unique_id: repo_window_open_total_living_room
         default_entity_id: sensor.window_open_total_living_room
-        device_class: duration
-        state_class: total_increasing
-        unit_of_measurement: h
         state: "{{ states('sensor.living_room_window_open_today') | float(0) }}"
-      - <<: *window_total
+      - <<: *window_total_base
         name: Bedroom window open total
         unique_id: repo_window_open_total_bedroom
         default_entity_id: sensor.window_open_total_bedroom
         state: "{{ states('sensor.bedroom_window_open_today') | float(0) }}"
-      - <<: *window_total
+      - <<: *window_total_base
         name: Office window open total
         unique_id: repo_window_open_total_office
         default_entity_id: sensor.window_open_total_office
@@ -57,19 +59,20 @@ template:
 
 sensor:
   - &window_today
-    platform: history_stats
+    <<: &window_today_base
+      platform: history_stats
+      state: "on"
+      type: time
+      start: "{{ today_at() }}"
+      end: "{{ now() }}"
     name: Living room window open today
     unique_id: repo_window_open_today_living_room
     entity_id: binary_sensor.window_open_living_room
-    state: "on"
-    type: time
-    start: "{{ today_at() }}"
-    end: "{{ now() }}"
-  - <<: *window_today
+  - <<: *window_today_base
     name: Bedroom window open today
     unique_id: repo_window_open_today_bedroom
     entity_id: binary_sensor.bedroom_window_sensor_contact
-  - <<: *window_today
+  - <<: *window_today_base
     name: Office window open today
     unique_id: repo_window_open_today_office
     entity_id: binary_sensor.office_window_sensor_contact

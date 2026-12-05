@@ -102,39 +102,40 @@ template:
   - sensor:
       # The room temperatures. A room without a picked sensor that has a value is unavailable
       - &room_temperature
+        <<: &room_temperature_base
+          device_class: temperature
+          state_class: measurement
+          unit_of_measurement: "°C"
         name: Living room temperature
         unique_id: repo_room_temperature_living_room
         default_entity_id: sensor.room_temperature_living_room
-        device_class: temperature
-        state_class: measurement
-        unit_of_measurement: "°C"
         state: "{% from 'room_temperature.jinja' import room_temperature %}{{ room_temperature('living_room') }}"
         availability: "{% from 'room_temperature.jinja' import room_temperature %}{{ room_temperature('living_room') != '' }}"
-      - <<: *room_temperature
+      - <<: *room_temperature_base
         name: Bedroom temperature
         unique_id: repo_room_temperature_bedroom
         default_entity_id: sensor.room_temperature_bedroom
         state: "{% from 'room_temperature.jinja' import room_temperature %}{{ room_temperature('bedroom') }}"
         availability: "{% from 'room_temperature.jinja' import room_temperature %}{{ room_temperature('bedroom') != '' }}"
-      - <<: *room_temperature
+      - <<: *room_temperature_base
         name: Office temperature
         unique_id: repo_room_temperature_office
         default_entity_id: sensor.room_temperature_office
         state: "{% from 'room_temperature.jinja' import room_temperature %}{{ room_temperature('office') }}"
         availability: "{% from 'room_temperature.jinja' import room_temperature %}{{ room_temperature('office') != '' }}"
-      - <<: *room_temperature
+      - <<: *room_temperature_base
         name: Master bathroom temperature
         unique_id: repo_room_temperature_master_bathroom
         default_entity_id: sensor.room_temperature_master_bathroom
         state: "{% from 'room_temperature.jinja' import room_temperature %}{{ room_temperature('master_bathroom') }}"
         availability: "{% from 'room_temperature.jinja' import room_temperature %}{{ room_temperature('master_bathroom') != '' }}"
-      - <<: *room_temperature
+      - <<: *room_temperature_base
         name: Guest bathroom temperature
         unique_id: repo_room_temperature_guest_bathroom
         default_entity_id: sensor.room_temperature_guest_bathroom
         state: "{% from 'room_temperature.jinja' import room_temperature %}{{ room_temperature('guest_bathroom') }}"
         availability: "{% from 'room_temperature.jinja' import room_temperature %}{{ room_temperature('guest_bathroom') != '' }}"
-      - <<: *room_temperature
+      - <<: *room_temperature_base
         name: Hall temperature
         unique_id: repo_room_temperature_hall
         default_entity_id: sensor.room_temperature_hall
@@ -233,19 +234,20 @@ template:
         event_type: event_template_reloaded
     sensor:
       - &valve_raw
+        <<: &valve_raw_base
+          device_class: temperature
+          state_class: measurement
+          unit_of_measurement: "°C"
+          state: >-
+            {% set shown = states(local) | float(none) %}
+            {% set offset = states(calibration) | float(none) %}
+            {% set fresh = states[local] is not none and states[calibration] is not none
+               and states[local].last_updated > states[calibration].last_changed + timedelta(seconds=10) %}
+            {% if shown is none or offset is none or (this.state | is_number and not fresh) %}{{ this.state if this.state | is_number else none }}
+            {% else %}{{ (shown - offset) | round(1) }}{% endif %}
         name: Living room balcony valve raw temperature
         unique_id: repo_valve_raw_temperature_living_room_balcony_trv
         default_entity_id: sensor.living_room_balcony_trv_raw_temperature
-        device_class: temperature
-        state_class: measurement
-        unit_of_measurement: "°C"
-        state: >-
-          {% set shown = states(local) | float(none) %}
-          {% set offset = states(calibration) | float(none) %}
-          {% set fresh = states[local] is not none and states[calibration] is not none
-             and states[local].last_updated > states[calibration].last_changed + timedelta(seconds=10) %}
-          {% if shown is none or offset is none or (this.state | is_number and not fresh) %}{{ this.state if this.state | is_number else none }}
-          {% else %}{{ (shown - offset) | round(1) }}{% endif %}
   - variables:
       local: sensor.living_room_kitchen_trv_local_temperature
       calibration: number.living_room_kitchen_trv_local_temperature_calibration
@@ -260,7 +262,7 @@ template:
       - trigger: event
         event_type: event_template_reloaded
     sensor:
-      - <<: *valve_raw
+      - <<: *valve_raw_base
         name: Living room kitchen valve raw temperature
         unique_id: repo_valve_raw_temperature_living_room_kitchen_trv
         default_entity_id: sensor.living_room_kitchen_trv_raw_temperature
@@ -278,7 +280,7 @@ template:
       - trigger: event
         event_type: event_template_reloaded
     sensor:
-      - <<: *valve_raw
+      - <<: *valve_raw_base
         name: Bedroom valve raw temperature
         unique_id: repo_valve_raw_temperature_bedroom_trv
         default_entity_id: sensor.bedroom_trv_raw_temperature
@@ -296,7 +298,7 @@ template:
       - trigger: event
         event_type: event_template_reloaded
     sensor:
-      - <<: *valve_raw
+      - <<: *valve_raw_base
         name: Office valve raw temperature
         unique_id: repo_valve_raw_temperature_office_trv
         default_entity_id: sensor.office_trv_raw_temperature
