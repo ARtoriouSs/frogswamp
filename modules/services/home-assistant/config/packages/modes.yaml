@@ -209,6 +209,23 @@ template:
         unique_id: repo_calendar_vacation_today
         icon: mdi:airplane
         state: "{{ now().date() | string in (state_attr('sensor.calendar_modes', 'vacation') or []) }}"
+      # Only for a Vacation with an end: its days (the end at 12:00 is today) or a calendar event that ends today.
+      # A calendar event that goes on tomorrow keeps the mode on, so it isn't the last day then. Vacation with 0 days
+      # (no end) and no event has no last day
+      - name: Vacation last day
+        unique_id: repo_vacation_last_day
+        default_entity_id: binary_sensor.vacation_last_day
+        icon: mdi:airplane-landing
+        state: >-
+          {% set today = now().date() %}
+          {% set days = state_attr('sensor.calendar_modes', 'vacation') or [] %}
+          {% set end = states('input_datetime.mode_end_vacation') | as_datetime(none) %}
+          {% set has_end = state_attr('input_datetime.mode_end_vacation', 'timestamp') | float(0) > as_timestamp(now()) %}
+          {% set end_today = has_end and end is not none and end.date() == today %}
+          {% set event_ends_today = (today | string) in days and not has_end %}
+          {{ is_state('input_boolean.vacation', 'on')
+             and ((today + timedelta(days=1)) | string) not in days
+             and (end_today or event_ends_today) }}
       # For bedtime. 12 h back from any time between noon and the next noon is the day the night started.
       # The switch counts for the next day only when today's event didn't turn it on, that event says nothing about tomorrow,
       # or when its end is set to that day's 12:00 or later

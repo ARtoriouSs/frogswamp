@@ -282,7 +282,7 @@ template:
         state: >-
           {% set start = as_datetime(states('sensor.time_morning_target_start'), none) %}
           {% set end = as_datetime(states('sensor.time_morning_target_end'), none) %}
-          {{ start is not none and end is not none and is_state('input_boolean.vacation', 'off') and end < start }}
+          {{ start is not none and end is not none and (is_state('input_boolean.vacation', 'off') or is_state('binary_sensor.vacation_last_day', 'on')) and end < start }}
       - name: Night heating
         unique_id: repo_night_heating
         default_entity_id: binary_sensor.night_heating
@@ -290,4 +290,4 @@ template:
         state: >-
           {% set start = as_datetime(states('sensor.time_night_target_start'), none) %}
           {% set end = as_datetime(states('sensor.time_morning_target_start'), none) %}
-          {{ start is not none and end is not none and is_state('input_boolean.vacation', 'off') and end < start }}
+          {{ start is not none and end is not none and (is_state('input_boolean.vacation', 'off') or is_state('binary_sensor.vacation_last_day', 'on')) and end < start }}

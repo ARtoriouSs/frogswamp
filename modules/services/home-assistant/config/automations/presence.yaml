@@ -114,32 +114,42 @@
           tag: suggest-vacation
           clickAction: /main-yaml/schedule
 
-# qBittorrent gets full speed while nobody is home. Only the speed limit that was on is turned off,
-# and only that one comes back. Turning the limit on by hand while away drops the flag, so nothing changes later
+# qBittorrent gets full speed while nobody is home or on Vacation. Only the speed limit that was on is turned off,
+# and only that one comes back, when Vacation is off and someone is home. Turning the limit on by hand while away
+# drops the flag, so nothing changes later
 - id: repo_presence_torrent_full_speed
-  alias: "Presence: full torrent speed while nobody is home"
+  alias: "Presence: full torrent speed while nobody is home or on Vacation"
   mode: queued
   triggers:
     - trigger: state
-      entity_id: input_boolean.nobody_home
-      from: "off"
-      to: "on"
-      id: away
-    - trigger: state
-      entity_id: input_boolean.nobody_home
-      from: "on"
-      to: "off"
-      id: back
+      entity_id:
+        - input_boolean.nobody_home
+        - input_boolean.vacation
+      from:
+        - "off"
+        - "on"
+      to:
+        - "off"
+        - "on"
+      id: away_changed
     - trigger: state
       entity_id: switch.qbittorrent_alternative_speed
       from: "off"
       to: "on"
       id: limit_on
+  variables:
+    away: "{{ is_state('input_boolean.nobody_home', 'on') or is_state('input_boolean.vacation', 'on') }}"
   actions:
     - choose:
         - conditions:
             - condition: trigger
-              id: away
+              id: limit_on
+          sequence:
+            - action: input_boolean.turn_off
+              target:
+                entity_id: input_boolean.torrent_limit_paused
+        - conditions:
+            - "{{ away }}"
             - condition: state
               entity_id: switch.qbittorrent_alternative_speed
               state: "on"
@@ -151,8 +161,7 @@
               target:
                 entity_id: switch.qbittorrent_alternative_speed
         - conditions:
-            - condition: trigger
-              id: back
+            - "{{ not away }}"
             - condition: state
               entity_id: input_boolean.torrent_limit_paused
               state: "on"
@@ -163,10 +172,3 @@
             - action: switch.turn_on
               target:
                 entity_id: switch.qbittorrent_alternative_speed
-        - conditions:
-            - condition: trigger
-              id: limit_on
-          sequence:
-            - action: input_boolean.turn_off
-              target:
-                entity_id: input_boolean.torrent_limit_paused

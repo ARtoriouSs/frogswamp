@@ -22,6 +22,9 @@ input_text:
   notification_arm_mode:
     name: "Notify: Arm mode alert"
     max: 255
+  notification_vacation_window_open:
+    name: "Notify: Window open when Vacation starts"
+    max: 255
   notification_window_tamper:
     name: "Notify: Window sensor tampered"
     max: 255

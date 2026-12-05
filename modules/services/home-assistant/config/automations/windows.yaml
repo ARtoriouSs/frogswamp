@@ -57,3 +57,29 @@
           in {{ minutes }} min
         data:
           tag: "window-temperature-{{ sensor }}"
+
+# The windows still open when Vacation starts, in one message. Nothing when they are all closed
+- id: repo_window_open_vacation_start
+  alias: "Windows: open when Vacation starts"
+  triggers:
+    - trigger: state
+      entity_id: input_boolean.vacation
+      from: "off"
+      to: "on"
+  variables:
+    open_windows: >-
+      {{ {'binary_sensor.living_room_balcony_window_sensor_contact': 'Living room balcony',
+          'binary_sensor.living_room_kitchen_window_sensor_contact': 'Living room kitchen',
+          'binary_sensor.bedroom_window_sensor_contact': 'Bedroom',
+          'binary_sensor.office_window_sensor_contact': 'Office'}.items()
+         | selectattr('0', 'is_state', 'on') | map(attribute='1') | list }}
+  conditions:
+    - "{{ open_windows | count > 0 }}"
+  actions:
+    - action: script.send_notification
+      data:
+        id: vacation_window_open
+        title: "{{ 'A window is' if open_windows | count == 1 else 'Windows are' }} open, Vacation started"
+        message: "Open: {{ open_windows | join(', ') }}"
+        data:
+          tag: vacation-window-open
