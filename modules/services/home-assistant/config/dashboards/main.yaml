@@ -2013,7 +2013,8 @@ views:
             grid_options:
               columns: full
           # Grey up to 20 %, light blue below 50 %, blue from 50 %
-          - type: custom:mushroom-template-card
+          - &rain_chance
+            type: custom:mushroom-template-card
             entity: sensor.rain_chance_next_3_hours
             primary: Rain chance
             secondary: "{{ 'Unavailable' if states(entity) in ['unavailable', 'unknown'] else states(entity) ~ ' % · next 3 hours' }}"
@@ -2026,7 +2027,8 @@ views:
               rows: 1
             tap_action:
               action: more-info
-          - type: custom:weather-radar-card
+          - &rain_map
+            type: custom:weather-radar-card
             show_zoom: true
             height: 450px
             grid_options:
@@ -2576,6 +2578,11 @@ views:
             grid_options:
               columns: 12
               rows: 1
+          - type: heading
+            heading: ""
+          - type: heading
+            heading: Sleep times
+            icon: mdi:chart-timeline-variant
           - type: custom:frog-wellness-nav
             range: input_select.sleep_range
             ranges: [Week, Month, 3 months]
@@ -3510,6 +3517,20 @@ views:
               {%- endfor %}
             grid_options:
               columns: full
+
+  # Who gets each notification, see custom_templates/notifications.jinja and www/notification-settings.js
+  - title: Notifications
+    path: notifications
+    visible:
+      - user: 276c6c52cb474dd9bdf6dac5ca4fad31 # Aleksander
+    icon: mdi:bell-cog
+    type: sections
+    max_columns: 1
+    sections:
+      - type: grid
+        cards:
+          - type: custom:frog-notification-settings
+            catalog: sensor.notification_catalog
 
   # Range, timelines (two columns wide) and the % per device (sensors in packages/uptime.yaml)
   - title: Monitor
@@ -5443,7 +5464,7 @@ views:
       - user: 06ec04272df9426db1d4322dfc5bda92 # Natallia
     icon: mdi:wrench
     type: sections
-    max_columns: 3
+    max_columns: 4
     sections:
       - type: grid
         cards:
@@ -5532,6 +5553,13 @@ views:
             grid_options:
               columns: 12
               rows: 1
+          # The same cards as on the Monitor tab
+          - type: heading
+            heading: Printer ink
+            icon: mdi:printer
+          - *ink
+          - *printer_black
+          - *printer_colour
           # Devices with a battery to replace, not charge
           - type: heading
             heading: Batteries
@@ -5605,13 +5633,6 @@ views:
             entity: sensor.office_trv_battery
             primary: Radiator office
             icon: mdi:radiator
-          # The same cards as on the Monitor tab
-          - type: heading
-            heading: Printer ink
-            icon: mdi:printer
-          - *ink
-          - *printer_black
-          - *printer_colour
       - type: grid
         cards:
           - type: heading
@@ -5719,6 +5740,74 @@ views:
             secondary: "After {{ states(entity) | int(3) }} rinses"
             icon: mdi:tray-alert
             color: grey
+          # The wash from packages/laundry.yaml. Finished stays until the next wash starts
+          - type: heading
+            heading: Washing machine
+            icon: mdi:washing-machine
+          - type: custom:mushroom-template-card
+            entity: binary_sensor.washing_machine_running
+            primary: Washing machine
+            secondary: >-
+              {% set finished = states('sensor.washing_machine_finished') | as_datetime(none) %}
+              {% if is_state(entity, 'on') %}Running since {{ as_local(states[entity].last_changed).strftime('%H:%M') }} · {{ states('sensor.master_bathroom_washing_machine_smart_plug_power') }} W
+              {% elif is_state(entity, 'unavailable') %}Unavailable
+              {% elif finished %}Finished {{ as_local(finished).strftime('%d.%m %H:%M') }}
+              {% else %}No wash yet
+              {% endif %}
+            icon: "{{ 'mdi:washing-machine' if is_state(entity, 'on') else 'mdi:washing-machine-off' }}"
+            color: "{{ 'green' if is_state(entity, 'on') else 'disabled' }}"
+            grid_options:
+              columns: 12
+              rows: 1
+            tap_action:
+              action: more-info
+
+      # The Garage tab uses the same cards
+      - type: grid
+        cards:
+          - type: heading
+            heading: Cleaning
+            icon: mdi:broom
+          # The cards of the Schedule tab's Robot vacuum, a tap marks the room as cleaned now
+          - *cleaned_living_room
+          - *cleaned_bedroom
+          - *cleaned_office
+          - *cleaned_hall
+          - *cleaned_master_bathroom
+          - *cleaned_guest_bathroom
+          - *cleaned_kitchen
+          - *cleaned_around_the_table
+          - *cleaned_couch
+          # Raw states, so only the last 31 days. Zones is the robot's zone jobs, whatever zone
+          - type: custom:frog-wellness-nav
+            range: input_select.cleaning_range
+            ranges: [Day, Week, Month]
+          - type: custom:frog-timeline
+            title: Robot cleaning by room
+            range: input_select.cleaning_range
+            on_text: cleaning
+            rows:
+              - name: Living room
+                color: "#f59e0b"
+                states: binary_sensor.robot_cleaning_living_room
+              - name: Bedroom
+                color: "#8b5cf6"
+                states: binary_sensor.robot_cleaning_bedroom
+              - name: Office
+                color: "#10b981"
+                states: binary_sensor.robot_cleaning_office
+              - name: Hall
+                color: "#64748b"
+                states: binary_sensor.robot_cleaning_hall
+              - name: Master bathroom
+                color: "#3b82f6"
+                states: binary_sensor.robot_cleaning_master_bathroom
+              - name: Guest bathroom
+                color: "#ec4899"
+                states: binary_sensor.robot_cleaning_guest_bathroom
+              - name: Zones
+                color: "#f97316"
+                states: binary_sensor.robot_cleaning_zones
           # The bars are the share of a new part's hours, see packages/robot_vacuum.yaml. Tap one and confirm after
           # the change: it resets the robot's own count
           - type: heading
@@ -5833,74 +5922,6 @@ views:
             secondary: "{{ 'Unavailable' if not has_value(entity) else ('Attached' if is_state(entity, 'on') else 'Not attached') }}"
             icon: mdi:spray
             color: "{{ 'disabled' if not has_value(entity) else ('green' if is_state(entity, 'on') else 'amber') }}"
-          # The wash from packages/laundry.yaml. Finished stays until the next wash starts
-          - type: heading
-            heading: Washing machine
-            icon: mdi:washing-machine
-          - type: custom:mushroom-template-card
-            entity: binary_sensor.washing_machine_running
-            primary: Washing machine
-            secondary: >-
-              {% set finished = states('sensor.washing_machine_finished') | as_datetime(none) %}
-              {% if is_state(entity, 'on') %}Running since {{ as_local(states[entity].last_changed).strftime('%H:%M') }} · {{ states('sensor.master_bathroom_washing_machine_smart_plug_power') }} W
-              {% elif is_state(entity, 'unavailable') %}Unavailable
-              {% elif finished %}Finished {{ as_local(finished).strftime('%d.%m %H:%M') }}
-              {% else %}No wash yet
-              {% endif %}
-            icon: "{{ 'mdi:washing-machine' if is_state(entity, 'on') else 'mdi:washing-machine-off' }}"
-            color: "{{ 'green' if is_state(entity, 'on') else 'disabled' }}"
-            grid_options:
-              columns: 12
-              rows: 1
-            tap_action:
-              action: more-info
-
-      # The Garage tab uses the same cards
-      - type: grid
-        cards:
-          - type: heading
-            heading: Cleaning
-            icon: mdi:broom
-          # The cards of the Schedule tab's Robot vacuum, a tap marks the room as cleaned now
-          - *cleaned_living_room
-          - *cleaned_bedroom
-          - *cleaned_office
-          - *cleaned_hall
-          - *cleaned_master_bathroom
-          - *cleaned_guest_bathroom
-          - *cleaned_kitchen
-          - *cleaned_around_the_table
-          - *cleaned_couch
-          # Raw states, so only the last 31 days. Zones is the robot's zone jobs, whatever zone
-          - type: custom:frog-wellness-nav
-            range: input_select.cleaning_range
-            ranges: [Day, Week, Month]
-          - type: custom:frog-timeline
-            title: Robot cleaning by room
-            range: input_select.cleaning_range
-            on_text: cleaning
-            rows:
-              - name: Living room
-                color: "#f59e0b"
-                states: binary_sensor.robot_cleaning_living_room
-              - name: Bedroom
-                color: "#8b5cf6"
-                states: binary_sensor.robot_cleaning_bedroom
-              - name: Office
-                color: "#10b981"
-                states: binary_sensor.robot_cleaning_office
-              - name: Hall
-                color: "#64748b"
-                states: binary_sensor.robot_cleaning_hall
-              - name: Master bathroom
-                color: "#3b82f6"
-                states: binary_sensor.robot_cleaning_master_bathroom
-              - name: Guest bathroom
-                color: "#ec4899"
-                states: binary_sensor.robot_cleaning_guest_bathroom
-              - name: Zones
-                color: "#f97316"
-                states: binary_sensor.robot_cleaning_zones
       - type: grid
         cards:
           - type: heading
@@ -6169,6 +6190,43 @@ views:
               <<: *car_part_tap_base
               data:
                 part: adblue
+          # Only the last date, a tap saves today after a Yes
+          - type: heading
+            heading: Snowboard
+            icon: mdi:snowboard
+          - &snowboard_service
+            <<: &snowboard_service_base
+              type: custom:mushroom-template-card
+              secondary: >-
+                {% set date = states(entity) | as_datetime(none) %}
+                {{ 'Last service: ' ~ date.strftime('%d.%m.%Y') if date and date.year > 1970 else 'No date yet' }}
+              color: blue
+              grid_options:
+                columns: 12
+                rows: 1
+              hold_action:
+                action: more-info
+            entity: input_datetime.snowboard_edges_sharpened
+            primary: Edge sharpening
+            icon: mdi:knife
+            tap_action:
+              action: perform-action
+              perform_action: script.service_date_today
+              data:
+                helper: input_datetime.snowboard_edges_sharpened
+              confirmation:
+                text: Edges sharpened? This saves today's date.
+          - <<: *snowboard_service_base
+            entity: input_datetime.snowboard_waxed
+            primary: Waxing
+            icon: mdi:snowboard
+            tap_action:
+              action: perform-action
+              perform_action: script.service_date_today
+              data:
+                helper: input_datetime.snowboard_waxed
+              confirmation:
+                text: Snowboard waxed? This saves today's date.
 
   # Opened from the Edit button on the Maintenance tab
   - title: Service data
@@ -6211,22 +6269,10 @@ views:
               - input_datetime.car_rear_discs_changed
               - input_number.car_adblue_km
               - input_datetime.car_adblue_changed
+              - input_datetime.snowboard_edges_sharpened
+              - input_datetime.snowboard_waxed
             grid_options:
               columns: full
-
-  # Who gets each notification, see custom_templates/notifications.jinja and www/notification-settings.js
-  - title: Notifications
-    path: notifications
-    visible:
-      - user: 276c6c52cb474dd9bdf6dac5ca4fad31 # Aleksander
-    icon: mdi:bell-cog
-    type: sections
-    max_columns: 1
-    sections:
-      - type: grid
-        cards:
-          - type: custom:frog-notification-settings
-            catalog: sensor.notification_catalog
 
   - title: Links
     path: links
@@ -7332,15 +7378,15 @@ views:
             secondary: Zone
             icon: mdi:countertop
             grid_options:
-              columns: 6
+              columns: 4
               rows: 1
           - <<: *robot_area_base
             entity: input_boolean.robot_area_around_the_table
-            primary: Around the table
+            primary: Table
             secondary: Zone
             icon: mdi:table-chair
             grid_options:
-              columns: 6
+              columns: 4
               rows: 1
           - <<: *robot_area_base
             entity: input_boolean.robot_area_couch
@@ -7348,7 +7394,7 @@ views:
             secondary: Zone
             icon: mdi:sofa-outline
             grid_options:
-              columns: 6
+              columns: 4
               rows: 1
           - *robot_start
           - type: heading
@@ -8165,7 +8211,10 @@ views:
           - *coffee_two_cups
           - *coffee_button
           - *coffee_stop
-          - *coffee_rinse_milk
+          - <<: *coffee_rinse_milk
+            grid_options:
+              columns: 12
+              rows: 1
 
       - type: grid
         cards:
@@ -8282,6 +8331,8 @@ views:
             forecast_type: daily
             grid_options:
               columns: full
+          - *rain_chance
+          - *rain_map
           - *sun
           - <<: *sun_base
             primary: Sunset

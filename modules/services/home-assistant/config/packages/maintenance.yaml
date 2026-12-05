@@ -65,6 +65,18 @@ input_datetime:
     icon: mdi:calendar-check
     has_date: true
     has_time: false
+  # Snowboard service, reset on the Maintenance tab. An empty one starts as 1970-01-01 and gets the first date
+  # (automations/maintenance.yaml)
+  snowboard_edges_sharpened:
+    name: Snowboard edges sharpened
+    icon: mdi:knife
+    has_date: true
+    has_time: false
+  snowboard_waxed:
+    name: Snowboard waxed
+    icon: mdi:snowboard
+    has_date: true
+    has_time: false
 
 input_number:
   car_oil_km:
@@ -157,6 +169,23 @@ input_number:
     unit_of_measurement: km
 
 script:
+  # A service date set to today, e.g. the snowboard's
+  service_date_today:
+    alias: Service done today
+    icon: mdi:calendar-check
+    fields:
+      helper:
+        description: The input_datetime with the date
+        required: true
+        selector:
+          entity:
+            domain: input_datetime
+    sequence:
+      - action: input_datetime.set_datetime
+        target:
+          entity_id: "{{ helper }}"
+        data:
+          date: "{{ now().date() }}"
   fridge_filter_reset:
     alias: Fridge filter changed
     icon: mdi:filter

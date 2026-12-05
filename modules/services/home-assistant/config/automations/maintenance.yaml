@@ -1,0 +1,21 @@
+# The first snowboard service dates, only while a helper is still empty (1970-01-01). After that the Maintenance tab sets them
+- id: repo_snowboard_first_dates
+  alias: "Maintenance: first snowboard dates"
+  triggers:
+    - trigger: homeassistant
+      event: start
+    - trigger: event
+      event_type: automation_reloaded
+  actions:
+    - repeat:
+        for_each:
+          - input_datetime.snowboard_edges_sharpened
+          - input_datetime.snowboard_waxed
+        sequence:
+          - if: "{{ states(repeat.item) in ['1970-01-01', 'unknown'] }}"
+            then:
+              - action: input_datetime.set_datetime
+                target:
+                  entity_id: "{{ repeat.item }}"
+                data:
+                  date: "2024-02-01"
