@@ -119,6 +119,8 @@ card_templates:
 
       At the start: an alert if a window is open.
 
+      Bedtime stays at the planned time: screens on don't move it, early start and In bed don't change it. The history gets the planned time.
+
       Last day: the room targets come back, so the valves and bathroom heaters warm the flat before you return, and at 12:00 the robot cleans the whole home. The schedules stay off until the end. Only with days or a calendar event, so use one of them, not 0 days.
     card:
       <<: *mode_vacation
