@@ -874,7 +874,7 @@ views:
           - *coffee_two_cups
           - *coffee_button
           - *coffee_stop
-          # Pick rooms, then Start: nothing picked cleans the whole home (the Hall tab has zones and settings)
+          # Pick rooms and zones, then Start: nothing picked cleans the whole home (the Hall tab has the settings)
           - type: heading
             heading: Robot vacuum
             icon: mdi:robot-vacuum
@@ -920,26 +920,56 @@ views:
             grid_options:
               columns: 4
               rows: 1
+          - <<: *robot_area
+            entity: input_boolean.robot_area_kitchen
+            primary: Kitchen
+            secondary: Zone
+            icon: mdi:countertop
+            grid_options:
+              columns: 4
+              rows: 1
+          - <<: *robot_area
+            entity: input_boolean.robot_area_around_the_table
+            primary: Table
+            secondary: Zone
+            icon: mdi:table-chair
+            grid_options:
+              columns: 4
+              rows: 1
+          - <<: *robot_area
+            entity: input_boolean.robot_area_couch
+            primary: Couch
+            secondary: Zone
+            icon: mdi:sofa-outline
+            grid_options:
+              columns: 4
+              rows: 1
           - *robot_start
-          # Boosts and towel heat only, the targets are on the Climate and room tabs
+          # Boosts and towel heat only, the targets are on the Climate and room tabs. Rooms, bathrooms, towels a line each
           - type: heading
             heading: Heating
             icon: mdi:thermostat
           - <<: *room_boost_living_room
             primary: "Living room boost"
+            vertical: true
+            features_position: bottom
             grid_options:
-              columns: 6
-              rows: 1
+              columns: 4
+              rows: 2
           - <<: *room_boost_bedroom
             primary: "Bedroom boost"
+            vertical: true
+            features_position: bottom
             grid_options:
-              columns: 6
-              rows: 1
+              columns: 4
+              rows: 2
           - <<: *room_boost_office
             primary: "Office boost"
+            vertical: true
+            features_position: bottom
             grid_options:
-              columns: 6
-              rows: 1
+              columns: 4
+              rows: 2
           - <<: *room_boost_master_bathroom
             primary: "Master bath boost"
             grid_options:
@@ -1137,37 +1167,6 @@ views:
                 name: Guest bath target
                 history: true
                 dashed: true
-          # Which sensors make each room's temperature: one gives its value, more their average, then the
-          # adjustment is added. Every automation uses it (packages/room_temperature.yaml). A room lists the
-          # temperature sensors of its area, the thermostats also go to the bathrooms, the hall and the bedroom
-          - type: custom:frog-room-sensors
-            title: Room temperature sensors
-            rooms:
-              - room: living_room
-                name: Living room
-                area: gostinaia
-                exclude:
-                  - sensor.living_room_refrigerator_fridge_temperature
-                  - sensor.living_room_refrigerator_freezer_temperature
-              - room: bedroom
-                name: Bedroom
-                area: spalnia
-                extra: &thermostats [climate.thermostat_master_local, climate.thermostat_guest_local]
-              - room: office
-                name: Office
-                area: office
-              - room: master_bathroom
-                name: Master bath
-                area: master_bathroom
-                extra: *thermostats
-              - room: guest_bathroom
-                name: Guest bath
-                area: guest_bathroom
-                extra: *thermostats
-              - room: hall
-                name: Hall
-                area: hall
-                extra: *thermostats
           - type: custom:frog-climate-chart
             title: Outside
             range: input_select.climate_range
@@ -1522,7 +1521,37 @@ views:
             grid_options:
               columns: 12
               rows: 1
-  # Lights and players. The Cube Matrix is the only smart light for now
+          # Which sensors make each room's temperature: one gives its value, more their average, then the
+          # adjustment is added. Every automation uses it (packages/room_temperature.yaml). A room lists the
+          # temperature sensors of its area, the thermostats also go to the bathrooms, the hall and the bedroom
+          - type: custom:frog-room-sensors
+            title: Room temperature sensors
+            rooms:
+              - room: living_room
+                name: Living room
+                area: gostinaia
+                exclude:
+                  - sensor.living_room_refrigerator_fridge_temperature
+                  - sensor.living_room_refrigerator_freezer_temperature
+              - room: bedroom
+                name: Bedroom
+                area: spalnia
+                extra: &thermostats [climate.thermostat_master_local, climate.thermostat_guest_local]
+              - room: office
+                name: Office
+                area: office
+              - room: master_bathroom
+                name: Master bath
+                area: master_bathroom
+                extra: *thermostats
+              - room: guest_bathroom
+                name: Guest bath
+                area: guest_bathroom
+                extra: *thermostats
+              - room: hall
+                name: Hall
+                area: hall
+                extra: *thermostats
 
       - type: grid
         cards:
@@ -1818,6 +1847,7 @@ views:
             tap_action:
               action: more-info
 
+  # Lights and players. The Cube Matrix is the only smart light for now
   - title: Light & media
     path: light-media
     visible:
