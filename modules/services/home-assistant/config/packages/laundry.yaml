@@ -12,6 +12,16 @@ template:
         availability: "{{ has_value('switch.master_bathroom_washing_machine_smart_plug') }}"
         delay_on: "00:00:30"
         delay_off: "00:10:00"
+      # The dryer's cycle the same way, for Arm mode
+      - name: Dryer running
+        unique_id: repo_dryer_running
+        default_entity_id: binary_sensor.dryer_running
+        device_class: running
+        icon: mdi:tumble-dryer
+        state: "{{ states('sensor.master_bathroom_dryer_smart_plug_power') | float(0) > 10 }}"
+        availability: "{{ has_value('switch.master_bathroom_dryer_smart_plug') }}"
+        delay_on: "00:00:30"
+        delay_off: "00:10:00"
 
   # When the last wash ended (the power went low, so 10 min before running turned off). Kept over restarts
   - triggers:

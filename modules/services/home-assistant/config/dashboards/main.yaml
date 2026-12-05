@@ -2387,6 +2387,23 @@ views:
               perform_action: input_boolean.toggle
               target:
                 entity_id: input_boolean.arm_mode
+          # The devices Arm mode alerts on, from custom_templates/arm_mode.jinja, with their state now
+          - type: markdown
+            text_only: true
+            content: >-
+              {% from 'arm_mode.jinja' import arm_mode_devices %}
+              **Alerts while Arm mode is on**
+
+              | Device | Alerts when | Now |
+              |:--|:--|:--|
+              {% for device in arm_mode_devices() | from_json -%}
+              {%- set state = state_translated(device.entity) %}
+              {%- set position = state_attr(device.entity, 'current_position') %}
+              | {{ device.name }} | {{ device.alerts }} | {{ state }}{{ ' · %s%%' % position if position is number }} |
+              {% endfor %}
+            grid_options:
+              columns: 12
+              rows: auto
 
           - type: heading
             heading: Water leak

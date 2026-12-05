@@ -1,0 +1,32 @@
+{# The devices Arm mode alerts on (automations/security.yaml), for the Security tab's list. `just ha-check` fails
+   when this list and the automation's triggers differ, so add a new device to both #}
+{% macro arm_mode_devices() -%}
+{{- [
+  {"entity": "binary_sensor.living_room_refrigerator_fridge_door", "name": "Fridge door", "alerts": "opens"},
+  {"entity": "binary_sensor.living_room_refrigerator_freezer_door", "name": "Freezer door", "alerts": "opens"},
+  {"entity": "binary_sensor.living_room_balcony_window_sensor_contact", "name": "Living room balcony window", "alerts": "opens or closes"},
+  {"entity": "binary_sensor.living_room_kitchen_window_sensor_contact", "name": "Living room kitchen window", "alerts": "opens or closes"},
+  {"entity": "binary_sensor.bedroom_window_sensor_contact", "name": "Bedroom window", "alerts": "opens or closes"},
+  {"entity": "binary_sensor.office_window_sensor_contact", "name": "Office window", "alerts": "opens or closes"},
+  {"entity": "remote.living_room_philips_tv", "name": "TV", "alerts": "on or off"},
+  {"entity": "binary_sensor.ps5_online", "name": "PS5", "alerts": "on or off"},
+  {"entity": "binary_sensor.pc_online", "name": "PC", "alerts": "on or off"},
+  {"entity": "binary_sensor.laptop_online", "name": "Laptop", "alerts": "on or off"},
+  {"entity": "binary_sensor.desk_standing", "name": "Desk", "alerts": "up or down from HA"},
+  {"mqtt": "zigbee2mqtt/office_switch/action", "entity": "binary_sensor.office_switch_online", "name": "Office wall switch", "alerts": "any press"},
+  {"entity": "switch.living_room_coffee_machine_power", "name": "Coffee machine", "alerts": "on or off"},
+  {"entity": "sensor.living_room_coffee_machine_local_active_program", "name": "Coffee machine drink", "alerts": "a drink starts"},
+  {"entity": "switch.master_bathroom_washing_machine_smart_plug", "name": "Washing machine plug", "alerts": "on or off"},
+  {"entity": "binary_sensor.washing_machine_running", "name": "Washing machine", "alerts": "starts or ends"},
+  {"entity": "switch.master_bathroom_dryer_smart_plug", "name": "Dryer plug", "alerts": "on or off"},
+  {"entity": "binary_sensor.dryer_running", "name": "Dryer", "alerts": "starts or ends"},
+  {"entity": "climate.thermostat_master_local", "name": "Master floor thermostat", "alerts": "heat or off"},
+  {"entity": "climate.thermostat_guest_local", "name": "Guest floor thermostat", "alerts": "heat or off"},
+  {"entity": "climate.guest_bathroom_towel_heat_guest", "name": "Guest towel heat", "alerts": "heat or off"},
+  {"entity": "vacuum.roborock_qrevo_5ae", "name": "Robot vacuum", "alerts": "any new state"},
+  {"entity": "cover.blinds_left_door_local", "name": "Blinds left / door", "alerts": "moves"},
+  {"entity": "cover.blinds_middle_local", "name": "Blinds middle", "alerts": "moves"},
+  {"entity": "cover.blinds_right_local", "name": "Blinds right", "alerts": "moves"},
+  {"entity": "cover.curtains_local", "name": "Curtains", "alerts": "moves"}
+] | to_json -}}
+{%- endmacro %}

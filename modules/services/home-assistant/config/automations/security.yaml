@@ -20,7 +20,7 @@
         entity_id: input_boolean.arm_mode
 
 # Only real changes count: "unavailable" is never a from or to state, and temperatures aren't listed.
-# Add new devices here. The 2 min wait skips what Vacation itself turns off, and devices coming back after an HA restart
+# Add new devices here and to custom_templates/arm_mode.jinja (the Security tab's list, `just ha-check` compares them). The 2 min wait skips what Vacation itself turns off, and devices coming back after an HA restart
 - id: repo_security_arm_alert
   alias: "Security: Arm mode alert"
   mode: parallel
@@ -37,8 +37,12 @@
       id: device
       entity_id:
         - remote.living_room_philips_tv
-        - switch.master_bathroom_towel_heat_relay
         - switch.living_room_coffee_machine_power
+        - binary_sensor.ps5_online
+        - binary_sensor.pc_online
+        - binary_sensor.laptop_online
+        - switch.master_bathroom_washing_machine_smart_plug
+        - switch.master_bathroom_dryer_smart_plug
       from:
         - "on"
         - "off"
@@ -57,6 +61,37 @@
       to:
         - "heat"
         - "off"
+    - trigger: state
+      id: running
+      entity_id:
+        - binary_sensor.washing_machine_running
+        - binary_sensor.dryer_running
+      from:
+        - "on"
+        - "off"
+      to:
+        - "on"
+        - "off"
+    # The desk moved by HA (a button, the office switch, a schedule). Its own buttons aren't seen
+    - trigger: state
+      id: desk
+      entity_id: binary_sensor.desk_standing
+      from:
+        - "on"
+        - "off"
+      to:
+        - "on"
+        - "off"
+    # A drink, not the rinses or cleaning
+    - trigger: state
+      id: drink
+      entity_id: sensor.living_room_coffee_machine_local_active_program
+      not_from:
+        - unavailable
+        - unknown
+    - trigger: mqtt
+      id: office_switch
+      topic: zigbee2mqtt/office_switch/action
     # Any move of the robot: cleaning, returning, docked, paused, error
     - trigger: state
       id: vacuum
@@ -99,17 +134,32 @@
       {{ trigger.id != 'position'
          or (trigger.from_state.attributes.current_position is number
              and trigger.to_state.attributes.current_position is number) }}
+    - "{{ trigger.id != 'drink' or '_beverage_' in trigger.to_state.state }}"
+    - "{{ trigger.id != 'office_switch' or trigger.payload not in ['', 'None'] }}"
   actions:
     - variables:
+        # An MQTT press has no entity
+        entity: "{{ trigger.entity_id if trigger.platform == 'state' else 'office_switch' }}"
         # The window sensors' own names are the device's ("... Contact"), these read better
-        names:
-          window: "{{ trigger.entity_id | replace('binary_sensor.', '') | replace('_window_sensor_contact', '') | replace('_', ' ') | capitalize }} window"
-        name: "{{ names[trigger.id] if trigger.id in names else trigger.to_state.name }}"
+        name: >-
+          {% if trigger.id == 'window' %}{{ entity | replace('binary_sensor.', '') | replace('_window_sensor_contact', '') | replace('_', ' ') | capitalize }} window
+          {%- elif trigger.id == 'office_switch' %}Office wall switch
+          {%- elif trigger.id == 'drink' %}Coffee machine
+          {%- elif trigger.id == 'desk' %}Desk
+          {%- else %}{{ trigger.to_state.name }}{% endif %}
         change: >-
           {% if trigger.id == 'position' %}
             moved to {{ trigger.to_state.attributes.current_position }}%
           {% elif trigger.id == 'door' %}
             open
+          {% elif trigger.id == 'running' %}
+            {{ 'started' if trigger.to_state.state == 'on' else 'finished' }}
+          {% elif trigger.id == 'desk' %}
+            moved {{ 'up' if trigger.to_state.state == 'on' else 'down' }}
+          {% elif trigger.id == 'drink' %}
+            making {{ trigger.to_state.state.split('_beverage_')[-1] | replace('_', ' ') }}
+          {% elif trigger.id == 'office_switch' %}
+            pressed: {{ trigger.payload | replace('_', ' ') }}
           {% elif trigger.id == 'window' %}
             {{ 'opened' if trigger.to_state.state == 'on' else 'closed' }}
           {% elif trigger.id == 'vacuum' %}
@@ -123,7 +173,7 @@
         title: "🚨 ARM MODE: {{ name }}"
         message: "{{ change | trim | capitalize }} at {{ now().strftime('%H:%M') }}"
         data:
-          tag: "arm-mode-{{ trigger.entity_id }}"
+          tag: "arm-mode-{{ entity }}"
           channel: Arm mode
           importance: high
           priority: high
