@@ -80,16 +80,6 @@
       to:
         - "on"
         - "off"
-    # Someone opened a window sensor's case or took it off the frame
-    - trigger: state
-      id: tamper
-      entity_id:
-        - binary_sensor.living_room_balcony_window_sensor_tamper
-        - binary_sensor.living_room_kitchen_window_sensor_tamper
-        - binary_sensor.bedroom_window_sensor_tamper
-        - binary_sensor.office_window_sensor_tamper
-      from: "off"
-      to: "on"
     # The position reports several values on the way, so wait until it stays the same
     - trigger: state
       id: position
@@ -114,7 +104,6 @@
         # The window sensors' own names are the device's ("... Contact"), these read better
         names:
           window: "{{ trigger.entity_id | replace('binary_sensor.', '') | replace('_window_sensor_contact', '') | replace('_', ' ') | capitalize }} window"
-          tamper: "{{ trigger.entity_id | replace('binary_sensor.', '') | replace('_window_sensor_tamper', '') | replace('_', ' ') | capitalize }} window sensor"
         name: "{{ names[trigger.id] if trigger.id in names else trigger.to_state.name }}"
         change: >-
           {% if trigger.id == 'position' %}
@@ -123,8 +112,6 @@
             open
           {% elif trigger.id == 'window' %}
             {{ 'opened' if trigger.to_state.state == 'on' else 'closed' }}
-          {% elif trigger.id == 'tamper' %}
-            tampered: case opened or taken off
           {% elif trigger.id == 'vacuum' %}
             now {{ state_translated(trigger.entity_id) | lower }}
           {% else %}
@@ -143,6 +130,33 @@
           ttl: 0
 
 # Works with or without Arm mode, and fires once each time a door stays open
+# Works with or without Arm mode: someone opened a window sensor's case or took it off the frame
+- id: repo_security_window_tamper
+  alias: "Security: window sensor tampered"
+  mode: parallel
+  triggers:
+    - trigger: state
+      entity_id:
+        - binary_sensor.living_room_balcony_window_sensor_tamper
+        - binary_sensor.living_room_kitchen_window_sensor_tamper
+        - binary_sensor.bedroom_window_sensor_tamper
+        - binary_sensor.office_window_sensor_tamper
+      from: "off"
+      to: "on"
+  actions:
+    - variables:
+        window: "{{ trigger.entity_id | replace('binary_sensor.', '') | replace('_window_sensor_tamper', '') | replace('_', ' ') | capitalize }} window"
+    - action: script.send_notification
+      data:
+        id: window_tamper
+        title: "🚨 {{ window }} sensor tampered"
+        message: "Its case was opened or it was taken off the frame at {{ now().strftime('%H:%M') }}"
+        data:
+          tag: "window-tamper-{{ trigger.entity_id }}"
+          importance: high
+          priority: high
+          ttl: 0
+
 - id: repo_security_fridge_door_open
   alias: "Security: fridge or freezer door left open"
   mode: parallel

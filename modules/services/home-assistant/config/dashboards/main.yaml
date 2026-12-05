@@ -2413,7 +2413,7 @@ views:
             entity: binary_sensor.leak_sensor_master_bathroom_water_leak
             primary: Master bathroom · Washing machine
 
-          # Arm mode alerts on an open or closed window and on a tampered sensor (automations/security.yaml)
+          # Arm mode alerts on an open or closed window, a tampered sensor alerts always (automations/security.yaml)
           - type: heading
             heading: Windows
             icon: mdi:window-closed-variant
