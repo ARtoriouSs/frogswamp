@@ -117,6 +117,12 @@ robot_clean_selected:
         - action: "input_boolean.turn_{{ 'on' if 'around_the_table' in picked else 'off' }}"
           target:
             entity_id: input_boolean.robot_touches_blinds_zone
+        # For automations/cleaning.yaml, which marks these zones as cleaned
+        - action: input_text.set_value
+          target:
+            entity_id: input_text.robot_job_zones
+          data:
+            value: "{{ zone_corners.keys() | select('in', picked) | join(',') }}"
         - action: vacuum.send_command
           target:
             entity_id: vacuum.roborock_qrevo_5ae

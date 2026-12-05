@@ -1,0 +1,86 @@
+# The robot marks a room as cleaned when it stops cleaning there after 3 min or more, so driving through the hall to
+# another room doesn't count. A short part after a pause or an error doesn't count on its own
+- id: repo_cleaning_robot_room
+  alias: "Cleaning: room cleaned by the robot"
+  mode: queued
+  triggers:
+    - trigger: state
+      entity_id:
+        - binary_sensor.robot_cleaning_living_room
+        - binary_sensor.robot_cleaning_bedroom
+        - binary_sensor.robot_cleaning_office
+        - binary_sensor.robot_cleaning_hall
+        - binary_sensor.robot_cleaning_master_bathroom
+        - binary_sensor.robot_cleaning_guest_bathroom
+      from: "on"
+      to: "off"
+  conditions:
+    - "{{ now() - trigger.from_state.last_changed >= timedelta(minutes=3) }}"
+  actions:
+    - action: script.cleaning_done
+      data:
+        area: "{{ trigger.entity_id | replace('binary_sensor.robot_cleaning_', '') }}"
+
+# A zone job's zones (input_text.robot_job_zones, set by script.robot_clean_selected) after 1 min of zone cleaning.
+# A zone job from the Roborock app has no zones there, so it marks nothing
+- id: repo_cleaning_robot_zones
+  alias: "Cleaning: zones cleaned by the robot"
+  mode: queued
+  triggers:
+    - trigger: state
+      entity_id: binary_sensor.robot_cleaning_zones
+      from: "on"
+      to: "off"
+  conditions:
+    - "{{ now() - trigger.from_state.last_changed >= timedelta(minutes=1) }}"
+    - "{{ states('input_text.robot_job_zones') | trim not in ['', 'unknown', 'unavailable'] }}"
+  actions:
+    - action: script.cleaning_done
+      data:
+        area: "{{ states('input_text.robot_job_zones') }}"
+
+- id: repo_cleaning_robot_job_end
+  alias: "Cleaning: forget the job's zones when it ends"
+  triggers:
+    - trigger: state
+      entity_id: binary_sensor.roborock_qrevo_5ae_cleaning
+      from: "on"
+      to: "off"
+      for: "00:01:00"
+  actions:
+    - action: input_text.set_value
+      target:
+        entity_id: input_text.robot_job_zones
+      data:
+        value: ""
+
+# A new date and time helper starts at that day's midnight, which would look like a cleaning. 1970 shows as Never
+- id: repo_cleaning_first_values
+  alias: "Cleaning: first values"
+  triggers:
+    - trigger: homeassistant
+      event: start
+    - trigger: event
+      event_type: automation_reloaded
+  conditions:
+    - condition: state
+      entity_id: input_boolean.cleaning_ready
+      state: "off"
+  actions:
+    - action: input_datetime.set_datetime
+      target:
+        entity_id:
+          - input_datetime.last_cleaned_living_room
+          - input_datetime.last_cleaned_bedroom
+          - input_datetime.last_cleaned_office
+          - input_datetime.last_cleaned_hall
+          - input_datetime.last_cleaned_master_bathroom
+          - input_datetime.last_cleaned_guest_bathroom
+          - input_datetime.last_cleaned_kitchen
+          - input_datetime.last_cleaned_around_the_table
+          - input_datetime.last_cleaned_couch
+      data:
+        datetime: "1970-01-01 00:00:00"
+    - action: input_boolean.turn_on
+      target:
+        entity_id: input_boolean.cleaning_ready

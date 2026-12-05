@@ -168,3 +168,22 @@ intent_script:
         response_variable: answer
     speech:
       text: "{{ action_response.response.speech.plain.speech }}"
+  FrogCleaningDone:
+    action:
+      - action: script.cleaning_done
+        data:
+          area: "{{ clean_area | default('all') }}"
+    speech:
+      text: >-
+        {% set area = clean_area | default('all') %}
+        {% if lang == 'en' %}
+        {%- set places = {'all': 'the whole home', 'living_room': 'the living room', 'bedroom': 'the bedroom', 'office': 'the office',
+            'hall': 'the hall', 'master_bathroom': 'the master bathroom', 'guest_bathroom': 'the guest bathroom',
+            'kitchen': 'the kitchen', 'around_the_table': 'the area around the table', 'couch': 'the couch area'} %}
+        {{- 'Marked ' ~ places.get(area, 'it') ~ ' as cleaned' }}
+        {%- else %}
+        {%- set places = {'all': 'во всём доме', 'living_room': 'в гостиной', 'bedroom': 'в спальне', 'office': 'в кабинете',
+            'hall': 'в прихожей', 'master_bathroom': 'в большой ванной', 'guest_bathroom': 'в гостевой ванной',
+            'kitchen': 'на кухне', 'around_the_table': 'у стола', 'couch': 'у дивана'} %}
+        {{- 'Отмечаю уборку ' ~ places.get(area, '') }}
+        {%- endif %}

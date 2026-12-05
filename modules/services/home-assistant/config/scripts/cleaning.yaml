@@ -1,0 +1,38 @@
+# Marks rooms and zones as cleaned now (packages/cleaning.yaml): the Maintenance tab, the voice assistant and the robot
+cleaning_done:
+  alias: "Cleaning: mark as cleaned"
+  description: >-
+    Marks rooms as cleaned now, after someone cleaned by hand. area is one of: all (the whole home), living_room, bedroom,
+    office, hall, master_bathroom, guest_bathroom, kitchen, around_the_table, couch; more with commas between them.
+    The living room includes kitchen, around_the_table and couch
+  icon: mdi:broom
+  mode: queued
+  fields:
+    area:
+      description: all, or area keys with commas
+      required: true
+      example: bedroom
+      selector:
+        text:
+  variables:
+    rooms: [living_room, bedroom, office, hall, master_bathroom, guest_bathroom]
+    zones: [kitchen, around_the_table, couch]
+    asked: "{{ (area | string).split(',') | map('trim') | map('lower') | reject('eq', '') | list }}"
+    keys: >-
+      {% set ns = namespace(keys=[]) %}
+      {% for key in asked %}
+        {% if key == 'all' %}{% set ns.keys = ns.keys + rooms + zones %}
+        {% elif key == 'living_room' %}{% set ns.keys = ns.keys + ['living_room'] + zones %}
+        {% elif key in rooms + zones %}{% set ns.keys = ns.keys + [key] %}{% endif %}
+      {% endfor %}
+      {{ ns.keys | unique | list }}
+  sequence:
+    - if: "{{ keys | count == 0 }}"
+      then:
+        - stop: "Unknown area"
+          error: true
+    - action: input_datetime.set_datetime
+      target:
+        entity_id: "{{ keys | map('regex_replace', '^', 'input_datetime.last_cleaned_') | list }}"
+      data:
+        datetime: "{{ now().strftime('%Y-%m-%d %H:%M:%S') }}"

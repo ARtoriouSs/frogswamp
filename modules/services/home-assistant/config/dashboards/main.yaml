@@ -5696,6 +5696,159 @@ views:
       - type: grid
         cards:
           - type: heading
+            heading: Cleaning
+            icon: mdi:broom
+          # When each room and zone was last cleaned, by the robot or by hand (packages/cleaning.yaml). A tap marks it
+          # as cleaned now; the living room marks its zones too. Green up to 3 days, amber up to 7, red after
+          - <<: &cleaned_base
+              type: custom:mushroom-template-card
+              secondary: >-
+                {% set at = state_attr(entity, 'timestamp') | float(0) %}
+                {% if at < 86400 * 365 %}Never
+                {%- else %}
+                  {%- set days = (now().date() - as_local(as_datetime(at)).date()).days %}
+                  {{- 'Today' if days == 0 else ('Yesterday' if days == 1 else days ~ ' days ago') }} · {{ at | timestamp_custom('%d.%m, %H:%M') }}
+                {%- endif %}
+              color: >-
+                {% set at = state_attr(entity, 'timestamp') | float(0) %}
+                {% set days = (as_timestamp(now()) - at) / 86400 %}
+                {{ 'disabled' if at < 86400 * 365 else ('green' if days <= 3 else ('amber' if days <= 7 else 'red')) }}
+              grid_options:
+                columns: 6
+                rows: 1
+              hold_action:
+                action: more-info
+            entity: input_datetime.last_cleaned_living_room
+            primary: Living room
+            icon: mdi:sofa
+            tap_action:
+              action: perform-action
+              perform_action: script.cleaning_done
+              data:
+                area: living_room
+              confirmation:
+                text: "Mark Living room as cleaned now? Its zones (Kitchen, Around the table, Couch) too."
+          - <<: *cleaned_base
+            entity: input_datetime.last_cleaned_bedroom
+            primary: Bedroom
+            icon: mdi:bed
+            tap_action:
+              action: perform-action
+              perform_action: script.cleaning_done
+              data:
+                area: bedroom
+              confirmation:
+                text: "Mark Bedroom as cleaned now?"
+          - <<: *cleaned_base
+            entity: input_datetime.last_cleaned_office
+            primary: Office
+            icon: mdi:chair-rolling
+            tap_action:
+              action: perform-action
+              perform_action: script.cleaning_done
+              data:
+                area: office
+              confirmation:
+                text: "Mark Office as cleaned now?"
+          - <<: *cleaned_base
+            entity: input_datetime.last_cleaned_hall
+            primary: Hall
+            icon: mdi:wardrobe-outline
+            tap_action:
+              action: perform-action
+              perform_action: script.cleaning_done
+              data:
+                area: hall
+              confirmation:
+                text: "Mark Hall as cleaned now?"
+          - <<: *cleaned_base
+            entity: input_datetime.last_cleaned_master_bathroom
+            primary: Master bathroom
+            icon: mdi:shower-head
+            tap_action:
+              action: perform-action
+              perform_action: script.cleaning_done
+              data:
+                area: master_bathroom
+              confirmation:
+                text: "Mark Master bathroom as cleaned now?"
+          - <<: *cleaned_base
+            entity: input_datetime.last_cleaned_guest_bathroom
+            primary: Guest bathroom
+            icon: mdi:shower
+            tap_action:
+              action: perform-action
+              perform_action: script.cleaning_done
+              data:
+                area: guest_bathroom
+              confirmation:
+                text: "Mark Guest bathroom as cleaned now?"
+          - <<: *cleaned_base
+            entity: input_datetime.last_cleaned_kitchen
+            primary: Kitchen
+            icon: mdi:countertop
+            tap_action:
+              action: perform-action
+              perform_action: script.cleaning_done
+              data:
+                area: kitchen
+              confirmation:
+                text: "Mark Kitchen as cleaned now?"
+          - <<: *cleaned_base
+            entity: input_datetime.last_cleaned_around_the_table
+            primary: Around the table
+            icon: mdi:table-chair
+            tap_action:
+              action: perform-action
+              perform_action: script.cleaning_done
+              data:
+                area: around_the_table
+              confirmation:
+                text: "Mark Around the table as cleaned now?"
+          - <<: *cleaned_base
+            entity: input_datetime.last_cleaned_couch
+            primary: Couch
+            icon: mdi:sofa-outline
+            tap_action:
+              action: perform-action
+              perform_action: script.cleaning_done
+              data:
+                area: couch
+              confirmation:
+                text: "Mark Couch as cleaned now?"
+          # Raw states, so only the last 31 days. Zones is the robot's zone jobs, whatever zone
+          - type: custom:frog-wellness-nav
+            range: input_select.cleaning_range
+            ranges: [Day, Week, Month]
+          - type: custom:frog-timeline
+            title: Robot cleaning by room
+            range: input_select.cleaning_range
+            on_text: cleaning
+            rows:
+              - name: Living room
+                color: "#f59e0b"
+                states: binary_sensor.robot_cleaning_living_room
+              - name: Bedroom
+                color: "#8b5cf6"
+                states: binary_sensor.robot_cleaning_bedroom
+              - name: Office
+                color: "#10b981"
+                states: binary_sensor.robot_cleaning_office
+              - name: Hall
+                color: "#64748b"
+                states: binary_sensor.robot_cleaning_hall
+              - name: Master bathroom
+                color: "#3b82f6"
+                states: binary_sensor.robot_cleaning_master_bathroom
+              - name: Guest bathroom
+                color: "#ec4899"
+                states: binary_sensor.robot_cleaning_guest_bathroom
+              - name: Zones
+                color: "#f97316"
+                states: binary_sensor.robot_cleaning_zones
+      - type: grid
+        cards:
+          - type: heading
             heading: Car
             icon: mdi:car
           - type: heading

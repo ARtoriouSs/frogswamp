@@ -121,7 +121,41 @@ intents:
           - "(set|start) [a] timer {timer_text}"
         slots:
           lang: en
+  # "I cleaned the bedroom": marks it as cleaned (script.cleaning_done). Without a place, the whole home
+  FrogCleaningDone:
+    data:
+      - sentences:
+          - "[I|we] [just] <cleaned> [in] [the] {clean_area}"
+        slots:
+          lang: en
+      - sentences:
+          - "(I|we) [just] <cleaned>"
+        slots:
+          lang: en
+          clean_area: all
 lists:
+  clean_area:
+    values:
+      - in: "(whole (home|house|apartment|flat)|everywhere)"
+        out: all
+      - in: "bedroom"
+        out: bedroom
+      - in: "living room"
+        out: living_room
+      - in: "office"
+        out: office
+      - in: "(hall|hallway|corridor)"
+        out: hall
+      - in: "(master bathroom|main bathroom)"
+        out: master_bathroom
+      - in: "(guest bathroom|guest toilet)"
+        out: guest_bathroom
+      - in: "kitchen"
+        out: kitchen
+      - in: "around the table"
+        out: around_the_table
+      - in: "(around the couch|couch|sofa)"
+        out: couch
   timer_text:
     wildcard: true
   # Other lengths go to Claude, which makes a voice job
@@ -170,6 +204,7 @@ lists:
       - in: "(master bathroom|main bathroom)"
         out: master_bathroom
 expansion_rules:
+  cleaned: "(cleaned [up]|tidied [up]|(did|have done|finished) the cleaning)"
   no_limit: "(without a time limit|with no time limit|without a timer|without a lease|until I turn it off)"
   floor_heating: "(floor heating|heated floor|underfloor heating)"
   towel_heater: "(towel heater|towel warmer|towel rail|heated towel rail)"

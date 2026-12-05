@@ -55,6 +55,7 @@ in
           "script__robot_settings"
           "script__energy_history"
           "script__in_bed"
+          "script__cleaning_done"
           "intent_script__FrogBalconyDoorOpen"
           "intent_script__FrogBalconyDoorClose"
           "intent_script__FrogBalconyToggle"

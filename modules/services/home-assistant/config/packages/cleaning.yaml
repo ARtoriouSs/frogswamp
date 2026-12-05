@@ -1,0 +1,125 @@
+# When each room and zone was last cleaned, by the robot or by hand. The Maintenance tab shows them, a tap or
+# "я сделал уборку…" by voice sets one to now (script.cleaning_done). The robot sets them in automations/cleaning.yaml.
+# Kitchen, Around the table and Couch are zones of the living room: cleaning the whole living room cleans them too
+input_datetime:
+  last_cleaned_living_room:
+    name: Living room last cleaned
+    icon: mdi:sofa
+    has_date: true
+    has_time: true
+  last_cleaned_bedroom:
+    name: Bedroom last cleaned
+    icon: mdi:bed
+    has_date: true
+    has_time: true
+  last_cleaned_office:
+    name: Office last cleaned
+    icon: mdi:chair-rolling
+    has_date: true
+    has_time: true
+  last_cleaned_hall:
+    name: Hall last cleaned
+    icon: mdi:wardrobe-outline
+    has_date: true
+    has_time: true
+  last_cleaned_master_bathroom:
+    name: Master bathroom last cleaned
+    icon: mdi:shower-head
+    has_date: true
+    has_time: true
+  last_cleaned_guest_bathroom:
+    name: Guest bathroom last cleaned
+    icon: mdi:shower
+    has_date: true
+    has_time: true
+  last_cleaned_kitchen:
+    name: Kitchen last cleaned
+    icon: mdi:countertop
+    has_date: true
+    has_time: true
+  last_cleaned_around_the_table:
+    name: Around the table last cleaned
+    icon: mdi:table-chair
+    has_date: true
+    has_time: true
+  last_cleaned_couch:
+    name: Couch last cleaned
+    icon: mdi:sofa-outline
+    has_date: true
+    has_time: true
+
+input_text:
+  # The zones of the robot's zone job, keys with commas (script.robot_clean_selected). Empty for any other job
+  robot_job_zones:
+    name: Robot vacuum job zones
+    icon: mdi:vector-square
+    max: 255
+
+input_select:
+  # The range of the Cleaning chart on the Maintenance tab. Only the 31 days of raw history
+  cleaning_range:
+    name: Cleaning range
+    icon: mdi:calendar-range
+    options:
+      - Day
+      - Week
+      - Month
+    initial: Week
+
+# On while the robot cleans that room: a room or whole home job, and the robot reports the room. Not a zone job, and
+# not on the way to a room. The room names are the Roborock app's, in any case. The Cleaning chart draws these
+template:
+  - binary_sensor:
+      - name: Robot cleaning Living room
+        unique_id: repo_robot_cleaning_living_room
+        default_entity_id: binary_sensor.robot_cleaning_living_room
+        icon: mdi:robot-vacuum
+        state: >-
+          {{ states('sensor.roborock_qrevo_5ae_status') in ['cleaning', 'segment_cleaning']
+             and states('sensor.roborock_qrevo_5ae_current_room') | lower == 'living room' }}
+      - name: Robot cleaning Bedroom
+        unique_id: repo_robot_cleaning_bedroom
+        default_entity_id: binary_sensor.robot_cleaning_bedroom
+        icon: mdi:robot-vacuum
+        state: >-
+          {{ states('sensor.roborock_qrevo_5ae_status') in ['cleaning', 'segment_cleaning']
+             and states('sensor.roborock_qrevo_5ae_current_room') | lower == 'bedroom' }}
+      - name: Robot cleaning Office
+        unique_id: repo_robot_cleaning_office
+        default_entity_id: binary_sensor.robot_cleaning_office
+        icon: mdi:robot-vacuum
+        state: >-
+          {{ states('sensor.roborock_qrevo_5ae_status') in ['cleaning', 'segment_cleaning']
+             and states('sensor.roborock_qrevo_5ae_current_room') | lower == 'office' }}
+      - name: Robot cleaning Hall
+        unique_id: repo_robot_cleaning_hall
+        default_entity_id: binary_sensor.robot_cleaning_hall
+        icon: mdi:robot-vacuum
+        state: >-
+          {{ states('sensor.roborock_qrevo_5ae_status') in ['cleaning', 'segment_cleaning']
+             and states('sensor.roborock_qrevo_5ae_current_room') | lower == 'hall' }}
+      - name: Robot cleaning Master bathroom
+        unique_id: repo_robot_cleaning_master_bathroom
+        default_entity_id: binary_sensor.robot_cleaning_master_bathroom
+        icon: mdi:robot-vacuum
+        state: >-
+          {{ states('sensor.roborock_qrevo_5ae_status') in ['cleaning', 'segment_cleaning']
+             and states('sensor.roborock_qrevo_5ae_current_room') | lower == 'master bathroom' }}
+      - name: Robot cleaning Guest bathroom
+        unique_id: repo_robot_cleaning_guest_bathroom
+        default_entity_id: binary_sensor.robot_cleaning_guest_bathroom
+        icon: mdi:robot-vacuum
+        state: >-
+          {{ states('sensor.roborock_qrevo_5ae_status') in ['cleaning', 'segment_cleaning']
+             and states('sensor.roborock_qrevo_5ae_current_room') | lower == 'guest bathroom' }}
+      - name: Robot cleaning zones
+        unique_id: repo_robot_cleaning_zones
+        default_entity_id: binary_sensor.robot_cleaning_zones
+        icon: mdi:vector-square
+        state: "{{ is_state('sensor.roborock_qrevo_5ae_status', 'zoned_cleaning') }}"
+
+input_boolean:
+  # Off only before the first start, when the times are set to Never (automations/cleaning.yaml)
+  cleaning_ready:
+    name: Cleaning times set up
+    icon: mdi:check

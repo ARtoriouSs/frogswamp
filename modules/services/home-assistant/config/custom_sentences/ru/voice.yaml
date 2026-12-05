@@ -128,7 +128,41 @@ intents:
           - "засеки {timer_text}"
         slots:
           lang: ru
+  # "Я сделал уборку в спальне": marks it as cleaned (script.cleaning_done). Without a place, the whole home
+  FrogCleaningDone:
+    data:
+      - sentences:
+          - "[(я|мы)] [только что] <cleaned> [в комнате] {clean_area}"
+        slots:
+          lang: ru
+      - sentences:
+          - "(я|мы) [только что] <cleaned>"
+        slots:
+          lang: ru
+          clean_area: all
 lists:
+  clean_area:
+    values:
+      - in: "(во (всём|всем) доме|во всей квартире|везде)"
+        out: all
+      - in: "в спальне"
+        out: bedroom
+      - in: "в (гостиной|гостинной|зале)"
+        out: living_room
+      - in: "в (кабинете|офисе)"
+        out: office
+      - in: "в (прихожей|коридоре)"
+        out: hall
+      - in: "в (большой ванной|мастер ванной|мастер санузле)"
+        out: master_bathroom
+      - in: "в (гостевой ванной|гостевом санузле)"
+        out: guest_bathroom
+      - in: "на кухне"
+        out: kitchen
+      - in: "(у|возле|вокруг) стола"
+        out: around_the_table
+      - in: "(у|возле) дивана"
+        out: couch
   timer_text:
     wildcard: true
   # Other lengths go to Claude, which makes a voice job
@@ -177,4 +211,5 @@ lists:
       - in: "(большой ванной|мастер ванной|мастер санузле)"
         out: master_bathroom
 expansion_rules:
+  cleaned: "((сделал|сделала|сделали|закончил|закончила|закончили) уборку|убрал|убрала|убрали|убрался|убралась|убрались)"
   no_limit: "(без ограничения [по] времени|без ограничений [по времени]|без лимита [времени]|без таймера|без аренды|пока не выключу)"

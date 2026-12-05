@@ -63,6 +63,15 @@ let
         "начать": ("FrogStart", {"lang": "ru"}),
         "Начать": ("FrogStart", {"lang": "ru"}),
         "НАЧАТЬ!": ("FrogStart", {"lang": "ru"}),
+        "я сделал уборку в комнате в спальне": ("FrogCleaningDone", {"lang": "ru", "clean_area": "bedroom"}),
+        "я сделал уборку в спальне": ("FrogCleaningDone", {"lang": "ru", "clean_area": "bedroom"}),
+        "мы только что сделали уборку в гостиной": ("FrogCleaningDone", {"lang": "ru", "clean_area": "living_room"}),
+        "я убралась на кухне": ("FrogCleaningDone", {"lang": "ru", "clean_area": "kitchen"}),
+        "убрал в коридоре": ("FrogCleaningDone", {"lang": "ru", "clean_area": "hall"}),
+        "я сделала уборку в гостевой ванной": ("FrogCleaningDone", {"lang": "ru", "clean_area": "guest_bathroom"}),
+        "я сделал уборку": ("FrogCleaningDone", {"lang": "ru", "clean_area": "all"}),
+        "я сделал уборку во всём доме": ("FrogCleaningDone", {"lang": "ru", "clean_area": "all"}),
+        "я убрался": ("FrogCleaningDone", {"lang": "ru", "clean_area": "all"}),
     }
     expected_en = {
         "open the blinds": ("FrogBlindsOpen", {}),
@@ -95,6 +104,11 @@ let
         "what is the humidity on the balcony": ("FrogRoomHumidity", {"room": "balcony"}),
         "how humid is it on the balcony": ("FrogRoomHumidity", {"room": "balcony"}),
         "set a timer for 5 minutes": ("FrogTimer", {"timer_text": "for 5 minutes"}),
+        "I cleaned the bedroom": ("FrogCleaningDone", {"clean_area": "bedroom"}),
+        "I did the cleaning in the living room": ("FrogCleaningDone", {"clean_area": "living_room"}),
+        "we just tidied up around the table": ("FrogCleaningDone", {"clean_area": "around_the_table"}),
+        "I cleaned": ("FrogCleaningDone", {"clean_area": "all"}),
+        "I did the cleaning everywhere": ("FrogCleaningDone", {"clean_area": "all"}),
     }
     cases = [("ru", t, i, sl) for t, (i, sl) in expected.items()]
     cases += [("en", t, i, {"lang": "en", **sl}) for t, (i, sl) in expected_en.items()]
@@ -125,6 +139,11 @@ let
             assert ru != en and en.isascii() and not ru.isascii(), (name, ru, en)
 
     assert scripts["FrogStart"]["speech"]["text"] == "кончить"
+
+    cleaning = jinja2.Environment().from_string(scripts["FrogCleaningDone"]["speech"]["text"])
+    assert cleaning.render(lang="ru", clean_area="bedroom").strip() == "Отмечаю уборку в спальне"
+    assert cleaning.render(lang="ru").strip() == "Отмечаю уборку во всём доме"
+    assert cleaning.render(lang="en", clean_area="couch").strip() == "Marked the couch area as cleaned"
 
     # "жалюзи" says what it does
     blinds = jinja2.Environment().from_string(scripts["FrogBlindsByTime"]["speech"]["text"])
