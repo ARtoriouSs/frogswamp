@@ -1,0 +1,5 @@
+{# The time a mode turned on with days ends. Vacation covers whole days away, so it ends at the midnight after its
+   last day and the day of the return isn't Vacation. The others end at noon #}
+{% macro mode_end_time(mode) -%}
+{{- '00:00:00' if mode == 'vacation' else '12:00:00' -}}
+{%- endmacro %}

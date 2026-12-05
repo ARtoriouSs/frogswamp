@@ -51,8 +51,8 @@ input_number:
     mode: box
     unit_of_measurement: d
 
-# When a mode ends, always at 12:00. Any other time of day (1970, or the first start's midnight) means no end is set:
-# the mode is off, or only the calendar keeps it on
+# When a mode ends, at 12:00, Vacation at 00:00 (custom_templates/modes.jinja). 1970, a time in the past or another time
+# of day means no end is set: the mode is off, or only the calendar keeps it on
   mode_days_arm_mode:
     name: Arm mode days
     icon: mdi:shield-home
@@ -214,7 +214,7 @@ template:
         default_entity_id: binary_sensor.guests_in_office
         icon: mdi:chair-rolling
         state: "{{ is_state('input_boolean.guests', 'on') and states('input_select.guests_room') in ['Office', 'Both'] }}"
-      # Only for a Vacation with an end: its days (the end at 12:00 is today) or a calendar event that ends today.
+      # Only for a Vacation with an end: its days (the end is at the next midnight) or a calendar event that ends today.
       # A calendar event that goes on tomorrow keeps the mode on, so it isn't the last day then. Vacation with 0 days
       # (no end) and no event has no last day
       - name: Vacation last day
@@ -226,7 +226,7 @@ template:
           {% set days = state_attr('sensor.calendar_modes', 'vacation') or [] %}
           {% set end = states('input_datetime.mode_end_vacation') | as_datetime(none) %}
           {% set has_end = state_attr('input_datetime.mode_end_vacation', 'timestamp') | float(0) > as_timestamp(now()) %}
-          {% set end_today = has_end and end is not none and end.date() == today %}
+          {% set end_today = has_end and end is not none and (end - timedelta(seconds=1)).date() == today %}
           {% set event_ends_today = (today | string) in days and not has_end %}
           {{ is_state('input_boolean.vacation', 'on')
              and ((today + timedelta(days=1)) | string) not in days

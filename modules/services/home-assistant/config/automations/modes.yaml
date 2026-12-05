@@ -116,8 +116,8 @@
                     target:
                       entity_id: "{{ repeat.item.switch }}"
 
-# A mode turned on by hand ends at 12:00, input_number.mode_days_<mode> days from today, or never with 0 days. One turned
-# on by the calendar gets no end, its event ends it
+# A mode turned on by hand ends input_number.mode_days_<mode> days from today, at 12:00 (Vacation at 00:00,
+# custom_templates/modes.jinja), or never with 0 days. One turned on by the calendar gets no end, its event ends it
 - id: repo_modes_days_start
   alias: "Modes: set the end when a mode turns on"
   mode: queued
@@ -140,6 +140,11 @@
             entity_id: "input_number.mode_days_{{ mode_name }}"
           data:
             value: 1
+        - action: input_datetime.set_datetime
+          target:
+            entity_id: "input_datetime.mode_end_{{ mode_name }}"
+          data:
+            datetime: "1970-01-01 00:00:00"
       else:
         - variables:
             days: "{{ states('input_number.mode_days_' ~ mode_name) | int(1) }}"
@@ -147,7 +152,9 @@
           target:
             entity_id: "input_datetime.mode_end_{{ mode_name }}"
           data:
-            datetime: "{{ ((now().date() + timedelta(days=days)) ~ ' 12:00:00') if days > 0 else '1970-01-01 00:00:00' }}"
+            datetime: >-
+              {% from 'modes.jinja' import mode_end_time %}
+              {{ ((now().date() + timedelta(days=days)) ~ ' ' ~ mode_end_time(mode_name)) if days > 0 else '1970-01-01 00:00:00' }}
 
 # Days changed while the mode is on: its end moves by the change, an end already past turns the mode off. 0 takes the end
 # away, from 0 the end is the new days from today. A mode that only the calendar keeps on gets an end with the first +,
@@ -176,8 +183,9 @@
     has_end: "{{ end > as_timestamp(now()) }}"
     by_calendar: "{{ is_state('binary_sensor.calendar_' ~ mode_name ~ '_today', 'on') }}"
     new_end: >-
+      {% from 'modes.jinja' import mode_end_time %}
       {{ ((as_local(as_datetime(end)).date() + timedelta(days=change)) if has_end
-          else (now().date() + timedelta(days=days))) ~ ' 12:00:00' }}
+          else (now().date() + timedelta(days=days))) ~ ' ' ~ mode_end_time(mode_name) }}
   conditions:
     - "{{ is_state('input_boolean.' ~ mode_name, 'on') and change != 0 and (has_end or change > 0) }}"
   actions:
@@ -227,7 +235,8 @@
       data:
         value: "{{ 0 if mode_name == 'arm_mode' else 1 }}"
 
-# Also at HA start, for a 12:00 that passed while HA was down. During an event the mode stays on, the event ends it.
+# At 12:00 and at 00:00 for Vacation, also at HA start for an end that passed while HA was down. An end at another time
+# of day, or in 1970, isn't one. During an event the mode stays on, the event ends it.
 # A mode this turns off sends Mode ended (Notifications tab). Turned off by hand it sends nothing
 - id: repo_modes_days_end
   alias: "Modes: end at midday"
@@ -235,6 +244,8 @@
   triggers:
     - trigger: time
       at: "12:00:00"
+    - trigger: time
+      at: "00:00:00"
     - trigger: homeassistant
       event: start
   actions:
@@ -247,11 +258,14 @@
         sequence:
           - variables:
               end_entity: "input_datetime.mode_end_{{ repeat.item }}"
+              end_time: "{% from 'modes.jinja' import mode_end_time %}{{ mode_end_time(repeat.item) }}"
           - if: >-
-              {{ states(end_entity).endswith(' 12:00:00')
+              {{ is_state('input_boolean.' ~ repeat.item, 'on')
+                 and states(end_entity).endswith(' ' ~ end_time) and not states(end_entity).startswith('1970-')
                  and state_attr(end_entity, 'timestamp') | float(0) <= as_timestamp(now()) }}
             then:
-              - if: "{{ is_state('binary_sensor.calendar_' ~ repeat.item ~ '_today', 'on') }}"
+              # The calendar's days, not binary_sensor.calendar_<mode>_today: at 00:00 that one can still show yesterday
+              - if: "{{ (now().date() | string) in (state_attr('sensor.calendar_modes', repeat.item) or []) }}"
                 then:
                   - action: input_datetime.set_datetime
                     target:
