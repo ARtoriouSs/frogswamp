@@ -130,11 +130,8 @@ input_text:
   notification_mode_ended_vacation:
     name: "Notify: Mode ended: Vacation"
     max: 255
-  notification_mode_ended_guests_in_living_room:
-    name: "Notify: Mode ended: Guests in the living room"
-    max: 255
-  notification_mode_ended_guests_in_office:
-    name: "Notify: Mode ended: Guests in the office"
+  notification_mode_ended_guests:
+    name: "Notify: Mode ended: Guests"
     max: 255
   notification_mode_ended_arm_mode:
     name: "Notify: Mode ended: Arm mode"

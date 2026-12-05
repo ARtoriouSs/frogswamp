@@ -30,11 +30,10 @@ def moment(stamp):
     return datetime.fromtimestamp(stamp).strftime("%d.%m, %H:%M")
 
 
-def guest_mode(ha, living_room=None, office=None):
-    for mode, days in (("guests_in_living_room", living_room), ("guests_in_office", office)):
-        ha.states[f"input_boolean.{mode}"] = "on" if days else "off"
-        end = datetime.fromtimestamp(NOW + days * 86400) if days else datetime(1970, 1, 1)
-        ha.states[f"input_datetime.mode_end_{mode}"] = end.strftime("%Y-%m-%d %H:%M:%S")
+def guest_mode(ha, days=None):
+    ha.states["input_boolean.guests"] = "on" if days else "off"
+    end = datetime.fromtimestamp(NOW + days * 86400) if days else datetime(1970, 1, 1)
+    ha.states["input_datetime.mode_end_guests"] = end.strftime("%Y-%m-%d %H:%M:%S")
 
 
 class FakeTg:
@@ -323,7 +322,7 @@ def test_owner_approves_guest(parts, access):
 
 def test_guest_mode_sets_the_access_end(parts, access):
     the_bot, telegram, ha, _, _ = parts
-    guest_mode(ha, living_room=2, office=5)
+    guest_mode(ha, 5)
     the_bot.handle(message(STRANGER, "привет"))
     end = moment(NOW + 5 * 86400)
     _, text, buttons = next(item for item in telegram.sent if item[0] == OWNER)
@@ -336,7 +335,7 @@ def test_guest_mode_sets_the_access_end(parts, access):
 
 def test_guest_mode_off_before_the_tap_asks_for_days(parts, access):
     the_bot, telegram, ha, _, _ = parts
-    guest_mode(ha, office=1)
+    guest_mode(ha, 1)
     the_bot.handle(message(STRANGER, "привет"))
     guest_mode(ha)
     the_bot.handle(callback(OWNER, f"ok:{STRANGER}"))
@@ -347,8 +346,8 @@ def test_guest_mode_off_before_the_tap_asks_for_days(parts, access):
 
 def test_guest_mode_without_an_end_asks_for_days(parts):
     the_bot, telegram, ha, _, _ = parts
-    guest_mode(ha, living_room=1)
-    ha.states["input_datetime.mode_end_guests_in_living_room"] = "1970-01-01 00:00:00"
+    guest_mode(ha, 1)
+    ha.states["input_datetime.mode_end_guests"] = "1970-01-01 00:00:00"
     the_bot.handle(message(STRANGER, "привет"))
     assert [buttons for target, _, buttons in telegram.sent if target == OWNER] == [DAY_BUTTONS]
 

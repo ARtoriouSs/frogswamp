@@ -7,12 +7,20 @@ input_boolean:
   vacation:
     name: Vacation
     icon: mdi:airplane
-  guests_in_living_room:
-    name: Guests in the living room
+  # Stops the nobody-home state and runs the guest towel heat. Where the guests sleep is input_select.guests_room
+  guests:
+    name: Guests
     icon: mdi:account-multiple
-  guests_in_office:
-    name: Guests in the office
-    icon: mdi:account-multiple
+
+# Read through binary_sensor.guests_in_living_room and binary_sensor.guests_in_office below, only while Guests is on
+input_select:
+  guests_room:
+    name: Guests room
+    icon: mdi:bed
+    options:
+      - Living room
+      - Office
+      - Both
 
 # How many days a mode turned on by hand lasts: 1 is until tomorrow 12:00, 2 until the day after, 0 = no end, until it
 # is turned off. Set before the start, or while it is on to move its end. Back to 1 when the mode ends, Arm mode back to 0
@@ -34,16 +42,8 @@ input_number:
     step: 1
     mode: box
     unit_of_measurement: d
-  mode_days_guests_in_living_room:
-    name: Guests in the living room days
-    icon: mdi:account-multiple
-    min: 0
-    max: 30
-    step: 1
-    mode: box
-    unit_of_measurement: d
-  mode_days_guests_in_office:
-    name: Guests in the office days
+  mode_days_guests:
+    name: Guests days
     icon: mdi:account-multiple
     min: 0
     max: 30
@@ -73,13 +73,8 @@ input_datetime:
     icon: mdi:airplane
     has_date: true
     has_time: true
-  mode_end_guests_in_living_room:
-    name: Guests in the living room end
-    icon: mdi:account-multiple
-    has_date: true
-    has_time: true
-  mode_end_guests_in_office:
-    name: Guests in the office end
+  mode_end_guests:
+    name: Guests end
     icon: mdi:account-multiple
     has_date: true
     has_time: true
@@ -209,6 +204,16 @@ template:
         unique_id: repo_calendar_vacation_today
         icon: mdi:airplane
         state: "{{ now().date() | string in (state_attr('sensor.calendar_modes', 'vacation') or []) }}"
+      - name: Guests in the living room
+        unique_id: repo_guests_in_living_room
+        default_entity_id: binary_sensor.guests_in_living_room
+        icon: mdi:sofa
+        state: "{{ is_state('input_boolean.guests', 'on') and states('input_select.guests_room') in ['Living room', 'Both'] }}"
+      - name: Guests in the office
+        unique_id: repo_guests_in_office
+        default_entity_id: binary_sensor.guests_in_office
+        icon: mdi:chair-rolling
+        state: "{{ is_state('input_boolean.guests', 'on') and states('input_select.guests_room') in ['Office', 'Both'] }}"
       # Only for a Vacation with an end: its days (the end at 12:00 is today) or a calendar event that ends today.
       # A calendar event that goes on tomorrow keeps the mode on, so it isn't the last day then. Vacation with 0 days
       # (no end) and no event has no last day

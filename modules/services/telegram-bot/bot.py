@@ -68,7 +68,6 @@ TEXT_HELP_HOME = (
 TEXT_HELP_OWNER = TEXT_HELP_HOME + "\n/guests — гости и баны"
 TEXT_HELP_GUEST = "Пишите вопрос, я отвечу. Можно прислать фото или PDF, вопрос — в подписи. Можно прислать голосовое."
 
-GUEST_MODES = ("guests_in_living_room", "guests_in_office")
 GUEST_DAY_CHOICES = {1: "1 день", 2: "2 дня", 3: "3 дня", 7: "7 дней"}
 
 CALLBACK_ANSWERS = {"ok": "Одобрено", "no": "Отклонено", "rv": "Доступ закрыт", "ub": "Разблокирован"}
@@ -382,19 +381,14 @@ class Bot:
         self.tg.send(chat_id, f"На печать: {title}, {'цвет' if color else 'ч/б'}")
 
     def _guest_mode_end(self):
-        """When the guest mode ends in HA, the later one of two. None: off, no end set or HA doesn't answer"""
-        ends = []
-        for mode in GUEST_MODES:
-            state = self.ha.state(f"input_boolean.{mode}")
-            if state is None:
-                return None
-            if state != "on":
-                continue
-            try:
-                ends.append(datetime.fromisoformat(self.ha.state(f"input_datetime.mode_end_{mode}") or "").timestamp())
-            except ValueError:
-                continue
-        return max((end for end in ends if end > self.clock()), default=None)
+        """When the guest mode ends in HA. None: off, no end set or HA doesn't answer"""
+        if self.ha.state("input_boolean.guests") != "on":
+            return None
+        try:
+            end = datetime.fromisoformat(self.ha.state("input_datetime.mode_end_guests") or "").timestamp()
+        except ValueError:
+            return None
+        return end if end > self.clock() else None
 
     def _join(self, user, chat_id, text):
         owners = self._access("audience", "system")

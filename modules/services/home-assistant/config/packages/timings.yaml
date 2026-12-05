@@ -149,6 +149,24 @@ input_select:
       - Bedtime
       - Sunset
       - Sunrise
+  time_anchor_cube_guests_quiet:
+    name: Cube quiet with office guests anchor
+    icon: mdi:weather-night
+    options:
+      - Time
+      - Wakeup
+      - Bedtime
+      - Sunset
+      - Sunrise
+  time_anchor_cube_guests_back:
+    name: Cube back with office guests anchor
+    icon: mdi:weather-sunny
+    options:
+      - Time
+      - Wakeup
+      - Bedtime
+      - Sunset
+      - Sunrise
   time_anchor_phone_battery_check:
     name: Phone battery check anchor
     icon: mdi:cellphone-charging
@@ -248,6 +266,16 @@ input_datetime:
   time_at_blinds_night_close:
     name: Blinds night full close set time
     icon: mdi:blinds
+    has_date: false
+    has_time: true
+  time_at_cube_guests_quiet:
+    name: Cube quiet with office guests set time
+    icon: mdi:weather-night
+    has_date: false
+    has_time: true
+  time_at_cube_guests_back:
+    name: Cube back with office guests set time
+    icon: mdi:weather-sunny
     has_date: false
     has_time: true
   time_at_phone_battery_check:
@@ -390,6 +418,22 @@ input_number:
     step: 5
     mode: box
     unit_of_measurement: min
+  time_offset_cube_guests_quiet:
+    name: Cube quiet with office guests adjustment
+    icon: mdi:clock-plus-outline
+    min: -600
+    max: 600
+    step: 5
+    mode: box
+    unit_of_measurement: min
+  time_offset_cube_guests_back:
+    name: Cube back with office guests adjustment
+    icon: mdi:clock-plus-outline
+    min: -600
+    max: 600
+    step: 5
+    mode: box
+    unit_of_measurement: min
   time_offset_phone_battery_check:
     name: Phone battery check adjustment
     icon: mdi:clock-plus-outline
@@ -463,6 +507,9 @@ input_boolean:
   # The same for the pickers that were fixed times before
   timings_fixed_ready:
     name: Fixed time pickers set up
+    icon: mdi:check
+  timings_guests_ready:
+    name: Guests time pickers set up
     icon: mdi:check
 
 template:
@@ -606,6 +653,20 @@ template:
         icon: mdi:blinds
         state: "{% from 'timings.jinja' import next_time %}{{ next_time('blinds_night_close') or none }}"
         availability: "{% from 'timings.jinja' import next_time %}{{ next_time('blinds_night_close') != '' }}"
+      - <<: *next_time
+        name: Cube quiet with office guests time
+        unique_id: repo_time_cube_guests_quiet
+        default_entity_id: sensor.time_cube_guests_quiet
+        icon: mdi:weather-night
+        state: "{% from 'timings.jinja' import next_time %}{{ next_time('cube_guests_quiet') or none }}"
+        availability: "{% from 'timings.jinja' import next_time %}{{ next_time('cube_guests_quiet') != '' }}"
+      - <<: *next_time
+        name: Cube back with office guests time
+        unique_id: repo_time_cube_guests_back
+        default_entity_id: sensor.time_cube_guests_back
+        icon: mdi:weather-sunny
+        state: "{% from 'timings.jinja' import next_time %}{{ next_time('cube_guests_back') or none }}"
+        availability: "{% from 'timings.jinja' import next_time %}{{ next_time('cube_guests_back') != '' }}"
       - <<: *next_time
         name: Phone battery check time
         unique_id: repo_time_phone_battery_check

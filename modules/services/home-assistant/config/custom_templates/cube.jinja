@@ -1,4 +1,12 @@
-{# Quiet mode: the green dot at 0%. A macro and not a sensor, so it is right at once after one of the modes changes #}
+{# Quiet mode: the green dot at 0%. A macro and not a sensor, so it is right at once after one of the modes changes.
+   With guests in the office it is quiet from the guests' quiet time to their back time: then the back time comes first.
+   A time sensor keeps a time that just passed for 1 min, so one at or before now has just come #}
 {% macro cube_quiet() -%}
-{{- is_state('input_boolean.vacation', 'on') or is_state('input_boolean.cube_night', 'on') or is_state('input_boolean.nobody_home', 'on') -}}
+{%- set quiet_at = states('sensor.time_cube_guests_quiet') | as_datetime(none) -%}
+{%- set back_at = states('sensor.time_cube_guests_back') | as_datetime(none) -%}
+{%- set guests_night = is_state('binary_sensor.guests_in_office', 'on')
+      and quiet_at is not none and back_at is not none and back_at > now()
+      and (quiet_at <= now() or back_at < quiet_at) -%}
+{{- is_state('input_boolean.vacation', 'on') or is_state('input_boolean.cube_night', 'on')
+    or is_state('input_boolean.nobody_home', 'on') or guests_night -}}
 {%- endmacro %}

@@ -74,6 +74,8 @@
         - input_boolean.cube_night
         - input_boolean.nobody_home
       state: "off"
+    # Also the guests' night in the office
+    - "{% from 'cube.jinja' import cube_quiet %}{{ not cube_quiet() | bool }}"
     - condition: state
       entity_id: binary_sensor.desk_automations_allowed
       state: "on"

@@ -101,6 +101,43 @@
       target:
         entity_id: input_boolean.timings_fixed_ready
 
+# The cube times for guests in the office, added later: own flag, so the ones above aren't set again
+- id: repo_timings_guests_first_values
+  alias: "Schedule times: first values of the guests' cube times"
+  triggers:
+    - trigger: homeassistant
+      event: start
+    - trigger: event
+      event_type: automation_reloaded
+  conditions:
+    - condition: state
+      entity_id: input_boolean.timings_guests_ready
+      state: "off"
+  actions:
+    - repeat:
+        for_each:
+          - {key: cube_guests_quiet, time: "22:00:00"}
+          - {key: cube_guests_back, time: "12:00:00"}
+        sequence:
+          - action: input_select.select_option
+            target:
+              entity_id: "input_select.time_anchor_{{ repeat.item.key }}"
+            data:
+              option: Time
+          - action: input_number.set_value
+            target:
+              entity_id: "input_number.time_offset_{{ repeat.item.key }}"
+            data:
+              value: 0
+          - action: input_datetime.set_datetime
+            target:
+              entity_id: "input_datetime.time_at_{{ repeat.item.key }}"
+            data:
+              time: "{{ repeat.item.time }}"
+    - action: input_boolean.turn_on
+      target:
+        entity_id: input_boolean.timings_guests_ready
+
 # A set time has no adjustment
 - id: repo_timings_set_time_no_adjustment
   alias: "Schedule times: no adjustment with a set time"
@@ -124,6 +161,8 @@
         - input_select.time_anchor_cube_night_on
         - input_select.time_anchor_cube_night_off
         - input_select.time_anchor_blinds_night_close
+        - input_select.time_anchor_cube_guests_quiet
+        - input_select.time_anchor_cube_guests_back
         - input_select.time_anchor_phone_battery_check
         - input_select.time_anchor_car_part_check
       to: Time

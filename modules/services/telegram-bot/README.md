@@ -34,7 +34,7 @@ Only the numeric Telegram ID counts. Handles and names are never used to decide 
 ## Guests
 
 1. A stranger writes to the bot. The owner gets the name, the first text and the buttons to approve or decline.
-2. While a guest mode (living room or office) is on in HA, *Одобрить до …* opens access until that mode ends, the later one if both are on. With the mode off, no end set or HA not answering, the owner picks 1, 2, 3 or 7 days (of 24 h). The end is fixed at the tap: changing the mode later doesn't move it. *Отклонить*: the person is banned, the bot ignores them.
+2. While Guests is on in HA, *Одобрить до …* opens access until the mode ends. With the mode off, no end set or HA not answering, the owner picks 1, 2, 3 or 7 days (of 24 h). The end is fixed at the tap: changing the mode later doesn't move it. *Отклонить*: the person is banned, the bot ignores them.
 3. `/guests` lists guests and bans, with buttons to close access or unban.
 
 Limits: one open request per stranger, a request expires after 3 days, at most 5 new requests per hour in total. The state is in `/var/lib/telegram-bot/access.json`; a broken file is moved to `access.json.bad` and the bot starts with no guests. The owner and the partner can't be guests or banned.

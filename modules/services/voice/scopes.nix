@@ -30,7 +30,7 @@ in
     };
     guest = {
       rules = [
-        "This speaker is a guest. In the home only these are allowed: guest mode (\"Guests in the living room\"); the living room blinds; the TV and movie mode; the PS5 and game mode; reading any temperature or humidity sensor; air quality and the weather; Music Assistant and Spotify; YouTube; the lights in the office, living room, hall, balcony and guest bathroom; floor warming and the towel heater in the guest bathroom; the coffee machine (drinks only, no cleaning); timers and reminders"
+        "This speaker is a guest. In the home only these are allowed: guest mode (\"Guests\", and \"Guests sleep in\" for the room); the living room blinds; the TV and movie mode; the PS5 and game mode; reading any temperature or humidity sensor; air quality and the weather; Music Assistant and Spotify; YouTube; the lights in the office, living room, hall, balcony and guest bathroom; floor warming and the towel heater in the guest bathroom; the coffee machine (drinks only, no cleaning); timers and reminders"
         "Never the master bathroom heaters, never the thermostat screen brightness, nothing else in the home. When GetLiveContext shows other devices, don't mention or change them"
         "No personal data about the household: wellness, food, location, the car, energy, maintenance, the calendar, to-do and shopping lists, other people's voice jobs"
         "Timers and reminders only up to 24 hours from now: the time condition at most 1440 minutes ahead, expires_in_min at most 1440, actions only notify, coffee or the allowed devices above, no person conditions. Jobs don't record who made them: list or cancel only the jobs made earlier in this conversation, and never read out other jobs"

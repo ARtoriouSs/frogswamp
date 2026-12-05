@@ -126,8 +126,7 @@
       entity_id:
         - input_boolean.day_off
         - input_boolean.vacation
-        - input_boolean.guests_in_living_room
-        - input_boolean.guests_in_office
+        - input_boolean.guests
         - input_boolean.arm_mode
       from: "off"
       to: "on"
@@ -161,8 +160,7 @@
       entity_id:
         - input_number.mode_days_day_off
         - input_number.mode_days_vacation
-        - input_number.mode_days_guests_in_living_room
-        - input_number.mode_days_guests_in_office
+        - input_number.mode_days_guests
         - input_number.mode_days_arm_mode
       not_from:
         - unavailable
@@ -211,8 +209,7 @@
       entity_id:
         - input_boolean.day_off
         - input_boolean.vacation
-        - input_boolean.guests_in_living_room
-        - input_boolean.guests_in_office
+        - input_boolean.guests
         - input_boolean.arm_mode
       from: "on"
       to: "off"
@@ -245,8 +242,7 @@
         for_each:
           - day_off
           - vacation
-          - guests_in_living_room
-          - guests_in_office
+          - guests
           - arm_mode
         sequence:
           - variables:

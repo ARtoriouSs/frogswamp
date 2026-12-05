@@ -2,7 +2,8 @@
 # when it is turned off, so there is no off schedule) and shows a random animated frog, plus
 # short animations when the desk, blinds or modes change. The short ones play even when the
 # cube is off (wake) and then go back to what was there before.
-# Quiet mode, from bedtime to wakeup, during Vacation and while nobody is home: only a green dot at 0%.
+# Quiet mode, from bedtime to wakeup, during Vacation, while nobody is home and at night while guests sleep in the
+# office (22:00 to 12:00 by default, the Times on the Schedule tab): only a green dot at 0%.
 # Frogs and problem signs stop, event animations still play at 100%
 
 # Cube night goes on and off at the times picked on the Schedule tab (bedtime and wakeup by default). The background tells if the cube is dimmed now: the dot means it is.
@@ -18,6 +19,21 @@
     - trigger: time
       id: night_end
       at: sensor.time_cube_night_off
+    - trigger: time
+      id: guests
+      at: sensor.time_cube_guests_quiet
+    - trigger: time
+      id: guests
+      at: sensor.time_cube_guests_back
+    - trigger: state
+      id: guests
+      entity_id: binary_sensor.guests_in_office
+      from:
+        - "on"
+        - "off"
+      to:
+        - "on"
+        - "off"
     # Cube night also by hand, e.g. after a missed wakeup
     - trigger: state
       id: mode
@@ -146,7 +162,7 @@
       entity_id:
         - input_boolean.day_off
         - input_boolean.vacation
-        - input_boolean.guests_in_living_room
+        - input_boolean.guests
       from:
         - "on"
         - "off"
