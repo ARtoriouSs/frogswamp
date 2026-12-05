@@ -41,30 +41,6 @@ input_datetime:
     has_time: true
     initial: "22:00:00"
 
-  # Fixed times of single automations, set on the Schedule tab (the two alerts also on the Notifications tab).
-  # No initial, so HA keeps what is set there. The first start sets them (automations/schedule.yaml)
-  blinds_close_night:
-    name: Blinds full close at night
-    icon: mdi:blinds
-    has_date: false
-    has_time: true
-  phone_battery_evening:
-    name: Phone battery evening check
-    icon: mdi:cellphone-charging
-    has_date: false
-    has_time: true
-  car_part_check:
-    name: Car part due check
-    icon: mdi:car-wrench
-    has_date: false
-    has_time: true
-
-input_boolean:
-  # Off only before the first start, when the fixed times get their values
-  fixed_times_ready:
-    name: Fixed times set up
-    icon: mdi:check
-
 # The wakeup of the coming morning: the phone alarm if it rings on that morning from 04:00 to before 13:00,
 # otherwise the fallback for that day. The morning changes at 14:00, after the last possible "wakeup + 1 h" trigger.
 # The phone moves on to its next alarm as soon as one rings, so a wakeup that has passed is kept until 14:00.

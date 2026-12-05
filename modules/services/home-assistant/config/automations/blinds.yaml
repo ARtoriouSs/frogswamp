@@ -37,7 +37,7 @@
   alias: "Blinds: full close at night"
   triggers:
     - trigger: time
-      at: input_datetime.blinds_close_night
+      at: sensor.time_blinds_night_close
   conditions:
     - condition: state
       entity_id:

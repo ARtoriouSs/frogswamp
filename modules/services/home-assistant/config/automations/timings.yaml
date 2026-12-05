@@ -63,6 +63,44 @@
       target:
         entity_id: input_boolean.timings_ready
 
+# The pickers that were fixed times before, at those times (no adjustment)
+- id: repo_timings_fixed_first_values
+  alias: "Schedule times: first values of the former fixed times"
+  triggers:
+    - trigger: homeassistant
+      event: start
+    - trigger: event
+      event_type: automation_reloaded
+  conditions:
+    - condition: state
+      entity_id: input_boolean.timings_fixed_ready
+      state: "off"
+  actions:
+    - repeat:
+        for_each:
+          - {key: blinds_night_close, time: "02:00:00"}
+          - {key: phone_battery_check, time: "16:00:00"}
+          - {key: car_part_check, time: "18:00:00"}
+        sequence:
+          - action: input_select.select_option
+            target:
+              entity_id: "input_select.time_anchor_{{ repeat.item.key }}"
+            data:
+              option: Time
+          - action: input_number.set_value
+            target:
+              entity_id: "input_number.time_offset_{{ repeat.item.key }}"
+            data:
+              value: 0
+          - action: input_datetime.set_datetime
+            target:
+              entity_id: "input_datetime.time_at_{{ repeat.item.key }}"
+            data:
+              time: "{{ repeat.item.time }}"
+    - action: input_boolean.turn_on
+      target:
+        entity_id: input_boolean.timings_fixed_ready
+
 # A set time has no adjustment
 - id: repo_timings_set_time_no_adjustment
   alias: "Schedule times: no adjustment with a set time"
@@ -85,6 +123,9 @@
         - input_select.time_anchor_screens_bright
         - input_select.time_anchor_cube_night_on
         - input_select.time_anchor_cube_night_off
+        - input_select.time_anchor_blinds_night_close
+        - input_select.time_anchor_phone_battery_check
+        - input_select.time_anchor_car_part_check
       to: Time
   actions:
     - action: input_number.set_value

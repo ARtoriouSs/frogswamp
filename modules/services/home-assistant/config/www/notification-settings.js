@@ -292,6 +292,9 @@ class FrogNotificationSettings extends HTMLElement {
   saveTime(field) {
     const part = (name) => field.parentElement.querySelector(`select[data-part="${name}"]`).value;
     this._hass.callService("input_datetime", "set_datetime", { entity_id: field.dataset.time, time: `${part("hour")}:${part("minute")}:00` });
+    // A Schedule tab picker: a time set here is a set time, not an adjusted wakeup or sunset
+    const key = field.dataset.time.match(/^input_datetime\.time_at_(.+)$/)?.[1];
+    if (key) this._hass.callService("input_select", "select_option", { entity_id: `input_select.time_anchor_${key}`, option: "Time" });
   }
 
   saveLevel(field) {

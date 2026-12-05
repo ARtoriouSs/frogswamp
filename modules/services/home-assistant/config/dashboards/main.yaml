@@ -2214,27 +2214,264 @@ views:
             grid_options:
               columns: 12
               rows: 1
+
+      # When the scheduled automations run: a set time, or wakeup, bedtime, sunset or sunrise with an adjustment.
+      # The right side shows the next time (packages/timings.yaml)
+      - type: grid
+        column_span: 2
+        cards:
+          - type: heading
+            heading: Times
+            icon: mdi:clock-edit-outline
+          - type: custom:frog-time-pickers
+            grid_options:
+              columns: full
+            rows:
+              - key: blinds_close
+                name: Blinds evening close
+              - key: blinds_open
+                name: Blinds morning open
+              - key: curtains_close
+                name: Curtains close
+              - key: floor_master_morning
+                name: Master floor, morning
+                duration: true
+              - key: floor_master_night
+                name: Master floor, night
+                duration: true
+              - key: floor_guest_morning
+                name: Guest floor, morning
+                duration: true
+              - key: floor_guest_night
+                name: Guest floor, night
+                duration: true
+              - key: towel_master
+                name: Towel heat (guest too, with guests)
+                duration: true
+              - key: morning_target_start
+                name: Morning target start
+              - key: morning_target_end
+                name: Morning target end
+              - key: night_target_start
+                name: Night target start (ends at the morning start)
+              - key: screens_dim
+                name: Thermostat screens dim
+              - key: screens_bright
+                name: Thermostat screens bright
+              - key: cube_night_on
+                name: Cube night on
+              - key: cube_night_off
+                name: Cube night off
+              - key: blinds_night_close
+                name: Blinds night full close
+              - key: phone_battery_check
+                name: Phone battery check (also on the Notifications tab)
+              - key: car_part_check
+                name: Car part due check (also on the Notifications tab)
+              - key: meeting_sign
+                name: Meeting sign on the cube
+                before: 180
+
+      - type: grid
+        cards:
+          - type: heading
+            heading: Location
+            icon: mdi:map-marker
+          - <<: *sched_toggle
+            entity: input_boolean.location_paused
+            primary: Nobody home automations
+            secondary: "{{ 'Paused' if is_state(entity, 'on') else 'Running' }}"
+            icon: "{{ 'mdi:map-marker-off' if is_state(entity, 'on') else 'mdi:map-marker-check' }}"
+            color: "{{ 'amber' if is_state(entity, 'on') else 'green' }}"
+          - &desk_location
+            <<: *sched_toggle
+            entity: input_boolean.desk_location_paused
+            primary: Desk location rule
+            secondary: "{{ 'Paused' if is_state(entity, 'on') else ('Running, away' if is_state('binary_sensor.desk_automations_allowed', 'off') else 'Running') }}"
+            icon: "{{ 'mdi:map-marker-off' if is_state(entity, 'on') else 'mdi:map-marker-check' }}"
+            color: "{{ 'amber' if is_state(entity, 'on') else 'green' }}"
+          # Only shows the state, the presence automations set it
+          - <<: *sched_toggle
+            entity: input_boolean.nobody_home
+            primary: "{{ 'Nobody home' if is_state(entity, 'on') else 'Someone home' }}"
+            secondary: Home state
+            icon: "{{ 'mdi:home-export-outline' if is_state(entity, 'on') else 'mdi:home-account' }}"
+            color: "{{ 'orange' if is_state(entity, 'on') else 'green' }}"
+            tap_action:
+              action: more-info
+            hold_action:
+              action: none
           - type: heading
             heading: ""
-          # Times of single automations (packages/schedule.yaml). The two alerts are also on the Notifications tab
           - type: heading
-            heading: Fixed times
+            heading: Schedules
             icon: mdi:clock-outline
-          - <<: *time
-            entity: input_datetime.blinds_close_night
-            secondary: Blinds night close
+          - type: heading
+            heading: Desk
+            heading_style: subtitle
+          - <<: *sched_toggle
+            entity: automation.desk_schedule
+            primary: Standing breaks
+            icon: mdi:desk
+            vertical: false
+            grid_options:
+              columns: 12
+              rows: 1
+          # Each break: on/off, its start and its length (10 min to 4 h, kept in that range). Tap a time to change it
+          - &desk_break_toggle
+            <<: *sched_toggle
+            entity: input_boolean.desk_break_1
+            primary: Break 1
+            vertical: false
+            grid_options:
+              columns: 4
+              rows: 1
+          - &desk_break_start
+            type: custom:mushroom-template-card
+            entity: input_datetime.desk_break_1_start
+            primary: Start
+            secondary: "{{ states(entity)[:5] }}"
+            icon: mdi:clock-start
+            color: "{{ 'green' if is_state(entity | replace('_start', '') | replace('input_datetime.', 'input_boolean.'), 'on') else 'disabled' }}"
+            grid_options:
+              columns: 4
+              rows: 1
+            tap_action:
+              action: more-info
+          - &desk_break_length
+            <<: *desk_break_start
+            entity: input_datetime.desk_break_1_length
+            primary: Length
+            secondary: >-
+              {% set length = as_timedelta(states(entity)) %}
+              {% set minutes = (length.total_seconds() // 60) | int if length else 30 %}
+              {{ (minutes // 60 ~ ' h ' if minutes >= 60 else '') ~ (minutes % 60 ~ ' min' if minutes % 60 else '') }}
+              {{- ' (used: 10 min)' if minutes < 10 else (' (used: 4 h)' if minutes > 240 else '') }}
+            icon: mdi:timer-outline
+            color: "{{ 'green' if is_state(entity | replace('_length', '') | replace('input_datetime.', 'input_boolean.'), 'on') else 'disabled' }}"
+          - <<: *desk_break_toggle
+            entity: input_boolean.desk_break_2
+            primary: Break 2
+          - <<: *desk_break_start
+            entity: input_datetime.desk_break_2_start
+          - <<: *desk_break_length
+            entity: input_datetime.desk_break_2_length
+          - <<: *desk_break_toggle
+            entity: input_boolean.desk_break_3
+            primary: Break 3
+          - <<: *desk_break_start
+            entity: input_datetime.desk_break_3_start
+          - <<: *desk_break_length
+            entity: input_datetime.desk_break_3_length
+          - <<: *desk_break_toggle
+            entity: input_boolean.desk_break_4
+            primary: Break 4
+          - <<: *desk_break_start
+            entity: input_datetime.desk_break_4_start
+          - <<: *desk_break_length
+            entity: input_datetime.desk_break_4_length
+          - <<: *desk_break_toggle
+            entity: input_boolean.desk_break_5
+            primary: Break 5
+          - <<: *desk_break_start
+            entity: input_datetime.desk_break_5_start
+          - <<: *desk_break_length
+            entity: input_datetime.desk_break_5_length
+          - <<: *sched_toggle
+            entity: input_boolean.work_meetings_paused
+            primary: Work meetings
+            secondary: "{{ 'Paused' if is_state(entity, 'on') else 'Running' }}"
+            icon: mdi:account-group
+            color: "{{ 'amber' if is_state(entity, 'on') else 'green' }}"
+            vertical: false
+            grid_options:
+              columns: 12
+              rows: 1
+          - type: heading
+            heading: Heating
+            heading_style: subtitle
+          - <<: *sched_toggle
+            entity: automation.floor_warming_master_schedule
+            primary: Master floor
+            icon: mdi:heating-coil
+          - <<: *sched_toggle
+            entity: automation.floor_warming_guest_schedule
+            primary: Guest floor
+            icon: mdi:heating-coil
+          - <<: *sched_toggle
+            entity: automation.towel_heat_master_schedule
+            primary: Master towel heat
+            icon: mdi:radiator
+          - <<: *sched_toggle
+            entity: automation.towel_heat_guest_schedule
+            primary: Guest towel heat
+            secondary: >-
+              {{ 'Off' if is_state(entity, 'off')
+                 else ('On' if is_state('input_boolean.guests_in_living_room', 'on')
+                               or is_state('input_boolean.guests_in_office', 'on') else 'Waits for guests') }}
+            # frog-bar-card for its hint, no bar
+            type: custom:frog-bar-card
+            bar: null
+            hint: |-
+              Works only when a guests mode is on: in the living room, in the office, or both.
+              Then it heats the guest towels like the master schedule: 3 h from 1 h before bedtime
+            icon: mdi:radiator
+          # Off = the night or morning change of the room targets isn't used, the degrees are on the Climate tab
+          - <<: *sched_toggle
+            entity: input_boolean.room_target_change_night_paused
+            primary: Night target
+            secondary: "{{ 'Off' if is_state(entity, 'on') else 'On · %+.1f °C' | format(states('input_number.room_target_change_night') | float(0)) }}"
+            icon: mdi:weather-night
+            color: "{{ 'disabled' if is_state(entity, 'on') else 'green' }}"
+          - <<: *sched_toggle
+            entity: input_boolean.room_target_change_morning_paused
+            primary: Morning target
+            secondary: "{{ 'Off' if is_state(entity, 'on') else 'On · %+.1f °C' | format(states('input_number.room_target_change_morning') | float(0)) }}"
+            icon: mdi:weather-sunset-up
+            color: "{{ 'disabled' if is_state(entity, 'on') else 'green' }}"
+          # The monthly calibration of the radiator valves in summer, so their pins don't stick
+          - <<: *sched_toggle
+            entity: automation.radiator_valves_summer_pin_exercise
+            primary: Valve pin exercise
+            secondary: "{{ 'On · May to Sep, last day' if is_state(entity, 'on') else 'Off' }}"
+            icon: mdi:valve
+          - type: heading
+            heading: Curtains and blinds
+            heading_style: subtitle
+          - <<: *sched_toggle
+            entity: automation.curtains_close_at_sunset
+            primary: Curtains at sunset
+            icon: mdi:curtains-closed
+          - <<: *sched_toggle
+            entity: automation.blinds_open_1_h_after_sunrise
+            primary: Blinds morning open
+            icon: mdi:blinds-open
+          - <<: *sched_toggle
+            entity: automation.blinds_full_close_2_h_after_sunset
+            primary: Blinds evening close
             icon: mdi:blinds
-            color: blue-grey
-          - <<: *time
-            entity: input_datetime.phone_battery_evening
-            secondary: Phone battery check
-            icon: mdi:cellphone-charging
-            color: blue-grey
-          - <<: *time
-            entity: input_datetime.car_part_check
-            secondary: Car part due check
-            icon: mdi:car-wrench
-            color: blue-grey
+          - <<: *sched_toggle
+            entity: automation.blinds_full_close_at_02_00
+            primary: Blinds night close
+            icon: mdi:blinds
+          # The balcony door blind doesn't open, close or raise while the balcony window is open (scripts/blinds.yaml)
+          - <<: *sched_toggle
+            entity: input_boolean.balcony_blind_hold_paused
+            primary: Balcony blind window check
+            secondary: "{{ 'Off' if is_state(entity, 'on') else 'On' }}"
+            icon: mdi:window-open-variant
+            color: "{{ 'disabled' if is_state(entity, 'on') else 'green' }}"
+          - type: heading
+            heading: Cube
+            heading_style: subtitle
+          - <<: *sched_toggle
+            entity: automation.cube_another_frog_every_hour
+            primary: Frog every hour
+            icon: frog:frog-face
+          - <<: *sched_toggle
+            entity: automation.cube_green_dot_at_night_and_on_vacation
+            primary: Night green dot
+            icon: mdi:weather-night
 
       - type: grid
         column_span: 2
@@ -2438,258 +2675,6 @@ views:
               confirmation:
                 text: "Cancel this job?"
 
-      - type: grid
-        cards:
-          - type: heading
-            heading: Location
-            icon: mdi:map-marker
-          - <<: *sched_toggle
-            entity: input_boolean.location_paused
-            primary: Nobody home automations
-            secondary: "{{ 'Paused' if is_state(entity, 'on') else 'Running' }}"
-            icon: "{{ 'mdi:map-marker-off' if is_state(entity, 'on') else 'mdi:map-marker-check' }}"
-            color: "{{ 'amber' if is_state(entity, 'on') else 'green' }}"
-          - &desk_location
-            <<: *sched_toggle
-            entity: input_boolean.desk_location_paused
-            primary: Desk location rule
-            secondary: "{{ 'Paused' if is_state(entity, 'on') else ('Running, away' if is_state('binary_sensor.desk_automations_allowed', 'off') else 'Running') }}"
-            icon: "{{ 'mdi:map-marker-off' if is_state(entity, 'on') else 'mdi:map-marker-check' }}"
-            color: "{{ 'amber' if is_state(entity, 'on') else 'green' }}"
-          # Only shows the state, the presence automations set it
-          - <<: *sched_toggle
-            entity: input_boolean.nobody_home
-            primary: "{{ 'Nobody home' if is_state(entity, 'on') else 'Someone home' }}"
-            secondary: Home state
-            icon: "{{ 'mdi:home-export-outline' if is_state(entity, 'on') else 'mdi:home-account' }}"
-            color: "{{ 'orange' if is_state(entity, 'on') else 'green' }}"
-            tap_action:
-              action: more-info
-            hold_action:
-              action: none
-          - type: heading
-            heading: ""
-          - type: heading
-            heading: Schedules
-            icon: mdi:clock-outline
-          - type: heading
-            heading: Desk
-            heading_style: subtitle
-          - <<: *sched_toggle
-            entity: automation.desk_schedule
-            primary: Standing breaks
-            icon: mdi:desk
-            vertical: false
-            grid_options:
-              columns: 12
-              rows: 1
-          # Each break: on/off, its start and its length (10 min to 4 h, kept in that range). Tap a time to change it
-          - &desk_break_toggle
-            <<: *sched_toggle
-            entity: input_boolean.desk_break_1
-            primary: Break 1
-            vertical: false
-            grid_options:
-              columns: 4
-              rows: 1
-          - &desk_break_start
-            type: custom:mushroom-template-card
-            entity: input_datetime.desk_break_1_start
-            primary: Start
-            secondary: "{{ states(entity)[:5] }}"
-            icon: mdi:clock-start
-            color: "{{ 'green' if is_state(entity | replace('_start', '') | replace('input_datetime.', 'input_boolean.'), 'on') else 'disabled' }}"
-            grid_options:
-              columns: 4
-              rows: 1
-            tap_action:
-              action: more-info
-          - &desk_break_length
-            <<: *desk_break_start
-            entity: input_datetime.desk_break_1_length
-            primary: Length
-            secondary: >-
-              {% set length = as_timedelta(states(entity)) %}
-              {% set minutes = (length.total_seconds() // 60) | int if length else 30 %}
-              {{ (minutes // 60 ~ ' h ' if minutes >= 60 else '') ~ (minutes % 60 ~ ' min' if minutes % 60 else '') }}
-              {{- ' (used: 10 min)' if minutes < 10 else (' (used: 4 h)' if minutes > 240 else '') }}
-            icon: mdi:timer-outline
-            color: "{{ 'green' if is_state(entity | replace('_length', '') | replace('input_datetime.', 'input_boolean.'), 'on') else 'disabled' }}"
-          - <<: *desk_break_toggle
-            entity: input_boolean.desk_break_2
-            primary: Break 2
-          - <<: *desk_break_start
-            entity: input_datetime.desk_break_2_start
-          - <<: *desk_break_length
-            entity: input_datetime.desk_break_2_length
-          - <<: *desk_break_toggle
-            entity: input_boolean.desk_break_3
-            primary: Break 3
-          - <<: *desk_break_start
-            entity: input_datetime.desk_break_3_start
-          - <<: *desk_break_length
-            entity: input_datetime.desk_break_3_length
-          - <<: *desk_break_toggle
-            entity: input_boolean.desk_break_4
-            primary: Break 4
-          - <<: *desk_break_start
-            entity: input_datetime.desk_break_4_start
-          - <<: *desk_break_length
-            entity: input_datetime.desk_break_4_length
-          - <<: *desk_break_toggle
-            entity: input_boolean.desk_break_5
-            primary: Break 5
-          - <<: *desk_break_start
-            entity: input_datetime.desk_break_5_start
-          - <<: *desk_break_length
-            entity: input_datetime.desk_break_5_length
-          - <<: *sched_toggle
-            entity: input_boolean.work_meetings_paused
-            primary: Work meetings
-            secondary: "{{ 'Paused' if is_state(entity, 'on') else 'Running' }}"
-            icon: mdi:account-group
-            color: "{{ 'amber' if is_state(entity, 'on') else 'green' }}"
-            vertical: false
-            grid_options:
-              columns: 12
-              rows: 1
-          - type: heading
-            heading: Heating
-            heading_style: subtitle
-          - <<: *sched_toggle
-            entity: automation.floor_warming_master_schedule
-            primary: Master floor
-            icon: mdi:heating-coil
-          - <<: *sched_toggle
-            entity: automation.floor_warming_guest_schedule
-            primary: Guest floor
-            icon: mdi:heating-coil
-          - <<: *sched_toggle
-            entity: automation.towel_heat_master_schedule
-            primary: Master towel heat
-            icon: mdi:radiator
-          - <<: *sched_toggle
-            entity: automation.towel_heat_guest_schedule
-            primary: Guest towel heat
-            secondary: >-
-              {{ 'Off' if is_state(entity, 'off')
-                 else ('On' if is_state('input_boolean.guests_in_living_room', 'on')
-                               or is_state('input_boolean.guests_in_office', 'on') else 'Waits for guests') }}
-            # frog-bar-card for its hint, no bar
-            type: custom:frog-bar-card
-            bar: null
-            hint: |-
-              Works only when a guests mode is on: in the living room, in the office, or both.
-              Then it heats the guest towels like the master schedule: 3 h from 1 h before bedtime
-            icon: mdi:radiator
-          # Off = the night or morning change of the room targets isn't used, the degrees are on the Climate tab
-          - <<: *sched_toggle
-            entity: input_boolean.room_target_change_night_paused
-            primary: Night target
-            secondary: "{{ 'Off' if is_state(entity, 'on') else 'On · %+.1f °C' | format(states('input_number.room_target_change_night') | float(0)) }}"
-            icon: mdi:weather-night
-            color: "{{ 'disabled' if is_state(entity, 'on') else 'green' }}"
-          - <<: *sched_toggle
-            entity: input_boolean.room_target_change_morning_paused
-            primary: Morning target
-            secondary: "{{ 'Off' if is_state(entity, 'on') else 'On · %+.1f °C' | format(states('input_number.room_target_change_morning') | float(0)) }}"
-            icon: mdi:weather-sunset-up
-            color: "{{ 'disabled' if is_state(entity, 'on') else 'green' }}"
-          # The monthly calibration of the radiator valves in summer, so their pins don't stick
-          - <<: *sched_toggle
-            entity: automation.radiator_valves_summer_pin_exercise
-            primary: Valve pin exercise
-            secondary: "{{ 'On · May to Sep, last day' if is_state(entity, 'on') else 'Off' }}"
-            icon: mdi:valve
-          - type: heading
-            heading: Curtains and blinds
-            heading_style: subtitle
-          - <<: *sched_toggle
-            entity: automation.curtains_close_at_sunset
-            primary: Curtains at sunset
-            icon: mdi:curtains-closed
-          - <<: *sched_toggle
-            entity: automation.blinds_open_1_h_after_sunrise
-            primary: Blinds morning open
-            icon: mdi:blinds-open
-          - <<: *sched_toggle
-            entity: automation.blinds_full_close_2_h_after_sunset
-            primary: Blinds evening close
-            icon: mdi:blinds
-          - <<: *sched_toggle
-            entity: automation.blinds_full_close_at_02_00
-            primary: Blinds night close
-            icon: mdi:blinds
-          # The balcony door blind doesn't open, close or raise while the balcony window is open (scripts/blinds.yaml)
-          - <<: *sched_toggle
-            entity: input_boolean.balcony_blind_hold_paused
-            primary: Balcony blind window check
-            secondary: "{{ 'Off' if is_state(entity, 'on') else 'On' }}"
-            icon: mdi:window-open-variant
-            color: "{{ 'disabled' if is_state(entity, 'on') else 'green' }}"
-          - type: heading
-            heading: Cube
-            heading_style: subtitle
-          - <<: *sched_toggle
-            entity: automation.cube_another_frog_every_hour
-            primary: Frog every hour
-            icon: frog:frog-face
-          - <<: *sched_toggle
-            entity: automation.cube_green_dot_at_night_and_on_vacation
-            primary: Night green dot
-            icon: mdi:weather-night
-
-      # When the scheduled automations run: a set time, or wakeup, bedtime, sunset or sunrise with an adjustment.
-      # The right side shows the next time (packages/timings.yaml)
-      - type: grid
-        column_span: 2
-        cards:
-          - type: heading
-            heading: Times
-            icon: mdi:clock-edit-outline
-          - type: custom:frog-time-pickers
-            grid_options:
-              columns: full
-            rows:
-              - key: blinds_close
-                name: Blinds evening close
-              - key: blinds_open
-                name: Blinds morning open
-              - key: curtains_close
-                name: Curtains close
-              - key: floor_master_morning
-                name: Master floor, morning
-                duration: true
-              - key: floor_master_night
-                name: Master floor, night
-                duration: true
-              - key: floor_guest_morning
-                name: Guest floor, morning
-                duration: true
-              - key: floor_guest_night
-                name: Guest floor, night
-                duration: true
-              - key: towel_master
-                name: Towel heat (guest too, with guests)
-                duration: true
-              - key: morning_target_start
-                name: Morning target start
-              - key: morning_target_end
-                name: Morning target end
-              - key: night_target_start
-                name: Night target start (ends at the morning start)
-              - key: screens_dim
-                name: Thermostat screens dim
-              - key: screens_bright
-                name: Thermostat screens bright
-              - key: cube_night_on
-                name: Cube night on
-              - key: cube_night_off
-                name: Cube night off
-              - key: meeting_sign
-                name: Meeting sign on the cube
-                before: 180
-
   - title: Security
     path: security
     visible:
@@ -2697,7 +2682,7 @@ views:
       - user: 06ec04272df9426db1d4322dfc5bda92 # Natallia
     icon: mdi:shield-home
     type: sections
-    max_columns: 2
+    max_columns: 3
     sections:
       - type: grid
         cards:
@@ -2718,23 +2703,6 @@ views:
               perform_action: input_boolean.toggle
               target:
                 entity_id: input_boolean.arm_mode
-          # The devices Arm mode alerts on, from custom_templates/arm_mode.jinja, with their state now
-          - type: markdown
-            text_only: true
-            content: >-
-              {% from 'arm_mode.jinja' import arm_mode_devices %}
-              **Alerts while Arm mode is on**
-
-              | Device | Alerts when | Now |
-              |:--|:--|:--|
-              {% for device in arm_mode_devices() | from_json -%}
-              {%- set state = state_translated(device.entity) %}
-              {%- set position = state_attr(device.entity, 'current_position') %}
-              | {{ device.name }} | {{ device.alerts }} | {{ state }}{{ ' · %s%%' % position if position is number }} |
-              {% endfor %}
-            grid_options:
-              columns: 12
-              rows: auto
 
           - type: heading
             heading: Water leak
@@ -2841,6 +2809,22 @@ views:
             entity: binary_sensor.garage_audi_a5_sportback_hood_open
             primary: Hood
             icon: mdi:car
+
+      # The devices Arm mode alerts on (custom_templates/arm_mode.jinja, checked against the automation)
+      - type: grid
+        cards:
+          - type: heading
+            heading: Arm mode devices
+            icon: mdi:format-list-bulleted
+          - type: markdown
+            text_only: true
+            content: |-
+              {%- from 'arm_mode.jinja' import arm_mode_devices %}
+              {%- for device in arm_mode_devices() | from_json %}
+              - {{ device.name }}
+              {%- endfor %}
+            grid_options:
+              columns: full
 
   # Range, timelines (two columns wide) and the % per device (sensors in packages/uptime.yaml)
   - title: Monitor
@@ -6508,6 +6492,37 @@ views:
             entity: sensor.balcony_temperature_sensor_temperature
           - <<: *room_now_humidity
             entity: sensor.balcony_temperature_sensor_humidity
+          # The door blind holds while the window is open (scripts/blinds.yaml), its slats still turn
+          - type: heading
+            heading: Door
+            heading_style: subtitle
+          - <<: *window_living_room_balcony
+            grid_options:
+              columns: 12
+              rows: 1
+          - <<: *cover
+            primary: Door blind
+            grid_options:
+              columns: 12
+              rows: 1
+          - <<: *scene
+            entity: script.blinds_open_door
+            primary: Open door
+            icon: mdi:door-open
+            tap_action:
+              action: perform-action
+              perform_action: script.turn_on
+              target:
+                entity_id: script.blinds_open_door
+          - <<: *scene
+            entity: script.blinds_close_door
+            primary: Close door
+            icon: mdi:door-closed
+            tap_action:
+              action: perform-action
+              perform_action: script.turn_on
+              target:
+                entity_id: script.blinds_close_door
 
   - title: Garage
     path: garage

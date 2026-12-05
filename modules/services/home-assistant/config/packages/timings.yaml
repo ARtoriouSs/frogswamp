@@ -140,6 +140,34 @@ input_select:
       - Sunset
       - Sunrise
 
+  time_anchor_blinds_night_close:
+    name: Blinds night full close anchor
+    icon: mdi:blinds
+    options:
+      - Time
+      - Wakeup
+      - Bedtime
+      - Sunset
+      - Sunrise
+  time_anchor_phone_battery_check:
+    name: Phone battery check anchor
+    icon: mdi:cellphone-charging
+    options:
+      - Time
+      - Wakeup
+      - Bedtime
+      - Sunset
+      - Sunrise
+  time_anchor_car_part_check:
+    name: Car part due check anchor
+    icon: mdi:car-wrench
+    options:
+      - Time
+      - Wakeup
+      - Bedtime
+      - Sunset
+      - Sunrise
+
 input_datetime:
   time_at_blinds_close:
     name: Blinds evening close set time
@@ -214,6 +242,22 @@ input_datetime:
   time_at_cube_night_off:
     name: Cube night off set time
     icon: mdi:weather-sunny
+    has_date: false
+    has_time: true
+
+  time_at_blinds_night_close:
+    name: Blinds night full close set time
+    icon: mdi:blinds
+    has_date: false
+    has_time: true
+  time_at_phone_battery_check:
+    name: Phone battery check set time
+    icon: mdi:cellphone-charging
+    has_date: false
+    has_time: true
+  time_at_car_part_check:
+    name: Car part due check set time
+    icon: mdi:car-wrench
     has_date: false
     has_time: true
 
@@ -338,6 +382,30 @@ input_number:
     step: 5
     mode: box
     unit_of_measurement: min
+  time_offset_blinds_night_close:
+    name: Blinds night full close adjustment
+    icon: mdi:clock-plus-outline
+    min: -600
+    max: 600
+    step: 5
+    mode: box
+    unit_of_measurement: min
+  time_offset_phone_battery_check:
+    name: Phone battery check adjustment
+    icon: mdi:clock-plus-outline
+    min: -600
+    max: 600
+    step: 5
+    mode: box
+    unit_of_measurement: min
+  time_offset_car_part_check:
+    name: Car part due check adjustment
+    icon: mdi:clock-plus-outline
+    min: -600
+    max: 600
+    step: 5
+    mode: box
+    unit_of_measurement: min
   time_offset_meeting_sign:
     name: Meeting sign before the meeting
     icon: mdi:account-group
@@ -391,6 +459,10 @@ input_boolean:
   # Off only before the first start, when the pickers get their defaults
   timings_ready:
     name: Schedule times set up
+    icon: mdi:check
+  # The same for the pickers that were fixed times before
+  timings_fixed_ready:
+    name: Fixed time pickers set up
     icon: mdi:check
 
 template:
@@ -527,3 +599,24 @@ template:
         icon: mdi:weather-sunny
         state: "{% from 'timings.jinja' import next_time %}{{ next_time('cube_night_off') or none }}"
         availability: "{% from 'timings.jinja' import next_time %}{{ next_time('cube_night_off') != '' }}"
+      - <<: *next_time
+        name: Blinds night full close time
+        unique_id: repo_time_blinds_night_close
+        default_entity_id: sensor.time_blinds_night_close
+        icon: mdi:blinds
+        state: "{% from 'timings.jinja' import next_time %}{{ next_time('blinds_night_close') or none }}"
+        availability: "{% from 'timings.jinja' import next_time %}{{ next_time('blinds_night_close') != '' }}"
+      - <<: *next_time
+        name: Phone battery check time
+        unique_id: repo_time_phone_battery_check
+        default_entity_id: sensor.time_phone_battery_check
+        icon: mdi:cellphone-charging
+        state: "{% from 'timings.jinja' import next_time %}{{ next_time('phone_battery_check') or none }}"
+        availability: "{% from 'timings.jinja' import next_time %}{{ next_time('phone_battery_check') != '' }}"
+      - <<: *next_time
+        name: Car part due check time
+        unique_id: repo_time_car_part_check
+        default_entity_id: sensor.time_car_part_check
+        icon: mdi:car-wrench
+        state: "{% from 'timings.jinja' import next_time %}{{ next_time('car_part_check') or none }}"
+        availability: "{% from 'timings.jinja' import next_time %}{{ next_time('car_part_check') != '' }}"

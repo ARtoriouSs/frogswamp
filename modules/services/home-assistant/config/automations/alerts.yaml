@@ -429,10 +429,10 @@
 
 - id: repo_alert_phone_battery_evening
   alias: "Alert: phone battery won't last till the evening"
-  description: At the time from the Schedule and Notifications tabs (16:00 by default) the phone is below the level from the Notifications tab (50% by default) and not charging
+  description: At the time picked under Times on the Schedule tab or on the Notifications tab (16:00 by default) the phone is below the level from the Notifications tab (50% by default) and not charging
   triggers:
     - trigger: time
-      at: input_datetime.phone_battery_evening
+      at: sensor.time_phone_battery_check
   conditions:
     - >-
       {% from 'notifications.jinja' import notification_level %}
@@ -740,7 +740,7 @@
   description: A car part or the inspection has less than a month left
   triggers:
     - trigger: time
-      at: input_datetime.car_part_check
+      at: sensor.time_car_part_check
   variables:
     due: >-
       {{ ['sensor.car_oil', 'sensor.car_air_filter', 'sensor.car_cabin_filter', 'sensor.car_inspection']
