@@ -113,3 +113,60 @@
         data:
           tag: suggest-vacation
           clickAction: /main-yaml/schedule
+
+# qBittorrent gets full speed while nobody is home. Only the speed limit that was on is turned off,
+# and only that one comes back. Turning the limit on by hand while away drops the flag, so nothing changes later
+- id: repo_presence_torrent_full_speed
+  alias: "Presence: full torrent speed while nobody is home"
+  mode: queued
+  triggers:
+    - trigger: state
+      entity_id: input_boolean.nobody_home
+      from: "off"
+      to: "on"
+      id: away
+    - trigger: state
+      entity_id: input_boolean.nobody_home
+      from: "on"
+      to: "off"
+      id: back
+    - trigger: state
+      entity_id: switch.qbittorrent_alternative_speed
+      from: "off"
+      to: "on"
+      id: limit_on
+  actions:
+    - choose:
+        - conditions:
+            - condition: trigger
+              id: away
+            - condition: state
+              entity_id: switch.qbittorrent_alternative_speed
+              state: "on"
+          sequence:
+            - action: input_boolean.turn_on
+              target:
+                entity_id: input_boolean.torrent_limit_paused
+            - action: switch.turn_off
+              target:
+                entity_id: switch.qbittorrent_alternative_speed
+        - conditions:
+            - condition: trigger
+              id: back
+            - condition: state
+              entity_id: input_boolean.torrent_limit_paused
+              state: "on"
+          sequence:
+            - action: input_boolean.turn_off
+              target:
+                entity_id: input_boolean.torrent_limit_paused
+            - action: switch.turn_on
+              target:
+                entity_id: switch.qbittorrent_alternative_speed
+        - conditions:
+            - condition: trigger
+              id: limit_on
+          sequence:
+            - action: input_boolean.turn_off
+              target:
+                entity_id: input_boolean.torrent_limit_paused

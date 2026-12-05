@@ -8,6 +8,10 @@ input_boolean:
   location_paused:
     name: Nobody home automations paused
     icon: mdi:map-marker-off
+  # On while automations/presence.yaml has turned off the qBittorrent speed limit, so it knows to turn it back on
+  torrent_limit_paused:
+    name: Torrent speed limit paused while away
+    icon: mdi:speedometer
 
 timer:
   nobody_home:
