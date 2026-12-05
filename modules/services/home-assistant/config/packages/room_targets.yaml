@@ -222,7 +222,8 @@ input_text:
 
 # The targets the heating works to: the set ones plus the night or the morning change. The inputs keep the set targets.
 # Morning and night start and end at the times picked on the Schedule tab (packages/timings.yaml): morning from 1 h
-# before the first wakeup to 1 h after it, night from 2 h after bedtime to the start of the morning, by default.
+# before the first wakeup to 1 h after it, night from 2 h after the actual bedtime
+# (sensor.actual_bedtime) to the start of the morning, by default.
 # A window is on while its next end comes before its next start. Not on Vacation
 template:
   - sensor:

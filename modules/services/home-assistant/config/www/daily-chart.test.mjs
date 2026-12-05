@@ -52,7 +52,7 @@ const load = () => {
   context.window = { ...context, addEventListener() {}, removeEventListener() {}, dispatchEvent() {} };
   vm.createContext(context);
   vm.runInContext(
-    `${source}\nglobalThis.t = { dropJumps, activityIntervals, healthValue, heartLine, burnedLine, exerciseLine, period, startOfDay, addDays, FrogDailyChart, FrogActivityTimeline, isoDate, nutritionTotal, stepColor, standingTotal, standingColor, formatHours, stateIntervals, barLines, historyPoints, linePeriod, FrogClimateChart, FrogTimeline, onIntervals, risingLine, sumLines, dayBars, roomSensorOptions, pickedSensors, sensorTemperature, offsetParts, offsetMinutes };`,
+    `${source}\nglobalThis.t = { dropJumps, activityIntervals, healthValue, heartLine, burnedLine, exerciseLine, period, startOfDay, addDays, FrogDailyChart, FrogActivityTimeline, isoDate, nutritionTotal, stepColor, standingTotal, standingColor, formatHours, stateIntervals, barLines, historyPoints, linePeriod, FrogClimateChart, FrogTimeline, onIntervals, risingLine, sumLines, dayBars, roomSensorOptions, pickedSensors, sensorTemperature, offsetParts, offsetMinutes, sleepNights, FrogSleepTimes };`,
     context
   );
   return context.t;
@@ -430,4 +430,35 @@ test("schedule adjustment as sign, hours and minutes, and back within the limits
   assert.equal(t.offsetMinutes(-1, 1, 10), -70);
   assert.equal(t.offsetMinutes(1, 10, 30), 600);
   assert.equal(t.offsetMinutes(-1, 3, 30, 180), -180);
+});
+
+test("sleep nights: hours after noon of the evening, only the period's nights", () => {
+  const p = { start: at(1, 0), end: at(8, 0) };
+  const nights = t.sleepNights(
+    [
+      { n: "2026-11-02", p: "00:00", b: new Date(2026, 10, 3, 1, 30).toISOString(), w: new Date(2026, 10, 3, 9, 30).toISOString() },
+      { n: "2026-11-03", p: "23:30" },
+      { n: "2026-11-09", p: "00:00" },
+    ],
+    p
+  );
+  assert.deepEqual(plain([...nights.keys()]), [at(2, 0), at(3, 0)]);
+  const first = nights.get(at(2, 0));
+  assert.deepEqual(plain([first.planned, first.bedtime, first.wakeup]), [12, 13.5, 21.5]);
+  assert.deepEqual(plain([nights.get(at(3, 0)).planned, nights.get(at(3, 0)).bedtime]), [11.5, null]);
+});
+
+test("sleep times: a bar per night and the hover tells how much later the bedtime was", () => {
+  const card = new t.FrogSleepTimes();
+  card.setConfig({ entity: "sensor.sleep_history", range: "input_select.sleep_range" });
+  card.period = t.period("Month", 0);
+  const evening = new Date(card.period.start);
+  const n = `${evening.getFullYear()}-${String(evening.getMonth() + 1).padStart(2, "0")}-01`;
+  const next = (hour, minute) => new Date(evening.getFullYear(), evening.getMonth(), 2, hour, minute).toISOString();
+  card.data = { nights: [{ n, p: "00:00", b: next(1, 0), w: next(9, 30) }] };
+  card.render();
+  assert.match(card.shadowRoot.innerHTML, /<rect x="[\d.]+" y="[\d.]+" width="[\d.]+" height="[\d.]+" rx="2"/);
+  const hit = card.hoverAt(card.period.start + 12 * 60 * 60 * 1000);
+  assert.match(hit.html, /Bedtime: 01:00, 1 h later/);
+  assert.match(hit.html, /Between: 8 h 30 min/);
 });

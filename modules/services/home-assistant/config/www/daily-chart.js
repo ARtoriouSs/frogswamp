@@ -8,6 +8,7 @@
 //   type: custom:frog-wellness-nav        the range buttons, ◀ period ▶ and Today. Pinned under the top bar once it
 //   range: input_select.wellness_range    scrolls away
 //   energy: true                          (optional, HA's own energy cards on this dashboard show the same period)
+//   ranges: [Week, Month]                 (optional, only these range buttons)
 //
 //   type: custom:frog-nutrition-total     a day's total against its goal, or the period's total against the sum of
 //   range: input_select.wellness_range    the full days' goals (today and not full days left out)
@@ -1818,6 +1819,138 @@ class FrogTimeline extends WellnessCard {
   }
 }
 
+//   type: custom:frog-sleep-times         one bar per night from the bedtime to the next wakeup, and a tick at the
+//   title: Bedtime and wakeup             planned bedtime. Nights from the nights attribute of the entity
+//   info: text                            (optional, like frog-daily-chart)
+//   range: input_select.sleep_range
+//   entity: sensor.sleep_history          (nights: [{n: evening date, p: planned "HH:MM", b: bedtime, w: wakeup}])
+const WAKEUP_COLOR = "#f59e0b";
+
+// Hours after noon of the night's date, so 23:00 is 11 and 01:30 the next day 13.5
+const nightHours = (night, time) => {
+  const [year, month, day] = night.split("-").map(Number);
+  return (time - new Date(year, month - 1, day, 12).getTime()) / HOUR_MS;
+};
+
+const clockHours = (clock) => {
+  const [hour, minute] = String(clock || "").split(":").map(Number);
+  if (!Number.isFinite(hour) || !Number.isFinite(minute)) return null;
+  return (hour < 12 ? hour + 12 : hour - 12) + minute / 60;
+};
+
+// The nights of the period by the evening's day: planned, bedtime and wakeup as hours after noon (or null)
+const sleepNights = (nights, p) => {
+  const result = new Map();
+  for (const night of nights || []) {
+    const date = parseDate(night.n);
+    if (!date || date.getTime() < p.start || date.getTime() >= p.end) continue;
+    const time = (value) => (value ? Date.parse(value) : NaN);
+    const bedtime = time(night.b);
+    const wakeup = time(night.w);
+    result.set(date.getTime(), {
+      planned: clockHours(night.p),
+      bedtime: Number.isFinite(bedtime) ? nightHours(night.n, bedtime) : null,
+      wakeup: Number.isFinite(wakeup) ? nightHours(night.n, wakeup) : null,
+      bedtimeAt: Number.isFinite(bedtime) ? bedtime : null,
+      wakeupAt: Number.isFinite(wakeup) ? wakeup : null,
+    });
+  }
+  return result;
+};
+
+const hoursClock = (hours) => {
+  const minutes = Math.round(hours * 60);
+  return `${pad((Math.floor(minutes / 60) + 12) % 24)}:${pad(((minutes % 60) + 60) % 60)}`;
+};
+
+class FrogSleepTimes extends WellnessCard {
+  setConfig(config) {
+    if (!config.entity) throw new Error("entity is required");
+    super.setConfig(config);
+  }
+
+  ready() {
+    return Boolean(this._hass.states[this.config.entity]);
+  }
+
+  watched() {
+    return [this.config.entity];
+  }
+
+  fetch() {
+    return Promise.resolve({ nights: this._hass.states[this.config.entity]?.attributes.nights || [] });
+  }
+
+  render() {
+    const root = this.shadowRoot;
+    if (!root || !this.config || !this.period) return;
+    const p = this.period;
+    const width = Math.max(this.clientWidth - 32, 200);
+    const note = (text) => `<div class="note">${text}</div>`;
+    this.plot = null;
+    let body;
+    if (this.error) body = note(this.error);
+    else if (!this.data) body = note("Loading…");
+    else {
+      this.nights = sleepNights(this.data.nights, p);
+      const values = [...this.nights.values()].flatMap((night) => [night.planned, night.bedtime, night.wakeup]).filter((value) => value !== null);
+      // 22:00 to 10:00 at least, more when a night needs it
+      const low = Math.max(0, Math.floor(Math.min(10, ...values)) - (values.some((value) => value < 10) ? 1 : 0));
+      const high = Math.min(26, Math.ceil(Math.max(22, ...values)) + (values.some((value) => value > 22) ? 1 : 0));
+      const plotWidth = width - PAD.left - PAD.right;
+      const bottom = HEIGHT - PAD.bottom;
+      const x = xAxis(p, PAD.left, plotWidth);
+      const y = (hours) => PAD.top + ((hours - low) / (high - low)) * (bottom - PAD.top);
+      const slot = plotWidth / days(p).length;
+      const bar = Math.max(2, Math.min(14, slot * 0.6));
+      this.plot = { p, left: PAD.left, width: plotWidth, top: PAD.top, bottom, svgWidth: width, x };
+      let svg = "";
+      const step = high - low > 14 ? 4 : 2;
+      for (let hours = Math.ceil(low / step) * step; hours <= high; hours += step)
+        svg += `<line class="grid" x1="${PAD.left}" x2="${PAD.left + plotWidth}" y1="${y(hours)}" y2="${y(hours)}"/><text x="${PAD.left - 6}" y="${y(hours) + 4}" text-anchor="end">${hoursClock(hours)}</text>`;
+      for (const [day, night] of this.nights) {
+        const middle = x(day + DAY_MS / 2);
+        const left = middle - bar / 2;
+        if (night.bedtime !== null && night.wakeup !== null && night.wakeup > night.bedtime)
+          svg += `<rect x="${left}" y="${y(night.bedtime)}" width="${bar}" height="${y(night.wakeup) - y(night.bedtime)}" rx="2" fill="${SLEEP_COLOR}"/>`;
+        else {
+          if (night.bedtime !== null) svg += `<rect x="${left}" y="${y(night.bedtime) - 1.5}" width="${bar}" height="3" fill="${SLEEP_COLOR}"/>`;
+          if (night.wakeup !== null) svg += `<rect x="${left}" y="${y(night.wakeup) - 1.5}" width="${bar}" height="3" fill="${WAKEUP_COLOR}"/>`;
+        }
+        if (night.planned !== null)
+          svg += `<line x1="${left - 2}" x2="${left + bar + 2}" y1="${y(night.planned)}" y2="${y(night.planned)}" stroke="var(--primary-text-color)" stroke-width="2" stroke-dasharray="2 2"/>`;
+      }
+      svg += tickLabels(p, x, plotWidth, HEIGHT - 6);
+      svg += `<line class="cursor" style="display:none"/>`;
+      body = this.nights.size
+        ? `<div class="plot"><svg class="chart" width="${width}" height="${HEIGHT}" viewBox="0 0 ${width} ${HEIGHT}">${svg}</svg><div class="tip"></div></div>`
+        : note("No nights recorded in this period yet");
+    }
+    const legend = `<div class="legend"><span><i style="background:${SLEEP_COLOR}"></i>Bedtime to wakeup</span><span><i style="background:var(--primary-text-color)"></i>Planned bedtime</span></div>`;
+    root.innerHTML = `<style>${STYLE}</style><ha-card>${this.header()}${legend}${body}</ha-card>`;
+    this.wire();
+  }
+
+  hoverAt(time) {
+    const { x } = this.plot;
+    const day = startOfDay(time);
+    const night = this.nights.get(day);
+    if (!night) return null;
+    const late = night.bedtime !== null && night.planned !== null ? Math.round((night.bedtime - night.planned) * 60) : 0;
+    const rows = [
+      night.planned !== null && `Planned bedtime: ${hoursClock(night.planned)}`,
+      night.bedtimeAt !== null && `Bedtime: ${formatTime(night.bedtimeAt)}${late > 0 ? `, ${formatHours(late / 60)} later` : ""}`,
+      night.wakeupAt !== null && `Wakeup: ${formatTime(night.wakeupAt)}`,
+      night.bedtimeAt !== null && night.wakeupAt !== null && `Between: ${formatHours((night.wakeupAt - night.bedtimeAt) / HOUR_MS)}`,
+    ]
+      .filter(Boolean)
+      .map((row) => `<div>${row}</div>`)
+      .join("");
+    const name = new Date(day).toLocaleDateString("en-GB", { weekday: "short" });
+    return { x: x(day + DAY_MS / 2), html: `<b>Night of ${name} ${formatDay(day)}</b>${rows}` };
+  }
+}
+
 // The temperature sensors of each room (packages/room_temperature.yaml): the picked ones are entity ids with commas
 // in input_text.room_sensors_<room>, the adjustment is input_number.room_temperature_adjustment_<room> and the
 // result sensor.room_temperature_<room>. A room lists the temperature sensors of its area, and the climate entities
@@ -2204,7 +2337,8 @@ class FrogWellnessNav extends HTMLElement {
 
   build() {
     const root = this.shadowRoot;
-    const ranges = (short) => RANGES.map(([range, name]) => `<button class="range" data-range="${range}">${short ? name : range}</button>`).join("");
+    const shown = this.config.ranges ? RANGES.filter(([range]) => this.config.ranges.includes(range)) : RANGES;
+    const ranges = (short) => shown.map(([range, name]) => `<button class="range" data-range="${range}">${short ? name : range}</button>`).join("");
     const moves = `<button data-move="back" title="Back">◀</button><div class="label"></div>
       <button data-move="forward" title="Forward">▶</button><button data-move="today" class="today">Today</button>`;
     root.innerHTML = `<style>
@@ -2271,5 +2405,6 @@ defineWhenReady("frog-nutrition-total", FrogNutritionTotal);
 defineWhenReady("frog-standing-total", FrogStandingTotal);
 defineWhenReady("frog-climate-chart", FrogClimateChart);
 defineWhenReady("frog-timeline", FrogTimeline);
+defineWhenReady("frog-sleep-times", FrogSleepTimes);
 defineWhenReady("frog-room-sensors", FrogRoomSensors);
 defineWhenReady("frog-time-pickers", FrogTimePickers);

@@ -41,6 +41,17 @@ input_datetime:
     has_time: true
     initial: "22:00:00"
 
+# The period of the bedtime and wakeup chart on the Schedule tab (www/daily-chart.js)
+input_select:
+  sleep_range:
+    name: Sleep times range
+    icon: mdi:calendar-range
+    options:
+      - Week
+      - Month
+      - 3 months
+    initial: Month
+
 # The wakeup of the coming morning: the phone alarm if it rings on that morning from 04:00 to before 13:00,
 # otherwise the fallback for that day. The morning changes at 14:00, after the last possible "wakeup + 1 h" trigger.
 # The phone moves on to its next alarm as soon as one rings, so a wakeup that has passed is kept until 14:00.
@@ -142,3 +153,137 @@ template:
           {% set date = evening + timedelta(days=1 if bedtime[:2] | int < 12 else 0) %}
           {{ as_local(as_datetime(date ~ ' ' ~ bedtime)).isoformat() }}
         availability: "{{ has_value('input_datetime.bedtime_weekend') and has_value('input_datetime.bedtime_workday') }}"
+
+  # Screens that keep bedtime from coming (sensor.actual_bedtime). Only awake ones count: the TV in standby and
+  # the PS5 in rest mode don't
+  - binary_sensor:
+      - name: Bedtime devices on
+        unique_id: repo_bedtime_devices_on
+        default_entity_id: binary_sensor.bedtime_devices_on
+        icon: mdi:monitor-shimmer
+        state: >-
+          {{ is_state('remote.living_room_philips_tv', 'on') or is_state('switch.ps5_120_power', 'on')
+             or is_state('binary_sensor.pc_ping', 'on') or is_state('binary_sensor.laptop_ping', 'on') }}
+        attributes:
+          devices: >-
+            {{ [('TV', is_state('remote.living_room_philips_tv', 'on')),
+                ('PS5', is_state('switch.ps5_120_power', 'on')),
+                ('PC', is_state('binary_sensor.pc_ping', 'on')),
+                ('Laptop', is_state('binary_sensor.laptop_ping', 'on'))]
+               | selectattr(1) | map(attribute=0) | list }}
+
+  # The bedtime of the coming night as it really happens. It starts at sensor.next_bedtime. 1 min before it, while
+  # binary_sensor.bedtime_devices_on is on, it moves 30 min later, up to 04:00 of that night; at 04:00 it stays.
+  # Once a check finds the devices off it is final. "In bed" (script.in_bed) from 2 h before the planned time until
+  # 04:00 sets it to the press time. A check missed while HA was down is done at the start.
+  # A new night (next_bedtime moves on at noon) or a changed plan starts again from the planned time.
+  # Cube night, the screens dim and the night heating follow it (custom_templates/timings.jinja)
+  - triggers:
+      - trigger: time
+        id: check
+        at:
+          entity_id: sensor.actual_bedtime
+          offset: "-00:01:00"
+      - trigger: state
+        id: plan
+        entity_id: sensor.next_bedtime
+      - trigger: state
+        id: in_bed
+        entity_id: script.in_bed
+        to: "on"
+      - trigger: homeassistant
+        id: plan
+        event: start
+      - trigger: event
+        id: plan
+        event_type: event_template_reloaded
+    actions:
+      - variables:
+          bedtime: >-
+            {% set planned = as_datetime(states('sensor.next_bedtime'), none) %}
+            {% set old = as_datetime(states('sensor.actual_bedtime'), none) %}
+            {% if planned is none %}
+              {{ {'at': old.isoformat() if old else none,
+                  'planned': state_attr('sensor.actual_bedtime', 'planned'),
+                  'final': state_attr('sensor.actual_bedtime', 'final') == true} }}
+            {% else %}
+              {% set planned = as_local(planned) %}
+              {% set night = (planned - timedelta(hours=12)).date() %}
+              {% set latest = [planned, as_local(as_datetime((night + timedelta(days=1)) ~ ' 04:00:00'))] | max %}
+              {% set same = old is not none and state_attr('sensor.actual_bedtime', 'planned') == planned.isoformat() %}
+              {% set ns = namespace(at=as_local(old) if same else planned,
+                                    final=same and state_attr('sensor.actual_bedtime', 'final') == true) %}
+              {% if trigger.id == 'in_bed' and planned - timedelta(hours=2) <= now() and now() <= latest %}
+                {% set ns.at = now().replace(microsecond=0) %}
+                {% set ns.final = true %}
+              {% elif not ns.final and ns.at <= now() + timedelta(minutes=1) %}
+                {% if is_state('binary_sensor.bedtime_devices_on', 'on') and ns.at < latest %}
+                  {# One step normally, more after a restart #}
+                  {% for _ in range(48) %}
+                    {% if ns.at <= now() + timedelta(minutes=1) and ns.at < latest %}
+                      {% set ns.at = [ns.at + timedelta(minutes=30), latest] | min %}
+                    {% endif %}
+                  {% endfor %}
+                {% else %}
+                  {% set ns.final = true %}
+                {% endif %}
+              {% endif %}
+              {{ {'at': ns.at.isoformat(), 'planned': planned.isoformat(), 'final': ns.final} }}
+            {% endif %}
+    sensor:
+      - name: Actual bedtime
+        unique_id: repo_actual_bedtime
+        default_entity_id: sensor.actual_bedtime
+        icon: mdi:bed-clock
+        device_class: timestamp
+        state: "{{ bedtime.at }}"
+        attributes:
+          planned: "{{ bedtime.planned }}"
+          final: "{{ bedtime.final }}"
+
+  # The last 90 nights for the chart on the Schedule tab: n is the evening's date, p the planned bedtime, b the
+  # actual one once final, w the first wakeup of the next morning. Short keys keep the attribute small
+  - triggers:
+      - trigger: state
+        id: bedtime
+        entity_id: sensor.actual_bedtime
+      - trigger: time
+        id: wakeup
+        at: sensor.first_wakeup
+      # In case HA was down at the wakeup
+      - trigger: state
+        id: wakeup
+        entity_id: sensor.previous_wakeup
+    conditions:
+      - "{{ trigger.id == 'wakeup' or state_attr('sensor.actual_bedtime', 'final') == true }}"
+    actions:
+      - variables:
+          nights: >-
+            {% set old = state_attr('sensor.sleep_history', 'nights') or [] %}
+            {% if trigger.id == 'bedtime' %}
+              {% set at = as_datetime(states('sensor.actual_bedtime'), none) %}
+              {% set planned = as_datetime(state_attr('sensor.actual_bedtime', 'planned'), none) %}
+              {% set entry = {'n': ((as_local(planned) - timedelta(hours=12)).date()) | string,
+                              'p': as_local(planned).strftime('%H:%M'), 'b': as_local(at).isoformat()}
+                 if at is not none and planned is not none else none %}
+            {% else %}
+              {% set at = as_datetime(states('sensor.first_wakeup' if trigger.platform == 'time' else 'sensor.previous_wakeup'), none) %}
+              {% set entry = {'n': ((as_local(at).date() - timedelta(days=1))) | string, 'w': as_local(at).isoformat()}
+                 if at is not none and at <= now() + timedelta(minutes=1) else none %}
+            {% endif %}
+            {% if entry is none %}
+              {{ old }}
+            {% else %}
+              {% set same = old | selectattr('n', 'eq', entry.n) | list %}
+              {% set merged = dict((same[0] if same else {}).items() | list + entry.items() | list) %}
+              {{ (((old | rejectattr('n', 'eq', entry.n) | list) + [merged]) | sort(attribute='n'))[-90:] }}
+            {% endif %}
+    sensor:
+      - name: Sleep history
+        unique_id: repo_sleep_history
+        default_entity_id: sensor.sleep_history
+        icon: mdi:chart-timeline-variant
+        unit_of_measurement: nights
+        state: "{{ nights | count }}"
+        attributes:
+          nights: "{{ nights }}"

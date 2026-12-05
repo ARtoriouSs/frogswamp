@@ -2528,9 +2528,15 @@ views:
               action: more-info
           - type: heading
             heading: ""
-          - type: heading
+          - type: custom:frog-hint-card
             heading: Bedtime
             icon: mdi:sleep
+            hint: |-
+              The times below are the planned bedtime. When the TV, PS5, PC or laptop is still on at that time, bedtime moves 30 min later and is checked again, until 04:00 at most. It is only for that night.
+
+              In bed sets bedtime to the time you press it, from 2 h before the planned time.
+
+              Cube night, the thermostat screens dim and the night heating follow this bedtime. The floors and the towel heat keep the planned time.
           - <<: *time_base
             entity: input_datetime.bedtime_workday
             secondary: Before a workday
@@ -2541,11 +2547,41 @@ views:
             secondary: Before a weekend day or holiday
             icon: mdi:beach
             color: indigo
+          - type: custom:mushroom-template-card
+            entity: sensor.actual_bedtime
+            primary: Actual bedtime
+            secondary: >-
+              {% set at = as_datetime(states(entity), none) %}
+              {% set planned = as_datetime(state_attr(entity, 'planned'), none) %}
+              {% if at is none or planned is none %}Unknown
+              {% else %}
+                {% set late = ((at - planned).total_seconds() / 60) | round | int %}
+                {% set devices = state_attr('binary_sensor.bedtime_devices_on', 'devices') or [] %}
+                {{ as_local(at).strftime('%H:%M') }}{{ (', +%d:%02d' % (late // 60, late % 60)) if late > 0 else '' }} ·
+                {% if state_attr(entity, 'final') %}final{% elif devices %}on: {{ devices | join(', ') }}{% else %}planned{% endif %}
+              {% endif %}
+            icon: mdi:bed-clock
+            color: "{{ 'indigo' if state_attr(entity, 'final') else 'disabled' }}"
+            grid_options:
+              columns: 12
+              rows: 1
+            tap_action:
+              action: more-info
           - <<: *in_bed_base
             vertical: false
             grid_options:
               columns: 12
               rows: 1
+          - type: custom:frog-wellness-nav
+            range: input_select.sleep_range
+            ranges: [Week, Month, 3 months]
+          - type: custom:frog-sleep-times
+            title: Bedtime and wakeup
+            info: >-
+              The actual bedtime (later while screens were on, or the In bed press) to the wakeup (the first phone alarm
+              of the morning, or the fallback). The dashed tick is the planned bedtime. Kept for the last 90 nights
+            range: input_select.sleep_range
+            entity: sensor.sleep_history
 
       - type: grid
         column_span: 2

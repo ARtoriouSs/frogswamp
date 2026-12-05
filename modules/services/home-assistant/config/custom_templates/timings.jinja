@@ -4,14 +4,17 @@
    Wakeup and bedtime move to the next day before an adjusted time after them has come (wakeup at 14:00, bedtime
    at noon), so the last passed one counts too (sensor.previous_wakeup, sensor.previous_bedtime). Without it the
    day before is a guess. One day later is a guess for the next one until the sensor moves on.
-   Sunset and sunrise today and tomorrow take the time of the next one, a few minutes off at most #}
+   Sunset and sunrise today and tomorrow take the time of the next one, a few minutes off at most.
+   The keys in actual_bedtime_keys follow the actual bedtime (sensor.actual_bedtime, later while screens are on),
+   the others the planned one #}
 {% macro next_time(key) -%}
+{%- set actual_bedtime_keys = ['cube_night_on', 'screens_dim', 'night_target_start'] -%}
 {%- set anchor = states('input_select.time_anchor_' ~ key) -%}
 {%- set offset = timedelta(minutes=0 if anchor == 'Time' else states('input_number.time_offset_' ~ key) | float(0)) -%}
 {%- set ns = namespace(times=[], best=none) -%}
 {%- if anchor in ['Wakeup', 'Bedtime'] -%}
-  {%- set name = anchor | lower -%}
-  {%- set current = as_datetime(states('sensor.first_wakeup' if anchor == 'Wakeup' else 'sensor.next_bedtime'), none) -%}
+  {%- set name = 'wakeup' if anchor == 'Wakeup' else ('actual_bedtime' if key in actual_bedtime_keys else 'bedtime') -%}
+  {%- set current = as_datetime(states('sensor.first_wakeup' if anchor == 'Wakeup' else ('sensor.actual_bedtime' if name == 'actual_bedtime' else 'sensor.next_bedtime')), none) -%}
   {%- set previous = as_datetime(states('sensor.previous_' ~ name), none) -%}
   {%- if current is not none -%}
     {%- set ns.times = [current, current + timedelta(days=1), previous if previous is not none else current - timedelta(days=1)] -%}

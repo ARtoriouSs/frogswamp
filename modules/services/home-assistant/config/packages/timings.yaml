@@ -539,6 +539,23 @@ template:
         icon: mdi:bed-clock
         device_class: timestamp
         state: *previous_time
+  # The actual bedtime also moves later during the night, so only a new night (another planned time) counts here
+  - triggers:
+      - trigger: state
+        entity_id: sensor.actual_bedtime
+    sensor:
+      - name: Previous actual bedtime
+        unique_id: repo_previous_actual_bedtime
+        default_entity_id: sensor.previous_actual_bedtime
+        icon: mdi:bed-clock
+        device_class: timestamp
+        state: >-
+          {% set old = as_datetime(trigger.from_state.state, none) if trigger.from_state else none %}
+          {% set new_night = trigger.from_state is not none and trigger.to_state is not none
+             and trigger.from_state.attributes.planned != trigger.to_state.attributes.planned %}
+          {% if old is not none and new_night and old <= now() %}{{ old.isoformat() }}
+          {% elif this.state | as_datetime(none) is not none %}{{ this.state }}
+          {% else %}{{ none }}{% endif %}
   - sensor:
       - name: Blinds evening close time
         unique_id: repo_time_blinds_close
