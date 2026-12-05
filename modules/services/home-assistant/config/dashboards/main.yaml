@@ -761,8 +761,8 @@ views:
       - type: grid
         cards:
           - type: heading
-            heading: Living room
-            icon: mdi:sofa
+            heading: Blinds and curtains
+            icon: mdi:blinds
           # Remote is the first view, so it defines its own bases (anchors work only after their definition)
           - &remote
             type: custom:mushroom-template-card
@@ -828,6 +828,36 @@ views:
               perform_action: script.turn_on
               target:
                 entity_id: script.blinds_slats_close
+          - &remote_toggle
+            type: custom:mushroom-template-card
+            vertical: true
+            tap_action:
+              action: toggle
+            hold_action:
+              action: more-info
+            entity: switch.bedroom_curtains_toggle
+            primary: Bedroom curtains
+            secondary: "{{ 'Closed' if is_state(entity, 'on') else 'Open' }}"
+            icon: "{{ 'mdi:curtains-closed' if is_state(entity, 'on') else 'mdi:curtains' }}"
+            color: "{{ 'indigo' if is_state(entity, 'on') else 'amber' }}"
+            grid_options:
+              columns: 6
+              rows: 2
+          # Floors off, towel lease 1 h at most, TV and PS5 off, cube quiet, curtains closed (scripts/in_bed.yaml)
+          - &in_bed
+            <<: *remote
+            entity: script.in_bed
+            primary: In bed
+            icon: mdi:bed-clock
+            color: indigo
+            grid_options:
+              columns: 6
+              rows: 2
+            tap_action:
+              action: perform-action
+              perform_action: script.turn_on
+              target:
+                entity_id: script.in_bed
           # The same cards as on the Living room tab, without Calc'n'Clean and Rinse milk
           - type: heading
             heading: Coffee machine
@@ -891,93 +921,50 @@ views:
               columns: 4
               rows: 1
           - *robot_start
-          - type: heading
-            heading: Master Bedroom
-            icon: mdi:bed
-          - &remote_toggle
-            type: custom:mushroom-template-card
-            vertical: true
-            tap_action:
-              action: toggle
-            hold_action:
-              action: more-info
-            entity: switch.bedroom_curtains_toggle
-            primary: Curtains
-            secondary: "{{ 'Closed' if is_state(entity, 'on') else 'Open' }}"
-            icon: "{{ 'mdi:curtains-closed' if is_state(entity, 'on') else 'mdi:curtains' }}"
-            color: "{{ 'indigo' if is_state(entity, 'on') else 'amber' }}"
-            grid_options:
-              columns: 12
-              rows: 2
-          # Floors off, towel lease 1 h at most, TV and PS5 off, cube quiet, curtains closed (scripts/in_bed.yaml)
-          - &in_bed
-            <<: *remote
-            entity: script.in_bed
-            primary: In bed
-            icon: mdi:bed-clock
-            color: indigo
-            grid_options:
-              columns: 12
-              rows: 2
-            tap_action:
-              action: perform-action
-              perform_action: script.turn_on
-              target:
-                entity_id: script.in_bed
+          # Boosts and towel heat only, the targets are on the Climate and room tabs
           - type: heading
             heading: Heating
             icon: mdi:thermostat
-          - <<: *room_target
-            grid_options:
-              columns: 6
-              rows: 1
           - <<: *room_boost_living_room
-            grid_options:
-              columns: 6
-              rows: 1
-          - <<: *room_target_bedroom
+            primary: "Living room boost"
             grid_options:
               columns: 6
               rows: 1
           - <<: *room_boost_bedroom
-            grid_options:
-              columns: 6
-              rows: 1
-          - <<: *room_target_office
+            primary: "Bedroom boost"
             grid_options:
               columns: 6
               rows: 1
           - <<: *room_boost_office
-            grid_options:
-              columns: 6
-              rows: 1
-          - <<: *room_target_master
+            primary: "Office boost"
             grid_options:
               columns: 6
               rows: 1
           - <<: *room_boost_master_bathroom
-            grid_options:
-              columns: 6
-              rows: 1
-          - <<: *room_target_guest
+            primary: "Master bath boost"
             grid_options:
               columns: 6
               rows: 1
           - <<: *room_boost_guest_bathroom
+            primary: "Guest bath boost"
+            grid_options:
+              columns: 6
+              rows: 1
+          - <<: *timed_towel_master
+            primary: "Master towel {{ 'no limit' if states(entity) | int(2) == 0 else states(entity) | int(2) ~ ' h' }}"
+            vertical: false
+            features_position: inline
+            grid_options:
+              columns: 6
+              rows: 1
+          - <<: *timed_towel_guest
+            primary: "Guest towel {{ 'no limit' if states(entity) | int(2) == 0 else states(entity) | int(2) ~ ' h' }}"
+            vertical: false
+            features_position: inline
             grid_options:
               columns: 6
               rows: 1
   # NeonPlan 3D model of the flat. It's drawn in NeonPlan's own editor and kept in its .storage, not in the repo
-          - <<: *timed_towel_master
-            primary: "Master towel {{ states(entity) | int(2) }} h"
-            grid_options:
-              columns: 6
-              rows: 3
-          - <<: *timed_towel_guest
-            primary: "Guest towel {{ states(entity) | int(2) }} h"
-            grid_options:
-              columns: 6
-              rows: 3
 
   - title: NeonPlan
     path: neonplan
