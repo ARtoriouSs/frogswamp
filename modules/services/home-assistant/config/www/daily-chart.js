@@ -1882,7 +1882,10 @@ class FrogRoomSensors extends HTMLElement {
       this.shadowRoot.addEventListener("change", (event) => this.changed(event.target));
       this.shadowRoot.addEventListener("click", (event) => {
         const button = event.target.closest?.("[data-remove]");
-        if (button) this.save(button.dataset.room, pickedSensors(this._hass, button.dataset.room).filter((id) => id !== button.dataset.remove));
+        if (!button) return;
+        this.save(button.dataset.room, pickedSensors(this._hass, button.dataset.room).filter((id) => id !== button.dataset.remove));
+        // A focused button would hold back the redraw, like an open list
+        button.blur();
       });
     }
     this.rooms = this.config.rooms.map((room) => {

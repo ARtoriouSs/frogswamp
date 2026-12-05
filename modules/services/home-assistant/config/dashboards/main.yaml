@@ -746,6 +746,11 @@ card_templates:
       perform_action: script.robot_clean_selected
       confirmation:
         text: Start cleaning the picked area?
+  # A room's temperature and the sensors picked for it (Room temperature sensors on the Climate tab), for the room tabs
+  - secondary: &room_temperature_secondary >-
+      {% from 'room_temperature.jinja' import room_sensor_names %}
+      {{- 'Unavailable' if states(entity) in ['unavailable', 'unknown'] else states(entity) ~ ' °C' }}
+      {%- if entity.startswith('sensor.room_temperature_') %} · {{ room_sensor_names(entity[24:]) }}{% endif %}
 # Views are shown by user ID (Settings → People → the user, or the auth list). Guest sees only the Guest view
 views:
   # Phone remote: the Quick access buttons, big, one column even on a wide screen
@@ -1052,17 +1057,13 @@ views:
             <<: *temperature
             entity: sensor.room_temperature_bedroom
             primary: Bedroom
-            # The value and the sensors picked for the room (Room temperature sensors on the Climate tab)
-            secondary: &room_temperature_secondary >-
-              {% from 'room_temperature.jinja' import room_sensor_names %}
-              {{- 'Unavailable' if states(entity) in ['unavailable', 'unknown'] else states(entity) ~ ' °C' }}
-              {%- if entity.startswith('sensor.room_temperature_') %} · {{ room_sensor_names(entity[24:]) }}{% endif %}
-            multiline_secondary: true
+            # Only the value here, the room tabs also show the picked sensors
+            secondary: "{{ 'Unavailable' if states(entity) in ['unavailable', 'unknown'] else states(entity) ~ ' °C' }}"
             icon: mdi:bed
             vertical: true
             grid_options:
               columns: 4
-              rows: 3
+              rows: 2
             tap_action:
               action: more-info
           - <<: *room_temperature
