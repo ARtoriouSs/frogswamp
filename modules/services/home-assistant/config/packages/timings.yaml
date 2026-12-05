@@ -540,141 +540,140 @@ template:
         device_class: timestamp
         state: *previous_time
   - sensor:
-      - &next_time
-        name: Blinds evening close time
+      - name: Blinds evening close time
         unique_id: repo_time_blinds_close
         default_entity_id: sensor.time_blinds_close
         icon: mdi:blinds
         device_class: timestamp
         state: "{% from 'timings.jinja' import next_time %}{{ next_time('blinds_close') or none }}"
         availability: "{% from 'timings.jinja' import next_time %}{{ next_time('blinds_close') != '' }}"
-      - <<: *next_time
+      - device_class: timestamp
         name: Blinds morning open time
         unique_id: repo_time_blinds_open
         default_entity_id: sensor.time_blinds_open
         icon: mdi:blinds-open
         state: "{% from 'timings.jinja' import next_time %}{{ next_time('blinds_open') or none }}"
         availability: "{% from 'timings.jinja' import next_time %}{{ next_time('blinds_open') != '' }}"
-      - <<: *next_time
+      - device_class: timestamp
         name: Curtains close time
         unique_id: repo_time_curtains_close
         default_entity_id: sensor.time_curtains_close
         icon: mdi:curtains-closed
         state: "{% from 'timings.jinja' import next_time %}{{ next_time('curtains_close') or none }}"
         availability: "{% from 'timings.jinja' import next_time %}{{ next_time('curtains_close') != '' }}"
-      - <<: *next_time
+      - device_class: timestamp
         name: Master floor morning time
         unique_id: repo_time_floor_master_morning
         default_entity_id: sensor.time_floor_master_morning
         icon: mdi:heating-coil
         state: "{% from 'timings.jinja' import next_time %}{{ next_time('floor_master_morning') or none }}"
         availability: "{% from 'timings.jinja' import next_time %}{{ next_time('floor_master_morning') != '' }}"
-      - <<: *next_time
+      - device_class: timestamp
         name: Master floor night time
         unique_id: repo_time_floor_master_night
         default_entity_id: sensor.time_floor_master_night
         icon: mdi:heating-coil
         state: "{% from 'timings.jinja' import next_time %}{{ next_time('floor_master_night') or none }}"
         availability: "{% from 'timings.jinja' import next_time %}{{ next_time('floor_master_night') != '' }}"
-      - <<: *next_time
+      - device_class: timestamp
         name: Guest floor morning time
         unique_id: repo_time_floor_guest_morning
         default_entity_id: sensor.time_floor_guest_morning
         icon: mdi:heating-coil
         state: "{% from 'timings.jinja' import next_time %}{{ next_time('floor_guest_morning') or none }}"
         availability: "{% from 'timings.jinja' import next_time %}{{ next_time('floor_guest_morning') != '' }}"
-      - <<: *next_time
+      - device_class: timestamp
         name: Guest floor night time
         unique_id: repo_time_floor_guest_night
         default_entity_id: sensor.time_floor_guest_night
         icon: mdi:heating-coil
         state: "{% from 'timings.jinja' import next_time %}{{ next_time('floor_guest_night') or none }}"
         availability: "{% from 'timings.jinja' import next_time %}{{ next_time('floor_guest_night') != '' }}"
-      - <<: *next_time
+      - device_class: timestamp
         name: Towel heat time
         unique_id: repo_time_towel_master
         default_entity_id: sensor.time_towel_master
         icon: mdi:radiator
         state: "{% from 'timings.jinja' import next_time %}{{ next_time('towel_master') or none }}"
         availability: "{% from 'timings.jinja' import next_time %}{{ next_time('towel_master') != '' }}"
-      - <<: *next_time
+      - device_class: timestamp
         name: Morning target start time
         unique_id: repo_time_morning_target_start
         default_entity_id: sensor.time_morning_target_start
         icon: mdi:weather-sunset-up
         state: "{% from 'timings.jinja' import next_time %}{{ next_time('morning_target_start') or none }}"
         availability: "{% from 'timings.jinja' import next_time %}{{ next_time('morning_target_start') != '' }}"
-      - <<: *next_time
+      - device_class: timestamp
         name: Morning target end time
         unique_id: repo_time_morning_target_end
         default_entity_id: sensor.time_morning_target_end
         icon: mdi:weather-sunset-up
         state: "{% from 'timings.jinja' import next_time %}{{ next_time('morning_target_end') or none }}"
         availability: "{% from 'timings.jinja' import next_time %}{{ next_time('morning_target_end') != '' }}"
-      - <<: *next_time
+      - device_class: timestamp
         name: Night target start time
         unique_id: repo_time_night_target_start
         default_entity_id: sensor.time_night_target_start
         icon: mdi:weather-night
         state: "{% from 'timings.jinja' import next_time %}{{ next_time('night_target_start') or none }}"
         availability: "{% from 'timings.jinja' import next_time %}{{ next_time('night_target_start') != '' }}"
-      - <<: *next_time
+      - device_class: timestamp
         name: Thermostat screens dim time
         unique_id: repo_time_screens_dim
         default_entity_id: sensor.time_screens_dim
         icon: mdi:brightness-4
         state: "{% from 'timings.jinja' import next_time %}{{ next_time('screens_dim') or none }}"
         availability: "{% from 'timings.jinja' import next_time %}{{ next_time('screens_dim') != '' }}"
-      - <<: *next_time
+      - device_class: timestamp
         name: Thermostat screens bright time
         unique_id: repo_time_screens_bright
         default_entity_id: sensor.time_screens_bright
         icon: mdi:brightness-7
         state: "{% from 'timings.jinja' import next_time %}{{ next_time('screens_bright') or none }}"
         availability: "{% from 'timings.jinja' import next_time %}{{ next_time('screens_bright') != '' }}"
-      - <<: *next_time
+      - device_class: timestamp
         name: Cube night on time
         unique_id: repo_time_cube_night_on
         default_entity_id: sensor.time_cube_night_on
         icon: mdi:weather-night
         state: "{% from 'timings.jinja' import next_time %}{{ next_time('cube_night_on') or none }}"
         availability: "{% from 'timings.jinja' import next_time %}{{ next_time('cube_night_on') != '' }}"
-      - <<: *next_time
+      - device_class: timestamp
         name: Cube night off time
         unique_id: repo_time_cube_night_off
         default_entity_id: sensor.time_cube_night_off
         icon: mdi:weather-sunny
         state: "{% from 'timings.jinja' import next_time %}{{ next_time('cube_night_off') or none }}"
         availability: "{% from 'timings.jinja' import next_time %}{{ next_time('cube_night_off') != '' }}"
-      - <<: *next_time
+      - device_class: timestamp
         name: Blinds night full close time
         unique_id: repo_time_blinds_night_close
         default_entity_id: sensor.time_blinds_night_close
         icon: mdi:blinds
         state: "{% from 'timings.jinja' import next_time %}{{ next_time('blinds_night_close') or none }}"
         availability: "{% from 'timings.jinja' import next_time %}{{ next_time('blinds_night_close') != '' }}"
-      - <<: *next_time
+      - device_class: timestamp
         name: Cube quiet with office guests time
         unique_id: repo_time_cube_guests_quiet
         default_entity_id: sensor.time_cube_guests_quiet
         icon: mdi:weather-night
         state: "{% from 'timings.jinja' import next_time %}{{ next_time('cube_guests_quiet') or none }}"
         availability: "{% from 'timings.jinja' import next_time %}{{ next_time('cube_guests_quiet') != '' }}"
-      - <<: *next_time
+      - device_class: timestamp
         name: Cube back with office guests time
         unique_id: repo_time_cube_guests_back
         default_entity_id: sensor.time_cube_guests_back
         icon: mdi:weather-sunny
         state: "{% from 'timings.jinja' import next_time %}{{ next_time('cube_guests_back') or none }}"
         availability: "{% from 'timings.jinja' import next_time %}{{ next_time('cube_guests_back') != '' }}"
-      - <<: *next_time
+      - device_class: timestamp
         name: Phone battery check time
         unique_id: repo_time_phone_battery_check
         default_entity_id: sensor.time_phone_battery_check
         icon: mdi:cellphone-charging
         state: "{% from 'timings.jinja' import next_time %}{{ next_time('phone_battery_check') or none }}"
         availability: "{% from 'timings.jinja' import next_time %}{{ next_time('phone_battery_check') != '' }}"
-      - <<: *next_time
+      - device_class: timestamp
         name: Car part due check time
         unique_id: repo_time_car_part_check
         default_entity_id: sensor.time_car_part_check
