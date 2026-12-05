@@ -176,6 +176,15 @@ input_select:
       - Bedtime
       - Sunset
       - Sunrise
+  time_anchor_night_clean_report:
+    name: Night clean report anchor
+    icon: mdi:robot-vacuum
+    options:
+      - Time
+      - Wakeup
+      - Bedtime
+      - Sunset
+      - Sunrise
   time_anchor_phone_battery_check:
     name: Phone battery check anchor
     icon: mdi:cellphone-charging
@@ -289,6 +298,11 @@ input_datetime:
     has_time: true
   time_at_night_clean:
     name: Robot night clean set time
+    icon: mdi:robot-vacuum
+    has_date: false
+    has_time: true
+  time_at_night_clean_report:
+    name: Night clean report set time
     icon: mdi:robot-vacuum
     has_date: false
     has_time: true
@@ -456,6 +470,14 @@ input_number:
     step: 5
     mode: box
     unit_of_measurement: min
+  time_offset_night_clean_report:
+    name: Night clean report adjustment
+    icon: mdi:clock-plus-outline
+    min: -600
+    max: 600
+    step: 5
+    mode: box
+    unit_of_measurement: min
   time_offset_phone_battery_check:
     name: Phone battery check adjustment
     icon: mdi:clock-plus-outline
@@ -535,6 +557,9 @@ input_boolean:
     icon: mdi:check
   timings_night_clean_ready:
     name: Robot night clean time picker set up
+    icon: mdi:check
+  timings_night_clean_report_ready:
+    name: Night clean report time picker set up
     icon: mdi:check
 
 template:
@@ -715,6 +740,13 @@ template:
         icon: mdi:robot-vacuum
         state: "{% from 'timings.jinja' import next_time %}{{ next_time('night_clean') or none }}"
         availability: "{% from 'timings.jinja' import next_time %}{{ next_time('night_clean') != '' }}"
+      - device_class: timestamp
+        name: Night clean report time
+        unique_id: repo_time_night_clean_report
+        default_entity_id: sensor.time_night_clean_report
+        icon: mdi:robot-vacuum
+        state: "{% from 'timings.jinja' import next_time %}{{ next_time('night_clean_report') or none }}"
+        availability: "{% from 'timings.jinja' import next_time %}{{ next_time('night_clean_report') != '' }}"
       - device_class: timestamp
         name: Phone battery check time
         unique_id: repo_time_phone_battery_check

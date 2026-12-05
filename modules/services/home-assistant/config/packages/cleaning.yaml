@@ -54,6 +54,11 @@ input_text:
     name: Robot vacuum job zones
     icon: mdi:vector-square
     max: 255
+  # The rooms and zones the robot cleaned since bedtime, for the morning report (automations/cleaning.yaml)
+  robot_cleaned_overnight:
+    name: Robot cleaned overnight
+    icon: mdi:robot-vacuum
+    max: 255
 
 input_select:
   # The range of the Cleaning chart on the Maintenance tab. Only the 31 days of raw history

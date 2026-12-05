@@ -143,6 +143,7 @@ Workdays come from the **Workday** integration (`binary_sensor.workday_sensor_pl
 | Meeting sign | 10 min before a meeting (up to 3 h) | the meeting sign on the cube, found every minute in the local calendar copy |
 | Blinds night full close | 02:00 | the blinds' full close at night, not while guests sleep in the living room |
 | Robot night clean | 04:00 | the robot's night clean |
+| Night clean report | wakeup | the robot's morning report |
 | Phone battery check | 16:00 | Charge the phone (set time also on the Notifications tab; setting it there makes the picker a set time) |
 | Car part due check | 18:00 | Car part due in a month (same) |
 
@@ -196,7 +197,7 @@ The official integration loads a drink's options (amount, milk, two cups) only w
 
 **Robot when out** (`repo_cleaning_robot_when_out`, a toggle under Location on the Schedule tab). When `binary_sensor.both_out_of_range` (each person at the Gym or more than 1 km from home) is on for 10 min, the docked robot cleans the rooms not cleaned for more than 2 days, with suction SmartPlan and smart cleaning mode, mop water and mop route (they stay set after). Not with Guests, on Vacation, or while *Nobody home automations* is paused. *Robot cleaning while away* (Notifications tab, a push to the owner by default) lists the rooms and has **Cancel and dock**, which sends the robot back (`mobile_app_notification_action`). Telegram has no buttons, so there it is only the text.
 
-**Night clean** (`repo_cleaning_robot_night`, a toggle under Robot vacuum on the Schedule tab). At *Robot night clean* under Times (04:00 by default) the docked robot mops the Kitchen zone with Quiet suction, mop only and medium water. Then, if the living room or the office was last cleaned more than 4 days ago, it cleans them with Quiet suction and smart cleaning mode, water and route. It runs only once `sensor.actual_bedtime` has come, so a bedtime moved later by screens that are still on (up to 04:00) skips it. Not on Vacation; a room where guests sleep is left out (the Kitchen with guests in the living room). A living room clean raises the blinds a bit like any other robot job.
+**Night clean** (`repo_cleaning_robot_night`, a toggle under Robot vacuum on the Schedule tab). At *Robot night clean* under Times (04:00 by default) the docked robot mops the Kitchen zone with Quiet suction, mop only and medium water. Then, if the living room or the office was last cleaned more than 4 days ago, it cleans them with Quiet suction and smart cleaning mode, water and route. It runs only once `sensor.actual_bedtime` has come, so a bedtime moved later by screens that are still on (up to 04:00) skips it. Not on Vacation; a room where guests sleep is left out (the Kitchen with guests in the living room). A living room clean raises the blinds a bit like any other robot job. Every room and zone the robot marks goes to `input_text.robot_cleaned_overnight`, which is emptied at bedtime (`sensor.actual_bedtime`). At *Night clean report* (Times, wakeup by default), if it has anything, *Robot night clean report* (Notifications tab, a push to both by default) lists them as a quiet push: the Android channel *Robot reports* at low importance, passive on the iPhone.
 
 ## Arm mode
 

@@ -14,6 +14,10 @@ cleaning_done:
       example: bedroom
       selector:
         text:
+    by_robot:
+      description: The robot cleaned it, also added to the night report
+      selector:
+        boolean:
   variables:
     rooms: [living_room, bedroom, office, hall, master_bathroom, guest_bathroom]
     zones: [kitchen, around_the_table, couch]
@@ -36,3 +40,13 @@ cleaning_done:
         entity_id: "{{ keys | map('regex_replace', '^', 'input_datetime.last_cleaned_') | list }}"
       data:
         datetime: "{{ now().strftime('%Y-%m-%d %H:%M:%S') }}"
+    - if: "{{ by_robot | default(false) | bool }}"
+      then:
+        - action: input_text.set_value
+          target:
+            entity_id: input_text.robot_cleaned_overnight
+          data:
+            value: >-
+              {% set before = states('input_text.robot_cleaned_overnight') %}
+              {% set before = [] if before in ['', 'unknown', 'unavailable'] else before.split(',') %}
+              {{ (before + keys) | unique | join(',') }}

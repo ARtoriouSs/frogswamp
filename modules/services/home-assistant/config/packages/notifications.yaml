@@ -22,6 +22,9 @@ input_text:
   notification_arm_mode:
     name: "Notify: Arm mode alert"
     max: 255
+  notification_robot_night_report:
+    name: "Notify: Robot night clean report"
+    max: 255
   notification_robot_auto_clean:
     name: "Notify: Robot cleaning while away"
     max: 255
@@ -568,6 +571,8 @@ script:
             {% if 'actions' in android %}{% set ns.out = dict(ns.out, actions=android.actions) %}{% endif %}
             {% if android.get('channel') == 'alarm_stream' or android.get('priority') == 'high' %}
               {% set ns.out = dict(ns.out, push={'interruption-level': 'time-sensitive'}) %}
+            {% elif android.get('importance') in ['low', 'min'] %}
+              {% set ns.out = dict(ns.out, push={'interruption-level': 'passive'}) %}
             {% endif %}
             {{ ns.out }}
       - if: "{{ not known }}"

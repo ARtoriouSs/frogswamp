@@ -2839,6 +2839,8 @@ views:
                 name: Blinds night full close
               - key: night_clean
                 name: Robot night clean (kitchen, then the living room and office if due)
+              - key: night_clean_report
+                name: Night clean report (a quiet push, Notifications tab)
               - key: phone_battery_check
                 name: Phone battery check (also on the Notifications tab)
               - key: car_part_check

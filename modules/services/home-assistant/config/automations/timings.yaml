@@ -114,6 +114,7 @@
       - {key: cube_guests_quiet, time: "22:00:00", flag: input_boolean.timings_guests_ready}
       - {key: cube_guests_back, time: "12:00:00", flag: input_boolean.timings_guests_ready}
       - {key: night_clean, time: "04:00:00", flag: input_boolean.timings_night_clean_ready}
+      - {key: night_clean_report, anchor: Wakeup, time: "09:30:00", flag: input_boolean.timings_night_clean_report_ready}
     missing: "{{ pickers | selectattr('flag', 'is_state', 'off') | list }}"
   conditions:
     - "{{ missing | count > 0 }}"
@@ -125,7 +126,7 @@
             target:
               entity_id: "input_select.time_anchor_{{ repeat.item.key }}"
             data:
-              option: Time
+              option: "{{ repeat.item.anchor | default('Time') }}"
           - action: input_number.set_value
             target:
               entity_id: "input_number.time_offset_{{ repeat.item.key }}"
@@ -166,6 +167,7 @@
         - input_select.time_anchor_cube_guests_quiet
         - input_select.time_anchor_cube_guests_back
         - input_select.time_anchor_night_clean
+        - input_select.time_anchor_night_clean_report
         - input_select.time_anchor_phone_battery_check
         - input_select.time_anchor_car_part_check
       to: Time

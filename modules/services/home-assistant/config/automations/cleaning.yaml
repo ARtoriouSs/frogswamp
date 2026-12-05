@@ -20,6 +20,7 @@
     - action: script.cleaning_done
       data:
         area: "{{ trigger.entity_id | replace('binary_sensor.robot_cleaning_', '') }}"
+        by_robot: true
 
 # A zone job's zones (input_text.robot_job_zones, set by script.robot_clean_selected) after 1 min of zone cleaning.
 # A zone job from the Roborock app has no zones there, so it marks nothing
@@ -38,6 +39,7 @@
     - action: script.cleaning_done
       data:
         area: "{{ states('input_text.robot_job_zones') }}"
+        by_robot: true
 
 - id: repo_cleaning_robot_job_end
   alias: "Cleaning: forget the job's zones when it ends"
@@ -223,3 +225,60 @@
         - action: script.robot_clean_selected
           data:
             areas: "{{ rooms }}"
+
+# The report starts empty at bedtime, so the morning push has only the night's robot cleaning
+- id: repo_cleaning_robot_report_reset
+  alias: "Cleaning: start the night report at bedtime"
+  triggers:
+    - trigger: time
+      at: sensor.actual_bedtime
+  actions:
+    - action: input_text.set_value
+      target:
+        entity_id: input_text.robot_cleaned_overnight
+      data:
+        value: ""
+
+# A quiet push at the night clean report time (wakeup by default) with what the robot cleaned since bedtime
+- id: repo_cleaning_robot_night_report
+  alias: "Cleaning: robot night report"
+  triggers:
+    - trigger: time
+      at: sensor.time_night_clean_report
+  variables:
+    cleaned: >-
+      {% set raw = states('input_text.robot_cleaned_overnight') %}
+      {{ [] if raw in ['', 'unknown', 'unavailable'] else raw.split(',') }}
+    names:
+      living_room: Living room
+      bedroom: Bedroom
+      office: Office
+      hall: Hall
+      master_bathroom: Master bathroom
+      guest_bathroom: Guest bathroom
+      kitchen: Kitchen
+      around_the_table: Around the table
+      couch: Couch
+  conditions:
+    - "{{ cleaned | count > 0 }}"
+  actions:
+    - action: script.send_notification
+      data:
+        id: robot_night_report
+        title: The robot cleaned tonight
+        message: >-
+          {% set rooms = names.items() | selectattr('0', 'in', cleaned) | rejectattr('0', 'in', ['kitchen', 'around_the_table', 'couch'])
+             | map(attribute='1') | list %}
+          {% set zones = names.items() | selectattr('0', 'in', cleaned) | selectattr('0', 'in', ['kitchen', 'around_the_table', 'couch'])
+             | map(attribute='1') | list %}
+          {% if 'living_room' in cleaned %}{% set zones = [] %}{% endif %}
+          {{ ((rooms + zones) | join(', ')) ~ ('' if 'living_room' not in cleaned else ' (with the kitchen, table and couch zones)') }}
+        data:
+          tag: robot-night-report
+          channel: Robot reports
+          importance: low
+    - action: input_text.set_value
+      target:
+        entity_id: input_text.robot_cleaned_overnight
+      data:
+        value: ""
