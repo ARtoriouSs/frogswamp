@@ -65,8 +65,7 @@ input_datetime:
     icon: mdi:calendar-check
     has_date: true
     has_time: false
-  # Snowboard service, reset on the Maintenance tab. An empty one starts as 1970-01-01 and gets the first date
-  # (automations/maintenance.yaml)
+  # Snowboard service, reset on the Maintenance tab. The first dates come once from automations/maintenance.yaml
   snowboard_edges_sharpened:
     name: Snowboard edges sharpened
     icon: mdi:knife
@@ -167,6 +166,12 @@ input_number:
     step: 1
     mode: box
     unit_of_measurement: km
+
+# Off only before the first snowboard dates are set
+input_boolean:
+  snowboard_dates_ready:
+    name: Snowboard dates set up
+    icon: mdi:check
 
 script:
   # A service date set to today, e.g. the snowboard's
