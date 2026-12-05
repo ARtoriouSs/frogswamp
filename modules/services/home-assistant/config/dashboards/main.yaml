@@ -95,6 +95,31 @@ card_templates:
       - condition: state
         entity: input_boolean.guests
         state: "on"
+  # The mode cards with a "?" that says what the mode does
+  - &vacation_card
+    type: custom:frog-hint-card
+    hint: |-
+      On by hand with days, or by an all-day "Vacation" event in the calendar. The calendar event also turns on Arm mode.
+
+      Turns off: coffee machine (after a running drink), TV, PS5, both floors, both towel heaters, thermostat screens. Ends a valve Boost with no end and the timed heat runs. Lifts the torrent speed limit if it was on. Cube goes quiet. Rooms go to 18 °C.
+
+      Stops: desk, floor and towel heat schedules, blinds and curtains, morning and night target changes, meeting sign.
+
+      At the start: an alert if a window is open.
+
+      Last day: the room targets come back, so the valves and bathroom heaters warm the flat before you return. The schedules stay off until the end. Only with days or a calendar event, so use one of them, not 0 days.
+    card:
+      <<: *mode_vacation
+  - &guests_card
+    type: custom:frog-hint-card
+    hint: |-
+      Keeps the home as if someone is in: no nobody-home actions (TV, PS5, coffee machine, cube, thermostat screens, torrent speed). Runs the guest towel heat schedule. Telegram guests get access until it ends.
+
+      Pick where they sleep:
+      • Living room: no blinds morning opening and no 02:00 full close. The evening close stays.
+      • Office: the cube is quiet 22:00–12:00 (Times on the Schedule tab), and no meeting sign then.
+    card:
+      <<: *guests
   - &sched_toggle
     <<: *toggle
     grid_options:
@@ -2186,8 +2211,8 @@ views:
             tap_action:
               action: more-info
           - <<: *mode_day_off
-          - <<: *mode_vacation
-          - <<: *guests
+          - <<: *vacation_card
+          - <<: *guests_card
           - <<: *guests_room
           - type: heading
             heading: ""
@@ -2732,19 +2757,25 @@ views:
             heading: Arm mode
             icon: mdi:shield-home
           # The days like the modes (automations/modes.yaml), 0 = armed until turned off
-          - <<: *mode_day_off
-            entity: input_number.mode_days_arm_mode
-            primary: Arm mode
-            icon: "{{ 'mdi:shield-check' if is_state('input_boolean.arm_mode', 'on') else 'mdi:shield-off-outline' }}"
-            color: "{{ 'red' if is_state('input_boolean.arm_mode', 'on') else 'disabled' }}"
-            grid_options:
-              columns: 12
-              rows: 3
-            tap_action:
-              action: perform-action
-              perform_action: input_boolean.toggle
-              target:
-                entity_id: input_boolean.arm_mode
+          - type: custom:frog-hint-card
+            hint: |-
+              Alerts when the fridge or freezer door opens or a listed device changes (the list is below), from 2 min after it starts.
+
+              Follows a Vacation event in the calendar: on when the event starts, off when it ends. Turned off by hand during the vacation, it stays off. The Vacation switch alone doesn't turn it on.
+            card:
+              <<: *mode_day_off
+              entity: input_number.mode_days_arm_mode
+              primary: Arm mode
+              icon: "{{ 'mdi:shield-check' if is_state('input_boolean.arm_mode', 'on') else 'mdi:shield-off-outline' }}"
+              color: "{{ 'red' if is_state('input_boolean.arm_mode', 'on') else 'disabled' }}"
+              grid_options:
+                columns: 12
+                rows: 3
+              tap_action:
+                action: perform-action
+                perform_action: input_boolean.toggle
+                target:
+                  entity_id: input_boolean.arm_mode
 
           - type: heading
             heading: Water leak
@@ -5695,11 +5726,13 @@ views:
                   - couch
               confirmation:
                 text: "Clean couch?"
-          - <<: *guests
-            vertical: false
-            grid_options:
-              columns: 12
-              rows: 2
+          - <<: *guests_card
+            card:
+              <<: *guests
+              vertical: false
+              grid_options:
+                columns: 12
+                rows: 2
           - <<: *guests_room
             layout: horizontal
             grid_options:
@@ -5999,11 +6032,13 @@ views:
             grid_options:
               columns: 12
               rows: 1
-          - <<: *guests
-            vertical: false
-            grid_options:
-              columns: 12
-              rows: 2
+          - <<: *guests_card
+            card:
+              <<: *guests
+              vertical: false
+              grid_options:
+                columns: 12
+                rows: 2
           - <<: *guests_room
             layout: horizontal
             grid_options:
