@@ -36,7 +36,7 @@ recorder:
 frontend:
   extra_module_url:
     - /local/frogswamp/icons.js
-    - /local/frogswamp/presence-sidebar.js?v=2
+    - /local/frogswamp/presence-sidebar.js?v=3
     # HA serves /local with a 31-day cache, so bump ?v= after a change or browsers keep the old file
     - /local/frogswamp/tab-dividers.js?v=2
     - /local/frogswamp/hint-card.js?v=3

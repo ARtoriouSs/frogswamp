@@ -2848,10 +2848,13 @@ views:
           - type: heading
             heading: Location
             icon: mdi:map-marker
+          # Full width: the location rules below follow it
           - <<: *sched_toggle_base
             tap_action: *toggle_tap_action
-            vertical: *toggle_vertical
-            grid_options: *sched_toggle_grid_options
+            vertical: false
+            grid_options:
+              columns: 12
+              rows: 1
             hold_action: *toggle_hold_action
             type: *toggle_type
             entity: input_boolean.location_paused

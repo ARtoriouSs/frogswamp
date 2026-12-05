@@ -1,0 +1,8 @@
+# Zones besides home (home is set in the UI). The coordinates are in secrets.yaml (just secrets → home_assistant/secrets_yaml).
+# 50 m is small: a phone with a coarse fix may count as home or as not_home here, see the README
+zone:
+  - name: Gym
+    latitude: !secret gym_latitude
+    longitude: !secret gym_longitude
+    radius: 50
+    icon: mdi:dumbbell

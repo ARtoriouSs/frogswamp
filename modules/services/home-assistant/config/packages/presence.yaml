@@ -18,3 +18,32 @@ timer:
     name: Nobody home for a day
     duration: "24:00:00"
     restore: true
+
+# How far each person is from home, in km, from the phone's last location. Unavailable without one
+template:
+  - sensor:
+      - name: Aleksander distance from home
+        unique_id: repo_distance_from_home_aleksander
+        default_entity_id: sensor.aleksander_distance_from_home
+        icon: mdi:map-marker-distance
+        unit_of_measurement: km
+        state: "{{ distance('person.aleksander_cieslowski') | round(2) }}"
+        availability: "{{ distance('person.aleksander_cieslowski') is number }}"
+      - name: Natallia distance from home
+        unique_id: repo_distance_from_home_natallia
+        default_entity_id: sensor.natallia_distance_from_home
+        icon: mdi:map-marker-distance
+        unit_of_measurement: km
+        state: "{{ distance('person.natallia_radziuk') | round(2) }}"
+        availability: "{{ distance('person.natallia_radziuk') is number }}"
+  - binary_sensor:
+      # Both out of home and more than 1 km away. Also the sidebar's "Far away" (www/presence-sidebar.js)
+      - name: Both far away
+        unique_id: repo_both_far_away
+        default_entity_id: binary_sensor.both_far_away
+        icon: mdi:map-marker-radius-outline
+        state: >-
+          {{ ['person.aleksander_cieslowski', 'person.natallia_radziuk']
+             | map('states') | select('eq', 'home') | list | count == 0
+             and ['sensor.aleksander_distance_from_home', 'sensor.natallia_distance_from_home']
+             | map('states') | map('float', 0) | select('gt', 1) | list | count == 2 }}
