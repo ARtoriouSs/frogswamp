@@ -67,6 +67,29 @@
       not_to:
         - unavailable
         - unknown
+    - trigger: state
+      id: window
+      entity_id:
+        - binary_sensor.living_room_balcony_window_sensor_contact
+        - binary_sensor.living_room_kitchen_window_sensor_contact
+        - binary_sensor.bedroom_window_sensor_contact
+        - binary_sensor.office_window_sensor_contact
+      from:
+        - "on"
+        - "off"
+      to:
+        - "on"
+        - "off"
+    # Someone opened a window sensor's case or took it off the frame
+    - trigger: state
+      id: tamper
+      entity_id:
+        - binary_sensor.living_room_balcony_window_sensor_tamper
+        - binary_sensor.living_room_kitchen_window_sensor_tamper
+        - binary_sensor.bedroom_window_sensor_tamper
+        - binary_sensor.office_window_sensor_tamper
+      from: "off"
+      to: "on"
     # The position reports several values on the way, so wait until it stays the same
     - trigger: state
       id: position
@@ -88,11 +111,20 @@
              and trigger.to_state.attributes.current_position is number) }}
   actions:
     - variables:
+        # The window sensors' own names are the device's ("... Contact"), these read better
+        names:
+          window: "{{ trigger.entity_id | replace('binary_sensor.', '') | replace('_window_sensor_contact', '') | replace('_', ' ') | capitalize }} window"
+          tamper: "{{ trigger.entity_id | replace('binary_sensor.', '') | replace('_window_sensor_tamper', '') | replace('_', ' ') | capitalize }} window sensor"
+        name: "{{ names[trigger.id] if trigger.id in names else trigger.to_state.name }}"
         change: >-
           {% if trigger.id == 'position' %}
             moved to {{ trigger.to_state.attributes.current_position }}%
           {% elif trigger.id == 'door' %}
             open
+          {% elif trigger.id == 'window' %}
+            {{ 'opened' if trigger.to_state.state == 'on' else 'closed' }}
+          {% elif trigger.id == 'tamper' %}
+            tampered: case opened or taken off
           {% elif trigger.id == 'vacuum' %}
             now {{ state_translated(trigger.entity_id) | lower }}
           {% else %}
@@ -101,7 +133,7 @@
     - action: script.send_notification
       data:
         id: arm_mode
-        title: "🚨 ARM MODE: {{ trigger.to_state.name }}"
+        title: "🚨 ARM MODE: {{ name }}"
         message: "{{ change | trim | capitalize }} at {{ now().strftime('%H:%M') }}"
         data:
           tag: "arm-mode-{{ trigger.entity_id }}"

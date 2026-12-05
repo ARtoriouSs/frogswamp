@@ -29,7 +29,8 @@ blinds_run:
         # The balcony window open: the door blind could catch on it, so it only turns its slats and stops
         door_held: >-
           {{ 'left_door' in blinds and move not in ['slats_open', 'slats_close', 'slats_reset', 'stop']
-             and is_state('binary_sensor.living_room_balcony_window_sensor_contact', 'on') }}
+             and is_state('binary_sensor.living_room_balcony_window_sensor_contact', 'on')
+             and is_state('input_boolean.balcony_blind_hold_paused', 'off') }}
     - if: "{{ door_held }}"
       then:
         - action: script.send_notification

@@ -2,6 +2,12 @@
 # (2 h after sunset and 1 h after sunrise by default, packages/timings.yaml). It is night while the next open comes
 # before the next close. The evening close, the morning open (automations/blinds.yaml), the robot vacuum's move
 # (automations/robot_blinds.yaml) and "жалюзи" by voice (script.blinds_by_time) all go by it
+# On: the balcony door blind moves while the balcony window is open (scripts/blinds.yaml). Off by default
+input_boolean:
+  balcony_blind_hold_paused:
+    name: Balcony blind window check paused
+    icon: mdi:blinds-horizontal-closed
+
 template:
   - binary_sensor:
       - name: Blinds night

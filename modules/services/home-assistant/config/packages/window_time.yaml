@@ -1,5 +1,12 @@
 # How long each room's windows are open, for the Climate tab's Windows chart. The chart counts Day, Week and Month
 # from the raw states, the "total" copies give the statistics for 3 months and Year (like packages/heating_time.yaml)
+
+# On: an open window leaves the valves alone (the Climate tab). Off by default
+input_boolean:
+  window_valves_paused:
+    name: Window valves off paused
+    icon: mdi:radiator
+
 template:
   - binary_sensor:
       - name: Living room window open
@@ -9,24 +16,25 @@ template:
         state: >-
           {{ is_state('binary_sensor.living_room_balcony_window_sensor_contact', 'on')
              or is_state('binary_sensor.living_room_kitchen_window_sensor_contact', 'on') }}
-      # A window of the room is open for 1 min: its valves are off until it closes (automations/room_targets.yaml)
+      # A window of the room is open for 1 min: its valves are off until it closes (automations/room_targets.yaml).
+      # Never on while input_boolean.window_valves_paused is on
       - &valves_off
         name: Living room window valves off
         unique_id: repo_window_valves_off_living_room
         default_entity_id: binary_sensor.window_valves_off_living_room
         icon: mdi:radiator-off
         delay_on: "00:01:00"
-        state: "{{ is_state('binary_sensor.window_open_living_room', 'on') }}"
+        state: "{{ is_state('binary_sensor.window_open_living_room', 'on') and is_state('input_boolean.window_valves_paused', 'off') }}"
       - <<: *valves_off
         name: Bedroom window valves off
         unique_id: repo_window_valves_off_bedroom
         default_entity_id: binary_sensor.window_valves_off_bedroom
-        state: "{{ is_state('binary_sensor.bedroom_window_sensor_contact', 'on') }}"
+        state: "{{ is_state('binary_sensor.bedroom_window_sensor_contact', 'on') and is_state('input_boolean.window_valves_paused', 'off') }}"
       - <<: *valves_off
         name: Office window valves off
         unique_id: repo_window_valves_off_office
         default_entity_id: binary_sensor.window_valves_off_office
-        state: "{{ is_state('binary_sensor.office_window_sensor_contact', 'on') }}"
+        state: "{{ is_state('binary_sensor.office_window_sensor_contact', 'on') and is_state('input_boolean.window_valves_paused', 'off') }}"
   - sensor:
       - &window_total
         name: Living room window open total

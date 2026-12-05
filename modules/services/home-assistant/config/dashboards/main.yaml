@@ -986,6 +986,23 @@ views:
             grid_options:
               columns: 12
               rows: 1
+          # A window open for 1 min turns its room's valves off until it closes (packages/window_time.yaml)
+          - <<: *toggle
+            entity: input_boolean.window_valves_paused
+            primary: Open window turns valves off
+            secondary: >-
+              {%- set ns = namespace(rooms=[]) %}
+              {%- for room in ['living_room', 'bedroom', 'office'] %}
+                {%- if is_state('binary_sensor.window_valves_off_' ~ room, 'on') %}{% set ns.rooms = ns.rooms + [room | replace('_', ' ')] %}{% endif %}
+              {%- endfor %}
+              {{- 'Off' if is_state(entity, 'on') else 'On' }}
+              {{- ' · valves off: ' ~ ns.rooms | join(', ') if ns.rooms }}
+            icon: mdi:window-open-variant
+            color: "{{ 'disabled' if is_state(entity, 'on') else 'blue' }}"
+            vertical: false
+            grid_options:
+              columns: 12
+              rows: 1
           - type: heading
             heading: Living room
             heading_style: subtitle
@@ -2272,6 +2289,13 @@ views:
             entity: automation.blinds_full_close_at_02_00
             primary: Blinds night close
             icon: mdi:blinds
+          # The balcony door blind doesn't open, close or raise while the balcony window is open (scripts/blinds.yaml)
+          - <<: *sched_toggle
+            entity: input_boolean.balcony_blind_hold_paused
+            primary: Balcony blind window check
+            secondary: "{{ 'Off' if is_state(entity, 'on') else 'On' }}"
+            icon: mdi:window-open-variant
+            color: "{{ 'disabled' if is_state(entity, 'on') else 'green' }}"
           - type: heading
             heading: Cube
             heading_style: subtitle
@@ -2388,6 +2412,40 @@ views:
           - <<: *leak
             entity: binary_sensor.leak_sensor_master_bathroom_water_leak
             primary: Master bathroom · Washing machine
+
+          # Arm mode alerts on an open or closed window and on a tampered sensor (automations/security.yaml)
+          - type: heading
+            heading: Windows
+            icon: mdi:window-closed-variant
+          - &arm_window
+            type: custom:mushroom-template-card
+            entity: binary_sensor.living_room_balcony_window_sensor_contact
+            primary: Living room · balcony
+            secondary: >-
+              {%- set state = states(entity) %}
+              {%- set tamper = entity | replace('_contact', '_tamper') %}
+              {{- 'Open' if state == 'on' else ('Closed' if state == 'off' else 'Unavailable') }}
+              {{- ' · tampered!' if is_state(tamper, 'on') else (' · case OK' if is_state(tamper, 'off') else '') }}
+              {%- set battery = states(entity | replace('_contact', '_battery')) %}
+              {{- ' · battery ' ~ battery ~ '%' if battery | is_number }}
+            icon: "{{ 'mdi:window-open-variant' if is_state(entity, 'on') else 'mdi:window-closed-variant' }}"
+            color: >-
+              {{ 'red' if is_state(entity | replace('_contact', '_tamper'), 'on')
+                 else ('amber' if is_state(entity, 'on') else ('green' if is_state(entity, 'off') else 'disabled')) }}
+            grid_options:
+              columns: 12
+              rows: 1
+            tap_action:
+              action: more-info
+          - <<: *arm_window
+            entity: binary_sensor.living_room_kitchen_window_sensor_contact
+            primary: Living room · kitchen
+          - <<: *arm_window
+            entity: binary_sensor.bedroom_window_sensor_contact
+            primary: Bedroom
+          - <<: *arm_window
+            entity: binary_sensor.office_window_sensor_contact
+            primary: Office
 
       - type: grid
         cards:
