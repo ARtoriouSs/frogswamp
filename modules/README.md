@@ -24,6 +24,7 @@ Each module does one thing and is switched on in `hosts/frogswamp/default.nix` (
 | `services/matter-server/` | Matter Server (`matterjs-server` container) for HA's Matter integration, pinned by digest; WebSocket on localhost only | 5580 (localhost) |
 | `services/ps5-mqtt/` | PS5-MQTT container: wake and rest mode of the PS5 in HA through MQTT discovery, pinned by digest. Pair once: `ssh -L 8645:localhost:8645 pupsich@192.168.101.10`, open http://localhost:8645 | 8645 (not on the LAN) |
 | `services/telegram-bot/` | Private Telegram bot: chat with the assistant, `/status`, files into the media inbox, guest approval, failure alerts and an HA watchdog ([README](services/telegram-bot/README.md)) | 8132 (localhost) |
+| `services/ambilight/` | Not used yet and not finished: a `just ambilight` tool that reads the TV's Ambilight colours for WLED, but our TV's API is closed ([README](services/ambilight/README.md)) | |
 | `services/media-janitor/` | Removes finished torrents, deletes watched titles (every 5 min) | |
 
 How the media parts work together: [services/media/README.md](services/media/README.md).

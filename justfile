@@ -176,6 +176,15 @@ nutrition-google-probe days="14" *only:
     done
     python3 -I modules/services/nutrition/health_probe.py --credentials "$tmp" --days {{days}} {{only}}
 
+# Philips TV Ambilight colours (modules/services/ambilight): `just ambilight pair`, then `just ambilight pair <PIN>`,
+# then `just ambilight watch`. The TV must be on
+ambilight *args:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    python="$(nix build --no-link --print-out-paths --impure --expr \
+      "(builtins.getFlake \"git+file://$PWD\").inputs.nixpkgs.legacyPackages.x86_64-linux.python3.withPackages (ps: [ ps.ha-philipsjs ])")"
+    "$python/bin/python3" -I modules/services/ambilight/ambilight.py {{args}}
+
 # Restart Home Assistant on the server
 restart-ha:
     ssh root@{{host}} 'systemctl restart podman-home-assistant.service && systemctl is-active podman-home-assistant.service'

@@ -30,6 +30,7 @@ in
   test-football-unit = call ./football-unit.nix;
   test-voice-bridge-unit = call ./voice-bridge-unit.nix;
   test-telegram-bot-unit = call ./telegram-bot-unit.nix;
+  test-ambilight-unit = call ./ambilight-unit.nix;
   test-telegram-bot = call ./telegram-bot.nix;
   test-voice = call ./voice.nix;
   test-voice-integration = call ./voice-integration.nix;
