@@ -2534,6 +2534,8 @@ views:
             hint: |-
               The times below are the planned bedtime. When the TV, PS5, PC or laptop is still on at that time, bedtime moves 30 min later and is checked again, until 04:00 at most. It is only for that night.
 
+              When they are all off for 10 min within 2 h before the planned time, bedtime starts then, and the night floors and towel heat start with it.
+
               In bed sets bedtime to the time you press it, from 2 h before the planned time.
 
               Cube night, the thermostat screens dim and the night heating follow this bedtime. The floors and the towel heat keep the planned time.
@@ -2557,8 +2559,8 @@ views:
               {% else %}
                 {% set late = ((at - planned).total_seconds() / 60) | round | int %}
                 {% set devices = state_attr('binary_sensor.bedtime_devices_on', 'devices') or [] %}
-                {{ as_local(at).strftime('%H:%M') }}{{ (', +%d:%02d' % (late // 60, late % 60)) if late > 0 else '' }} ·
-                {% if state_attr(entity, 'final') %}final{% elif devices %}on: {{ devices | join(', ') }}{% else %}planned{% endif %}
+                {{ as_local(at).strftime('%H:%M') }}{{ (', %s%d:%02d' % ('+' if late > 0 else '−', (late | abs) // 60, (late | abs) % 60)) if late != 0 else '' }} ·
+                {% if state_attr(entity, 'early') %}early{% elif state_attr(entity, 'final') %}final{% elif devices %}on: {{ devices | join(', ') }}{% else %}planned{% endif %}
               {% endif %}
             icon: mdi:bed-clock
             color: "{{ 'indigo' if state_attr(entity, 'final') else 'disabled' }}"

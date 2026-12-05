@@ -1939,7 +1939,7 @@ class FrogSleepTimes extends WellnessCard {
     const late = night.bedtime !== null && night.planned !== null ? Math.round((night.bedtime - night.planned) * 60) : 0;
     const rows = [
       night.planned !== null && `Planned bedtime: ${hoursClock(night.planned)}`,
-      night.bedtimeAt !== null && `Bedtime: ${formatTime(night.bedtimeAt)}${late > 0 ? `, ${formatHours(late / 60)} later` : ""}`,
+      night.bedtimeAt !== null && `Bedtime: ${formatTime(night.bedtimeAt)}${late ? `, ${formatHours(Math.abs(late) / 60)} ${late > 0 ? "later" : "earlier"}` : ""}`,
       night.wakeupAt !== null && `Wakeup: ${formatTime(night.wakeupAt)}`,
       night.bedtimeAt !== null && night.wakeupAt !== null && `Between: ${formatHours((night.wakeupAt - night.bedtimeAt) / HOUR_MS)}`,
     ]

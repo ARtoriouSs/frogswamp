@@ -1,0 +1,48 @@
+# Early bedtime (sensor.actual_bedtime in packages/schedule.yaml): the screens were off for 10 min within 2 h before
+# the planned bedtime. The night floors and towel heat start now when their scheduled time hasn't come yet tonight,
+# and their schedules skip that night (automations/floor_warming.yaml, automations/towel_heat.yaml), so the lease
+# isn't made longer. Cube night and the screens dim come now when their time is now: a time trigger doesn't fire
+# for a time that is already here. Same conditions as their schedules
+- id: repo_bedtime_early_start
+  alias: "Bedtime: early start"
+  description: Night heat, cube night and screens dim at once when bedtime comes early
+  mode: queued
+  triggers:
+    - trigger: state
+      entity_id: sensor.actual_bedtime
+      attribute: early
+      to: true
+  actions:
+    # The time sensors follow the new bedtime first
+    - delay: "00:00:02"
+    - repeat:
+        for_each:
+          - {device: floor_master, key: floor_master_night}
+          - {device: floor_guest, key: floor_guest_night}
+          - {device: towel_master, key: towel_master}
+          - {device: towel_guest, key: towel_master, guests: true}
+        sequence:
+          - variables:
+              start: "{{ as_datetime(states('sensor.time_' ~ repeat.item.key), none) }}"
+          - if: >-
+              {{ is_state('input_boolean.vacation', 'off')
+                 and (not repeat.item.guests | default(false) or is_state('input_boolean.guests', 'on'))
+                 and start is not none and as_datetime(start) < now() + timedelta(hours=12) }}
+            then:
+              - action: script.heat_lease
+                data:
+                  device: "{{ repeat.item.device }}"
+                  duration: "{% from 'timings.jinja' import duration %}{{ duration(repeat.item.key) }}"
+    - if: "{{ as_datetime(states('sensor.time_cube_night_on'), now() + timedelta(days=1)) <= now() + timedelta(minutes=1) }}"
+      then:
+        - action: input_boolean.turn_on
+          target:
+            entity_id: input_boolean.cube_night
+    - if: >-
+        {{ as_datetime(states('sensor.time_screens_dim'), now() + timedelta(days=1)) <= now() + timedelta(minutes=1)
+           and is_state('input_boolean.vacation', 'off') and is_state('input_boolean.nobody_home', 'off')
+           and is_state('automation.thermostat_screens_night_and_day_brightness', 'on') }}
+      then:
+        - action: script.thermostat_backlight_set
+          data:
+            level: night

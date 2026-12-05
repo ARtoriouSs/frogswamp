@@ -22,6 +22,8 @@
       from: "off"
       to: "on"
   conditions:
+    # An early bedtime has started it already (automations/bedtime.yaml)
+    - &towel_not_early "{{ trigger.id != 'on_night' or state_attr('sensor.actual_bedtime', 'early') != true }}"
     - condition: or
       conditions:
         - condition: trigger
@@ -50,6 +52,7 @@
     heater: climate.guest_bathroom_towel_heat_guest
   triggers: *towel_heat_triggers
   conditions:
+    - *towel_not_early
     - condition: or
       conditions:
         - condition: trigger

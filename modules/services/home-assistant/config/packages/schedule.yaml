@@ -176,6 +176,8 @@ template:
   # binary_sensor.bedtime_devices_on is on, it moves 30 min later, up to 04:00 of that night; at 04:00 it stays.
   # Once a check finds the devices off it is final. "In bed" (script.in_bed) from 2 h before the planned time until
   # 04:00 sets it to the press time. A check missed while HA was down is done at the start.
+  # It also comes early: when the devices have been off for 10 min, from 2 h before the planned time, it is now
+  # (early, automations/bedtime.yaml starts the night heat at once).
   # A new night (next_bedtime moves on at noon) or a changed plan starts again from the planned time.
   # Cube night, the screens dim and the night heating follow it (custom_templates/timings.jinja)
   - triggers:
@@ -191,6 +193,17 @@ template:
         id: in_bed
         entity_id: script.in_bed
         to: "on"
+      - trigger: state
+        id: early
+        entity_id: binary_sensor.bedtime_devices_on
+        to: "off"
+        for: "00:10:00"
+      # Devices already off when the early window opens
+      - trigger: time
+        id: early
+        at:
+          entity_id: sensor.next_bedtime
+          offset: "-02:00:00"
       - trigger: homeassistant
         id: plan
         event: start
@@ -205,17 +218,26 @@ template:
             {% if planned is none %}
               {{ {'at': old.isoformat() if old else none,
                   'planned': state_attr('sensor.actual_bedtime', 'planned'),
-                  'final': state_attr('sensor.actual_bedtime', 'final') == true} }}
+                  'final': state_attr('sensor.actual_bedtime', 'final') == true,
+                  'early': state_attr('sensor.actual_bedtime', 'early') == true} }}
             {% else %}
               {% set planned = as_local(planned) %}
               {% set night = (planned - timedelta(hours=12)).date() %}
               {% set latest = [planned, as_local(as_datetime((night + timedelta(days=1)) ~ ' 04:00:00'))] | max %}
               {% set same = old is not none and state_attr('sensor.actual_bedtime', 'planned') == planned.isoformat() %}
               {% set ns = namespace(at=as_local(old) if same else planned,
-                                    final=same and state_attr('sensor.actual_bedtime', 'final') == true) %}
+                                    final=same and state_attr('sensor.actual_bedtime', 'final') == true,
+                                    early=same and state_attr('sensor.actual_bedtime', 'early') == true) %}
+              {% set off_since = states.binary_sensor.bedtime_devices_on.last_changed
+                                 if is_state('binary_sensor.bedtime_devices_on', 'off') else none %}
               {% if trigger.id == 'in_bed' and planned - timedelta(hours=2) <= now() and now() <= latest %}
                 {% set ns.at = now().replace(microsecond=0) %}
                 {% set ns.final = true %}
+              {% elif trigger.id == 'early' and not ns.final and planned - timedelta(hours=2) <= now() and now() < planned
+                      and off_since is not none and off_since <= now() - timedelta(minutes=10) + timedelta(seconds=5) %}
+                {% set ns.at = now().replace(microsecond=0) %}
+                {% set ns.final = true %}
+                {% set ns.early = true %}
               {% elif not ns.final and ns.at <= now() + timedelta(minutes=1) %}
                 {% if is_state('binary_sensor.bedtime_devices_on', 'on') and ns.at < latest %}
                   {# One step normally, more after a restart #}
@@ -228,7 +250,7 @@ template:
                   {% set ns.final = true %}
                 {% endif %}
               {% endif %}
-              {{ {'at': ns.at.isoformat(), 'planned': planned.isoformat(), 'final': ns.final} }}
+              {{ {'at': ns.at.isoformat(), 'planned': planned.isoformat(), 'final': ns.final, 'early': ns.early} }}
             {% endif %}
     sensor:
       - name: Actual bedtime
@@ -240,6 +262,7 @@ template:
         attributes:
           planned: "{{ bedtime.planned }}"
           final: "{{ bedtime.final }}"
+          early: "{{ bedtime.early }}"
 
   # The last 90 nights for the chart on the Schedule tab: n is the evening's date, p the planned bedtime, b the
   # actual one once final, w the first wakeup of the next morning. Short keys keep the attribute small

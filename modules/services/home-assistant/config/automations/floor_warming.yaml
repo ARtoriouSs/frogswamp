@@ -19,6 +19,8 @@
     - condition: state
       entity_id: input_boolean.vacation
       state: "off"
+    # An early bedtime has started the night floor already (automations/bedtime.yaml)
+    - "{{ trigger.id != 'night' or state_attr('sensor.actual_bedtime', 'early') != true }}"
   actions: &floor_warming_actions
     - action: script.heat_lease
       data:
