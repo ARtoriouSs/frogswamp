@@ -1,4 +1,4 @@
-# Vacation on also turns the devices off and ends a valve Boost with no end. The master towel heat relay is turned off in towel_heat.yaml.
+# Vacation on also turns the devices off (the TV and the PS5 too) and ends a valve Boost with no end. The master towel heat relay is turned off in towel_heat.yaml.
 # Vacation off wakes the floor thermostats, at the 18 °C of off: the floors heat again with their schedules.
 # Their screens go off with Vacation and come back with it. Nothing else turns on again. The cube stays on
 - id: repo_modes_vacation_off
@@ -24,6 +24,15 @@
     - action: script.thermostat_backlight_set
       data:
         level: vacation
+    # Like In bed: PS5 off is its rest mode
+    - action: remote.turn_off
+      continue_on_error: true
+      target:
+        entity_id: remote.living_room_philips_tv
+    - action: switch.turn_off
+      continue_on_error: true
+      target:
+        entity_id: switch.ps5_120_power
     # A valve Boost with no end would keep a room at 30 °C
     - action: input_boolean.turn_off
       target:
