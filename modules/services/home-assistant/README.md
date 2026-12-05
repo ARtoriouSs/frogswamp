@@ -142,6 +142,7 @@ Workdays come from the **Workday** integration (`binary_sensor.workday_sensor_pl
 | Cube quiet / back, guests in the office | 22:00 / 12:00 | the cube's quiet mode while guests sleep in the office |
 | Meeting sign | 10 min before a meeting (up to 3 h) | the meeting sign on the cube, found every minute in the local calendar copy |
 | Blinds night full close | 02:00 | the blinds' full close at night, not while guests sleep in the living room |
+| Robot night clean | 04:00 | the robot's night clean |
 | Phone battery check | 16:00 | Charge the phone (set time also on the Notifications tab; setting it there makes the picker a set time) |
 | Car part due check | 18:00 | Car part due in a month (same) |
 
@@ -194,6 +195,8 @@ The official integration loads a drink's options (amount, milk, two cups) only w
 **Cleaning** (Maintenance tab, `packages/cleaning.yaml`). Each room and zone has `input_datetime.last_cleaned_<key>`, cleaned by the robot or by hand. The robot sets a room when it stops cleaning there after 3 min or more (`binary_sensor.robot_cleaning_<room>`: `sensor.roborock_qrevo_5ae_status` is `cleaning` or `segment_cleaning` and `sensor.roborock_qrevo_5ae_current_room` is that room), so driving through the hall doesn't count. The living room sets its zones too. A zone job from Start sets its zones (`input_text.robot_job_zones`) after 1 min of `zoned_cleaning`; a zone job from the Roborock app sets nothing. A tap on a card, after a Yes, marks it as cleaned by hand now (`script.cleaning_done`, the living room with its zones), and so does the voice: "я сделал уборку в спальне", "я сделал уборку" or "…во всём доме" for all (`FrogCleaningDone`; Claude can call the script too, not for guests). The colour is green up to 3 days, amber up to 7, red after. **Robot cleaning by room** below draws `binary_sensor.robot_cleaning_*` from the raw states, so Day, Week and Month only. The same cards are on the Schedule tab under *Robot vacuum*.
 
 **Robot when out** (`repo_cleaning_robot_when_out`, a toggle under Location on the Schedule tab). When `binary_sensor.both_out_of_range` (each person at the Gym or more than 1 km from home) is on for 10 min, the docked robot cleans the rooms not cleaned for more than 2 days, with suction SmartPlan and smart cleaning mode, mop water and mop route (they stay set after). Not with Guests, on Vacation, or while *Nobody home automations* is paused. *Robot cleaning while away* (Notifications tab, a push to the owner by default) lists the rooms and has **Cancel and dock**, which sends the robot back (`mobile_app_notification_action`). Telegram has no buttons, so there it is only the text.
+
+**Night clean** (`repo_cleaning_robot_night`, a toggle under Robot vacuum on the Schedule tab). At *Robot night clean* under Times (04:00 by default) the docked robot mops the Kitchen zone with Quiet suction, mop only and medium water. Then, if the living room or the office was last cleaned more than 4 days ago, it cleans them with Quiet suction and smart cleaning mode, water and route. It runs only once `sensor.actual_bedtime` has come, so a bedtime moved later by screens that are still on (up to 04:00) skips it. Not on Vacation; a room where guests sleep is left out (the Kitchen with guests in the living room). A living room clean raises the blinds a bit like any other robot job.
 
 ## Arm mode
 

@@ -2837,6 +2837,8 @@ views:
                 name: Cube back, guests in the office
               - key: blinds_night_close
                 name: Blinds night full close
+              - key: night_clean
+                name: Robot night clean (kitchen, then the living room and office if due)
               - key: phone_battery_check
                 name: Phone battery check (also on the Notifications tab)
               - key: car_part_check
@@ -3198,6 +3200,19 @@ views:
           - type: heading
             heading: Robot vacuum
             heading_style: subtitle
+          - <<: *sched_toggle_base
+            secondary: *toggle_secondary
+            color: *toggle_color
+            tap_action: *toggle_tap_action
+            vertical: false
+            grid_options:
+              columns: 12
+              rows: 1
+            hold_action: *toggle_hold_action
+            type: *toggle_type
+            entity: automation.cleaning_robot_at_night
+            primary: Night clean
+            icon: mdi:weather-night
           # When each room and zone was last cleaned, by the robot or by hand (packages/cleaning.yaml). A tap marks it
           # as cleaned now; the living room marks its zones too. Green up to 3 days, amber up to 7, red after
           - &cleaned_living_room

@@ -101,23 +101,25 @@
       target:
         entity_id: input_boolean.timings_fixed_ready
 
-# The cube times for guests in the office, added later: own flag, so the ones above aren't set again
+# The set-time pickers added later, each group with its own flag so the ones already set aren't set again
 - id: repo_timings_guests_first_values
-  alias: "Schedule times: first values of the guests' cube times"
+  alias: "Schedule times: first values of the pickers added later"
   triggers:
     - trigger: homeassistant
       event: start
     - trigger: event
       event_type: automation_reloaded
+  variables:
+    pickers:
+      - {key: cube_guests_quiet, time: "22:00:00", flag: input_boolean.timings_guests_ready}
+      - {key: cube_guests_back, time: "12:00:00", flag: input_boolean.timings_guests_ready}
+      - {key: night_clean, time: "04:00:00", flag: input_boolean.timings_night_clean_ready}
+    missing: "{{ pickers | selectattr('flag', 'is_state', 'off') | list }}"
   conditions:
-    - condition: state
-      entity_id: input_boolean.timings_guests_ready
-      state: "off"
+    - "{{ missing | count > 0 }}"
   actions:
     - repeat:
-        for_each:
-          - {key: cube_guests_quiet, time: "22:00:00"}
-          - {key: cube_guests_back, time: "12:00:00"}
+        for_each: "{{ missing }}"
         sequence:
           - action: input_select.select_option
             target:
@@ -136,7 +138,7 @@
               time: "{{ repeat.item.time }}"
     - action: input_boolean.turn_on
       target:
-        entity_id: input_boolean.timings_guests_ready
+        entity_id: "{{ missing | map(attribute='flag') | unique | list }}"
 
 # A set time has no adjustment
 - id: repo_timings_set_time_no_adjustment
@@ -163,6 +165,7 @@
         - input_select.time_anchor_blinds_night_close
         - input_select.time_anchor_cube_guests_quiet
         - input_select.time_anchor_cube_guests_back
+        - input_select.time_anchor_night_clean
         - input_select.time_anchor_phone_battery_check
         - input_select.time_anchor_car_part_check
       to: Time
