@@ -955,50 +955,52 @@ views:
             heading: Heating
             icon: mdi:thermostat
           - <<: *room_boost_living_room
-            primary: "Living room boost"
+            primary: Living room
             vertical: true
             features_position: bottom
             grid_options:
               columns: 4
-              rows: 2
+              rows: 3
           - <<: *room_boost_bedroom
-            primary: "Bedroom boost"
+            primary: Bedroom
             vertical: true
             features_position: bottom
             grid_options:
               columns: 4
-              rows: 2
+              rows: 3
           - <<: *room_boost_office
-            primary: "Office boost"
+            primary: Office
             vertical: true
             features_position: bottom
             grid_options:
               columns: 4
-              rows: 2
+              rows: 3
           - <<: *room_boost_master_bathroom
-            primary: "Master bath boost"
+            primary: Master bath
+            features_position: bottom
             grid_options:
               columns: 6
-              rows: 1
+              rows: 2
           - <<: *room_boost_guest_bathroom
-            primary: "Guest bath boost"
+            primary: Guest bath
+            features_position: bottom
             grid_options:
               columns: 6
-              rows: 1
+              rows: 2
           - <<: *timed_towel_master
-            primary: "Master towel {{ 'no limit' if states(entity) | int(2) == 0 else states(entity) | int(2) ~ ' h' }}"
+            primary: Master towel
             vertical: false
-            features_position: inline
+            features_position: bottom
             grid_options:
               columns: 6
-              rows: 1
+              rows: 2
           - <<: *timed_towel_guest
-            primary: "Guest towel {{ 'no limit' if states(entity) | int(2) == 0 else states(entity) | int(2) ~ ' h' }}"
+            primary: Guest towel
             vertical: false
-            features_position: inline
+            features_position: bottom
             grid_options:
               columns: 6
-              rows: 1
+              rows: 2
   # NeonPlan 3D model of the flat. It's drawn in NeonPlan's own editor and kept in its .storage, not in the repo
 
   - title: NeonPlan
