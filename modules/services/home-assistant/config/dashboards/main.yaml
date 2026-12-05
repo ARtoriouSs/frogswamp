@@ -2246,11 +2246,24 @@ views:
               columns: 12
               rows: 1
 
-      # When the scheduled automations run: a set time, or wakeup, bedtime, sunset or sunrise with an adjustment.
-      # The right side shows the next time (packages/timings.yaml)
       - type: grid
         column_span: 2
         cards:
+          - type: heading
+            heading: Calendar
+            icon: mdi:calendar-month
+          # Public holidays, the days off and vacations, and the meetings that raise the desk
+          - type: calendar
+            initial_view: dayGridMonth
+            entities:
+              - calendar.holidays_in_poland
+              - calendar.home_assistant_events
+              - calendar.work_meetings
+            grid_options:
+              columns: full
+              rows: 10
+          # When the scheduled automations run: a set time, or wakeup, bedtime, sunset or sunrise with an adjustment.
+          # The right side shows the next time (packages/timings.yaml)
           - type: heading
             heading: Times
             icon: mdi:clock-edit-outline
@@ -2302,6 +2315,191 @@ views:
               - key: meeting_sign
                 name: Meeting sign on the cube
                 before: 180
+          - type: heading
+            heading: Voice jobs
+            icon: mdi:clipboard-clock-outline
+          - type: custom:mushroom-template-card
+            entity: sensor.voice_jobs
+            primary: >-
+              {% set n = states('sensor.voice_jobs') | int(0) %}{{ 'No jobs waiting' if n == 0 else n ~ ' waiting, tap one to cancel' }}
+            secondary: >-
+              {% set leases = state_attr('sensor.voice_jobs', 'leases') or [] %}{% for l in leases %}{{ l.title }} → off {{ l.ends }}{{ ', ' if not loop.last }}{% else %}Nothing turns off by itself{% endfor %}
+            icon: mdi:timer-sand
+            color: "{{ 'blue' if states('sensor.voice_jobs') | int(0) > 0 else 'disabled' }}"
+            grid_options:
+              columns: full
+              rows: 1
+            tap_action:
+              action: more-info
+          - &voice_job_slot
+            type: custom:mushroom-template-card
+            entity: sensor.voice_jobs
+            primary: >-
+              {% set jobs = state_attr('sensor.voice_jobs', 'jobs') or [] %}{{ jobs[0].title if jobs | count > 0 else '' }}
+            secondary: >-
+              {% set jobs = state_attr('sensor.voice_jobs', 'jobs') or [] %}{{ jobs[0].step ~ ' · до ' ~ jobs[0].expires if jobs | count > 0 else '' }}
+            icon: mdi:clipboard-clock-outline
+            color: blue
+            grid_options:
+              columns: 12
+              rows: 1
+            visibility:
+              - condition: numeric_state
+                entity: sensor.voice_jobs
+                above: 0
+            tap_action:
+              action: perform-action
+              perform_action: script.voice_job_cancel_slot
+              data:
+                slot: 0
+              confirmation:
+                text: "Cancel this job?"
+            hold_action:
+              action: none
+          - <<: *voice_job_slot
+            primary: >-
+              {% set jobs = state_attr('sensor.voice_jobs', 'jobs') or [] %}{{ jobs[1].title if jobs | count > 1 else '' }}
+            secondary: >-
+              {% set jobs = state_attr('sensor.voice_jobs', 'jobs') or [] %}{{ jobs[1].step ~ ' · до ' ~ jobs[1].expires if jobs | count > 1 else '' }}
+            visibility:
+              - condition: numeric_state
+                entity: sensor.voice_jobs
+                above: 1
+            tap_action:
+              action: perform-action
+              perform_action: script.voice_job_cancel_slot
+              data:
+                slot: 1
+              confirmation:
+                text: "Cancel this job?"
+          - <<: *voice_job_slot
+            primary: >-
+              {% set jobs = state_attr('sensor.voice_jobs', 'jobs') or [] %}{{ jobs[2].title if jobs | count > 2 else '' }}
+            secondary: >-
+              {% set jobs = state_attr('sensor.voice_jobs', 'jobs') or [] %}{{ jobs[2].step ~ ' · до ' ~ jobs[2].expires if jobs | count > 2 else '' }}
+            visibility:
+              - condition: numeric_state
+                entity: sensor.voice_jobs
+                above: 2
+            tap_action:
+              action: perform-action
+              perform_action: script.voice_job_cancel_slot
+              data:
+                slot: 2
+              confirmation:
+                text: "Cancel this job?"
+          - <<: *voice_job_slot
+            primary: >-
+              {% set jobs = state_attr('sensor.voice_jobs', 'jobs') or [] %}{{ jobs[3].title if jobs | count > 3 else '' }}
+            secondary: >-
+              {% set jobs = state_attr('sensor.voice_jobs', 'jobs') or [] %}{{ jobs[3].step ~ ' · до ' ~ jobs[3].expires if jobs | count > 3 else '' }}
+            visibility:
+              - condition: numeric_state
+                entity: sensor.voice_jobs
+                above: 3
+            tap_action:
+              action: perform-action
+              perform_action: script.voice_job_cancel_slot
+              data:
+                slot: 3
+              confirmation:
+                text: "Cancel this job?"
+          - <<: *voice_job_slot
+            primary: >-
+              {% set jobs = state_attr('sensor.voice_jobs', 'jobs') or [] %}{{ jobs[4].title if jobs | count > 4 else '' }}
+            secondary: >-
+              {% set jobs = state_attr('sensor.voice_jobs', 'jobs') or [] %}{{ jobs[4].step ~ ' · до ' ~ jobs[4].expires if jobs | count > 4 else '' }}
+            visibility:
+              - condition: numeric_state
+                entity: sensor.voice_jobs
+                above: 4
+            tap_action:
+              action: perform-action
+              perform_action: script.voice_job_cancel_slot
+              data:
+                slot: 4
+              confirmation:
+                text: "Cancel this job?"
+          - <<: *voice_job_slot
+            primary: >-
+              {% set jobs = state_attr('sensor.voice_jobs', 'jobs') or [] %}{{ jobs[5].title if jobs | count > 5 else '' }}
+            secondary: >-
+              {% set jobs = state_attr('sensor.voice_jobs', 'jobs') or [] %}{{ jobs[5].step ~ ' · до ' ~ jobs[5].expires if jobs | count > 5 else '' }}
+            visibility:
+              - condition: numeric_state
+                entity: sensor.voice_jobs
+                above: 5
+            tap_action:
+              action: perform-action
+              perform_action: script.voice_job_cancel_slot
+              data:
+                slot: 5
+              confirmation:
+                text: "Cancel this job?"
+          - <<: *voice_job_slot
+            primary: >-
+              {% set jobs = state_attr('sensor.voice_jobs', 'jobs') or [] %}{{ jobs[6].title if jobs | count > 6 else '' }}
+            secondary: >-
+              {% set jobs = state_attr('sensor.voice_jobs', 'jobs') or [] %}{{ jobs[6].step ~ ' · до ' ~ jobs[6].expires if jobs | count > 6 else '' }}
+            visibility:
+              - condition: numeric_state
+                entity: sensor.voice_jobs
+                above: 6
+            tap_action:
+              action: perform-action
+              perform_action: script.voice_job_cancel_slot
+              data:
+                slot: 6
+              confirmation:
+                text: "Cancel this job?"
+          - <<: *voice_job_slot
+            primary: >-
+              {% set jobs = state_attr('sensor.voice_jobs', 'jobs') or [] %}{{ jobs[7].title if jobs | count > 7 else '' }}
+            secondary: >-
+              {% set jobs = state_attr('sensor.voice_jobs', 'jobs') or [] %}{{ jobs[7].step ~ ' · до ' ~ jobs[7].expires if jobs | count > 7 else '' }}
+            visibility:
+              - condition: numeric_state
+                entity: sensor.voice_jobs
+                above: 7
+            tap_action:
+              action: perform-action
+              perform_action: script.voice_job_cancel_slot
+              data:
+                slot: 7
+              confirmation:
+                text: "Cancel this job?"
+          - <<: *voice_job_slot
+            primary: >-
+              {% set jobs = state_attr('sensor.voice_jobs', 'jobs') or [] %}{{ jobs[8].title if jobs | count > 8 else '' }}
+            secondary: >-
+              {% set jobs = state_attr('sensor.voice_jobs', 'jobs') or [] %}{{ jobs[8].step ~ ' · до ' ~ jobs[8].expires if jobs | count > 8 else '' }}
+            visibility:
+              - condition: numeric_state
+                entity: sensor.voice_jobs
+                above: 8
+            tap_action:
+              action: perform-action
+              perform_action: script.voice_job_cancel_slot
+              data:
+                slot: 8
+              confirmation:
+                text: "Cancel this job?"
+          - <<: *voice_job_slot
+            primary: >-
+              {% set jobs = state_attr('sensor.voice_jobs', 'jobs') or [] %}{{ jobs[9].title if jobs | count > 9 else '' }}
+            secondary: >-
+              {% set jobs = state_attr('sensor.voice_jobs', 'jobs') or [] %}{{ jobs[9].step ~ ' · до ' ~ jobs[9].expires if jobs | count > 9 else '' }}
+            visibility:
+              - condition: numeric_state
+                entity: sensor.voice_jobs
+                above: 9
+            tap_action:
+              action: perform-action
+              perform_action: script.voice_job_cancel_slot
+              data:
+                slot: 9
+              confirmation:
+                text: "Cancel this job?"
 
       - type: grid
         cards:
@@ -2503,208 +2701,6 @@ views:
             entity: automation.cube_green_dot_at_night_and_on_vacation
             primary: Night green dot
             icon: mdi:weather-night
-
-      - type: grid
-        column_span: 2
-        cards:
-          - type: heading
-            heading: Calendar
-            icon: mdi:calendar-month
-          # Public holidays, the days off and vacations, and the meetings that raise the desk
-          - type: calendar
-            initial_view: dayGridMonth
-            entities:
-              - calendar.holidays_in_poland
-              - calendar.home_assistant_events
-              - calendar.work_meetings
-            grid_options:
-              columns: full
-              rows: 10
-          - type: heading
-            heading: Voice jobs
-            icon: mdi:clipboard-clock-outline
-          - type: custom:mushroom-template-card
-            entity: sensor.voice_jobs
-            primary: >-
-              {% set n = states('sensor.voice_jobs') | int(0) %}{{ 'No jobs waiting' if n == 0 else n ~ ' waiting, tap one to cancel' }}
-            secondary: >-
-              {% set leases = state_attr('sensor.voice_jobs', 'leases') or [] %}{% for l in leases %}{{ l.title }} → off {{ l.ends }}{{ ', ' if not loop.last }}{% else %}Nothing turns off by itself{% endfor %}
-            icon: mdi:timer-sand
-            color: "{{ 'blue' if states('sensor.voice_jobs') | int(0) > 0 else 'disabled' }}"
-            grid_options:
-              columns: full
-              rows: 1
-            tap_action:
-              action: more-info
-          - &voice_job_slot
-            type: custom:mushroom-template-card
-            entity: sensor.voice_jobs
-            primary: >-
-              {% set jobs = state_attr('sensor.voice_jobs', 'jobs') or [] %}{{ jobs[0].title if jobs | count > 0 else '' }}
-            secondary: >-
-              {% set jobs = state_attr('sensor.voice_jobs', 'jobs') or [] %}{{ jobs[0].step ~ ' · до ' ~ jobs[0].expires if jobs | count > 0 else '' }}
-            icon: mdi:clipboard-clock-outline
-            color: blue
-            grid_options:
-              columns: 12
-              rows: 1
-            visibility:
-              - condition: numeric_state
-                entity: sensor.voice_jobs
-                above: 0
-            tap_action:
-              action: perform-action
-              perform_action: script.voice_job_cancel_slot
-              data:
-                slot: 0
-              confirmation:
-                text: "Cancel this job?"
-            hold_action:
-              action: none
-          - <<: *voice_job_slot
-            primary: >-
-              {% set jobs = state_attr('sensor.voice_jobs', 'jobs') or [] %}{{ jobs[1].title if jobs | count > 1 else '' }}
-            secondary: >-
-              {% set jobs = state_attr('sensor.voice_jobs', 'jobs') or [] %}{{ jobs[1].step ~ ' · до ' ~ jobs[1].expires if jobs | count > 1 else '' }}
-            visibility:
-              - condition: numeric_state
-                entity: sensor.voice_jobs
-                above: 1
-            tap_action:
-              action: perform-action
-              perform_action: script.voice_job_cancel_slot
-              data:
-                slot: 1
-              confirmation:
-                text: "Cancel this job?"
-          - <<: *voice_job_slot
-            primary: >-
-              {% set jobs = state_attr('sensor.voice_jobs', 'jobs') or [] %}{{ jobs[2].title if jobs | count > 2 else '' }}
-            secondary: >-
-              {% set jobs = state_attr('sensor.voice_jobs', 'jobs') or [] %}{{ jobs[2].step ~ ' · до ' ~ jobs[2].expires if jobs | count > 2 else '' }}
-            visibility:
-              - condition: numeric_state
-                entity: sensor.voice_jobs
-                above: 2
-            tap_action:
-              action: perform-action
-              perform_action: script.voice_job_cancel_slot
-              data:
-                slot: 2
-              confirmation:
-                text: "Cancel this job?"
-          - <<: *voice_job_slot
-            primary: >-
-              {% set jobs = state_attr('sensor.voice_jobs', 'jobs') or [] %}{{ jobs[3].title if jobs | count > 3 else '' }}
-            secondary: >-
-              {% set jobs = state_attr('sensor.voice_jobs', 'jobs') or [] %}{{ jobs[3].step ~ ' · до ' ~ jobs[3].expires if jobs | count > 3 else '' }}
-            visibility:
-              - condition: numeric_state
-                entity: sensor.voice_jobs
-                above: 3
-            tap_action:
-              action: perform-action
-              perform_action: script.voice_job_cancel_slot
-              data:
-                slot: 3
-              confirmation:
-                text: "Cancel this job?"
-          - <<: *voice_job_slot
-            primary: >-
-              {% set jobs = state_attr('sensor.voice_jobs', 'jobs') or [] %}{{ jobs[4].title if jobs | count > 4 else '' }}
-            secondary: >-
-              {% set jobs = state_attr('sensor.voice_jobs', 'jobs') or [] %}{{ jobs[4].step ~ ' · до ' ~ jobs[4].expires if jobs | count > 4 else '' }}
-            visibility:
-              - condition: numeric_state
-                entity: sensor.voice_jobs
-                above: 4
-            tap_action:
-              action: perform-action
-              perform_action: script.voice_job_cancel_slot
-              data:
-                slot: 4
-              confirmation:
-                text: "Cancel this job?"
-          - <<: *voice_job_slot
-            primary: >-
-              {% set jobs = state_attr('sensor.voice_jobs', 'jobs') or [] %}{{ jobs[5].title if jobs | count > 5 else '' }}
-            secondary: >-
-              {% set jobs = state_attr('sensor.voice_jobs', 'jobs') or [] %}{{ jobs[5].step ~ ' · до ' ~ jobs[5].expires if jobs | count > 5 else '' }}
-            visibility:
-              - condition: numeric_state
-                entity: sensor.voice_jobs
-                above: 5
-            tap_action:
-              action: perform-action
-              perform_action: script.voice_job_cancel_slot
-              data:
-                slot: 5
-              confirmation:
-                text: "Cancel this job?"
-          - <<: *voice_job_slot
-            primary: >-
-              {% set jobs = state_attr('sensor.voice_jobs', 'jobs') or [] %}{{ jobs[6].title if jobs | count > 6 else '' }}
-            secondary: >-
-              {% set jobs = state_attr('sensor.voice_jobs', 'jobs') or [] %}{{ jobs[6].step ~ ' · до ' ~ jobs[6].expires if jobs | count > 6 else '' }}
-            visibility:
-              - condition: numeric_state
-                entity: sensor.voice_jobs
-                above: 6
-            tap_action:
-              action: perform-action
-              perform_action: script.voice_job_cancel_slot
-              data:
-                slot: 6
-              confirmation:
-                text: "Cancel this job?"
-          - <<: *voice_job_slot
-            primary: >-
-              {% set jobs = state_attr('sensor.voice_jobs', 'jobs') or [] %}{{ jobs[7].title if jobs | count > 7 else '' }}
-            secondary: >-
-              {% set jobs = state_attr('sensor.voice_jobs', 'jobs') or [] %}{{ jobs[7].step ~ ' · до ' ~ jobs[7].expires if jobs | count > 7 else '' }}
-            visibility:
-              - condition: numeric_state
-                entity: sensor.voice_jobs
-                above: 7
-            tap_action:
-              action: perform-action
-              perform_action: script.voice_job_cancel_slot
-              data:
-                slot: 7
-              confirmation:
-                text: "Cancel this job?"
-          - <<: *voice_job_slot
-            primary: >-
-              {% set jobs = state_attr('sensor.voice_jobs', 'jobs') or [] %}{{ jobs[8].title if jobs | count > 8 else '' }}
-            secondary: >-
-              {% set jobs = state_attr('sensor.voice_jobs', 'jobs') or [] %}{{ jobs[8].step ~ ' · до ' ~ jobs[8].expires if jobs | count > 8 else '' }}
-            visibility:
-              - condition: numeric_state
-                entity: sensor.voice_jobs
-                above: 8
-            tap_action:
-              action: perform-action
-              perform_action: script.voice_job_cancel_slot
-              data:
-                slot: 8
-              confirmation:
-                text: "Cancel this job?"
-          - <<: *voice_job_slot
-            primary: >-
-              {% set jobs = state_attr('sensor.voice_jobs', 'jobs') or [] %}{{ jobs[9].title if jobs | count > 9 else '' }}
-            secondary: >-
-              {% set jobs = state_attr('sensor.voice_jobs', 'jobs') or [] %}{{ jobs[9].step ~ ' · до ' ~ jobs[9].expires if jobs | count > 9 else '' }}
-            visibility:
-              - condition: numeric_state
-                entity: sensor.voice_jobs
-                above: 9
-            tap_action:
-              action: perform-action
-              perform_action: script.voice_job_cancel_slot
-              data:
-                slot: 9
-              confirmation:
-                text: "Cancel this job?"
 
   - title: Security
     path: security
@@ -6523,14 +6519,14 @@ views:
             entity: sensor.balcony_temperature_sensor_temperature
           - <<: *room_now_humidity
             entity: sensor.balcony_temperature_sensor_humidity
-          # The door blind holds while the window is open (scripts/blinds.yaml), its slats still turn
-          - type: heading
-            heading: Door
-            heading_style: subtitle
           - <<: *window_living_room_balcony
             grid_options:
               columns: 12
               rows: 1
+          # The door blind holds while the balcony window is open (scripts/blinds.yaml), its slats still turn
+          - type: heading
+            heading: Door
+            heading_style: subtitle
           - <<: *cover
             primary: Door blind
             grid_options:
