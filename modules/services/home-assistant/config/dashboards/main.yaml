@@ -2264,59 +2264,6 @@ views:
             grid_options:
               columns: full
               rows: 10
-          # When the scheduled automations run: a set time, or wakeup, bedtime, sunset or sunrise with an adjustment.
-          # The right side shows the next time (packages/timings.yaml)
-          - type: heading
-            heading: Times
-            icon: mdi:clock-edit-outline
-          - type: custom:frog-time-pickers
-            grid_options:
-              columns: full
-            rows:
-              - key: blinds_close
-                name: Blinds evening close
-              - key: blinds_open
-                name: Blinds morning open
-              - key: curtains_close
-                name: Curtains close
-              - key: floor_master_morning
-                name: Master floor, morning
-                duration: true
-              - key: floor_master_night
-                name: Master floor, night
-                duration: true
-              - key: floor_guest_morning
-                name: Guest floor, morning
-                duration: true
-              - key: floor_guest_night
-                name: Guest floor, night
-                duration: true
-              - key: towel_master
-                name: Towel heat (guest too, with guests)
-                duration: true
-              - key: morning_target_start
-                name: Morning target start
-              - key: morning_target_end
-                name: Morning target end
-              - key: night_target_start
-                name: Night target start (ends at the morning start)
-              - key: screens_dim
-                name: Thermostat screens dim
-              - key: screens_bright
-                name: Thermostat screens bright
-              - key: cube_night_on
-                name: Cube night on
-              - key: cube_night_off
-                name: Cube night off
-              - key: blinds_night_close
-                name: Blinds night full close
-              - key: phone_battery_check
-                name: Phone battery check (also on the Notifications tab)
-              - key: car_part_check
-                name: Car part due check (also on the Notifications tab)
-              - key: meeting_sign
-                name: Meeting sign on the cube
-                before: 180
           - type: heading
             heading: Voice jobs
             icon: mdi:clipboard-clock-outline
@@ -2502,6 +2449,59 @@ views:
                 slot: 9
               confirmation:
                 text: "Cancel this job?"
+          # When the scheduled automations run: a set time, or wakeup, bedtime, sunset or sunrise with an adjustment.
+          # The right side shows the next time (packages/timings.yaml)
+          - type: heading
+            heading: Times
+            icon: mdi:clock-edit-outline
+          - type: custom:frog-time-pickers
+            grid_options:
+              columns: full
+            rows:
+              - key: blinds_close
+                name: Blinds evening close
+              - key: blinds_open
+                name: Blinds morning open
+              - key: curtains_close
+                name: Curtains close
+              - key: floor_master_morning
+                name: Master floor, morning
+                duration: true
+              - key: floor_master_night
+                name: Master floor, night
+                duration: true
+              - key: floor_guest_morning
+                name: Guest floor, morning
+                duration: true
+              - key: floor_guest_night
+                name: Guest floor, night
+                duration: true
+              - key: towel_master
+                name: Towel heat (guest too, with guests)
+                duration: true
+              - key: morning_target_start
+                name: Morning target start
+              - key: morning_target_end
+                name: Morning target end
+              - key: night_target_start
+                name: Night target start (ends at the morning start)
+              - key: screens_dim
+                name: Thermostat screens dim
+              - key: screens_bright
+                name: Thermostat screens bright
+              - key: cube_night_on
+                name: Cube night on
+              - key: cube_night_off
+                name: Cube night off
+              - key: blinds_night_close
+                name: Blinds night full close
+              - key: phone_battery_check
+                name: Phone battery check (also on the Notifications tab)
+              - key: car_part_check
+                name: Car part due check (also on the Notifications tab)
+              - key: meeting_sign
+                name: Meeting sign on the cube
+                before: 180
 
       - type: grid
         cards:
