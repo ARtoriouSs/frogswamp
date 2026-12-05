@@ -115,18 +115,18 @@ card_templates:
 
       Turns off: coffee machine (after a running drink), TV, PS5, both floors, both towel heaters, thermostat screens. Ends a valve Boost with no end and the timed heat runs. Lifts the torrent speed limit if it was on. Cube goes quiet. Rooms go to 18 °C.
 
-      Stops: desk, floor and towel heat schedules, blinds and curtains, morning and night target changes, meeting sign.
+      Stops: desk, floor and towel heat schedules, blinds and curtains, morning and night target changes, meeting sign, the robot's night clean and its cleaning when both are out.
 
       At the start: an alert if a window is open.
 
-      Last day: the room targets come back, so the valves and bathroom heaters warm the flat before you return. The schedules stay off until the end. Only with days or a calendar event, so use one of them, not 0 days.
+      Last day: the room targets come back, so the valves and bathroom heaters warm the flat before you return, and at 12:00 the robot cleans the whole home. The schedules stay off until the end. Only with days or a calendar event, so use one of them, not 0 days.
     card:
       <<: *mode_vacation
   - &guests_card
     <<: &guests_card_base
       type: custom:frog-hint-card
       hint: |-
-        Keeps the home as if someone is in: no nobody-home actions (TV, PS5, coffee machine, cube, thermostat screens, torrent speed). Runs the guest towel heat schedule. Telegram guests get access until it ends.
+        Keeps the home as if someone is in: no nobody-home actions (TV, PS5, coffee machine, cube, thermostat screens, torrent speed). Runs the guest towel heat schedule. Stops the robot's night clean and its cleaning when both are out. Telegram guests get access until it ends.
 
         With days it runs until 12:00 of the day after the last one, so the guests can sleep in on their last morning.
 

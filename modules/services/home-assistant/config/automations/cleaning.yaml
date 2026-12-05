@@ -167,7 +167,7 @@
 # At the night clean time (the Times on the Schedule tab, 04:00 by default) the robot mops the kitchen zone quietly:
 # Quiet suction, mop only, medium water. Then the living room and the office if one was last cleaned more than 4 days
 # ago, Quiet suction with the rest smart. Only once bedtime has come (sensor.actual_bedtime, which moves later while
-# the screens are on), so not while someone is still up. Not on Vacation, nor in a room where guests sleep
+# the screens are on), so not while someone is still up. Not on Vacation or with Guests
 - id: repo_cleaning_robot_night
   alias: "Cleaning: robot at night"
   mode: single
@@ -177,39 +177,35 @@
   conditions:
     - "{{ as_datetime(states('sensor.actual_bedtime'), none) is not none and as_datetime(states('sensor.actual_bedtime')) <= now() }}"
     - condition: state
-      entity_id: input_boolean.vacation
+      entity_id:
+        - input_boolean.vacation
+        - input_boolean.guests
       state: "off"
     - condition: state
       entity_id: vacuum.roborock_qrevo_5ae
       state: docked
   actions:
-    - if:
-        - condition: state
-          entity_id: binary_sensor.guests_in_living_room
-          state: "off"
-      then:
-        - action: script.robot_settings
-          data:
-            suction: Quiet
-            cleaning_mode: mop
-            mop_water: medium
-        - action: script.robot_clean_selected
-          data:
-            areas: [kitchen]
-        - wait_template: "{{ is_state('binary_sensor.roborock_qrevo_5ae_cleaning', 'on') }}"
-          timeout: "00:03:00"
-          continue_on_timeout: false
-        - wait_template: "{{ is_state('binary_sensor.roborock_qrevo_5ae_cleaning', 'off') }}"
-          timeout: "01:00:00"
-          continue_on_timeout: false
-        # Its mop wash at the dock first
-        - delay: "00:02:00"
+    - action: script.robot_settings
+      data:
+        suction: Quiet
+        cleaning_mode: mop
+        mop_water: medium
+    - action: script.robot_clean_selected
+      data:
+        areas: [kitchen]
+    - wait_template: "{{ is_state('binary_sensor.roborock_qrevo_5ae_cleaning', 'on') }}"
+      timeout: "00:03:00"
+      continue_on_timeout: false
+    - wait_template: "{{ is_state('binary_sensor.roborock_qrevo_5ae_cleaning', 'off') }}"
+      timeout: "01:00:00"
+      continue_on_timeout: false
+    # Its mop wash at the dock first
+    - delay: "00:02:00"
     - variables:
         rooms: >-
           {% set ns = namespace(keys=[]) %}
-          {% for key, guests in [('living_room', 'binary_sensor.guests_in_living_room'), ('office', 'binary_sensor.guests_in_office')] %}
-            {% if is_state(guests, 'off')
-                  and state_attr('input_datetime.last_cleaned_' ~ key, 'timestamp') | float(0) < as_timestamp(now()) - 4 * 86400 %}
+          {% for key in ['living_room', 'office'] %}
+            {% if state_attr('input_datetime.last_cleaned_' ~ key, 'timestamp') | float(0) < as_timestamp(now()) - 4 * 86400 %}
               {% set ns.keys = ns.keys + [key] %}
             {% endif %}
           {% endfor %}
@@ -282,3 +278,40 @@
         entity_id: input_text.robot_cleaned_overnight
       data:
         value: ""
+
+# 12:00 on the last day of a Vacation with an end (binary_sensor.vacation_last_day): the whole home, all smart, so it is
+# clean on return. The push has Cancel and dock like the one above
+- id: repo_cleaning_robot_vacation_last_day
+  alias: "Cleaning: robot on the last Vacation day"
+  triggers:
+    - trigger: time
+      at: "12:00:00"
+  conditions:
+    - condition: state
+      entity_id:
+        - input_boolean.vacation
+        - binary_sensor.vacation_last_day
+      state: "on"
+    - condition: state
+      entity_id: vacuum.roborock_qrevo_5ae
+      state: docked
+  actions:
+    - action: script.robot_settings
+      data:
+        suction: SmartPlan
+        cleaning_mode: smart_mode
+        mop_water: smart_mode
+        mop_route: smart_mode
+    - action: script.robot_clean_selected
+      data:
+        areas: [whole_home]
+    - action: script.send_notification
+      data:
+        id: robot_vacation_clean
+        title: Robot vacuum started
+        message: Last day of Vacation, cleaning the whole home
+        data:
+          tag: robot-auto-clean
+          actions:
+            - action: ROBOT_AUTO_CLEAN_CANCEL
+              title: Cancel and dock

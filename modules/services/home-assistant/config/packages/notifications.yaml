@@ -25,6 +25,9 @@ input_text:
   notification_robot_night_report:
     name: "Notify: Robot night clean report"
     max: 255
+  notification_robot_vacation_clean:
+    name: "Notify: Robot cleaning on the last Vacation day"
+    max: 255
   notification_robot_auto_clean:
     name: "Notify: Robot cleaning while away"
     max: 255
