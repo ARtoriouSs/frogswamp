@@ -7396,7 +7396,24 @@ views:
             grid_options:
               columns: 4
               rows: 1
-          - *robot_start
+          - <<: *robot_start
+            grid_options:
+              columns: 6
+              rows: 1
+          - type: custom:mushroom-template-card
+            entity: vacuum.roborock_qrevo_5ae
+            primary: Dock
+            secondary: "{{ state_translated(entity) if has_value(entity) else 'Unavailable' }}"
+            icon: mdi:home-import-outline
+            color: "{{ 'blue' if has_value(entity) else 'disabled' }}"
+            grid_options:
+              columns: 6
+              rows: 1
+            tap_action:
+              action: perform-action
+              perform_action: vacuum.return_to_base
+              target:
+                entity_id: vacuum.roborock_qrevo_5ae
           - type: heading
             heading: Map
             heading_style: subtitle

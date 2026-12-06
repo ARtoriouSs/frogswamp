@@ -558,9 +558,18 @@ script:
         description: Android push extras (tag, channel, importance, priority, ttl, clickAction)
         selector:
           object:
+      home_only:
+        description: Skip the owner or the partner while away, if the other one is home. Both away get it as usual
+        selector:
+          boolean:
     sequence:
       - variables:
-          tokens: "{% from 'notifications.jinja' import notification_tokens %}{{ notification_tokens(id, key | default('')) }}"
+          picked: "{% from 'notifications.jinja' import notification_tokens %}{{ notification_tokens(id, key | default('')) }}"
+          away: >-
+            {% set people = {'admin': 'person.aleksander_cieslowski', 'partner': 'person.natallia_radziuk'} %}
+            {% set home = people.items() | selectattr('1', 'is_state', 'home') | map(attribute='0') | list %}
+            {{ people.keys() | reject('in', home) | list if home_only | default(false) and home | count > 0 else [] }}
+          tokens: "{{ picked | reject('match', '.*_(' ~ away | join('|') ~ ')$') | list if away | count > 0 else picked }}"
           known: >-
             {% from 'notifications.jinja' import notification_catalog %}
             {{ notification_catalog() | from_json | selectattr('id', 'eq', id) | list | count > 0 }}

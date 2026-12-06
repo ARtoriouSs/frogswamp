@@ -1,5 +1,5 @@
-# A finished wash (packages/laundry.yaml). Who gets it is set on the Notifications tab. Once more
-# after 1 h, unless a new wash has started by then
+# A finished wash (packages/laundry.yaml). Who gets it is set on the Notifications tab, but only the ones at home
+# get it while someone is home. Once more after 1 h, unless a new wash has started by then
 - id: repo_laundry_washing_machine_finished
   alias: "Laundry: washing machine finished"
   description: Reminds to unload the washing machine, again after 1 hour
@@ -25,6 +25,7 @@
               id: laundry_finished
               title: "{{ title }}"
               message: "{{ message }}"
+              home_only: true
               data:
                 tag: washing-machine-finished
           - if: "{{ repeat.first }}"
