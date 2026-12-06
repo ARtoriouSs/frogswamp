@@ -64,7 +64,7 @@ robot_clean_selected:
   icon: mdi:robot-vacuum
   mode: single
   fields:
-    areas:
+    area_keys:
       description: Area keys to clean in place of the picked ones (the Living room tab's zone buttons)
       example: "[kitchen]"
       selector:
@@ -87,7 +87,7 @@ robot_clean_selected:
                 if is_state('input_boolean.robot_area_' ~ key, 'on') %}
             {% set ns.keys = ns.keys + [key] %}
           {% endfor %}
-          {{ areas if areas | default([]) | count > 0 else ns.keys }}
+          {{ area_keys if area_keys | default([]) | count > 0 else ns.keys }}
         rooms: >-
           {% set ns = namespace(names=[]) %}
           {% for key, name in [('living_room', 'Living room'), ('bedroom', 'Bedroom'), ('office', 'Office'), ('hall', 'Hall'),

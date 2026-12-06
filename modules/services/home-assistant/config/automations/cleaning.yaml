@@ -133,7 +133,7 @@
         mop_route: smart_mode
     - action: script.robot_clean_selected
       data:
-        areas: "{{ rooms }}"
+        area_keys: "{{ rooms }}"
     - action: script.send_notification
       data:
         id: robot_auto_clean
@@ -192,7 +192,7 @@
         mop_water: medium
     - action: script.robot_clean_selected
       data:
-        areas: [kitchen]
+        area_keys: [kitchen]
     - wait_template: "{{ is_state('binary_sensor.roborock_qrevo_5ae_cleaning', 'on') }}"
       timeout: "00:03:00"
       continue_on_timeout: false
@@ -220,7 +220,7 @@
             mop_route: smart_mode
         - action: script.robot_clean_selected
           data:
-            areas: "{{ rooms }}"
+            area_keys: "{{ rooms }}"
 
 # The report starts empty at bedtime, so the morning push has only the night's robot cleaning
 - id: repo_cleaning_robot_report_reset
@@ -304,7 +304,7 @@
         mop_route: smart_mode
     - action: script.robot_clean_selected
       data:
-        areas: [whole_home]
+        area_keys: [whole_home]
     - action: script.send_notification
       data:
         id: robot_vacation_clean

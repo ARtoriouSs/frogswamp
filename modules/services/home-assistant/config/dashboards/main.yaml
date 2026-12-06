@@ -6500,7 +6500,7 @@ views:
             grid_options: *robot_room_living_room_grid_options
             primary: Clean room
             icon: mdi:robot-vacuum
-          # One zone at once (script.robot_clean_selected with areas), the Hall tab's picks stay as they are
+          # One zone at once (script.robot_clean_selected with area_keys), the Hall tab's picks stay as they are
           - <<: *robot_room_living_room_base
             grid_options: *robot_room_living_room_grid_options
             primary: Clean kitchen
@@ -6509,7 +6509,7 @@ views:
               action: perform-action
               perform_action: script.robot_clean_selected
               data:
-                areas:
+                area_keys:
                   - kitchen
               confirmation:
                 text: "Clean kitchen?"
@@ -6521,7 +6521,7 @@ views:
               action: perform-action
               perform_action: script.robot_clean_selected
               data:
-                areas:
+                area_keys:
                   - around_the_table
               confirmation:
                 text: "Clean table?"
@@ -6533,7 +6533,7 @@ views:
               action: perform-action
               perform_action: script.robot_clean_selected
               data:
-                areas:
+                area_keys:
                   - couch
               confirmation:
                 text: "Clean couch?"
