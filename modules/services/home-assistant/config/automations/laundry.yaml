@@ -1,17 +1,25 @@
-# A finished wash (packages/laundry.yaml). Who gets it is set on the Notifications tab, but only the ones at home
-# get it while someone is home. Once more after 1 h, unless a new wash has started by then
+# A finished wash or drying (packages/laundry.yaml). Who gets it is set on the Notifications tab, but only the ones
+# at home get it while someone is home. Once more after 1 h, unless the machine has started again by then
 - id: repo_laundry_washing_machine_finished
-  alias: "Laundry: washing machine finished"
-  description: Reminds to unload the washing machine, again after 1 hour
-  mode: restart
+  alias: "Laundry: washing machine or dryer finished"
+  description: Reminds to unload the washing machine or the dryer, again after 1 hour
+  mode: parallel
   triggers:
     - trigger: state
       entity_id: sensor.washing_machine_finished
+      id: washing_machine
+    - trigger: state
+      entity_id: sensor.dryer_finished
+      id: dryer
   # Only a new finish, not the value restored after a restart
   conditions:
     - "{{ trigger.to_state.state | as_datetime(none) is not none and now() - (trigger.to_state.state | as_datetime) < timedelta(minutes=15) }}"
   variables:
-    title: Washing machine finished
+    machine: >-
+      {{ {'washing_machine': {'title': 'Washing machine finished', 'id': 'laundry_finished', 'tag': 'washing-machine-finished',
+                              'running': 'binary_sensor.washing_machine_running'},
+          'dryer': {'title': 'Dryer finished', 'id': 'dryer_finished', 'tag': 'dryer-finished',
+                    'running': 'binary_sensor.dryer_running'}}[trigger.id] }}
   actions:
     - repeat:
         count: 2
@@ -19,22 +27,19 @@
           - variables:
               message: >-
                 {{ 'Time to unload it' if repeat.first else 'Still waiting to be unloaded, it finished at '
-                   ~ as_local(as_datetime(states('sensor.washing_machine_finished'))).strftime('%H:%M') }}
+                   ~ as_local(as_datetime(trigger.to_state.state)).strftime('%H:%M') }}
           - action: script.send_notification
             data:
-              id: laundry_finished
-              title: "{{ title }}"
+              id: "{{ machine.id }}"
+              title: "{{ machine.title }}"
               message: "{{ message }}"
               home_only: true
               data:
-                tag: washing-machine-finished
+                tag: "{{ machine.tag }}"
           - if: "{{ repeat.first }}"
             then:
-              - wait_for_trigger:
-                  - trigger: state
-                    entity_id: binary_sensor.washing_machine_running
-                    to: "on"
+              - wait_template: "{{ is_state(machine.running, 'on') }}"
                 timeout: "01:00:00"
-              - if: "{{ wait.trigger is not none }}"
+              - if: "{{ wait.completed }}"
                 then:
-                  - stop: A new wash started
+                  - stop: The machine started again

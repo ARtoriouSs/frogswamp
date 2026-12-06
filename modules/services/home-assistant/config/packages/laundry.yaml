@@ -12,7 +12,7 @@ template:
         availability: "{{ has_value('switch.master_bathroom_washing_machine_smart_plug') }}"
         delay_on: "00:00:30"
         delay_off: "00:10:00"
-      # The dryer's cycle the same way, for Arm mode
+      # The dryer's cycle the same way, for Arm mode and its reminder
       - name: Dryer running
         unique_id: repo_dryer_running
         default_entity_id: binary_sensor.dryer_running
@@ -37,4 +37,20 @@ template:
         default_entity_id: sensor.washing_machine_finished
         device_class: timestamp
         icon: mdi:washing-machine-alert
+        state: "{{ (trigger.to_state.last_changed - timedelta(minutes=10)).isoformat() }}"
+
+  # When the last drying ended, the same way
+  - triggers:
+      - trigger: state
+        entity_id: binary_sensor.dryer_running
+        from: "on"
+        to: "off"
+    conditions:
+      - "{{ trigger.to_state.last_changed - trigger.from_state.last_changed >= timedelta(minutes=25) }}"
+    sensor:
+      - name: Dryer finished
+        unique_id: repo_dryer_finished
+        default_entity_id: sensor.dryer_finished
+        device_class: timestamp
+        icon: mdi:tumble-dryer-alert
         state: "{{ (trigger.to_state.last_changed - timedelta(minutes=10)).isoformat() }}"

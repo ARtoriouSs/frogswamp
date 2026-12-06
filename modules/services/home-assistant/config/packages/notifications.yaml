@@ -49,6 +49,9 @@ input_text:
   notification_laundry_finished:
     name: "Notify: Washing machine finished"
     max: 255
+  notification_dryer_finished:
+    name: "Notify: Dryer finished"
+    max: 255
   notification_robot_vacuum_error:
     name: "Notify: Robot vacuum error"
     max: 255
