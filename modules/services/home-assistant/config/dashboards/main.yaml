@@ -5740,9 +5740,9 @@ views:
             secondary: "After {{ states(entity) | int(3) }} rinses"
             icon: mdi:tray-alert
             color: grey
-          # The wash from packages/laundry.yaml. Finished stays until the next wash starts
+          # The wash and the drying from packages/laundry.yaml. Finished stays until the next run starts
           - type: heading
-            heading: Washing machine
+            heading: Laundry
             icon: mdi:washing-machine
           - type: custom:mushroom-template-card
             entity: binary_sensor.washing_machine_running
@@ -5755,6 +5755,23 @@ views:
               {% else %}No wash yet
               {% endif %}
             icon: "{{ 'mdi:washing-machine' if is_state(entity, 'on') else 'mdi:washing-machine-off' }}"
+            color: "{{ 'green' if is_state(entity, 'on') else 'disabled' }}"
+            grid_options:
+              columns: 12
+              rows: 1
+            tap_action:
+              action: more-info
+          - type: custom:mushroom-template-card
+            entity: binary_sensor.dryer_running
+            primary: Dryer
+            secondary: >-
+              {% set finished = states('sensor.dryer_finished') | as_datetime(none) %}
+              {% if is_state(entity, 'on') %}Running since {{ as_local(states[entity].last_changed).strftime('%H:%M') }} · {{ states('sensor.master_bathroom_dryer_smart_plug_power') }} W
+              {% elif is_state(entity, 'unavailable') %}Unavailable
+              {% elif finished %}Finished {{ as_local(finished).strftime('%d.%m %H:%M') }}
+              {% else %}No drying yet
+              {% endif %}
+            icon: "{{ 'mdi:tumble-dryer' if is_state(entity, 'on') else 'mdi:tumble-dryer-off' }}"
             color: "{{ 'green' if is_state(entity, 'on') else 'disabled' }}"
             grid_options:
               columns: 12
