@@ -5720,6 +5720,9 @@ views:
           - <<: *coffee_supply_base
             entity: sensor.living_room_coffee_machine_local_drip_tray
             tap_action: *coffee_supply_tap_action
+            grid_options:
+              columns: 12
+              rows: 1
             primary: Drip tray
             secondary: "{% from 'coffee_machine.jinja' import supply %}{{ supply(entity, 'sensor.living_room_coffee_machine_drip_tray_full', 'Full') }}"
             icon: mdi:tray-full
