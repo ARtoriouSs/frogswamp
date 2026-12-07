@@ -57,9 +57,14 @@ Files:
 |---|---|
 | `notion_token` | the Notion integration token |
 | `notion_meals_source` | data source id of Nutrition log |
-| `google_client_id` | Desktop client id |
-| `google_client_secret` | Desktop client secret |
-| `google_refresh_token` | last line of `just nutrition-google-auth` |
+
+Under `google_cloud:` (the `frogswamp` Google Cloud project, shared with other Google logins):
+
+| Key | Value |
+|---|---|
+| `client_id` | Desktop client id |
+| `client_secret` | Desktop client secret |
+| `nutrition_refresh_token` | last line of `just nutrition-google-auth` |
 
 Then `just deploy`. Check on the server: `curl -s 127.0.0.1:8131/status` shows a fresh `last_read`, `google.ok: true`, `pending: 0`. Without Google, set `frogswamp.nutrition.google.enable = false` and leave the Google keys out.
 

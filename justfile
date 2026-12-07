@@ -171,8 +171,9 @@ nutrition-google-probe days="14" *only:
     #!/usr/bin/env bash
     set -euo pipefail
     tmp="$(mktemp -d)"; chmod 700 "$tmp"; trap 'rm -rf "$tmp"' EXIT
-    for key in google_client_id google_client_secret google_refresh_token; do
-      sops -d --extract "[\"nutrition\"][\"$key\"]" secrets/frogswamp.yaml > "$tmp/$key"
+    # sops key:file name health_probe.py reads
+    for pair in client_id:google_client_id client_secret:google_client_secret nutrition_refresh_token:google_refresh_token; do
+      sops -d --extract "[\"google_cloud\"][\"${pair%%:*}\"]" secrets/frogswamp.yaml > "$tmp/${pair#*:}"
     done
     python3 -I modules/services/nutrition/health_probe.py --credentials "$tmp" --days {{days}} {{only}}
 

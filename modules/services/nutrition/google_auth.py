@@ -2,7 +2,7 @@
 """One-time Google Health login for nutrition-sync, run on the laptop, not on the server.
 
 Google sends the browser back to a short-lived server on 127.0.0.1, so nothing has to be reachable
-from the internet. Prints only the refresh token to stdout, which goes to sops (nutrition/google_refresh_token).
+from the internet. Prints only the refresh token to stdout, which goes to sops (google_cloud/nutrition_refresh_token).
 With --test-write it also creates one 1 kcal entry and deletes it, to prove the write access works.
 """
 import argparse

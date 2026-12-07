@@ -114,9 +114,9 @@
           [
             "nutrition/notion_token"
             "nutrition/notion_meals_source"
-            "nutrition/google_client_id"
-            "nutrition/google_client_secret"
-            "nutrition/google_refresh_token"
+            "google_cloud/client_id"
+            "google_cloud/client_secret"
+            "google_cloud/nutrition_refresh_token"
           ]
           (_: {
             restartUnits = [ "nutrition-sync.service" ];
@@ -202,9 +202,11 @@
     nutrition = {
       notionTokenFile = lib.mkDefault config.sops.secrets."nutrition/notion_token".path;
       notionMealsSourceFile = lib.mkDefault config.sops.secrets."nutrition/notion_meals_source".path;
-      googleClientIdFile = lib.mkDefault config.sops.secrets."nutrition/google_client_id".path;
-      googleClientSecretFile = lib.mkDefault config.sops.secrets."nutrition/google_client_secret".path;
-      googleRefreshTokenFile = lib.mkDefault config.sops.secrets."nutrition/google_refresh_token".path;
+      googleClientIdFile = lib.mkDefault config.sops.secrets."google_cloud/client_id".path;
+      googleClientSecretFile = lib.mkDefault config.sops.secrets."google_cloud/client_secret".path;
+      googleRefreshTokenFile =
+        lib.mkDefault
+          config.sops.secrets."google_cloud/nutrition_refresh_token".path;
     };
     telegram = {
       tokenFile = lib.mkDefault config.sops.secrets."telegram/bot_token".path;
