@@ -6440,7 +6440,7 @@ views:
                 url_path: https://t.me/BotFather
           - type: custom:frog-hint-card
             hint: |-
-              nutrition-sync. The integration token, in sops nutrition/notion_token.
+              nutrition-sync. The integration token, in sops notion/token.
               No expiry, unless it is revoked
             grid_options:
               columns: 12

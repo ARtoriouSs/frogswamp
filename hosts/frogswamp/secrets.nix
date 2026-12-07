@@ -112,8 +112,8 @@
       (lib.mkIf config.frogswamp.nutrition.enable (
         lib.genAttrs
           [
-            "nutrition/notion_token"
-            "nutrition/notion_meals_source"
+            "notion/token"
+            "notion/meals_source"
             "google_cloud/client_id"
             "google_cloud/client_secret"
             "google_cloud/nutrition_refresh_token"
@@ -200,8 +200,8 @@
       emailFile = lib.mkDefault config.sops.secrets."work_calendar/email".path;
     };
     nutrition = {
-      notionTokenFile = lib.mkDefault config.sops.secrets."nutrition/notion_token".path;
-      notionMealsSourceFile = lib.mkDefault config.sops.secrets."nutrition/notion_meals_source".path;
+      notionTokenFile = lib.mkDefault config.sops.secrets."notion/token".path;
+      notionMealsSourceFile = lib.mkDefault config.sops.secrets."notion/meals_source".path;
       googleClientIdFile = lib.mkDefault config.sops.secrets."google_cloud/client_id".path;
       googleClientSecretFile = lib.mkDefault config.sops.secrets."google_cloud/client_secret".path;
       googleRefreshTokenFile =

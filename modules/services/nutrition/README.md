@@ -51,12 +51,12 @@ Files:
 
 ### 3. Secrets
 
-`just secrets`, under `nutrition:`:
+`just secrets`, under `notion:`:
 
 | Key | Value |
 |---|---|
-| `notion_token` | the Notion integration token |
-| `notion_meals_source` | data source id of Nutrition log |
+| `token` | the Notion integration token |
+| `meals_source` | data source id of Nutrition log |
 
 Under `google_cloud:` (the `frogswamp` Google Cloud project, shared with other Google logins):
 
