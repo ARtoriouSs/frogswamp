@@ -305,17 +305,6 @@ coffee_order_run:
             title: Кофе с другими настройками
             message: "{{ name }}: крепость или аромат сбросились при запуске"
 
-# For the voice assistant, the Maintenance card and taking the tray out for 5 s reset the counter directly
-coffee_drip_tray_reset:
-  alias: "Coffee machine drip tray emptied"
-  description: Sets the coffee machine's count of rinses since the drip tray was emptied back to 0
-  icon: mdi:tray
-  mode: single
-  sequence:
-    - action: counter.reset
-      target:
-        entity_id: counter.coffee_drip_tray
-
 # The official integration loads a drink's options (amount, milk, two cups) only when the selected drink changes or
 # at its own start with the machine on. After an HA restart with the machine off they stay unavailable for the drink
 # that is already selected, while Home Connect Local has them: then it is reloaded. Does nothing otherwise

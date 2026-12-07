@@ -101,7 +101,7 @@ One-shot "do X when Y" by voice: "когда я вернусь, включи т�
 
 When the owner orders a coffee (HA app, Telegram, later a recognised voice: all come as `Speaking: … (owner)`), Claude starts it first and then asks whether to log it. After a yes it reads the machine's real amount and milk from *Coffee options* (`set_now`) and calls *Log food*. The partner, guests and unknown voices aren't asked, coffees in voice jobs neither.
 
-Also exposed: `switch.living_room_coffee_machine_power`, `button.living_room_coffee_machine_start_pause_alt` and `button.living_room_coffee_machine_stop_program` (act on the drink selected on the machine), *Select coffee drink* (`script.coffee_select`, sets the picker, the machine gets it once on and ready), *Coffee machine drip tray emptied* (`script.coffee_drip_tray_reset`), *Coffee machine milk system rinse* and *Coffee machine Calc'n'Clean* (all three in the guest `deny` of `scopes.nix`). The rinse at a remote power on is skipped by a setting in the Home Connect app (see the home-assistant README). Later or conditional coffee is a voice job with the `coffee` action.
+Also exposed: `switch.living_room_coffee_machine_power`, `button.living_room_coffee_machine_start_pause_alt` and `button.living_room_coffee_machine_stop_program` (act on the drink selected on the machine), *Select coffee drink* (`script.coffee_select`, sets the picker, the machine gets it once on and ready), *Coffee machine milk system rinse* and *Coffee machine Calc'n'Clean* (all three in the guest `deny` of `scopes.nix`). The rinse at a remote power on is skipped by a setting in the Home Connect app (see the home-assistant README). Later or conditional coffee is a voice job with the `coffee` action.
 
 ## Robot vacuum
 

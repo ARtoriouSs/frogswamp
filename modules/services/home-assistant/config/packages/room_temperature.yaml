@@ -174,15 +174,15 @@ template:
         state: "{{ state_attr('climate.thermostat_guest_local', 'current_temperature') }}"
         availability: "{{ state_attr('climate.thermostat_guest_local', 'current_temperature') is number }}"
 
-      # The towel heater's sensor sits by its electronics and reads ~15 °C too warm. Its own correction
-      # is set to -5 (the most it allows, in the Tuya app or HA), the other -10 is here. For the All sensors
-      # chart, the room itself takes the heater's value with its own adjustment
+      # The towel heater's value as it reports it, for the All sensors chart. Its sensor sits by its electronics
+      # and reads ~15 °C too warm, its own correction is -5 (the most it allows, in the Tuya app or HA). The room
+      # takes the heater's value with its own adjustment
       - name: Guest towel heat temperature
         unique_id: repo_guest_bathroom_temperature
         device_class: temperature
         state_class: measurement
         unit_of_measurement: "°C"
-        state: "{{ (state_attr('climate.guest_bathroom_towel_heat_guest', 'current_temperature') - 10) | round(1) }}"
+        state: "{{ state_attr('climate.guest_bathroom_towel_heat_guest', 'current_temperature') }}"
         availability: "{{ state_attr('climate.guest_bathroom_towel_heat_guest', 'current_temperature') is number }}"
 
       # Average of the rooms, a room that is unavailable is left out. Not the office and the guest bathroom,

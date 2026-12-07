@@ -41,13 +41,7 @@
 {%- endmacro %}
 
 {% macro supply_color(label) -%}
-{{- {'OK': 'green', 'Unavailable': 'disabled', 'Nearly empty': 'yellow', 'Empty soon': 'yellow'}.get(label, 'red') -}}
-{%- endmacro %}
-
-{# The tray's state from the machine, or Empty soon when its own count reached the limit #}
-{% macro tray() -%}
-{%- set label = supply('sensor.living_room_coffee_machine_local_drip_tray', 'sensor.living_room_coffee_machine_drip_tray_full', 'Full') | trim -%}
-{{- 'Empty soon' if label == 'OK' and states('counter.coffee_drip_tray') | int(0) >= states('input_number.coffee_drip_tray_limit') | int(3) else label -}}
+{{- {'OK': 'green', 'Unavailable': 'disabled', 'Nearly empty': 'yellow'}.get(label, 'red') -}}
 {%- endmacro %}
 
 {# The machine's program for a drink name of input_select.coffee_beverage, or nothing for an unknown name.

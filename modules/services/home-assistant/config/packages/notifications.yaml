@@ -64,9 +64,6 @@ input_text:
   notification_coffee_water_tank:
     name: "Notify: Coffee machine water tank"
     max: 255
-  notification_coffee_drip_tray:
-    name: "Notify: Coffee machine drip tray"
-    max: 255
   notification_coffee_order:
     name: "Notify: Coffee not made"
     max: 255
