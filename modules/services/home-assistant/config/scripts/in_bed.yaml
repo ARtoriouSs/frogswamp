@@ -1,5 +1,5 @@
 # "In bed": the buttons on the Remote, Schedule and Bedroom tabs and the voice assistant ("Мы спим", "Спокойной ночи").
-# Ends both floors, cuts a towel heat lease to 1 h at most, turns off the TV and the PS5 (rest mode),
+# Ends both floors, cuts a towel heat lease to 1 h at most, turns off the TV, the PS5 (rest mode) and the coffee machine,
 # puts the cube in quiet mode and closes the curtains. From 2 h before the planned bedtime it also sets tonight's
 # actual bedtime to now (sensor.actual_bedtime in packages/schedule.yaml).
 # Only leases end: a heater turned on by hand or for the room target (automations/room_targets.yaml) is left alone
@@ -46,6 +46,12 @@ in_bed:
       continue_on_error: true
       target:
         entity_id: switch.ps5_120_power
+    - if: "{{ is_state('switch.living_room_coffee_machine_power', 'on') }}"
+      then:
+        - action: switch.turn_off
+          continue_on_error: true
+          target:
+            entity_id: switch.living_room_coffee_machine_power
     # Cube night on is the cube's "off": the green dot at 0% until the wakeup (automations/cube.yaml)
     - action: input_boolean.turn_on
       target:

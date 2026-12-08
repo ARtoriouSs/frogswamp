@@ -997,7 +997,7 @@ views:
             grid_options:
               columns: 6
               rows: 2
-          # Floors off, towel lease 1 h at most, TV and PS5 off, cube quiet, curtains closed (scripts/in_bed.yaml)
+          # Floors off, towel lease 1 h at most, TV, PS5 and coffee machine off, cube quiet, curtains closed (scripts/in_bed.yaml)
           - &in_bed
             <<: &in_bed_base
               <<: *remote_base
