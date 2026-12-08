@@ -304,8 +304,11 @@ class JobScheduler:
             if not (answer or {}).get("accepted"):
                 raise HomeAssistantError((answer or {}).get("error") or "кофемашина не ответила")
         elif kind == "announce":
-            await call("assist_satellite", "announce", {"entity_id": action["entities"], "message": action["message"]},
-                       blocking=True)
+            # the mute switches on the Notifications tab skip it, the job still counts as done
+            muted = ("input_boolean.notifications_muted", "input_boolean.notifications_satellite_muted")
+            if not any(self.hass.states.is_state(entity_id, "on") for entity_id in muted):
+                await call("assist_satellite", "announce",
+                           {"entity_id": action["entities"], "message": action["message"]}, blocking=True)
         return None
 
     # --- leases

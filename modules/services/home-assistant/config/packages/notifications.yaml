@@ -13,7 +13,7 @@ template:
           items: "{% from 'notifications.jinja' import notification_catalog %}{{ notification_catalog() | from_json }}"
 
 # A comma-separated list of push_admin, push_partner, push_guest, telegram_admin, telegram_partner, telegram_guest,
-# satellite, satellite_guests (the last two have no effect yet).
+# satellite, satellite_guests (the last two have no effect yet). The mute switches below override them all.
 # Empty is the default from the catalogue, none is nobody. No initial, so HA restores them after a restart
 input_text:
   notification_water_leak:
@@ -406,6 +406,16 @@ input_text:
     name: "Notify: Integration down: Wyoming (voice)"
     max: 255
 
+# Mute switches on the Notifications tab. Mute all stops every notification (push, Telegram, the Satellite1) and
+# the voice job announcements; Mute Satellite1 stops only the satellite ones. No initial, so HA restores them
+input_boolean:
+  notifications_muted:
+    name: Mute all notifications
+    icon: mdi:bell-off
+  notifications_satellite_muted:
+    name: Mute Satellite1 notifications
+    icon: mdi:speaker-off
+
 # The battery % that triggers a notification, set on the Notifications tab. 0 is not set: a device follows Battery low,
 # the others the level in the catalogue. No initial, so HA restores them after a restart
 input_number:
@@ -569,7 +579,11 @@ script:
             {% set people = {'admin': 'person.aleksander_cieslowski', 'partner': 'person.natallia_radziuk'} %}
             {% set home = people.items() | selectattr('1', 'is_state', 'home') | map(attribute='0') | list %}
             {{ people.keys() | reject('in', home) | list if home_only | default(false) and home | count > 0 else [] }}
-          tokens: "{{ picked | reject('match', '.*_(' ~ away | join('|') ~ ')$') | list if away | count > 0 else picked }}"
+          present: "{{ picked | reject('match', '.*_(' ~ away | join('|') ~ ')$') | list if away | count > 0 else picked }}"
+          tokens: >-
+            {% if is_state('input_boolean.notifications_muted', 'on') %}[]
+            {% elif is_state('input_boolean.notifications_satellite_muted', 'on') %}{{ present | reject('match', 'satellite') | list }}
+            {% else %}{{ present }}{% endif %}
           known: >-
             {% from 'notifications.jinja' import notification_catalog %}
             {{ notification_catalog() | from_json | selectattr('id', 'eq', id) | list | count > 0 }}
@@ -596,7 +610,7 @@ script:
               message: "Unknown notification id {{ id }}, sent to the owner"
       - if: "{{ tokens | count == 0 }}"
         then:
-          - stop: Nobody picked
+          - stop: Nobody picked, or muted
       # Each push runs as its own script started with turn_on, so a phone whose notify service is gone only logs
       # an error there and can't stop the other channels or the caller (continue_on_error doesn't catch that)
       - variables:

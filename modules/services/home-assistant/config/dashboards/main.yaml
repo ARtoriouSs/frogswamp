@@ -3525,12 +3525,36 @@ views:
       - user: 276c6c52cb474dd9bdf6dac5ca4fad31 # Aleksander
     icon: mdi:bell-cog
     type: sections
-    max_columns: 1
+    max_columns: 2
     sections:
       - type: grid
         cards:
           - type: custom:frog-notification-settings
             catalog: sensor.notification_catalog
+      # Mute all also stops the Satellite1, see packages/notifications.yaml
+      - type: grid
+        cards:
+          - type: heading
+            heading: Mute
+            icon: mdi:bell-off
+          - &mute_all
+            type: custom:mushroom-template-card
+            entity: input_boolean.notifications_muted
+            primary: All notifications
+            secondary: "{{ 'Muted' if is_state(entity, 'on') else 'Push, Telegram and the Satellite1' }}"
+            icon: "{{ 'mdi:bell-off' if is_state(entity, 'on') else 'mdi:bell' }}"
+            color: "{{ 'red' if is_state(entity, 'on') else 'disabled' }}"
+            tap_action:
+              action: toggle
+            hold_action:
+              action: more-info
+            grid_options:
+              columns: full
+          - <<: *mute_all
+            entity: input_boolean.notifications_satellite_muted
+            primary: Satellite1
+            secondary: "{{ 'Muted' if is_state(entity, 'on') else 'Voice notifications, also with guests' }}"
+            icon: "{{ 'mdi:speaker-off' if is_state(entity, 'on') else 'mdi:speaker-message' }}"
 
   # Range, timelines (two columns wide) and the % per device (sensors in packages/uptime.yaml)
   - title: Monitor
