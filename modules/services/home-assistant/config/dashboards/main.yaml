@@ -2254,6 +2254,11 @@ views:
               • the curtains open or close: 5 s
               • Day off, Vacation or Guests is turned on (green check) or off (red check) by hand: 10 s
               • the TV starts playing a cast (Jellyfin, a football match): a play sign, 5 s
+              • the washing machine or the dryer finished: a washing machine, 10 s
+              • the coffee is ready: a cup, 5 s
+              • the robot vacuum finished its job (green robot, 5 s) or has an error (red robot, 10 s)
+              • a window opens: a window, 5 s
+              • the printer starts printing: a printer, 5 s
           - <<: *cube_automation_base
             entity: automation.cube_green_dot_at_night_and_on_vacation
             primary: Night mode schedule
@@ -3229,8 +3234,9 @@ views:
             secondary: "{{ 'Off' if is_state(entity, 'on') else 'On' }}"
             icon: mdi:window-open-variant
             color: "{{ 'disabled' if is_state(entity, 'on') else 'green' }}"
+          # The same switches as on the Light & media tab
           - type: heading
-            heading: Cube
+            heading: Light
             heading_style: subtitle
           - <<: *sched_toggle_base
             secondary: *toggle_secondary
@@ -3250,10 +3256,46 @@ views:
             vertical: *toggle_vertical
             grid_options: *sched_toggle_grid_options
             hold_action: *toggle_hold_action
+            # frog-bar-card for its hint, no bar
+            type: custom:frog-bar-card
+            bar: null
+            hint: *cube_event_animations_hint
+            entity: automation.cube_animations_for_desk_blinds_and_modes
+            primary: Event animations
+            icon: mdi:animation-play
+          - <<: *sched_toggle_base
+            secondary: *toggle_secondary
+            color: *toggle_color
+            tap_action: *toggle_tap_action
+            vertical: *toggle_vertical
+            grid_options: *sched_toggle_grid_options
+            hold_action: *toggle_hold_action
             type: *toggle_type
             entity: automation.cube_green_dot_at_night_and_on_vacation
             primary: Night mode schedule
             icon: mdi:weather-night
+          - <<: *sched_toggle_base
+            secondary: *toggle_secondary
+            color: *toggle_color
+            tap_action: *toggle_tap_action
+            vertical: *toggle_vertical
+            grid_options: *sched_toggle_grid_options
+            hold_action: *toggle_hold_action
+            type: *toggle_type
+            entity: automation.cube_integration_and_server_problems
+            primary: Problem alerts
+            icon: mdi:alert-outline
+          - <<: *sched_toggle_base
+            secondary: *toggle_secondary
+            color: *toggle_color
+            tap_action: *toggle_tap_action
+            vertical: *toggle_vertical
+            grid_options: *sched_toggle_grid_options
+            hold_action: *toggle_hold_action
+            type: *toggle_type
+            entity: automation.thermostat_screens_night_and_day_brightness
+            primary: Screens night dim
+            icon: mdi:thermostat
           - type: heading
             heading: Robot vacuum
             heading_style: subtitle

@@ -99,3 +99,96 @@
       .xxx.
       .xx..
       .x...
+
+# A washing machine with its drum turning: the washer or the dryer finished
+- name: laundry
+  size: 5x5
+  palette: {w: '#ffffff', g: '#00e000', b: '#1e78ff', d: '#0a2a5a', c: '#7fd4ff'}
+  fps: 2
+  frames:
+    - |
+      wwwwg
+      wbbbw
+      wb.bw
+      wbbbw
+      wwwww
+    - |
+      wwwwg
+      wdbdw
+      wbcbw
+      wdbdw
+      wwwww
+
+# The robot vacuum from above with its laser tower: green when the job is done, red and blinking on an error
+- name: robot_done
+  size: 5x5
+  palette: {x: '#00e000', w: '#ffffff'}
+  frames:
+    - |
+      .xwx.
+      xxxxx
+      xxxxx
+      xxxxx
+      .xxx.
+
+- name: robot_error
+  size: 5x5
+  palette: {r: '#ff1a1a', d: '#5a0000', w: '#ffffff'}
+  fps: 2
+  frames:
+    - |
+      .rwr.
+      rrrrr
+      rrrrr
+      rrrrr
+      .rrr.
+    - |
+      .dwd.
+      ddddd
+      ddddd
+      ddddd
+      .ddd.
+
+# A window with the fresh air moving in its panes
+- name: window
+  size: 5x5
+  palette: {w: '#ffffff', b: '#1e78ff', c: '#7fd4ff'}
+  fps: 2
+  frames:
+    - |
+      wwwww
+      wbwcw
+      wwwww
+      wcwbw
+      wwwww
+    - |
+      wwwww
+      wcwbw
+      wwwww
+      wbwcw
+      wwwww
+
+# A printer with the paper going through it
+- name: printer
+  size: 5x5
+  palette: {w: '#ffffff', s: '#9a9a9a', g: '#00e000'}
+  fps: 3
+  frames:
+    - |
+      .www.
+      .www.
+      sssss
+      ssssg
+      .....
+    - |
+      .....
+      .www.
+      sssss
+      ssssg
+      .www.
+    - |
+      .....
+      .....
+      sssss
+      ssssg
+      .www.

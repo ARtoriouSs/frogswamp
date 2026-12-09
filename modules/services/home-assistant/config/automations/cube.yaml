@@ -126,9 +126,10 @@
 
 # The desk: a scene's state is the time it was last run from HA, so a new value means it just ran.
 # The modes: only a tap by a person, so the calendar doesn't flash the cube at midnight.
-# The blinds and curtains: their button scripts. Moves from the Tuya app or by hand are not seen here
+# The blinds and curtains: their button scripts. Moves from the Tuya app or by hand are not seen here.
+# The printer is polled by IPP once a minute, so a very short job may be missed
 - id: repo_cube_event_animations
-  alias: "Cube: event animations for desk, blinds, modes and TV cast"
+  alias: "Cube: event animations"
   mode: restart
   triggers:
     - trigger: state
@@ -162,10 +163,49 @@
       id: curtains_close
     # Something starts playing through the TV's Chromecast: Jellyfin cast from the phone, or a match
     # from the football page. Kodi isn't in HA, so a match played in Kodi isn't seen
+    # Only a start: buffering in the middle of a film and a resume after a pause don't count
     - trigger: state
       entity_id: media_player.philips_tv_google_cast
-      to: playing
+      from:
+        - "off"
+        - idle
+        - standby
+      to:
+        - buffering
+        - playing
       id: play
+    - trigger: state
+      entity_id:
+        - sensor.washing_machine_finished
+        - sensor.dryer_finished
+      id: laundry
+    - trigger: state
+      entity_id: sensor.living_room_coffee_machine_operation_state
+      from: run
+      to: finished
+      id: coffee
+    # The same "job done" as in robot_blinds.yaml: a mop wash in the middle is docked too, but still cleaning
+    - trigger: template
+      value_template: "{{ is_state('vacuum.roborock_qrevo_5ae', 'docked') and is_state('binary_sensor.roborock_qrevo_5ae_cleaning', 'off') }}"
+      for: "00:00:05"
+      id: robot_done
+    - trigger: state
+      entity_id: vacuum.roborock_qrevo_5ae
+      to: error
+      id: robot_error
+    - trigger: state
+      entity_id:
+        - binary_sensor.living_room_balcony_window_sensor_contact
+        - binary_sensor.living_room_kitchen_window_sensor_contact
+        - binary_sensor.bedroom_window_sensor_contact
+        - binary_sensor.office_window_sensor_contact
+      from: "off"
+      to: "on"
+      id: window
+    - trigger: state
+      entity_id: sensor.office_printer
+      to: printing
+      id: printer
     - trigger: state
       entity_id:
         - input_boolean.day_off
@@ -194,7 +234,7 @@
           {% if trigger.id == 'mode' %}{{ 'check' if trigger.to_state.state == 'on' else 'check_red' }}{% else %}{{ trigger.id }}{% endif %}
         # The checks are still pictures, the rest are animations looped for the time
         repeat: forever
-        duration: "{{ 10 if trigger.id == 'mode' else 5 }}"
+        duration: "{{ 10 if trigger.id in ['mode', 'laundry', 'robot_error'] else 5 }}"
 
 # The same problems as in alerts.yaml, shown when they start and again every hour (at :30, between
 # the frog changes) while they last. A failed integration is amber, a server problem pulses red
