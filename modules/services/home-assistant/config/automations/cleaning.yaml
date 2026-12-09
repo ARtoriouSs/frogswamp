@@ -87,9 +87,9 @@
       target:
         entity_id: input_boolean.cleaning_ready
 
-# Both at the gym or more than 1 km away for 10 min: the robot cleans the rooms not cleaned for more than 2 days, all
-# in smart mode. Not with guests, on Vacation, or while the location rules are paused (Schedule tab). The push has
-# Cancel and dock (the automation below). Smart mode stays set after the run
+# Both at the gym or more than 1 km away for 10 min: the robot runs its "out" plan (Schedule tab, script.robot_run_plan).
+# Not with guests, on Vacation, or while the location rules are paused (Schedule tab). The push has Cancel and dock
+# (the automation below). The plan's options stay set after the run
 - id: repo_cleaning_robot_when_out
   alias: "Cleaning: robot when both are out"
   triggers:
@@ -97,22 +97,6 @@
       entity_id: binary_sensor.both_out_of_range
       to: "on"
       for: "00:10:00"
-  variables:
-    names:
-      living_room: Living room
-      bedroom: Bedroom
-      office: Office
-      hall: Hall
-      master_bathroom: Master bathroom
-      guest_bathroom: Guest bathroom
-    rooms: >-
-      {% set ns = namespace(keys=[]) %}
-      {% for key in names %}
-        {% if state_attr('input_datetime.last_cleaned_' ~ key, 'timestamp') | float(0) < as_timestamp(now()) - 2 * 86400 %}
-          {% set ns.keys = ns.keys + [key] %}
-        {% endif %}
-      {% endfor %}
-      {{ ns.keys }}
   conditions:
     - condition: state
       entity_id:
@@ -123,27 +107,23 @@
     - condition: state
       entity_id: vacuum.roborock_qrevo_5ae
       state: docked
-    - "{{ rooms | count > 0 }}"
   actions:
-    - action: script.robot_settings
+    - action: script.robot_run_plan
       data:
-        suction: SmartPlan
-        cleaning_mode: smart_mode
-        mop_water: smart_mode
-        mop_route: smart_mode
-    - action: script.robot_clean_selected
-      data:
-        area_keys: "{{ rooms }}"
-    - action: script.send_notification
-      data:
-        id: robot_auto_clean
-        title: Robot vacuum started
-        message: "Both are out. Cleaning: {{ names.items() | selectattr('0', 'in', rooms) | map(attribute='1') | join(', ') }}"
-        data:
-          tag: robot-auto-clean
-          actions:
-            - action: ROBOT_AUTO_CLEAN_CANCEL
-              title: Cancel and dock
+        plan: out
+      response_variable: run
+    - if: "{{ run.areas | count > 0 }}"
+      then:
+        - action: script.send_notification
+          data:
+            id: robot_auto_clean
+            title: Robot vacuum started
+            message: "Both are out. Cleaning: {{ run.text }}"
+            data:
+              tag: robot-auto-clean
+              actions:
+                - action: ROBOT_AUTO_CLEAN_CANCEL
+                  title: Cancel and dock
 
 - id: repo_cleaning_robot_when_out_cancel
   alias: "Cleaning: cancel the robot from the push"
@@ -164,10 +144,9 @@
         data:
           tag: robot-auto-clean
 
-# At the night clean time (the Times on the Schedule tab, 04:00 by default) the robot mops the kitchen zone quietly:
-# Quiet suction, mop only, medium water. Then the living room and the office if one was last cleaned more than 4 days
-# ago, Quiet suction with the rest smart. Only once bedtime has come (sensor.actual_bedtime, which moves later while
-# the screens are on), so not while someone is still up. Not on Vacation or with Guests
+# At the night clean time (the Times on the Schedule tab, 04:00 by default) the robot runs its "night" plan (Schedule
+# tab, script.robot_run_plan). Only once bedtime has come (sensor.actual_bedtime, which moves later while the screens
+# are on), so not while someone is still up. Not on Vacation or with Guests
 - id: repo_cleaning_robot_night
   alias: "Cleaning: robot at night"
   mode: single
@@ -185,42 +164,9 @@
       entity_id: vacuum.roborock_qrevo_5ae
       state: docked
   actions:
-    - action: script.robot_settings
+    - action: script.robot_run_plan
       data:
-        suction: Quiet
-        cleaning_mode: mop
-        mop_water: medium
-    - action: script.robot_clean_selected
-      data:
-        area_keys: [kitchen]
-    - wait_template: "{{ is_state('binary_sensor.roborock_qrevo_5ae_cleaning', 'on') }}"
-      timeout: "00:03:00"
-      continue_on_timeout: false
-    - wait_template: "{{ is_state('binary_sensor.roborock_qrevo_5ae_cleaning', 'off') }}"
-      timeout: "01:00:00"
-      continue_on_timeout: false
-    # Its mop wash at the dock first
-    - delay: "00:02:00"
-    - variables:
-        rooms: >-
-          {% set ns = namespace(keys=[]) %}
-          {% for key in ['living_room', 'office'] %}
-            {% if state_attr('input_datetime.last_cleaned_' ~ key, 'timestamp') | float(0) < as_timestamp(now()) - 4 * 86400 %}
-              {% set ns.keys = ns.keys + [key] %}
-            {% endif %}
-          {% endfor %}
-          {{ ns.keys }}
-    - if: "{{ rooms | count > 0 }}"
-      then:
-        - action: script.robot_settings
-          data:
-            suction: Quiet
-            cleaning_mode: smart_mode
-            mop_water: smart_mode
-            mop_route: smart_mode
-        - action: script.robot_clean_selected
-          data:
-            area_keys: "{{ rooms }}"
+        plan: night
 
 # The report starts empty at bedtime, so the morning push has only the night's robot cleaning
 - id: repo_cleaning_robot_report_reset
@@ -279,8 +225,8 @@
       data:
         value: ""
 
-# 12:00 on the last day of a Vacation with an end (binary_sensor.vacation_last_day): the whole home, all smart, so it is
-# clean on return. The push has Cancel and dock like the one above
+# 12:00 on the last day of a Vacation with an end (binary_sensor.vacation_last_day): the robot runs its "vacation" plan
+# (Schedule tab, script.robot_run_plan), so it is clean on return. The push has Cancel and dock like the one above
 - id: repo_cleaning_robot_vacation_last_day
   alias: "Cleaning: robot on the last Vacation day"
   triggers:
@@ -296,20 +242,16 @@
       entity_id: vacuum.roborock_qrevo_5ae
       state: docked
   actions:
-    - action: script.robot_settings
+    - action: script.robot_run_plan
       data:
-        suction: SmartPlan
-        cleaning_mode: smart_mode
-        mop_water: smart_mode
-        mop_route: smart_mode
-    - action: script.robot_clean_selected
-      data:
-        area_keys: [whole_home]
+        plan: vacation
+      response_variable: run
+    - condition: "{{ run.areas | count > 0 }}"
     - action: script.send_notification
       data:
         id: robot_vacation_clean
         title: Robot vacuum started
-        message: Last day of Vacation, cleaning the whole home
+        message: "Last day of Vacation. Cleaning: {{ run.text }}"
         data:
           tag: robot-auto-clean
           actions:

@@ -1,72 +1,49 @@
-# What Start on the Hall tab cleans: the whole home or the picked rooms and zones, never nothing (packages/robot_vacuum.yaml)
-- id: repo_robot_vacuum_pick_areas
-  alias: "Robot vacuum: whole home or rooms"
-  mode: queued
+# The first values of the robot plans (packages/robot_vacuum.yaml), close to what the automations did before them.
+# After that only the Schedule tab changes them
+- id: repo_robot_vacuum_plans_first_values
+  alias: "Robot vacuum: first plan values"
   triggers:
-    - trigger: state
-      entity_id: input_boolean.robot_area_whole_home
-      to: "on"
-      id: home
-    - trigger: state
-      entity_id:
-        - input_boolean.robot_area_living_room
-        - input_boolean.robot_area_bedroom
-        - input_boolean.robot_area_office
-        - input_boolean.robot_area_hall
-        - input_boolean.robot_area_master_bathroom
-        - input_boolean.robot_area_guest_bathroom
-        - input_boolean.robot_area_kitchen
-        - input_boolean.robot_area_around_the_table
-        - input_boolean.robot_area_couch
-      to: "on"
-      id: room
-    - trigger: state
-      entity_id:
-        - input_boolean.robot_area_whole_home
-        - input_boolean.robot_area_living_room
-        - input_boolean.robot_area_bedroom
-        - input_boolean.robot_area_office
-        - input_boolean.robot_area_hall
-        - input_boolean.robot_area_master_bathroom
-        - input_boolean.robot_area_guest_bathroom
-        - input_boolean.robot_area_kitchen
-        - input_boolean.robot_area_around_the_table
-        - input_boolean.robot_area_couch
-      to: "off"
-      id: "off"
     - trigger: homeassistant
       event: start
-      id: "off"
+    - trigger: event
+      event_type: automation_reloaded
+  conditions:
+    - condition: state
+      entity_id: input_boolean.robot_plans_ready
+      state: "off"
   variables:
-    rooms:
-      - input_boolean.robot_area_living_room
-      - input_boolean.robot_area_bedroom
-      - input_boolean.robot_area_office
-      - input_boolean.robot_area_hall
-      - input_boolean.robot_area_master_bathroom
-      - input_boolean.robot_area_guest_bathroom
-      - input_boolean.robot_area_kitchen
-      - input_boolean.robot_area_around_the_table
-      - input_boolean.robot_area_couch
+    plans:
+      night: {areas: kitchen, suction: Quiet, cleaning: Mop, mop_water: Medium, mop_route: Smart, skip_days: 0}
+      out: {areas: "", suction: SmartPlan, cleaning: Smart, mop_water: Smart, mop_route: Smart, skip_days: 2}
+      vacation: {areas: "", suction: SmartPlan, cleaning: Smart, mop_water: Smart, mop_route: Smart, skip_days: 0}
   actions:
-    - choose:
-        - conditions: "{{ trigger.id == 'home' }}"
-          sequence:
-            - action: input_boolean.turn_off
-              target:
-                entity_id: "{{ rooms }}"
-        - conditions: "{{ trigger.id == 'room' }}"
-          sequence:
-            - action: input_boolean.turn_off
-              target:
-                entity_id: input_boolean.robot_area_whole_home
-        - conditions: >-
-            {{ trigger.id == 'off' and is_state('input_boolean.robot_area_whole_home', 'off')
-               and rooms | select('is_state', 'on') | list | count == 0 }}
-          sequence:
-            - action: input_boolean.turn_on
-              target:
-                entity_id: input_boolean.robot_area_whole_home
+    - repeat:
+        for_each: "{{ plans | list }}"
+        sequence:
+          - variables:
+              key: "{{ repeat.item }}"
+              plan: "{{ plans[repeat.item] }}"
+          - action: input_text.set_value
+            target:
+              entity_id: "input_text.robot_plan_{{ key }}_areas"
+            data:
+              value: "{{ plan.areas }}"
+          - action: input_number.set_value
+            target:
+              entity_id: "input_number.robot_plan_{{ key }}_skip_days"
+            data:
+              value: "{{ plan.skip_days }}"
+          - repeat:
+              for_each: [suction, cleaning, mop_water, mop_route]
+              sequence:
+                - action: input_select.select_option
+                  target:
+                    entity_id: "input_select.robot_plan_{{ key }}_{{ repeat.item }}"
+                  data:
+                    option: "{{ plan[repeat.item] }}"
+    - action: input_boolean.turn_on
+      target:
+        entity_id: input_boolean.robot_plans_ready
 
 # A job from the app, by voice or a one-room button may need the blinds, so the flag is on again after each cleaning
 - id: repo_robot_vacuum_blinds_zone_reset

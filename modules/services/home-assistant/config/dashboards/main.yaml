@@ -847,18 +847,18 @@ card_templates:
         entity_id: button.living_room_coffee_machine_stop_program
       confirmation:
         text: "Stop the running program?"
-  # Robot vacuum: pick the whole home, rooms or zones, then Start (Hall and Remote tabs)
+  # Robot vacuum: pick rooms or zones, then Start (Hall and Remote tabs). Nothing picked cleans the whole home
   - &robot_area
     <<: &robot_area_base
       type: custom:mushroom-template-card
       color: "{{ 'blue' if is_state(entity, 'on') else 'disabled' }}"
       tap_action:
         action: toggle
-    entity: input_boolean.robot_area_whole_home
-    primary: Whole home
-    icon: mdi:home
+    entity: input_boolean.robot_area_living_room
+    primary: Living room
+    icon: mdi:sofa
     grid_options:
-      columns: 12
+      columns: 4
       rows: 1
   - &robot_start
     type: custom:mushroom-template-card
@@ -872,7 +872,7 @@ card_templates:
             if is_state('input_boolean.robot_area_' ~ key, 'on') %}
         {% set ns.names = ns.names + [name] %}
       {% endfor %}
-      {{ 'Whole home' if is_state('input_boolean.robot_area_whole_home', 'on') or not ns.names else ns.names | join(', ') }}
+      {{ ns.names | join(', ') if ns.names else 'Whole home' }}
     icon: mdi:play
     color: "{{ 'green' if has_value(entity) else 'disabled' }}"
     grid_options:
@@ -3283,39 +3283,482 @@ views:
           - type: heading
             heading: Robot vacuum
             heading_style: subtitle
-          - <<: *sched_toggle_base
-            secondary: *toggle_secondary
-            color: *toggle_color
-            tap_action: *toggle_tap_action
-            vertical: false
+          # Each robot automation with its plan under it (packages/robot_vacuum.yaml, script.robot_run_plan): the areas,
+          # the robot's options and the skip days. A tap on an area picks it or drops it, Whole home drops them all
+          - type: custom:frog-hint-card
+            hint: |-
+              At the night clean time (Times above, 04:00 by default), once bedtime has come, so not while someone is still up. Not on Vacation or with Guests, and only when the robot is docked.
+
+              Cleans the areas below with these options. No area picked is the whole home.
+            card:
+              <<: *sched_toggle_base
+              secondary: *toggle_secondary
+              color: *toggle_color
+              tap_action: *toggle_tap_action
+              hold_action: *toggle_hold_action
+              type: *toggle_type
+              vertical: false
+              grid_options:
+                columns: 12
+                rows: 1
+              entity: automation.cleaning_robot_at_night
+              primary: Night clean
+              icon: mdi:weather-night
+          - &plan_area
+            <<: &plan_area_base
+              type: custom:mushroom-template-card
+              grid_options:
+                columns: 4
+                rows: 1
+            entity: input_text.robot_plan_night_areas
+            primary: Whole home
+            icon: mdi:home
+            color: "{{ 'blue' if states(entity) in ['', 'unknown', 'unavailable'] else 'disabled' }}"
             grid_options:
               columns: 12
               rows: 1
-            hold_action: *toggle_hold_action
-            type: *toggle_type
-            entity: automation.cleaning_robot_at_night
-            primary: Night clean
-            icon: mdi:weather-night
-          # The same toggle as under Location
-          - <<: *robot_when_out
-            vertical: false
+            tap_action:
+              action: perform-action
+              perform_action: script.robot_plan_toggle_area
+              data:
+                plan: night
+                key: whole_home
+          - <<: *plan_area_base
+            entity: input_text.robot_plan_night_areas
+            primary: Living room
+            icon: mdi:sofa
+            color: "{{ 'blue' if 'living_room' in states(entity).split(',') else 'disabled' }}"
+            tap_action:
+              action: perform-action
+              perform_action: script.robot_plan_toggle_area
+              data:
+                plan: night
+                key: living_room
+          - <<: *plan_area_base
+            entity: input_text.robot_plan_night_areas
+            primary: Bedroom
+            icon: mdi:bed
+            color: "{{ 'blue' if 'bedroom' in states(entity).split(',') else 'disabled' }}"
+            tap_action:
+              action: perform-action
+              perform_action: script.robot_plan_toggle_area
+              data:
+                plan: night
+                key: bedroom
+          - <<: *plan_area_base
+            entity: input_text.robot_plan_night_areas
+            primary: Office
+            icon: mdi:chair-rolling
+            color: "{{ 'blue' if 'office' in states(entity).split(',') else 'disabled' }}"
+            tap_action:
+              action: perform-action
+              perform_action: script.robot_plan_toggle_area
+              data:
+                plan: night
+                key: office
+          - <<: *plan_area_base
+            entity: input_text.robot_plan_night_areas
+            primary: Hall
+            icon: mdi:wardrobe-outline
+            color: "{{ 'blue' if 'hall' in states(entity).split(',') else 'disabled' }}"
+            tap_action:
+              action: perform-action
+              perform_action: script.robot_plan_toggle_area
+              data:
+                plan: night
+                key: hall
+          - <<: *plan_area_base
+            entity: input_text.robot_plan_night_areas
+            primary: Master bath
+            icon: mdi:shower-head
+            color: "{{ 'blue' if 'master_bathroom' in states(entity).split(',') else 'disabled' }}"
+            tap_action:
+              action: perform-action
+              perform_action: script.robot_plan_toggle_area
+              data:
+                plan: night
+                key: master_bathroom
+          - <<: *plan_area_base
+            entity: input_text.robot_plan_night_areas
+            primary: Guest bath
+            icon: mdi:shower
+            color: "{{ 'blue' if 'guest_bathroom' in states(entity).split(',') else 'disabled' }}"
+            tap_action:
+              action: perform-action
+              perform_action: script.robot_plan_toggle_area
+              data:
+                plan: night
+                key: guest_bathroom
+          - <<: *plan_area_base
+            entity: input_text.robot_plan_night_areas
+            primary: Kitchen
+            secondary: Zone
+            icon: mdi:countertop
+            color: "{{ 'blue' if 'kitchen' in states(entity).split(',') else 'disabled' }}"
+            tap_action:
+              action: perform-action
+              perform_action: script.robot_plan_toggle_area
+              data:
+                plan: night
+                key: kitchen
+          - <<: *plan_area_base
+            entity: input_text.robot_plan_night_areas
+            primary: Table
+            secondary: Zone
+            icon: mdi:table-chair
+            color: "{{ 'blue' if 'around_the_table' in states(entity).split(',') else 'disabled' }}"
+            tap_action:
+              action: perform-action
+              perform_action: script.robot_plan_toggle_area
+              data:
+                plan: night
+                key: around_the_table
+          - <<: *plan_area_base
+            entity: input_text.robot_plan_night_areas
+            primary: Couch
+            secondary: Zone
+            icon: mdi:sofa-outline
+            color: "{{ 'blue' if 'couch' in states(entity).split(',') else 'disabled' }}"
+            tap_action:
+              action: perform-action
+              perform_action: script.robot_plan_toggle_area
+              data:
+                plan: night
+                key: couch
+          - <<: *remote_robot_setting_base
+            entity: input_select.robot_plan_night_suction
+            primary: Suction
+            icon: mdi:fan
+          - <<: *remote_robot_setting_base
+            entity: input_select.robot_plan_night_cleaning
+            primary: Cleaning
+            icon: mdi:broom
+          - <<: *remote_robot_setting_base
+            entity: input_select.robot_plan_night_mop_water
+            primary: Mop water
+            icon: mdi:water
+          - <<: *remote_robot_setting_base
+            entity: input_select.robot_plan_night_mop_route
+            primary: Mop route
+            icon: mdi:vector-polyline
+          # 0 never skips
+          - &plan_skip
+            <<: &plan_skip_base
+              type: custom:mushroom-template-card
+              primary: Skip if cleaned in last
+              icon: mdi:calendar-check
+              color: blue
+              features_position: inline
+              features:
+                - type: numeric-input
+                  style: buttons
+              grid_options:
+                columns: 12
+                rows: 1
+              tap_action:
+                action: more-info
+            entity: input_number.robot_plan_night_skip_days
+          - type: custom:frog-hint-card
+            hint: |-
+              When both of you are at the gym or more than 1 km from home for 10 min. Not with Guests, on Vacation or while the Nobody home automations are paused, and only when the robot is docked. The push has Cancel and dock.
+
+              Cleans the areas below with these options. No area picked is the whole home. The same toggle as under Location.
+            card:
+              <<: *robot_when_out
+              vertical: false
+              grid_options:
+                columns: 12
+                rows: 1
+          - <<: *plan_area_base
+            entity: input_text.robot_plan_out_areas
+            primary: Whole home
+            icon: mdi:home
+            color: "{{ 'blue' if states(entity) in ['', 'unknown', 'unavailable'] else 'disabled' }}"
             grid_options:
               columns: 12
               rows: 1
-          # The whole home at 12:00 on the last day of a Vacation with an end (automations/cleaning.yaml)
-          - <<: *sched_toggle_base
-            secondary: *toggle_secondary
-            color: *toggle_color
-            tap_action: *toggle_tap_action
-            vertical: false
+            tap_action:
+              action: perform-action
+              perform_action: script.robot_plan_toggle_area
+              data:
+                plan: out
+                key: whole_home
+          - <<: *plan_area_base
+            entity: input_text.robot_plan_out_areas
+            primary: Living room
+            icon: mdi:sofa
+            color: "{{ 'blue' if 'living_room' in states(entity).split(',') else 'disabled' }}"
+            tap_action:
+              action: perform-action
+              perform_action: script.robot_plan_toggle_area
+              data:
+                plan: out
+                key: living_room
+          - <<: *plan_area_base
+            entity: input_text.robot_plan_out_areas
+            primary: Bedroom
+            icon: mdi:bed
+            color: "{{ 'blue' if 'bedroom' in states(entity).split(',') else 'disabled' }}"
+            tap_action:
+              action: perform-action
+              perform_action: script.robot_plan_toggle_area
+              data:
+                plan: out
+                key: bedroom
+          - <<: *plan_area_base
+            entity: input_text.robot_plan_out_areas
+            primary: Office
+            icon: mdi:chair-rolling
+            color: "{{ 'blue' if 'office' in states(entity).split(',') else 'disabled' }}"
+            tap_action:
+              action: perform-action
+              perform_action: script.robot_plan_toggle_area
+              data:
+                plan: out
+                key: office
+          - <<: *plan_area_base
+            entity: input_text.robot_plan_out_areas
+            primary: Hall
+            icon: mdi:wardrobe-outline
+            color: "{{ 'blue' if 'hall' in states(entity).split(',') else 'disabled' }}"
+            tap_action:
+              action: perform-action
+              perform_action: script.robot_plan_toggle_area
+              data:
+                plan: out
+                key: hall
+          - <<: *plan_area_base
+            entity: input_text.robot_plan_out_areas
+            primary: Master bath
+            icon: mdi:shower-head
+            color: "{{ 'blue' if 'master_bathroom' in states(entity).split(',') else 'disabled' }}"
+            tap_action:
+              action: perform-action
+              perform_action: script.robot_plan_toggle_area
+              data:
+                plan: out
+                key: master_bathroom
+          - <<: *plan_area_base
+            entity: input_text.robot_plan_out_areas
+            primary: Guest bath
+            icon: mdi:shower
+            color: "{{ 'blue' if 'guest_bathroom' in states(entity).split(',') else 'disabled' }}"
+            tap_action:
+              action: perform-action
+              perform_action: script.robot_plan_toggle_area
+              data:
+                plan: out
+                key: guest_bathroom
+          - <<: *plan_area_base
+            entity: input_text.robot_plan_out_areas
+            primary: Kitchen
+            secondary: Zone
+            icon: mdi:countertop
+            color: "{{ 'blue' if 'kitchen' in states(entity).split(',') else 'disabled' }}"
+            tap_action:
+              action: perform-action
+              perform_action: script.robot_plan_toggle_area
+              data:
+                plan: out
+                key: kitchen
+          - <<: *plan_area_base
+            entity: input_text.robot_plan_out_areas
+            primary: Table
+            secondary: Zone
+            icon: mdi:table-chair
+            color: "{{ 'blue' if 'around_the_table' in states(entity).split(',') else 'disabled' }}"
+            tap_action:
+              action: perform-action
+              perform_action: script.robot_plan_toggle_area
+              data:
+                plan: out
+                key: around_the_table
+          - <<: *plan_area_base
+            entity: input_text.robot_plan_out_areas
+            primary: Couch
+            secondary: Zone
+            icon: mdi:sofa-outline
+            color: "{{ 'blue' if 'couch' in states(entity).split(',') else 'disabled' }}"
+            tap_action:
+              action: perform-action
+              perform_action: script.robot_plan_toggle_area
+              data:
+                plan: out
+                key: couch
+          - <<: *remote_robot_setting_base
+            entity: input_select.robot_plan_out_suction
+            primary: Suction
+            icon: mdi:fan
+          - <<: *remote_robot_setting_base
+            entity: input_select.robot_plan_out_cleaning
+            primary: Cleaning
+            icon: mdi:broom
+          - <<: *remote_robot_setting_base
+            entity: input_select.robot_plan_out_mop_water
+            primary: Mop water
+            icon: mdi:water
+          - <<: *remote_robot_setting_base
+            entity: input_select.robot_plan_out_mop_route
+            primary: Mop route
+            icon: mdi:vector-polyline
+          - <<: *plan_skip_base
+            entity: input_number.robot_plan_out_skip_days
+          - type: custom:frog-hint-card
+            hint: |-
+              At 12:00 on the last day of a Vacation with days or a calendar event, so the home is clean on return. Only when the robot is docked. The push has Cancel and dock.
+
+              Cleans the areas below with these options. No area picked is the whole home.
+            card:
+              <<: *sched_toggle_base
+              secondary: *toggle_secondary
+              color: *toggle_color
+              tap_action: *toggle_tap_action
+              hold_action: *toggle_hold_action
+              type: *toggle_type
+              vertical: false
+              grid_options:
+                columns: 12
+                rows: 1
+              entity: automation.cleaning_robot_on_the_last_vacation_day
+              primary: Last Vacation day clean
+              icon: mdi:bag-suitcase
+          - <<: *plan_area_base
+            entity: input_text.robot_plan_vacation_areas
+            primary: Whole home
+            icon: mdi:home
+            color: "{{ 'blue' if states(entity) in ['', 'unknown', 'unavailable'] else 'disabled' }}"
             grid_options:
               columns: 12
               rows: 1
-            hold_action: *toggle_hold_action
-            type: *toggle_type
-            entity: automation.cleaning_robot_on_the_last_vacation_day
-            primary: Last Vacation day clean
-            icon: mdi:bag-suitcase
+            tap_action:
+              action: perform-action
+              perform_action: script.robot_plan_toggle_area
+              data:
+                plan: vacation
+                key: whole_home
+          - <<: *plan_area_base
+            entity: input_text.robot_plan_vacation_areas
+            primary: Living room
+            icon: mdi:sofa
+            color: "{{ 'blue' if 'living_room' in states(entity).split(',') else 'disabled' }}"
+            tap_action:
+              action: perform-action
+              perform_action: script.robot_plan_toggle_area
+              data:
+                plan: vacation
+                key: living_room
+          - <<: *plan_area_base
+            entity: input_text.robot_plan_vacation_areas
+            primary: Bedroom
+            icon: mdi:bed
+            color: "{{ 'blue' if 'bedroom' in states(entity).split(',') else 'disabled' }}"
+            tap_action:
+              action: perform-action
+              perform_action: script.robot_plan_toggle_area
+              data:
+                plan: vacation
+                key: bedroom
+          - <<: *plan_area_base
+            entity: input_text.robot_plan_vacation_areas
+            primary: Office
+            icon: mdi:chair-rolling
+            color: "{{ 'blue' if 'office' in states(entity).split(',') else 'disabled' }}"
+            tap_action:
+              action: perform-action
+              perform_action: script.robot_plan_toggle_area
+              data:
+                plan: vacation
+                key: office
+          - <<: *plan_area_base
+            entity: input_text.robot_plan_vacation_areas
+            primary: Hall
+            icon: mdi:wardrobe-outline
+            color: "{{ 'blue' if 'hall' in states(entity).split(',') else 'disabled' }}"
+            tap_action:
+              action: perform-action
+              perform_action: script.robot_plan_toggle_area
+              data:
+                plan: vacation
+                key: hall
+          - <<: *plan_area_base
+            entity: input_text.robot_plan_vacation_areas
+            primary: Master bath
+            icon: mdi:shower-head
+            color: "{{ 'blue' if 'master_bathroom' in states(entity).split(',') else 'disabled' }}"
+            tap_action:
+              action: perform-action
+              perform_action: script.robot_plan_toggle_area
+              data:
+                plan: vacation
+                key: master_bathroom
+          - <<: *plan_area_base
+            entity: input_text.robot_plan_vacation_areas
+            primary: Guest bath
+            icon: mdi:shower
+            color: "{{ 'blue' if 'guest_bathroom' in states(entity).split(',') else 'disabled' }}"
+            tap_action:
+              action: perform-action
+              perform_action: script.robot_plan_toggle_area
+              data:
+                plan: vacation
+                key: guest_bathroom
+          - <<: *plan_area_base
+            entity: input_text.robot_plan_vacation_areas
+            primary: Kitchen
+            secondary: Zone
+            icon: mdi:countertop
+            color: "{{ 'blue' if 'kitchen' in states(entity).split(',') else 'disabled' }}"
+            tap_action:
+              action: perform-action
+              perform_action: script.robot_plan_toggle_area
+              data:
+                plan: vacation
+                key: kitchen
+          - <<: *plan_area_base
+            entity: input_text.robot_plan_vacation_areas
+            primary: Table
+            secondary: Zone
+            icon: mdi:table-chair
+            color: "{{ 'blue' if 'around_the_table' in states(entity).split(',') else 'disabled' }}"
+            tap_action:
+              action: perform-action
+              perform_action: script.robot_plan_toggle_area
+              data:
+                plan: vacation
+                key: around_the_table
+          - <<: *plan_area_base
+            entity: input_text.robot_plan_vacation_areas
+            primary: Couch
+            secondary: Zone
+            icon: mdi:sofa-outline
+            color: "{{ 'blue' if 'couch' in states(entity).split(',') else 'disabled' }}"
+            tap_action:
+              action: perform-action
+              perform_action: script.robot_plan_toggle_area
+              data:
+                plan: vacation
+                key: couch
+          - <<: *remote_robot_setting_base
+            entity: input_select.robot_plan_vacation_suction
+            primary: Suction
+            icon: mdi:fan
+          - <<: *remote_robot_setting_base
+            entity: input_select.robot_plan_vacation_cleaning
+            primary: Cleaning
+            icon: mdi:broom
+          - <<: *remote_robot_setting_base
+            entity: input_select.robot_plan_vacation_mop_water
+            primary: Mop water
+            icon: mdi:water
+          - <<: *remote_robot_setting_base
+            entity: input_select.robot_plan_vacation_mop_route
+            primary: Mop route
+            icon: mdi:vector-polyline
+          - <<: *plan_skip_base
+            entity: input_number.robot_plan_vacation_skip_days
+          - type: heading
+            heading: Last cleaned
+            heading_style: subtitle
           # When each room and zone was last cleaned, by the robot or by hand (packages/cleaning.yaml). A tap marks it
           # as cleaned now; the living room marks its zones too. Green up to 3 days, amber up to 7, red after
           - &cleaned_living_room
@@ -7429,49 +7872,29 @@ views:
               rows: 2
             tap_action:
               action: more-info
-          - &robot_mode
-            <<: &robot_mode_base
-              type: custom:mushroom-template-card
-              secondary: "{{ state_translated(entity) }}"
-              color: blue
-              features_position: bottom
-              features:
-                - type: select-options
-              tap_action:
-                action: more-info
+          # The same compact rows as on the Remote tab
+          - <<: *remote_robot_setting_base
             entity: select.robot_vacuum_suction
             primary: Suction
             icon: mdi:fan
-            grid_options:
-              columns: 12
-              rows: 2
-          - <<: *robot_mode_base
+          - <<: *remote_robot_setting_base
             entity: select.roborock_qrevo_5ae_cleaning_mode
             primary: Cleaning
             icon: mdi:broom
-            grid_options:
-              columns: 6
-              rows: 2
-          - <<: *robot_mode_base
+          - <<: *remote_robot_setting_base
             entity: select.roborock_qrevo_5ae_mop_intensity
             primary: Mop water
             icon: mdi:water
-            grid_options:
-              columns: 6
-              rows: 2
+          - <<: *remote_robot_setting_base
+            entity: select.roborock_qrevo_5ae_mop_mode
+            primary: Mop route
+            icon: mdi:vector-polyline
           - type: heading
             heading: Clean
             heading_style: subtitle
-          # Pick the whole home, or one or more rooms and zones, then Start (script.robot_clean_selected). Zones go
+          # Pick rooms and zones, then Start (script.robot_clean_selected), nothing picked is the whole home. Zones go
           # first, then the rooms in this order. The room tabs keep their one-room buttons
           - *robot_area
-          - <<: *robot_area_base
-            entity: input_boolean.robot_area_living_room
-            primary: Living room
-            icon: mdi:sofa
-            grid_options:
-              columns: 4
-              rows: 1
           - <<: *robot_area_base
             entity: input_boolean.robot_area_bedroom
             primary: Bedroom
@@ -7581,13 +8004,6 @@ views:
               content: "**No map yet.** It shows up here after the first mapping run in the Roborock app"
             grid_options:
               columns: full
-          - <<: *robot_mode_base
-            entity: select.roborock_qrevo_5ae_mop_mode
-            primary: Mop route
-            icon: mdi:vector-polyline
-            grid_options:
-              columns: 12
-              rows: 2
 
   - title: Balcony
     path: balcony

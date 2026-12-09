@@ -85,18 +85,14 @@ input_boolean:
   robot_blinds_raised:
     name: Blinds raised for the robot vacuum
     icon: mdi:blinds
-  # What Start on the Hall tab cleans (script.robot_clean_selected): the whole home, or one or more rooms. Picking a
-  # room turns the whole home off and the other way round, and with nothing left the whole home is on again
-  # (automations/robot_vacuum.yaml). The room names are the ones in the Roborock app. Kitchen, Around the table and
-  # Couch are zones, not rooms in the app: their corners are in script.robot_clean_selected
   # On while the robot's job may need the living room blinds up (automations/robot_blinds.yaml). Start turns it off
   # for a zone run without Around the table (the Kitchen); it is on again when that cleaning ends
   robot_touches_blinds_zone:
     name: Robot vacuum touches the blinds zone
     icon: mdi:blinds
-  robot_area_whole_home:
-    name: Robot vacuum whole home
-    icon: mdi:home
+  # What Start on the Hall and Remote tabs cleans (script.robot_clean_selected): the picked rooms and zones, or the
+  # whole home when nothing is picked. The room names are the ones in the Roborock app. Kitchen, Around the table and
+  # Couch are zones, not rooms in the app: their corners are in script.robot_clean_selected
   robot_area_living_room:
     name: Robot vacuum Living room
     icon: mdi:sofa
@@ -124,8 +120,165 @@ input_boolean:
   robot_area_couch:
     name: Robot vacuum Couch
     icon: mdi:sofa-outline
+  # Off only before the first start, when the plans below get their first values (automations/robot_vacuum.yaml)
+  robot_plans_ready:
+    name: Robot vacuum plans set up
+    icon: mdi:check
 timer:
   robot_blinds_close:
     name: Blinds close after the robot vacuum
     duration: "00:15:00"
     restore: true
+
+# Each robot automation's plan, set under it on the Schedule tab and used on every run (script.robot_run_plan):
+# the areas, the 4 robot options, and the days that make an area count as cleaned recently, so it is skipped
+input_text:
+  # Area keys with commas, empty is the whole home (script.robot_plan_toggle_area)
+  robot_plan_night_areas:
+    name: Robot Night clean areas
+    icon: mdi:floor-plan
+    max: 255
+  robot_plan_out_areas:
+    name: Robot When out areas
+    icon: mdi:floor-plan
+    max: 255
+  robot_plan_vacation_areas:
+    name: Robot Last Vacation day areas
+    icon: mdi:floor-plan
+    max: 255
+input_select:
+  # The labels are turned into the robot's values in script.robot_run_plan
+  robot_plan_night_suction:
+    name: Robot Night clean suction
+    icon: mdi:fan
+    options:
+      - "Quiet"
+      - "Balanced"
+      - "Turbo"
+      - "Max"
+      - "Max+"
+      - "SmartPlan"
+  robot_plan_night_cleaning:
+    name: Robot Night clean cleaning
+    icon: mdi:broom
+    options:
+      - "Vacuum"
+      - "Vacuum and mop"
+      - "Mop"
+      - "Smart"
+  robot_plan_night_mop_water:
+    name: Robot Night clean mop water
+    icon: mdi:water
+    options:
+      - "Off"
+      - "Low"
+      - "Medium"
+      - "High"
+      - "Smart"
+  robot_plan_night_mop_route:
+    name: Robot Night clean mop route
+    icon: mdi:vector-polyline
+    options:
+      - "Fast"
+      - "Standard"
+      - "Deep"
+      - "Deep+"
+      - "Smart"
+  robot_plan_out_suction:
+    name: Robot When out suction
+    icon: mdi:fan
+    options:
+      - "Quiet"
+      - "Balanced"
+      - "Turbo"
+      - "Max"
+      - "Max+"
+      - "SmartPlan"
+  robot_plan_out_cleaning:
+    name: Robot When out cleaning
+    icon: mdi:broom
+    options:
+      - "Vacuum"
+      - "Vacuum and mop"
+      - "Mop"
+      - "Smart"
+  robot_plan_out_mop_water:
+    name: Robot When out mop water
+    icon: mdi:water
+    options:
+      - "Off"
+      - "Low"
+      - "Medium"
+      - "High"
+      - "Smart"
+  robot_plan_out_mop_route:
+    name: Robot When out mop route
+    icon: mdi:vector-polyline
+    options:
+      - "Fast"
+      - "Standard"
+      - "Deep"
+      - "Deep+"
+      - "Smart"
+  robot_plan_vacation_suction:
+    name: Robot Last Vacation day suction
+    icon: mdi:fan
+    options:
+      - "Quiet"
+      - "Balanced"
+      - "Turbo"
+      - "Max"
+      - "Max+"
+      - "SmartPlan"
+  robot_plan_vacation_cleaning:
+    name: Robot Last Vacation day cleaning
+    icon: mdi:broom
+    options:
+      - "Vacuum"
+      - "Vacuum and mop"
+      - "Mop"
+      - "Smart"
+  robot_plan_vacation_mop_water:
+    name: Robot Last Vacation day mop water
+    icon: mdi:water
+    options:
+      - "Off"
+      - "Low"
+      - "Medium"
+      - "High"
+      - "Smart"
+  robot_plan_vacation_mop_route:
+    name: Robot Last Vacation day mop route
+    icon: mdi:vector-polyline
+    options:
+      - "Fast"
+      - "Standard"
+      - "Deep"
+      - "Deep+"
+      - "Smart"
+input_number:
+  # 0 cleans every picked area every time
+  robot_plan_night_skip_days:
+    name: Robot Night clean skip if cleaned within
+    icon: mdi:calendar-check
+    min: 0
+    max: 14
+    step: 1
+    unit_of_measurement: d
+    mode: box
+  robot_plan_out_skip_days:
+    name: Robot When out skip if cleaned within
+    icon: mdi:calendar-check
+    min: 0
+    max: 14
+    step: 1
+    unit_of_measurement: d
+    mode: box
+  robot_plan_vacation_skip_days:
+    name: Robot Last Vacation day skip if cleaned within
+    icon: mdi:calendar-check
+    min: 0
+    max: 14
+    step: 1
+    unit_of_measurement: d
+    mode: box
