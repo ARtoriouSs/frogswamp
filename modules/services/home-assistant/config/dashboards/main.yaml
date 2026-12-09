@@ -2370,6 +2370,29 @@ views:
               The tree's animations for every other notification picked in the Tree column on the Notifications tab:
               the errors (red blinking), the water leak (red and blue while it lasts) and any other you turn on there
 
+          # The left socket of the balcony plug, the same switch as on the Balcony tab
+          - type: heading
+            heading: Balcony · Outdoor lights
+            icon: mdi:string-lights
+          - <<: *toggle_base
+            hold_action: *toggle_hold_action
+            type: *toggle_type
+            entity: switch.balcony_plug_1
+            primary: Outdoor lights
+            secondary: >-
+              {% if is_state(entity, 'on') %}On · {{ states('sensor.balcony_plug_power') }} W
+              {% elif is_state(entity, 'off') %}Off
+              {% else %}Unavailable
+              {% endif %}
+            icon: mdi:string-lights
+            color: "{{ 'amber' if is_state(entity, 'on') else 'disabled' }}"
+            vertical: false
+            grid_options:
+              columns: 12
+              rows: 1
+            tap_action:
+              action: toggle
+
       - type: grid
         cards:
           - type: heading
@@ -8267,13 +8290,13 @@ views:
             hold_action: *toggle_hold_action
             type: *toggle_type
             entity: switch.balcony_plug_1
-            primary: Socket 1
+            primary: Socket left (lights)
             secondary: >-
               {% if is_state(entity, 'on') %}On · {{ states('sensor.balcony_plug_power') }} W
               {% elif is_state(entity, 'off') %}Off · {{ states('sensor.balcony_plug_power') }} W
               {% else %}Unavailable
               {% endif %}
-            icon: mdi:power-socket-eu
+            icon: mdi:string-lights
             color: "{{ 'amber' if is_state(entity, 'on') else 'disabled' }}"
             vertical: false
             grid_options:
@@ -8285,7 +8308,7 @@ views:
             hold_action: *toggle_hold_action
             type: *toggle_type
             entity: switch.balcony_plug_2
-            primary: Socket 2
+            primary: Socket right
             secondary: >-
               {% if is_state(entity, 'on') %}On · {{ states('sensor.balcony_plug_power') }} W
               {% elif is_state(entity, 'off') %}Off · {{ states('sensor.balcony_plug_power') }} W

@@ -255,7 +255,7 @@ The Per kWh and Fixed fields on that tab are the prices. Enter gross prices, fro
 
 ## Tasmota plugs
 
-Wi-Fi plugs with Tasmota (now: the NOUS A4T on the balcony) talk to HA through Mosquitto on the LAN port `1884`, as the `tasmota` user (`mqtt.lanClients` in `modules/services/mqtt.nix`, the password in `mosquitto/tasmota_password`). The **Tasmota** integration finds them by itself through `tasmota/discovery`. Port 1883 stays on localhost for HA and Z2M.
+Wi-Fi plugs with Tasmota (now: the NOUS A4T on the balcony: its left socket `switch.balcony_plug_1` is the outdoor lights, also on the Light & media tab, the right one `switch.balcony_plug_2`) talk to HA through Mosquitto on the LAN port `1884`, as the `tasmota` user (`mqtt.lanClients` in `modules/services/mqtt.nix`, the password in `mosquitto/tasmota_password`). The **Tasmota** integration finds them by itself through `tasmota/discovery`. Port 1883 stays on localhost for HA and Z2M.
 
 **A new plug:**
 
