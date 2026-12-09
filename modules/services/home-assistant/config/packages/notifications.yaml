@@ -291,6 +291,9 @@ input_text:
   notification_device_offline_light_cube_matrix_192_168_101_121:
     name: "Notify: Device offline: Cube"
     max: 255
+  notification_device_offline_light_living_room_twinkly_654f59:
+    name: "Notify: Device offline: Twinkly"
+    max: 255
   notification_device_offline_sensor_living_room_refrigerator_fridge_temperature:
     name: "Notify: Device offline: Fridge"
     max: 255
@@ -392,6 +395,9 @@ input_text:
     max: 255
   notification_integration_down_tuya_local:
     name: "Notify: Integration down: Tuya Local"
+    max: 255
+  notification_integration_down_twinkly:
+    name: "Notify: Integration down: Twinkly"
     max: 255
   notification_integration_down_vag_connect:
     name: "Notify: Integration down: VW Group (car)"

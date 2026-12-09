@@ -41,11 +41,12 @@ Port forwarding (51413 for torrents, 8621 for Ace Stream) only helps with a publ
 
 Fixed addresses below `.100`: the server (`.10`) and the TV (`.20`, static IP set on the TV, see the [football README](modules/services/football/README.md#one-time-setup)).
 
-DHCP reservations (router → DHCP → static leases), so HA finds these devices at the same address: the Tuya devices for Tuya Local, the cube, which the cubematrix integration reaches by IP, the management PC and the laptop, which HA pings for the Monitor tab, and the printer, which the server's print queue reaches by IP. They are inside the pool, the reservation keeps them there:
+DHCP reservations (router → DHCP → static leases), so HA finds these devices at the same address: the Tuya devices for Tuya Local, the cube and the Twinkly lights, which their integrations reach by IP, the management PC and the laptop, which HA pings for the Monitor tab, and the printer, which the server's print queue reaches by IP. They are inside the pool, the reservation keeps them there:
 
 | Device | IP | MAC | Tuya protocol |
 |---|---|---|---|
 | Yeelight Cube Matrix (office) | `192.168.101.121` | `c0:4e:30:ee:72:54` | not Tuya |
+| Twinkly lights (living room) | `192.168.101.143` | `90:38:0c:65:4f:58` | not Tuya |
 | Management PC (wired) | `192.168.101.127` | `9c:6b:00:b7:6a:6a` | not Tuya |
 | Laptop (Wi-Fi) | `192.168.101.118` | `ac:12:03:2d:5c:a3` | not Tuya |
 | PS5 (Wi-Fi, a cable has another MAC, so update this row and the reservation) | `192.168.101.132` | `c8:4a:a0:23:99:3c` | not Tuya |

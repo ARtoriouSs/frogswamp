@@ -159,6 +159,7 @@
         - climate.bedroom_trv
         - climate.office_trv
         - light.cube_matrix_192_168_101_121
+        - light.living_room_twinkly_654f59
         - sensor.living_room_refrigerator_fridge_temperature
         - binary_sensor.living_room_coffee_machine_connectivity
         - vacuum.roborock_qrevo_5ae

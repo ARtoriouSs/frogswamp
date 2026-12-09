@@ -2149,7 +2149,7 @@ views:
       - user: 06ec04272df9426db1d4322dfc5bda92 # Natallia
     icon: mdi:lightbulb-group
     type: sections
-    max_columns: 2
+    max_columns: 3
     sections:
       - type: grid
         cards:
@@ -2276,6 +2276,43 @@ views:
             primary: Problem alerts
             icon: mdi:alert-outline
 
+          - type: heading
+            heading: Living room · Twinkly
+            icon: mdi:string-lights
+          - type: custom:mushroom-template-card
+            entity: light.living_room_twinkly_654f59
+            primary: Twinkly
+            secondary: "{{ [1, (state_attr(entity, 'brightness') / 2.55) | round] | max ~ ' %' if is_state(entity, 'on') else 'Off' }}"
+            icon: mdi:string-lights
+            color: "{{ 'amber' if is_state(entity, 'on') else 'disabled' }}"
+            grid_options:
+              columns: 12
+              rows: 2
+            features_position: bottom
+            features:
+              - type: light-brightness
+            tap_action:
+              action: toggle
+            hold_action:
+              action: more-info
+          # Movie and Playlist play what was applied in the Twinkly app before
+          - type: custom:mushroom-template-card
+            entity: select.living_room_twinkly_654f59_mode
+            primary: Mode
+            secondary: "{{ states(entity) | capitalize }}"
+            icon: mdi:animation-play
+            color: amber
+            features_position: bottom
+            features:
+              - type: select-options
+            grid_options:
+              columns: 12
+              rows: 2
+            tap_action:
+              action: more-info
+
+      - type: grid
+        cards:
           - type: heading
             heading: Thermostat screens
             icon: mdi:thermostat
@@ -3908,6 +3945,8 @@ views:
                 states: binary_sensor.fridge_online
               - name: Coffee machine
                 states: binary_sensor.coffee_machine_online
+              - name: Twinkly
+                states: binary_sensor.twinkly_online
               - name: Leak sensor
                 states: binary_sensor.leak_sensor_kitchen_online
               - name: Temp. screen
@@ -4175,6 +4214,20 @@ views:
             primary: Coffee machine
             secondary: "{% set u = state_attr(entity, 'uptime') %}{{ (u ~ ' %') if u is not none else '—' }} · {{ 'online' if is_state(entity, 'on') else 'offline' }}"
             icon: mdi:coffee-maker
+            color: "{% set u = state_attr(entity, 'uptime') %}{{ 'red' if is_state(entity, 'off') else ('disabled' if u is none else ('green' if u >= 99 else ('amber' if u >= 95 else 'red'))) }}"
+            grid_options:
+              columns: 6
+              rows: 1
+            tap_action:
+              action: more-info
+          - type: custom:frog-bar-card
+            bar:
+              attribute: uptime
+              steps: {0: red, 95: amber, 99: green}
+            entity: binary_sensor.twinkly_online
+            primary: Twinkly
+            secondary: "{% set u = state_attr(entity, 'uptime') %}{{ (u ~ ' %') if u is not none else '—' }} · {{ 'online' if is_state(entity, 'on') else 'offline' }}"
+            icon: mdi:string-lights
             color: "{% set u = state_attr(entity, 'uptime') %}{{ 'red' if is_state(entity, 'off') else ('disabled' if u is none else ('green' if u >= 99 else ('amber' if u >= 95 else 'red'))) }}"
             grid_options:
               columns: 6

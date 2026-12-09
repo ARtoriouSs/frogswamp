@@ -109,6 +109,11 @@ template:
         device_class: connectivity
         state: "{{ not is_state('light.cube_matrix_192_168_101_121', 'unavailable') }}"
         attributes: *uptime_attributes
+      - name: Twinkly online
+        unique_id: repo_uptime_twinkly
+        device_class: connectivity
+        state: "{{ not is_state('light.living_room_twinkly_654f59', 'unavailable') }}"
+        attributes: *uptime_attributes
       - name: PC online
         unique_id: repo_uptime_pc
         device_class: running
@@ -474,6 +479,32 @@ sensor:
     state: unavailable
     type: ratio
     start: "{{ max(now() - timedelta(hours=744), '2026-10-25T19:30:59+01:00' | as_datetime) }}"
+    end: *uptime_end
+  - platform: history_stats
+    name: Twinkly offline day
+    unique_id: repo_uptime_twinkly_offline_day
+    entity_id: light.living_room_twinkly_654f59
+    state: unavailable
+    type: ratio
+    end: *uptime_end
+    duration:
+      hours: 24
+  - platform: history_stats
+    name: Twinkly offline week
+    unique_id: repo_uptime_twinkly_offline_week
+    entity_id: light.living_room_twinkly_654f59
+    state: unavailable
+    type: ratio
+    end: *uptime_end
+    duration:
+      hours: 168
+  - platform: history_stats
+    name: Twinkly offline month
+    unique_id: repo_uptime_twinkly_offline_month
+    entity_id: light.living_room_twinkly_654f59
+    state: unavailable
+    type: ratio
+    start: "{{ max(now() - timedelta(hours=744), '2026-12-09T19:17:36+01:00' | as_datetime) }}"
     end: *uptime_end
   - platform: history_stats
     name: PC offline day
