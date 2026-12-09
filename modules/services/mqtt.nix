@@ -20,6 +20,26 @@ in
       type = lib.types.nullOr lib.types.str;
       default = null;
     };
+    lanPort = lib.mkOption {
+      type = lib.types.port;
+      default = 1884;
+      description = "Port of the LAN listener for Wi-Fi devices. 1883 stays on localhost for HA and Z2M";
+    };
+    lanClients = lib.mkOption {
+      default = { };
+      description = "MQTT users for Wi-Fi devices (Tasmota, Shelly...), one per firmware family. Opens lanPort when not empty";
+      type = lib.types.attrsOf (
+        lib.types.submodule {
+          options = {
+            passwordFile = lib.mkOption { type = lib.types.str; };
+            acl = lib.mkOption {
+              type = lib.types.listOf lib.types.str;
+              description = "Mosquitto ACL lines, e.g. \"readwrite tele/#\". Keep them to the family's own topics";
+            };
+          };
+        }
+      );
+    };
     zigbee2mqtt = {
       enable = lib.mkOption {
         type = lib.types.bool;
@@ -75,8 +95,14 @@ in
                 };
               };
             }
-          ];
+          ]
+          # Separate listener: users are per listener, so ha and z2m can't log in from the LAN
+          ++ lib.optional (cfg.lanClients != { }) {
+            port = cfg.lanPort;
+            users = lib.mapAttrs (_: client: { inherit (client) passwordFile acl; }) cfg.lanClients;
+          };
         };
+        networking.firewall.allowedTCPPorts = lib.optional (cfg.lanClients != { }) cfg.lanPort;
       }
       (lib.mkIf z2m.enable {
         services.zigbee2mqtt = {

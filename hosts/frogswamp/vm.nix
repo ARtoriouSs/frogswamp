@@ -48,6 +48,7 @@
       zigbee2mqtt.enable = lib.mkForce false;
       haPasswordFile = lib.mkForce "/etc/vm-dummy-secret";
       z2mPasswordFile = lib.mkForce "/etc/vm-dummy-secret";
+      lanClients.tasmota.passwordFile = lib.mkForce "/etc/vm-dummy-secret";
     };
     voice = {
       claudeTokenFile = lib.mkForce "/etc/vm-dummy-secret";

@@ -48,6 +48,7 @@
       (lib.mkIf config.frogswamp.mqtt.enable {
         "mosquitto/ha_password" = { };
         "mosquitto/z2m_password" = { };
+        "mosquitto/tasmota_password" = { };
         "zigbee2mqtt/mqtt_password" = {
           key = "mosquitto/z2m_password";
           owner = "zigbee2mqtt";
@@ -146,6 +147,9 @@
     mqtt = {
       haPasswordFile = lib.mkDefault config.sops.secrets."mosquitto/ha_password".path;
       z2mPasswordFile = lib.mkDefault config.sops.secrets."mosquitto/z2m_password".path;
+      lanClients.tasmota.passwordFile =
+        lib.mkDefault
+          config.sops.secrets."mosquitto/tasmota_password".path;
       ps5PasswordFile = lib.mkIf config.frogswamp.ps5Mqtt.enable (
         lib.mkDefault config.sops.secrets."mosquitto/ps5_password".path
       );

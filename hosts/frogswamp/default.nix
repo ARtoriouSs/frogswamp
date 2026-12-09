@@ -118,6 +118,13 @@
     };
     mqtt = {
       enable = true;
+      # Tasmota's own topics; its HA integration finds devices through tasmota/discovery
+      lanClients.tasmota.acl = [
+        "readwrite cmnd/#"
+        "readwrite stat/#"
+        "readwrite tele/#"
+        "readwrite tasmota/discovery/#"
+      ];
       zigbee2mqtt = {
         package = pkgs-unstable.zigbee2mqtt;
         # Stable link from the udev rule below; avoids the dongle serial in the repo

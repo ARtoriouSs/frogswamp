@@ -9,7 +9,7 @@ Each module does one thing and is switched on in `hosts/frogswamp/default.nix` (
 | `tailscale.nix` | Remote access; advertises the LAN to your tailnet | |
 | `backup.nix` | Nightly restic to the USB disk + B2; `frogswamp-restore`. Mounts the disk labelled `frogbackup` whenever it is plugged in; publishes the backup state to HA for the dashboard's Backups tile | |
 | `services/home-assistant/` | HA container + repo-owned YAML ([README](services/home-assistant/README.md)) | 8123 |
-| `services/mqtt.nix` | Mosquitto (localhost) + Zigbee2MQTT | 8080 |
+| `services/mqtt.nix` | Mosquitto (localhost) + Zigbee2MQTT. Wi-Fi devices log in on the LAN port as one user per firmware family (`mqtt.lanClients`) | 8080, 1884 |
 | `services/jellyfin.nix` | Jellyfin, QuickSync, `/srv/media` folders | 8096 |
 | `services/samba.nix` | `media` network share | 445 |
 | `services/printing.nix` | CUPS on localhost with an IPP Everywhere queue for the HP Tango X, used by the Telegram bot's `/print`. The queue is made at deploy by asking the printer, so a sleeping printer makes `ensure-printers` fail and retry every 10 min | 631 (localhost) |
