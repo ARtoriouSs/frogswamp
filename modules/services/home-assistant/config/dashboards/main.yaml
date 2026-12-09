@@ -2943,7 +2943,7 @@ views:
             secondary: "{{ 'Paused' if is_state(entity, 'on') else ('Running, away' if is_state('binary_sensor.desk_automations_allowed', 'off') else 'Running') }}"
             icon: "{{ 'mdi:map-marker-off' if is_state(entity, 'on') else 'mdi:map-marker-check' }}"
             color: "{{ 'amber' if is_state(entity, 'on') else 'green' }}"
-          # Paused with the location rules above too (automations/cleaning.yaml)
+          # Its own switch, Nobody home automations doesn't pause it (automations/cleaning.yaml)
           - &robot_when_out
             <<: *sched_toggle_base
             tap_action: *toggle_tap_action
@@ -2954,10 +2954,9 @@ views:
             entity: automation.cleaning_robot_when_both_are_out
             primary: Robot when out
             secondary: >-
-              {{ 'Off' if is_state(entity, 'off') else ('Paused' if is_state('input_boolean.location_paused', 'on')
-                 else ('Both out' if is_state('binary_sensor.both_out_of_range', 'on') else 'On')) }}
+              {{ 'Off' if is_state(entity, 'off') else ('Both out' if is_state('binary_sensor.both_out_of_range', 'on') else 'On') }}
             icon: mdi:robot-vacuum
-            color: "{{ 'disabled' if is_state(entity, 'off') else ('amber' if is_state('input_boolean.location_paused', 'on') else 'green') }}"
+            color: "{{ 'disabled' if is_state(entity, 'off') else 'green' }}"
           - type: heading
             heading: ""
           - type: heading
@@ -3435,7 +3434,7 @@ views:
             entity: input_number.robot_plan_night_skip_days
           - type: custom:frog-hint-card
             hint: |-
-              When both of you are at the gym or more than 1 km from home for 10 min. Not with Guests, on Vacation or while the Nobody home automations are paused, and only when the robot is docked. The push has Cancel and dock.
+              When both of you are at the gym or more than 1 km from home for 10 min. Not with Guests or on Vacation, and only when the robot is docked. The push has Cancel and dock.
 
               Cleans the areas below with these options. No area picked is the whole home. The same toggle as under Location.
             card:

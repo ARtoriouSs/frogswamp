@@ -4,7 +4,8 @@ input_boolean:
   nobody_home:
     name: Nobody home
     icon: mdi:home-export-outline
-  # On the Schedule tab. Only for the rules that need both people's locations. The desk has its own, packages/desk.yaml
+  # On the Schedules and Automations tab. Only for the presence rules (automations/presence.yaml). The desk and the
+  # robot when out have their own switches
   location_paused:
     name: Nobody home automations paused
     icon: mdi:map-marker-off

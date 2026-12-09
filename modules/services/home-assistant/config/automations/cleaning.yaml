@@ -88,8 +88,8 @@
         entity_id: input_boolean.cleaning_ready
 
 # Both at the gym or more than 1 km away for 10 min: the robot runs its "out" plan (Schedule tab, script.robot_run_plan).
-# Not with guests, on Vacation, or while the location rules are paused (Schedule tab). The push has Cancel and dock
-# (the automation below). The plan's options stay set after the run
+# Not with guests or on Vacation. Its own switch only, Nobody home automations doesn't pause it. The push has Cancel
+# and dock (the automation below). The plan's options stay set after the run
 - id: repo_cleaning_robot_when_out
   alias: "Cleaning: robot when both are out"
   triggers:
@@ -100,7 +100,6 @@
   conditions:
     - condition: state
       entity_id:
-        - input_boolean.location_paused
         - input_boolean.guests
         - input_boolean.vacation
       state: "off"
