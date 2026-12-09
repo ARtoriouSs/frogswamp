@@ -57,6 +57,7 @@ input_select:
       - TV
       - Printer
       - Cube Matrix
+      - Twinkly tree
       - Blinds
       - Curtains
       - Router
@@ -100,6 +101,7 @@ template:
           - sensor.tv_energy
           - sensor.printer_energy
           - sensor.cube_matrix_energy
+          - sensor.twinkly_tree_energy
           - sensor.blinds_energy
           - sensor.curtains_energy
           - sensor.router_energy
@@ -177,6 +179,13 @@ template:
       - name: Cube Matrix cost
         unique_id: repo_energy_cost_cube_matrix
         default_entity_id: sensor.cube_matrix_cost_total
+        unit_of_measurement: zł
+        state_class: total_increasing
+        state: *cost_state
+        attributes: *cost_attributes
+      - name: Twinkly tree cost
+        unique_id: repo_energy_cost_twinkly_tree
+        default_entity_id: sensor.twinkly_tree_cost_total
         unit_of_measurement: zł
         state_class: total_increasing
         state: *cost_state
@@ -306,7 +315,7 @@ template:
             {% set parts = ['sensor.living_room_refrigerator_cost_total',
                'sensor.master_floor_warming_cost_total', 'sensor.guest_floor_warming_cost_total',
                'sensor.master_towel_heat_cost_total', 'sensor.guest_towel_heat_cost_total',
-               'sensor.tv_cost_total', 'sensor.printer_cost_total', 'sensor.cube_matrix_cost_total',
+               'sensor.tv_cost_total', 'sensor.printer_cost_total', 'sensor.cube_matrix_cost_total', 'sensor.twinkly_tree_cost_total',
                'sensor.blinds_cost_total', 'sensor.curtains_cost_total', 'sensor.router_cost_total',
                'sensor.server_cost_total', 'sensor.pc_cost_total', 'sensor.ps5_cost_total',
                'sensor.coffee_machine_cost_total', 'sensor.robot_vacuum_cost_total',
@@ -317,7 +326,7 @@ template:
             {% set parts = ['sensor.living_room_refrigerator_cost_total',
                'sensor.master_floor_warming_cost_total', 'sensor.guest_floor_warming_cost_total',
                'sensor.master_towel_heat_cost_total', 'sensor.guest_towel_heat_cost_total',
-               'sensor.tv_cost_total', 'sensor.printer_cost_total', 'sensor.cube_matrix_cost_total',
+               'sensor.tv_cost_total', 'sensor.printer_cost_total', 'sensor.cube_matrix_cost_total', 'sensor.twinkly_tree_cost_total',
                'sensor.blinds_cost_total', 'sensor.curtains_cost_total', 'sensor.router_cost_total',
                'sensor.server_cost_total', 'sensor.pc_cost_total', 'sensor.ps5_cost_total',
                'sensor.coffee_machine_cost_total', 'sensor.robot_vacuum_cost_total',
@@ -334,7 +343,7 @@ template:
             {% set parts = ['sensor.living_room_refrigerator_energy',
                'sensor.master_floor_warming_energy', 'sensor.guest_floor_warming_energy',
                'sensor.master_towel_heat_energy', 'sensor.guest_towel_heat_energy', 'sensor.tv_energy',
-               'sensor.printer_energy', 'sensor.cube_matrix_energy', 'sensor.blinds_energy',
+               'sensor.printer_energy', 'sensor.cube_matrix_energy', 'sensor.twinkly_tree_energy', 'sensor.blinds_energy',
                'sensor.curtains_energy', 'sensor.router_energy', 'sensor.server_energy',
                'sensor.pc_energy', 'sensor.ps5_energy', 'sensor.coffee_machine_energy',
                'sensor.robot_vacuum_energy', 'sensor.washing_machine_energy', 'sensor.dryer_energy',
@@ -344,7 +353,7 @@ template:
             {% set parts = ['sensor.living_room_refrigerator_energy',
                'sensor.master_floor_warming_energy', 'sensor.guest_floor_warming_energy',
                'sensor.master_towel_heat_energy', 'sensor.guest_towel_heat_energy', 'sensor.tv_energy',
-               'sensor.printer_energy', 'sensor.cube_matrix_energy', 'sensor.blinds_energy',
+               'sensor.printer_energy', 'sensor.cube_matrix_energy', 'sensor.twinkly_tree_energy', 'sensor.blinds_energy',
                'sensor.curtains_energy', 'sensor.router_energy', 'sensor.server_energy',
                'sensor.pc_energy', 'sensor.ps5_energy', 'sensor.coffee_machine_energy',
                'sensor.robot_vacuum_energy', 'sensor.washing_machine_energy', 'sensor.dryer_energy',
@@ -375,6 +384,9 @@ utility_meter:
     cycle: monthly
   cube_matrix_cost_month:
     source: sensor.cube_matrix_cost_total
+    cycle: monthly
+  twinkly_tree_cost_month:
+    source: sensor.twinkly_tree_cost_total
     cycle: monthly
   blinds_cost_month:
     source: sensor.blinds_cost_total

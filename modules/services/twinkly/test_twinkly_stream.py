@@ -130,28 +130,6 @@ def test_fridge_door_turns_the_whole_tree_cyan_then_white():
     assert set(ts.EVENTS["fridge_door"](layout, 0.5 / 4 + 0.001, None, state)) == {(255, 255, 255)}
 
 
-def test_spiral_rise_climbs_drops_the_bottom_then_blinks_down_to_dark():
-    layout = ts.Layout(ts.clean_layout(cone(200)))
-    state = {"duration": 10}
-    top = layout.height.index(1)
-    bottom = layout.height.index(0)
-    early = ts.EVENTS["spiral_rise"](layout, 0.1, None, state)
-    assert early[top] == (0, 0, 0)
-    assert any(c != (0, 0, 0) for c in early)
-    late = ts.EVENTS["spiral_rise"](layout, 0.6, None, state)
-    assert late[bottom] == (0, 0, 0)
-    assert any(c != (0, 0, 0) for c, h in zip(late, layout.height) if h > 0.6)
-    start, peak, end = (ts.EVENTS["spiral_rise"](layout, p, None, state)[0] for p in (0.651, 0.825, 0.999))
-    assert max(start) < max(peak) and max(end) < 20
-    assert len(set(ts.EVENTS["spiral_rise"](layout, 0.8, None, state))) == 1
-
-
-def test_spiral_rise_is_also_a_looping_effect():
-    layout = ts.Layout(ts.clean_layout(cone(200)))
-    assert ts.EFFECTS["spiral_rise"](layout, 5.0, {}) == ts.EVENTS["spiral_rise"](layout, 0.5, None, {"duration": 10})
-    assert ts.EFFECTS["spiral_rise"](layout, 15.0, {}) == ts.EFFECTS["spiral_rise"](layout, 5.0, {})
-
-
 def test_a_while_event_plays_until_it_is_stopped():
     device = FakeDevice("color")
     player = ts.Player(device)

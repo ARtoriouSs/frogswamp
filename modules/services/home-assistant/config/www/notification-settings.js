@@ -49,7 +49,7 @@ const SIGNS = [
     fallback: "flash:5",
     hint: "Tree\nA short animation on the Twinkly tree in the living room, over its effect or its own mode, then it goes on.\nBlinds, curtains, error, water leak and fridge door have their own colours, the others are white. Mute all stops it too",
     presets: [
-      "blinds_open", "blinds_close", "curtains_open", "curtains_close", "error", "water_leak", "fridge_door", "spiral_rise", "flash", "pulse", "wipe_up", "wipe_down",
+      "blinds_open", "blinds_close", "curtains_open", "curtains_close", "error", "water_leak", "fridge_door", "flash", "pulse", "wipe_up", "wipe_down",
       "rings", "spin", "burst", "sparkle",
     ],
   },

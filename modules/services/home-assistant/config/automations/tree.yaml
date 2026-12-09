@@ -24,7 +24,8 @@
   actions:
     - action: "script.tree_{{ trigger.id }}"
 
-# Off when the last person leaves
+# Off when the last person leaves, on again when someone is back. Only between the schedule's on and off (the next
+# off comes before the next on), not on Vacation and not after In bed (cube night)
 - id: repo_tree_away_off
   alias: "Tree: off when nobody is home"
   triggers:
@@ -32,8 +33,23 @@
       entity_id: input_boolean.nobody_home
       from: "off"
       to: "on"
+      id: "off"
+    - trigger: state
+      entity_id: input_boolean.nobody_home
+      from: "on"
+      to: "off"
+      id: "on"
+  conditions:
+    - >-
+      {{ trigger.id == 'off'
+         or (is_state('automation.tree_on_at_wakeup_off_at_night', 'on')
+             and is_state('input_boolean.vacation', 'off')
+             and is_state('input_boolean.cube_night', 'off')
+             and as_datetime(states('sensor.time_tree_off'), none) is not none
+             and as_datetime(states('sensor.time_tree_on'), none) is not none
+             and as_datetime(states('sensor.time_tree_off')) < as_datetime(states('sensor.time_tree_on'))) }}
   actions:
-    - action: script.tree_off
+    - action: "script.tree_{{ trigger.id }}"
 
 # Off when Vacation starts, and it stays off: the schedule doesn't turn it on during Vacation
 - id: repo_tree_vacation_off

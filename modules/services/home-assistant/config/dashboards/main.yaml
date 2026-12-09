@@ -3073,7 +3073,7 @@ views:
             hold_action: *toggle_hold_action
             type: *toggle_type
             entity: automation.tree_off_when_nobody_is_home
-            primary: Tree off when away
+            primary: Tree off when away, on when back
             secondary: "{{ 'Twinkly tree · ' ~ ('On' if is_state(entity, 'on') else 'Off') }}"
             color: *toggle_color
             icon: mdi:pine-tree-variant-outline
@@ -5370,6 +5370,7 @@ views:
               • TV
               • Printer
               • Cube Matrix
+              • Twinkly tree
               • Blinds
               • Curtains
               • Router
@@ -5601,6 +5602,10 @@ views:
             entity: sensor.cube_matrix_cost_month
             primary: Cube Matrix
             icon: mdi:cube-outline
+          - <<: *device_cost_base
+            entity: sensor.twinkly_tree_cost_month
+            primary: Twinkly tree
+            icon: mdi:pine-tree
           - <<: *device_cost_base
             entity: sensor.blinds_cost_month
             primary: Blinds
@@ -5976,6 +5981,34 @@ views:
                       stat: change
                       bar: true
                       name: Cube Matrix
+                      unit: zł
+                      color: "#f59e0b"
+            grid_options:
+              columns: full
+          - type: conditional
+            conditions:
+              - condition: state
+                entity: input_select.energy_compare
+                state: Twinkly tree
+            card:
+              type: vertical-stack
+              cards:
+                - <<: *compare_chart_base
+                  title: Twinkly tree usage
+                  series:
+                    - entity: sensor.twinkly_tree_energy
+                      stat: change
+                      bar: true
+                      name: Twinkly tree
+                      unit: kWh
+                      color: "#3b82f6"
+                - <<: *compare_chart_base
+                  title: Twinkly tree cost
+                  series:
+                    - entity: sensor.twinkly_tree_cost_total
+                      stat: change
+                      bar: true
+                      name: Twinkly tree
                       unit: zł
                       color: "#f59e0b"
             grid_options:

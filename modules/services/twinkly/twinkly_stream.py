@@ -344,34 +344,6 @@ def error(layout, p, color, state):
     return [(255, 0, 0) if on else (0, 0, 0)] * layout.count
 
 
-# Blue and white dots crawl along the wire while a lit band climbs the tree by height. Once the band's top passes the
-# middle, the LEDs at the bottom go dark behind it. At the top the whole tree blinks blue and white, from dim up to
-# full and down to off. Only the colours are scaled, the string's own brightness isn't touched
-SPIRAL_CLIMB = 0.65
-SPIRAL_BAND = 0.5
-SPIRAL_BLUE = (0, 60, 255)
-
-
-def spiral_rise(layout, p, color, state):
-    seconds = p * state.get("duration", 10)
-    if p < SPIRAL_CLIMB:
-        top = p / SPIRAL_CLIMB
-        bottom = max(0.0, top - SPIRAL_BAND)
-        out = []
-        for i, h in enumerate(layout.height):
-            if not bottom <= h <= top:
-                out.append((0, 0, 0))
-                continue
-            step = int(i - seconds * 12) % 4
-            out.append((255, 255, 255) if step == 0 else SPIRAL_BLUE if step == 2 else (0, 0, 0))
-        return out
-    q = (p - SPIRAL_CLIMB) / (1 - SPIRAL_CLIMB)
-    # Up from a quarter to full in the first half, then down to nothing
-    level = 0.25 + 0.75 * math.sin(q * math.pi) if q < 0.5 else math.sin(q * math.pi)
-    blink = (255, 255, 255) if int(seconds * 4) % 2 == 0 else SPIRAL_BLUE
-    return [scale(blink, level)] * layout.count
-
-
 # The whole tree cold: cyan and white in turn, twice a second, for a fridge or freezer door left open
 def fridge_door(layout, p, color, state):
     cyan = int(p * state.get("duration", 5) * 2) % 2 == 0
@@ -384,14 +356,6 @@ def water_leak(layout, p, color, state):
     return [(255, 0, 0) if red else (0, 40, 255)] * layout.count
 
 
-# The spiral_rise event as a looping effect: the climb and the blink out again and again, 10 s a round at speed 1
-def spiral_rise_loop(layout, t, state):
-    return spiral_rise(layout, (t / 10) % 1, None, {"duration": 10})
-
-
-EFFECTS["spiral_rise"] = spiral_rise_loop
-
-
 EVENTS = {
     "blinds_open": blinds_open,
     "blinds_close": blinds_close,
@@ -400,7 +364,6 @@ EVENTS = {
     "error": error,
     "water_leak": water_leak,
     "fridge_door": fridge_door,
-    "spiral_rise": spiral_rise,
     "flash": flash,
     "pulse": pulse,
     "wipe_up": wipe_up,
