@@ -20,6 +20,13 @@ input_select:
       - Breathe
       - Spiral rise
 
+# The effect that ran when script.tree_off turned the tree off, script.tree_on starts it again
+input_text:
+  twinkly_effect_resume:
+    name: Twinkly effect to resume
+    icon: mdi:string-lights
+    max: 32
+
 input_number:
   twinkly_effect_speed:
     name: Twinkly effect speed
@@ -62,6 +69,60 @@ rest_command:
     payload: '{"event": "{{ event | default() }}"}'
 
 script:
+  # The tree off (Vacation, nobody home, its schedule): the effect stops first, so the string gets its own mode
+  # back, then the light goes off. The effect is kept for tree_on
+  tree_off:
+    alias: "Tree: off"
+    icon: mdi:pine-tree-variant-outline
+    mode: queued
+    sequence:
+      - if: "{{ not is_state('input_select.twinkly_effect', 'Off') }}"
+        then:
+          - action: input_text.set_value
+            target:
+              entity_id: input_text.twinkly_effect_resume
+            data:
+              value: "{{ states('input_select.twinkly_effect') }}"
+          - action: rest_command.twinkly_effect
+            continue_on_error: true
+            data:
+              effect: "off"
+              speed: "{{ states('input_number.twinkly_effect_speed') | float(1) }}"
+          - delay: "00:00:02"
+          - action: homeassistant.update_entity
+            target:
+              entity_id: sensor.twinkly_stream
+      - action: light.turn_off
+        continue_on_error: true
+        target:
+          entity_id: light.living_room_twinkly_654f59
+
+  # The tree on, with the effect it had when tree_off turned it off
+  tree_on:
+    alias: "Tree: on"
+    icon: mdi:pine-tree
+    mode: queued
+    sequence:
+      - action: light.turn_on
+        continue_on_error: true
+        target:
+          entity_id: light.living_room_twinkly_654f59
+      - variables:
+          resume: "{{ states('input_text.twinkly_effect_resume') }}"
+      - if: "{{ resume in state_attr('input_select.twinkly_effect', 'options') and resume != 'Off' }}"
+        then:
+          - delay: "00:00:02"
+          - action: input_select.select_option
+            target:
+              entity_id: input_select.twinkly_effect
+            data:
+              option: "{{ resume }}"
+          - action: input_text.set_value
+            target:
+              entity_id: input_text.twinkly_effect_resume
+            data:
+              value: ""
+
   twinkly_event:
     alias: "Twinkly: event animation"
     description: A short animation on the Twinkly string, over the effect or the string's own mode

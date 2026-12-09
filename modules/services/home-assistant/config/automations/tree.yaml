@@ -1,0 +1,47 @@
+# The Twinkly tree in the living room (packages/twinkly.yaml, script.tree_on and script.tree_off). Each has its
+# switch on the Light & media and Schedules tabs
+
+# On at the wakeup, off at bedtime + 2 h or when In bed is pressed. The times are on the Schedule tab (Times).
+# It doesn't turn on on Vacation or while nobody is home
+- id: repo_tree_schedule
+  alias: "Tree: on at wakeup, off at night"
+  mode: queued
+  triggers:
+    - trigger: time
+      at: sensor.time_tree_on
+      id: "on"
+    - trigger: time
+      at: sensor.time_tree_off
+      id: "off"
+    - trigger: state
+      entity_id: script.in_bed
+      to: "on"
+      id: "off"
+  conditions:
+    - >-
+      {{ trigger.id == 'off'
+         or (is_state('input_boolean.vacation', 'off') and is_state('input_boolean.nobody_home', 'off')) }}
+  actions:
+    - action: "script.tree_{{ trigger.id }}"
+
+# Off when the last person leaves
+- id: repo_tree_away_off
+  alias: "Tree: off when nobody is home"
+  triggers:
+    - trigger: state
+      entity_id: input_boolean.nobody_home
+      from: "off"
+      to: "on"
+  actions:
+    - action: script.tree_off
+
+# Off when Vacation starts, and it stays off: the schedule doesn't turn it on during Vacation
+- id: repo_tree_vacation_off
+  alias: "Tree: off on Vacation"
+  triggers:
+    - trigger: state
+      entity_id: input_boolean.vacation
+      from: "off"
+      to: "on"
+  actions:
+    - action: script.tree_off

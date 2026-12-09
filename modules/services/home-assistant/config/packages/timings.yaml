@@ -185,6 +185,24 @@ input_select:
       - Bedtime
       - Sunset
       - Sunrise
+  time_anchor_tree_on:
+    name: Tree on anchor
+    icon: mdi:pine-tree
+    options:
+      - Time
+      - Wakeup
+      - Bedtime
+      - Sunset
+      - Sunrise
+  time_anchor_tree_off:
+    name: Tree off anchor
+    icon: mdi:pine-tree-variant-outline
+    options:
+      - Time
+      - Wakeup
+      - Bedtime
+      - Sunset
+      - Sunrise
   time_anchor_phone_battery_check:
     name: Phone battery check anchor
     icon: mdi:cellphone-charging
@@ -304,6 +322,16 @@ input_datetime:
   time_at_night_clean_report:
     name: Night clean report set time
     icon: mdi:robot-vacuum
+    has_date: false
+    has_time: true
+  time_at_tree_on:
+    name: Tree on set time
+    icon: mdi:pine-tree
+    has_date: false
+    has_time: true
+  time_at_tree_off:
+    name: Tree off set time
+    icon: mdi:pine-tree-variant-outline
     has_date: false
     has_time: true
   time_at_phone_battery_check:
@@ -478,6 +506,22 @@ input_number:
     step: 5
     mode: box
     unit_of_measurement: min
+  time_offset_tree_on:
+    name: Tree on adjustment
+    icon: mdi:clock-plus-outline
+    min: -600
+    max: 600
+    step: 5
+    mode: box
+    unit_of_measurement: min
+  time_offset_tree_off:
+    name: Tree off adjustment
+    icon: mdi:clock-plus-outline
+    min: -600
+    max: 600
+    step: 5
+    mode: box
+    unit_of_measurement: min
   time_offset_phone_battery_check:
     name: Phone battery check adjustment
     icon: mdi:clock-plus-outline
@@ -560,6 +604,9 @@ input_boolean:
     icon: mdi:check
   timings_night_clean_report_ready:
     name: Night clean report time picker set up
+    icon: mdi:check
+  timings_tree_ready:
+    name: Tree time pickers set up
     icon: mdi:check
 
 template:
@@ -747,6 +794,20 @@ template:
         icon: mdi:robot-vacuum
         state: "{% from 'timings.jinja' import next_time %}{{ next_time('night_clean_report') or none }}"
         availability: "{% from 'timings.jinja' import next_time %}{{ next_time('night_clean_report') != '' }}"
+      - device_class: timestamp
+        name: Tree on time
+        unique_id: repo_time_tree_on
+        default_entity_id: sensor.time_tree_on
+        icon: mdi:pine-tree
+        state: "{% from 'timings.jinja' import next_time %}{{ next_time('tree_on') or none }}"
+        availability: "{% from 'timings.jinja' import next_time %}{{ next_time('tree_on') != '' }}"
+      - device_class: timestamp
+        name: Tree off time
+        unique_id: repo_time_tree_off
+        default_entity_id: sensor.time_tree_off
+        icon: mdi:pine-tree-variant-outline
+        state: "{% from 'timings.jinja' import next_time %}{{ next_time('tree_off') or none }}"
+        availability: "{% from 'timings.jinja' import next_time %}{{ next_time('tree_off') != '' }}"
       - device_class: timestamp
         name: Phone battery check time
         unique_id: repo_time_phone_battery_check

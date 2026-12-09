@@ -2368,6 +2368,17 @@ views:
             hint: &tree_alerts_hint |-
               The tree's animations for every other notification picked in the Tree column on the Notifications tab:
               the errors (red blinking), the water leak (red and blue while it lasts) and any other you turn on there
+          # automations/tree.yaml, the times are on the Schedules tab
+          - <<: *cube_automation_base
+            entity: automation.tree_on_at_wakeup_off_at_night
+            primary: Tree schedule
+            icon: mdi:pine-tree
+            secondary: >-
+              {{ 'Off' if is_state(entity, 'off') else 'On · ' ~ as_timestamp(states('sensor.time_tree_on'), 0) | timestamp_custom('%H:%M')
+                 ~ '–' ~ as_timestamp(states('sensor.time_tree_off'), 0) | timestamp_custom('%H:%M') }}
+            grid_options:
+              columns: 12
+              rows: 1
 
           # The left socket of the balcony plug, the same switch as on the Balcony tab
           - type: heading
@@ -2996,6 +3007,10 @@ views:
                 name: Robot night clean (kitchen, then the living room and office if due)
               - key: night_clean_report
                 name: Night clean report (a quiet push, Notifications tab)
+              - key: tree_on
+                name: Tree on (not on Vacation or with nobody home)
+              - key: tree_off
+                name: Tree off (also when In bed is pressed)
               - key: phone_battery_check
                 name: Phone battery check (also on the Notifications tab)
               - key: car_part_check
@@ -3049,6 +3064,19 @@ views:
               {{ 'Off' if is_state(entity, 'off') else ('Both out' if is_state('binary_sensor.both_out_of_range', 'on') else 'On') }}
             icon: mdi:robot-vacuum
             color: "{{ 'disabled' if is_state(entity, 'off') else 'green' }}"
+          # Also under Light below
+          - &tree_away
+            <<: *sched_toggle_base
+            tap_action: *toggle_tap_action
+            vertical: *toggle_vertical
+            grid_options: *sched_toggle_grid_options
+            hold_action: *toggle_hold_action
+            type: *toggle_type
+            entity: automation.tree_off_when_nobody_is_home
+            primary: Tree off when away
+            secondary: "{{ 'Twinkly tree · ' ~ ('On' if is_state(entity, 'on') else 'Off') }}"
+            color: *toggle_color
+            icon: mdi:pine-tree-variant-outline
           - type: heading
             heading: ""
           - type: heading
@@ -3409,6 +3437,29 @@ views:
             color: *paused_color
             primary: Tree alerts
             icon: mdi:alarm-light
+          - <<: *sched_toggle_base
+            tap_action: *toggle_tap_action
+            vertical: *toggle_vertical
+            grid_options: *sched_toggle_grid_options
+            hold_action: *toggle_hold_action
+            type: *toggle_type
+            entity: automation.tree_on_at_wakeup_off_at_night
+            primary: Tree schedule
+            secondary: "{{ 'Twinkly tree · ' ~ ('On' if is_state(entity, 'on') else 'Off') }}"
+            color: *toggle_color
+            icon: mdi:pine-tree
+          - *tree_away
+          - <<: *sched_toggle_base
+            tap_action: *toggle_tap_action
+            vertical: *toggle_vertical
+            grid_options: *sched_toggle_grid_options
+            hold_action: *toggle_hold_action
+            type: *toggle_type
+            entity: automation.tree_off_on_vacation
+            primary: Tree off on Vacation
+            secondary: "{{ 'Twinkly tree · ' ~ ('On' if is_state(entity, 'on') else 'Off') }}"
+            color: *toggle_color
+            icon: mdi:airplane
           - type: heading
             heading: Robot vacuum
             heading_style: subtitle
