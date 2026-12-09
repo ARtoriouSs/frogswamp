@@ -4084,7 +4084,7 @@ views:
         cards:
           - type: custom:frog-notification-settings
             catalog: sensor.notification_catalog
-      # Mute all also stops the Satellite1, see packages/notifications.yaml
+      # Mute all also stops the Satellite1 and the cube signs, see packages/notifications.yaml
       - type: grid
         cards:
           - type: heading
@@ -4094,7 +4094,7 @@ views:
             type: custom:mushroom-template-card
             entity: input_boolean.notifications_muted
             primary: All notifications
-            secondary: "{{ 'Muted' if is_state(entity, 'on') else 'Push, Telegram and the Satellite1' }}"
+            secondary: "{{ 'Muted' if is_state(entity, 'on') else 'Push, Telegram, the Satellite1 and the cube' }}"
             icon: "{{ 'mdi:bell-off' if is_state(entity, 'on') else 'mdi:bell' }}"
             color: "{{ 'red' if is_state(entity, 'on') else 'disabled' }}"
             tap_action:

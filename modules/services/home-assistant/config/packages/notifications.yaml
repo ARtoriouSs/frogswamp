@@ -651,7 +651,7 @@ input_text:
     max: 255
 
 # Mute switches on the Notifications tab. Mute all stops every notification (push, Telegram, the Satellite1) and
-# the voice job announcements, the cube signs still play; Mute Satellite1 stops only the satellite ones. No initial,
+# the voice job announcements and the cube signs; Mute Satellite1 stops only the satellite ones. No initial,
 # so HA restores them
 input_boolean:
   notifications_muted:
@@ -829,7 +829,9 @@ script:
             {% if is_state('input_boolean.notifications_muted', 'on') %}[]
             {% elif is_state('input_boolean.notifications_satellite_muted', 'on') %}{{ present | reject('match', 'satellite') | list }}
             {% else %}{{ present }}{% endif %}
-          cube: "{% from 'notifications.jinja' import notification_cube %}{{ notification_cube(id) }}"
+          cube: >-
+            {% from 'notifications.jinja' import notification_cube %}
+            {{ {} if is_state('input_boolean.notifications_muted', 'on') else notification_cube(id) }}
           known: >-
             {% from 'notifications.jinja' import notification_catalog %}
             {{ notification_catalog() | from_json | selectattr('id', 'eq', id) | list | count > 0 }}

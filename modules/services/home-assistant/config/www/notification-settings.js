@@ -27,7 +27,7 @@ const CHANNELS = [
 const HINTS = Object.fromEntries(CHANNELS.flatMap(([, , columns]) => columns.map(([token, , , hint]) => [token, hint])));
 // The Cube column: a sign on the office cube, in input_text.notification_cube_<id> as "preset:seconds" or none (off).
 // Empty is the catalogue's cube. Only a parent row has it, its child rows use it too
-const CUBE_HINT = "Cube\nA short animation on the cube in the office, with the animation and how long it plays.\nIt still plays while notifications are muted";
+const CUBE_HINT = "Cube\nA short animation on the cube in the office, with the animation and how long it plays.\nMute all stops it too";
 const CUBE_PRESETS = [
   "arrow_up", "arrow_down", "arrow_left", "arrow_right", "blinds_open", "blinds_close", "curtains_open", "curtains_close",
   "check", "check_red", "cross_green", "cross_red", "play", "coffee", "laundry", "robot_done", "robot_error", "window",
