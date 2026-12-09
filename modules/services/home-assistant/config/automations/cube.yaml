@@ -220,12 +220,18 @@
       {% if trigger.id in ['mode', 'window_opened'] %}{{ state_attr(trigger.entity_id, 'friendly_name') }}
       {%- elif trigger.id == 'tv_cast' %}{{ state_attr(trigger.entity_id, 'media_title') or 'Cast' }}
       {%- else %}{{ title }}{% endif %}
+    # For a sign set to "while event runs": the window stays open, the printer prints, the cast plays
+    ongoing: >-
+      {{ {'window_opened': {'entities': [trigger.entity_id], 'state': 'on'},
+          'printer_started': {'entities': ['sensor.office_printer'], 'state': 'printing'},
+          'tv_cast': {'entities': ['media_player.philips_tv_google_cast'], 'states': ['playing', 'buffering', 'paused']}}.get(id, {}) }}
   actions:
     - action: script.send_notification
       data:
         id: "{{ id }}"
         title: "{{ title }}"
         message: "{{ message }}"
+        ongoing: "{{ ongoing }}"
 
 # The same problems as in alerts.yaml, shown when they start and again every hour (at :30, between
 # the frog changes) while they last. A failed integration is amber, a server problem pulses red

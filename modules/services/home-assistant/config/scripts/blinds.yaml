@@ -52,6 +52,10 @@ blinds_run:
             id: blinds_window_open
             title: Balcony blind didn't move
             message: The balcony window is open. Close it and try again, the slats still turn
+            # A cube or tree sign set to "while event runs" plays while this lasts
+            ongoing:
+              entities: [binary_sensor.living_room_balcony_window_sensor_contact]
+              state: "on"
             data:
               tag: blinds-window-open
     - repeat:

@@ -1023,8 +1023,8 @@ script:
           boolean:
       ongoing:
         description: >-
-          When the event ends, for a cube or tree sign set to "while event runs": {entities: [...], state: "on"}, it
-          runs while any of them is in that state. Without it such a sign plays 10 s
+          When the event ends, for a cube or tree sign set to "while event runs": {entities: [...], state: "on"} or
+          {entities: [...], states: [...]}, it runs while any of them is in that state. Without it such a sign plays 10 s
         selector:
           object:
     sequence:
@@ -1175,7 +1175,7 @@ script:
     sequence:
       - variables:
           entities: "{{ ongoing.entities | default([]) }}"
-          wanted: "{{ ongoing.state | default('on') | string }}"
+          wanted: "{{ (ongoing.states if ongoing.states is defined else [ongoing.state | default('on')]) | map('string') | list }}"
       - if: "{{ tree | count > 0 }}"
         then:
           - action: script.twinkly_event

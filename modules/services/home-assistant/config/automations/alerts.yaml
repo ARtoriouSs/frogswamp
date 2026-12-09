@@ -41,6 +41,10 @@
         id: backup_disk
         title: Backup disk missing
         message: The A400 isn't mounted. Re-plug its cable; it mounts by itself
+        # A cube or tree sign set to "while event runs" plays while this lasts
+        ongoing:
+          entities: [sensor.backup_disk]
+          state: missing
         data:
           tag: backup-disk
 
@@ -182,6 +186,10 @@
         key: "{{ trigger.entity_id }}"
         title: "Offline: {{ trigger.to_state.name }}"
         message: "{{ trigger.entity_id }} is unavailable since {{ as_local(trigger.to_state.last_changed).strftime('%d.%m %H:%M') }}"
+        # A cube or tree sign set to "while event runs" plays while this lasts
+        ongoing:
+          entities: ["{{ trigger.entity_id }}"]
+          state: "{{ trigger.to_state.state }}"
         data:
           tag: "offline-{{ trigger.entity_id }}"
 
@@ -375,6 +383,10 @@
         id: zigbee_bridge
         title: Zigbee bridge down
         message: "Zigbee devices don't respond. Check the dongle, then: just ssh systemctl restart zigbee2mqtt"
+        # A cube or tree sign set to "while event runs" plays while this lasts
+        ongoing:
+          entities: [binary_sensor.zigbee2mqtt_bridge_connection_state]
+          states: ["off", unavailable]
         data:
           tag: zigbee-bridge
 
@@ -523,6 +535,10 @@
         message: >-
           {{ names.get(valve, valve) }}: {{ what | lower }} {{ trigger.to_state.state }}. Check that the valve sits tight,
           then press Valve travel calibration on its device page
+        # A cube or tree sign set to "while event runs" plays while this lasts
+        ongoing:
+          entities: ["{{ trigger.entity_id }}"]
+          state: "{{ trigger.to_state.state }}"
         data:
           tag: "valve-problem-{{ valve }}"
 
@@ -610,6 +626,10 @@
         id: robot_vacuum_error
         title: "{{ title }}"
         message: "{{ message }}"
+        # A cube or tree sign set to "while event runs" plays while this lasts
+        ongoing:
+          entities: ["{{ trigger.entity_id }}"]
+          state: "{{ trigger.to_state.state }}"
         data:
           tag: "robot-vacuum-{{ trigger.entity_id }}"
 

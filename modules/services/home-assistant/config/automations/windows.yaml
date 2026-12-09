@@ -55,6 +55,10 @@
         message: >-
           The room got {{ 'colder' if now_temperature < start else 'warmer' }}: {{ start }} °C → {{ now_temperature }} °C
           in {{ minutes }} min
+        # A cube or tree sign set to "while event runs" plays while this lasts
+        ongoing:
+          entities: ["{{ sensor }}"]
+          state: "on"
         data:
           tag: "window-temperature-{{ sensor }}"
 
@@ -81,5 +85,12 @@
         id: vacation_window_open
         title: "{{ 'A window is' if open_windows | count == 1 else 'Windows are' }} open, Vacation started"
         message: "Open: {{ open_windows | join(', ') }}"
+        # A cube or tree sign set to "while event runs" plays while this lasts
+        ongoing:
+          entities: >-
+            {{ ['binary_sensor.living_room_balcony_window_sensor_contact', 'binary_sensor.living_room_kitchen_window_sensor_contact',
+                'binary_sensor.bedroom_window_sensor_contact', 'binary_sensor.office_window_sensor_contact']
+               | select('is_state', 'on') | list }}
+          state: "on"
         data:
           tag: vacation-window-open

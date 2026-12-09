@@ -201,6 +201,10 @@
         id: window_tamper
         title: "🚨 {{ window }} sensor tampered"
         message: "Its case was opened or it was taken off the frame at {{ now().strftime('%H:%M') }}"
+        # A cube or tree sign set to "while event runs" plays while this lasts
+        ongoing:
+          entities: ["{{ trigger.entity_id }}"]
+          state: "on"
         data:
           tag: "window-tamper-{{ trigger.entity_id }}"
           importance: high
@@ -231,6 +235,10 @@
         id: fridge_door
         title: "{{ door }} door is open"
         message: "It has been open for {{ minutes }}"
+        # A cube or tree sign set to "while event runs" plays while this lasts
+        ongoing:
+          entities: ["{{ trigger.entity_id }}"]
+          state: "on"
         data:
           tag: "door-open-{{ door | lower }}"
 
