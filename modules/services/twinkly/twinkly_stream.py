@@ -323,11 +323,11 @@ def fill_then_fade(layout, p, color, lit):
 
 
 def blinds_open(layout, p, color, state):
-    return fill_then_fade(layout, p, DARK_YELLOW, lambda i, edge: layout.height[i] >= 1 - edge)
+    return fill_then_fade(layout, p, DARK_YELLOW, lambda i, edge: layout.height[i] <= edge)
 
 
 def blinds_close(layout, p, color, state):
-    return fill_then_fade(layout, p, DARK_YELLOW, lambda i, edge: layout.height[i] <= edge)
+    return fill_then_fade(layout, p, DARK_YELLOW, lambda i, edge: layout.height[i] >= 1 - edge)
 
 
 def curtains_open(layout, p, color, state):

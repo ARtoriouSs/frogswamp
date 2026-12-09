@@ -69,7 +69,7 @@ script:
     fields:
       event:
         description: >-
-          Saved ones in their own colours: blinds_open (dark yellow, top to bottom), blinds_close (bottom to top),
+          Saved ones in their own colours: blinds_open (dark yellow, bottom to top), blinds_close (top to bottom),
           curtains_open (white, sides to the middle), curtains_close (middle to the sides), error (red blinking),
           water_leak (red and blue).
           Ones in the picked colour: flash, pulse, wipe_up, wipe_down, rings, spin, burst (a rainbow), sparkle
