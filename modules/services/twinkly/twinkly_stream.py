@@ -1,0 +1,589 @@
+"""Live effects on the Twinkly string over the real time (rt) UDP protocol, controlled by Home Assistant.
+
+The effects use the LED positions from the camera scan, so a wave goes up the tree and a beam turns around it.
+Two kinds: a continuous effect that loops until it is changed, and a short event animation that plays over it
+(or over the string's own mode) and then gives it back.
+
+HTTP API on localhost, for HA's rest_command and rest sensor:
+  GET  /status                                   what plays now, the lists of effects and events
+  POST /effect {"effect": "spiral", "speed": 1}  "off" gives the string back to its own mode
+  POST /event  {"event": "pulse", "color": [255, 0, 0], "duration": 5}
+
+The protocol isn't documented by Twinkly, it follows the xled project: login and verify over HTTP, the mode set
+to rt, then frames to UDP 7777. A frame is 3 bytes (RGB) per LED in wire order, sent in chunks of 900 bytes
+"""
+
+import argparse
+import base64
+import colorsys
+import json
+import logging
+import math
+import os
+import random
+import socket
+import threading
+import time
+import urllib.error
+import urllib.request
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+log = logging.getLogger("twinkly-stream")
+
+UDP_PORT = 7777
+CHUNK = 900
+FPS = 25
+# A new login a bit before the 4 h token runs out
+TOKEN_MARGIN = 300
+# How often the mode is read while streaming: the Twinkly app or HA may take the string back
+MODE_CHECK = 10
+
+
+# ---------- layout ----------
+
+
+def clean_layout(points):
+    """The scan's coordinates as (x, y, z), with a point far from the rest (a mis-detected LED) moved to the
+    middle of its neighbours in the wire"""
+    coords = [(p.get("x", 0.0), p.get("y", 0.0), p.get("z", 0.0)) for p in points]
+    if len(coords) < 3:
+        return coords
+    centre = [sorted(c[i] for c in coords)[len(coords) // 2] for i in range(3)]
+    distances = [math.dist(c, centre) for c in coords]
+    limit = 2.5 * sorted(distances)[len(distances) // 2]
+    cleaned = list(coords)
+    for index, distance in enumerate(distances):
+        if distance > limit:
+            before = coords[max(index - 1, 0)]
+            after = coords[min(index + 1, len(coords) - 1)]
+            cleaned[index] = tuple((a + b) / 2 for a, b in zip(before, after))
+    return cleaned
+
+
+class Layout:
+    """Per LED: height 0 (bottom) to 1 (top), angle around the vertical axis in turns (0 to 1), distance from
+    the axis 0 to 1, and the 3D distance from the middle 0 to 1"""
+
+    def __init__(self, coords):
+        self.count = len(coords)
+        xs, ys, zs = zip(*coords) if coords else ((), (), ())
+        low, high = min(ys, default=0), max(ys, default=1)
+        span = (high - low) or 1
+        cx, cz = (sum(xs) / max(len(xs), 1)), (sum(zs) / max(len(zs), 1))
+        cy = (low + high) / 2
+        self.height = [(y - low) / span for y in ys]
+        self.angle = [(math.atan2(z - cz, x - cx) / (2 * math.pi)) % 1 for x, z in zip(xs, zs)]
+        radial = [math.hypot(x - cx, z - cz) for x, z in zip(xs, zs)]
+        widest = max(radial, default=1) or 1
+        self.radius = [r / widest for r in radial]
+        middle = [math.dist(c, (cx, cy, cz)) for c in coords]
+        farthest = max(middle, default=1) or 1
+        self.middle = [d / farthest for d in middle]
+
+
+# ---------- colours ----------
+
+
+def clamp(value):
+    return max(0, min(255, int(value)))
+
+
+def hsv(hue, saturation=1.0, value=1.0):
+    r, g, b = colorsys.hsv_to_rgb(hue % 1, saturation, max(0.0, min(1.0, value)))
+    return (clamp(r * 255), clamp(g * 255), clamp(b * 255))
+
+
+def scale(color, amount):
+    amount = max(0.0, min(1.0, amount))
+    return tuple(clamp(c * amount) for c in color)
+
+
+def mix(first, second, amount):
+    amount = max(0.0, min(1.0, amount))
+    return tuple(clamp(a + (b - a) * amount) for a, b in zip(first, second))
+
+
+def parse_color(value, default=(255, 255, 255)):
+    """[r, g, b], "#rrggbb" or nothing"""
+    if isinstance(value, (list, tuple)) and len(value) == 3:
+        return tuple(clamp(c) for c in value)
+    if isinstance(value, str) and len(value.lstrip("#")) == 6:
+        try:
+            raw = value.lstrip("#")
+            return tuple(int(raw[i : i + 2], 16) for i in (0, 2, 4))
+        except ValueError:
+            pass
+    return default
+
+
+# ---------- continuous effects: (layout, seconds, state) -> list of colours ----------
+
+WARM = (255, 140, 40)
+
+
+def rainbow(layout, t, state):
+    return [hsv(h * 0.8 - t * 0.15) for h in layout.height]
+
+
+def spiral(layout, t, state):
+    return [hsv(a + h * 1.5 - t * 0.2) for a, h in zip(layout.angle, layout.height)]
+
+
+def candy(layout, t, state):
+    out = []
+    for a, h in zip(layout.angle, layout.height):
+        stripe = (a + h * 2 - t * 0.25) % 1
+        out.append((255, 0, 0) if stripe < 0.5 else (255, 255, 255))
+    return out
+
+
+def fire(layout, t, state):
+    heat = state.setdefault("heat", [0.0] * layout.count)
+    out = []
+    for i, h in enumerate(layout.height):
+        target = max(0.0, 1.0 - h * 1.3) * random.uniform(0.55, 1.0)
+        heat[i] += (target - heat[i]) * 0.35
+        level = heat[i]
+        out.append(hsv(0.0 + level * 0.11, 1.0, min(1.0, level * 1.6)))
+    return out
+
+
+def snow(layout, t, state):
+    flakes = state.setdefault("flakes", [])
+    last = state.get("last", t)
+    state["last"] = t
+    if random.random() < 0.25:
+        flakes.append([1.05, random.random(), random.uniform(0.12, 0.25)])
+    for flake in flakes:
+        flake[0] -= flake[2] * (t - last)
+    flakes[:] = [f for f in flakes if f[0] > -0.05]
+    out = []
+    for a, h in zip(layout.angle, layout.height):
+        glow = 0.0
+        for fh, fa, _ in flakes:
+            turn = min(abs(a - fa), 1 - abs(a - fa))
+            if abs(h - fh) < 0.05 and turn < 0.06:
+                glow = max(glow, 1 - abs(h - fh) / 0.05)
+        out.append(mix((0, 8, 40), (255, 255, 255), glow))
+    return out
+
+
+def lighthouse(layout, t, state):
+    out = []
+    for a in layout.angle:
+        turn = (a - t * 0.35) % 1
+        beam = max(0.0, math.cos(turn * 2 * math.pi)) ** 10
+        out.append(mix((10, 4, 0), (255, 230, 170), beam))
+    return out
+
+
+def twinkle(layout, t, state):
+    stars = state.setdefault("stars", [0.0] * layout.count)
+    out = []
+    for i in range(layout.count):
+        if stars[i] <= 0 and random.random() < 0.01:
+            stars[i] = 1.0
+        stars[i] = max(0.0, stars[i] - 0.04)
+        out.append(mix(scale(WARM, 0.25), (255, 245, 220), stars[i]))
+    return out
+
+
+def aurora(layout, t, state):
+    out = []
+    for a, h, r in zip(layout.angle, layout.height, layout.radius):
+        wave = math.sin(a * 2 * math.pi * 2 + t * 0.6) + math.sin(h * 7 - t * 0.9) + math.sin(r * 4 + t * 0.4)
+        hue = 0.33 + 0.22 * (wave / 3)
+        out.append(hsv(hue, 0.9, 0.35 + 0.65 * (0.5 + wave / 6)))
+    return out
+
+
+def breathe(layout, t, state):
+    level = 0.15 + 0.85 * (0.5 - 0.5 * math.cos(t * 2 * math.pi / 6))
+    return [scale(WARM, level)] * layout.count
+
+
+EFFECTS = {
+    "rainbow": rainbow,
+    "spiral": spiral,
+    "candy": candy,
+    "fire": fire,
+    "snow": snow,
+    "lighthouse": lighthouse,
+    "twinkle": twinkle,
+    "aurora": aurora,
+    "breathe": breathe,
+}
+
+
+# ---------- event animations: (layout, progress 0 to 1, colour, state) -> list of colours or None (see through) ----------
+
+
+def flash(layout, p, color, state):
+    on = int(p * 6) % 2 == 0
+    return [color if on else (0, 0, 0)] * layout.count
+
+
+def pulse(layout, p, color, state):
+    return [scale(color, math.sin(p * math.pi * 3) ** 2)] * layout.count
+
+
+# The colour fills the tree in the first 60 %, then the whole tree fades out
+def wipe(layout, p, color, up):
+    if p >= 0.6:
+        return [scale(color, 1 - (p - 0.6) / 0.4)] * layout.count
+    edge = p / 0.6
+    return [color if (h <= edge if up else h >= 1 - edge) else None for h in layout.height]
+
+
+def wipe_up(layout, p, color, state):
+    return wipe(layout, p, color, up=True)
+
+
+def wipe_down(layout, p, color, state):
+    return wipe(layout, p, color, up=False)
+
+
+def rings(layout, p, color, state):
+    out = []
+    for h in layout.height:
+        band = (h - p * 3) % 1
+        out.append(color if band < 0.15 else None)
+    return out
+
+
+def spin(layout, p, color, state):
+    out = []
+    for a in layout.angle:
+        turn = (a - p * 3) % 1
+        beam = max(0.0, math.cos(turn * 2 * math.pi)) ** 6
+        out.append(scale(color, beam) if beam > 0.05 else None)
+    return out
+
+
+def burst(layout, p, color, state):
+    out = []
+    for d in layout.middle:
+        wave = abs(d - p * 1.3)
+        out.append(hsv(d + p, 1, 1 - wave / 0.15) if wave < 0.15 else None)
+    return out
+
+
+def sparkle(layout, p, color, state):
+    lit = state.setdefault("lit", {})
+    for i in random.sample(range(layout.count), k=min(12, layout.count)):
+        lit[i] = 1.0
+    out = [None] * layout.count
+    for i in list(lit):
+        lit[i] -= 0.12
+        if lit[i] <= 0:
+            del lit[i]
+        else:
+            out[i] = scale(color, lit[i])
+    return out
+
+
+EVENTS = {
+    "flash": flash,
+    "pulse": pulse,
+    "wipe_up": wipe_up,
+    "wipe_down": wipe_down,
+    "rings": rings,
+    "spin": spin,
+    "burst": burst,
+    "sparkle": sparkle,
+}
+
+
+def overlay(base, top):
+    """An event frame over the frame below it, None shows the one below"""
+    return [b if t is None else t for b, t in zip(base, top)]
+
+
+# ---------- protocol ----------
+
+
+def frame_bytes(colors):
+    return bytes(channel for color in colors for channel in color)
+
+
+def packets(token, data):
+    """The v3 real time packets of one frame: 0x03, the 8-byte token, two zero bytes, the chunk number, the chunk"""
+    raw_token = base64.b64decode(token)
+    return [
+        b"\x03" + raw_token + b"\x00\x00" + bytes([number]) + data[start : start + CHUNK]
+        for number, start in enumerate(range(0, len(data), CHUNK))
+    ]
+
+
+class Twinkly:
+    def __init__(self, host, timeout=5):
+        self.host = host
+        self.timeout = timeout
+        self.token = None
+        self.expires = 0.0
+        self.sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+
+    def request(self, path, body=None, auth=True):
+        headers = {"Content-Type": "application/json"}
+        if auth:
+            self.ensure_token()
+            headers["X-Auth-Token"] = self.token
+        data = json.dumps(body).encode() if body is not None else None
+        req = urllib.request.Request(f"http://{self.host}/xled/v1/{path}", data=data, headers=headers)
+        try:
+            with urllib.request.urlopen(req, timeout=self.timeout) as response:
+                return json.load(response)
+        except urllib.error.HTTPError as error:
+            if error.code == 401 and auth:
+                self.token = None
+            raise
+
+    def ensure_token(self):
+        if self.token and time.time() < self.expires - TOKEN_MARGIN:
+            return
+        challenge = base64.b64encode(os.urandom(32)).decode()
+        login = self.request("login", {"challenge": challenge}, auth=False)
+        self.token = login["authentication_token"]
+        self.expires = time.time() + login.get("authentication_token_expires_in", 14400)
+        headers = {"Content-Type": "application/json", "X-Auth-Token": self.token}
+        body = json.dumps({"challenge-response": login["challenge-response"]}).encode()
+        req = urllib.request.Request(f"http://{self.host}/xled/v1/verify", data=body, headers=headers)
+        with urllib.request.urlopen(req, timeout=self.timeout):
+            pass
+        log.info("logged in")
+
+    def layout(self):
+        return self.request("led/layout/full")["coordinates"]
+
+    def mode(self):
+        return self.request("led/mode")["mode"]
+
+    def set_mode(self, mode):
+        self.request("led/mode", {"mode": mode})
+
+    def send(self, colors):
+        for packet in packets(self.token, frame_bytes(colors)):
+            self.sock.sendto(packet, (self.host, UDP_PORT))
+
+
+# ---------- player ----------
+
+
+class Player:
+    """One render thread. effect is the continuous one, event plays over it and ends by itself"""
+
+    def __init__(self, device, state_file=None):
+        self.device = device
+        self.state_file = state_file
+        self.lock = threading.Lock()
+        self.wake = threading.Event()
+        self.layout = None
+        self.effect = "off"
+        self.speed = 1.0
+        self.event = None
+        self.saved_mode = None
+        self.streaming = False
+        self.error = None
+        self.effect_state = {}
+        self.clock = 0.0
+        self.load()
+
+    def load(self):
+        if not self.state_file or not os.path.exists(self.state_file):
+            return
+        try:
+            with open(self.state_file) as file:
+                saved = json.load(file)
+            if saved.get("effect") in EFFECTS:
+                self.effect = saved["effect"]
+                self.speed = float(saved.get("speed", 1.0))
+        except (OSError, ValueError):
+            log.warning("state file unreadable, starting with no effect")
+
+    def save(self):
+        if not self.state_file:
+            return
+        tmp = self.state_file + ".tmp"
+        with open(tmp, "w") as file:
+            json.dump({"effect": self.effect, "speed": self.speed}, file)
+        os.replace(tmp, self.state_file)
+
+    def status(self):
+        with self.lock:
+            return {
+                "effect": self.effect,
+                "speed": self.speed,
+                "event": self.event["name"] if self.event else None,
+                "streaming": self.streaming,
+                "connected": self.error is None,
+                "error": self.error,
+                "leds": self.layout.count if self.layout else 0,
+                "effects": ["off", *EFFECTS],
+                "events": list(EVENTS),
+            }
+
+    def set_effect(self, effect, speed=None):
+        if effect != "off" and effect not in EFFECTS:
+            raise ValueError(f"unknown effect {effect}")
+        with self.lock:
+            if effect != self.effect:
+                self.effect_state = {}
+            self.effect = effect
+            if speed is not None:
+                self.speed = max(0.1, min(5.0, float(speed)))
+            self.save()
+        self.wake.set()
+
+    def play_event(self, name, color=None, duration=5.0):
+        if name not in EVENTS:
+            raise ValueError(f"unknown event {name}")
+        duration = max(0.5, min(120.0, float(duration)))
+        with self.lock:
+            self.event = {"name": name, "color": parse_color(color), "duration": duration, "start": time.monotonic(), "state": {}}
+        self.wake.set()
+
+    def wanted(self):
+        return self.effect != "off" or self.event is not None
+
+    def start_stream(self):
+        mode = self.device.mode()
+        if mode != "rt":
+            self.saved_mode = mode
+        if self.layout is None:
+            self.layout = Layout(clean_layout(self.device.layout()))
+            log.info("layout: %d LEDs", self.layout.count)
+        self.device.set_mode("rt")
+        self.streaming = True
+        self.last_check = time.monotonic()
+        log.info("streaming, the string was in %s", self.saved_mode)
+
+    def stop_stream(self):
+        self.streaming = False
+        mode = self.saved_mode or "movie"
+        self.saved_mode = None
+        self.device.set_mode(mode)
+        log.info("stopped, the string is back in %s", mode)
+
+    # The string left rt on its own (the app, HA, a timeout): give it up, nothing to restore
+    def check_mode(self):
+        if time.monotonic() - self.last_check < MODE_CHECK:
+            return True
+        self.last_check = time.monotonic()
+        if self.device.mode() == "rt":
+            return True
+        log.info("the string left rt, the effect is off")
+        with self.lock:
+            self.effect = "off"
+            self.event = None
+            self.streaming = False
+            self.saved_mode = None
+            self.save()
+        return False
+
+    def frame(self, now):
+        with self.lock:
+            effect, event = self.effect, self.event
+        count = self.layout.count
+        if effect in EFFECTS:
+            self.clock += self.speed / FPS
+            colors = EFFECTS[effect](self.layout, self.clock, self.effect_state)
+        else:
+            colors = [(0, 0, 0)] * count
+        if event:
+            progress = (now - event["start"]) / event["duration"]
+            if progress >= 1:
+                with self.lock:
+                    if self.event is event:
+                        self.event = None
+            else:
+                colors = overlay(colors, EVENTS[event["name"]](self.layout, progress, event["color"], event["state"]))
+        return colors
+
+    def step(self):
+        """One loop turn. Returns the seconds to wait before the next one"""
+        try:
+            if not self.wanted():
+                if self.streaming:
+                    self.stop_stream()
+                self.error = None
+                return None
+            if not self.streaming:
+                self.start_stream()
+            if not self.check_mode():
+                return None
+            self.device.send(self.frame(time.monotonic()))
+            self.error = None
+            return 1 / FPS
+        except (OSError, urllib.error.URLError, KeyError, ValueError) as error:
+            self.error = str(error)
+            self.streaming = False
+            log.warning("twinkly: %s", error)
+            return 10
+
+    def run(self):
+        while True:
+            started = time.monotonic()
+            wait = self.step()
+            if wait is None:
+                self.wake.wait()
+            else:
+                self.wake.wait(max(0.0, wait - (time.monotonic() - started)))
+            self.wake.clear()
+
+
+# ---------- HTTP ----------
+
+
+def handler_for(player):
+    class Handler(BaseHTTPRequestHandler):
+        def reply(self, code, body):
+            data = json.dumps(body).encode()
+            self.send_response(code)
+            self.send_header("Content-Type", "application/json")
+            self.send_header("Content-Length", str(len(data)))
+            self.end_headers()
+            self.wfile.write(data)
+
+        def do_GET(self):
+            if self.path == "/status":
+                self.reply(200, player.status())
+            else:
+                self.reply(404, {"error": "not found"})
+
+        def do_POST(self):
+            try:
+                length = int(self.headers.get("Content-Length") or 0)
+                body = json.loads(self.rfile.read(length) or b"{}")
+                if self.path == "/effect":
+                    player.set_effect(str(body.get("effect", "off")).lower(), body.get("speed"))
+                elif self.path == "/event":
+                    player.play_event(str(body.get("event", "")).lower(), body.get("color"), body.get("duration", 5))
+                else:
+                    return self.reply(404, {"error": "not found"})
+                self.reply(200, player.status())
+            except (ValueError, TypeError) as error:
+                self.reply(400, {"error": str(error)})
+
+        def log_message(self, *args):
+            pass
+
+    return Handler
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument("--host", required=True, help="the Twinkly's IP")
+    parser.add_argument("--port", type=int, default=8133)
+    parser.add_argument("--state-dir", help="keeps the effect over a restart")
+    args = parser.parse_args()
+    logging.basicConfig(level=logging.INFO, format="%(levelname)s %(message)s")
+    state_file = os.path.join(args.state_dir, "state.json") if args.state_dir else None
+    player = Player(Twinkly(args.host), state_file)
+    threading.Thread(target=player.run, daemon=True).start()
+    if player.wanted():
+        player.wake.set()
+    ThreadingHTTPServer(("127.0.0.1", args.port), handler_for(player)).serve_forever()
+
+
+if __name__ == "__main__":
+    main()

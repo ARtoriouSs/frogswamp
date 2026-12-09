@@ -76,6 +76,8 @@
     ps5Mqtt.enable = true;
     # The accepted work meetings for HA, from the calendar's secret link
     workCalendar.enable = true;
+    # Live effects and short event animations on the Twinkly string, from HA (packages/twinkly.yaml)
+    twinkly.enable = true;
     # Meals from Notion for the Wellness charts and Google Health, see modules/services/nutrition
     nutrition.enable = true;
     jellyfin.enable = true;

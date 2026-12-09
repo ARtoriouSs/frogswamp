@@ -2305,6 +2305,43 @@ views:
               rows: 2
             tap_action:
               action: more-info
+          # Live effects from the twinkly-stream service (packages/twinkly.yaml), Off gives the string back to its Mode
+          - &twinkly_effect
+            type: custom:mushroom-template-card
+            entity: input_select.twinkly_effect
+            primary: Effect
+            secondary: >-
+              {% set stream = 'sensor.twinkly_stream' %}
+              {% if states(stream) in ['unavailable', 'unknown'] %}Service not running
+              {%- elif not state_attr(stream, 'connected') %}Can't reach the string
+              {%- elif states(entity) == 'Off' %}Off, the string plays its Mode
+              {%- else %}{{ states(entity) }}{% endif %}
+            icon: mdi:auto-fix
+            color: "{{ 'disabled' if is_state(entity, 'Off') else 'purple' }}"
+            features_position: bottom
+            features:
+              - type: select-options
+            grid_options:
+              columns: 12
+              rows: 2
+            tap_action:
+              action: more-info
+          - &twinkly_speed
+            type: custom:mushroom-template-card
+            entity: input_number.twinkly_effect_speed
+            primary: Effect speed
+            secondary: "{{ states(entity) }}×"
+            icon: mdi:speedometer
+            color: purple
+            features_position: bottom
+            features:
+              - type: numeric-input
+                style: slider
+            grid_options:
+              columns: 12
+              rows: 2
+            tap_action:
+              action: more-info
 
       - type: grid
         cards:
@@ -7397,6 +7434,8 @@ views:
             icon: mdi:string-lights
           - *twinkly
           - *twinkly_mode
+          - *twinkly_effect
+          - *twinkly_speed
 
   - title: Bedroom
     path: bedroom

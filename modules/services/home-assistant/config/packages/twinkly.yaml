@@ -1,0 +1,135 @@
+# Live effects on the Twinkly string from the twinkly-stream service (modules/services/twinkly, 127.0.0.1:8133).
+# The Effect picker starts a looping effect, Off gives the string back to its own mode (Mode on the Twinkly card).
+# script.twinkly_event plays a short animation over whatever is on, then gives it back.
+# The service keeps the effect over a restart, and turns it off when the app or the Mode picker takes the string
+input_select:
+  twinkly_effect:
+    name: Twinkly effect
+    icon: mdi:string-lights
+    options: &twinkly_effects
+      - "Off"
+      - Rainbow
+      - Spiral
+      - Candy cane
+      - Fire
+      - Snow
+      - Lighthouse
+      - Twinkle
+      - Aurora
+      - Breathe
+
+input_number:
+  twinkly_effect_speed:
+    name: Twinkly effect speed
+    icon: mdi:speedometer
+    min: 0.2
+    max: 3
+    step: 0.1
+    mode: slider
+
+rest:
+  - resource: http://127.0.0.1:8133/status
+    scan_interval: 10
+    sensor:
+      - name: Twinkly stream
+        unique_id: repo_twinkly_stream
+        icon: mdi:string-lights
+        value_template: "{{ value_json.effect }}"
+        json_attributes:
+          - event
+          - streaming
+          - connected
+          - error
+          - speed
+
+rest_command:
+  twinkly_effect:
+    url: http://127.0.0.1:8133/effect
+    method: post
+    content_type: application/json
+    payload: '{"effect": "{{ effect }}", "speed": {{ speed | float(1) }}}'
+  twinkly_event:
+    url: http://127.0.0.1:8133/event
+    method: post
+    content_type: application/json
+    payload: '{"event": "{{ event }}", "color": {{ color | to_json }}, "duration": {{ duration | float(5) }}}'
+
+script:
+  twinkly_event:
+    alias: "Twinkly: event animation"
+    description: A short animation on the Twinkly string, over the effect or the string's own mode
+    icon: mdi:string-lights
+    mode: parallel
+    fields:
+      event:
+        description: flash, pulse, wipe_up, wipe_down, rings, spin, burst, sparkle
+        required: true
+        selector:
+          select:
+            options: [flash, pulse, wipe_up, wipe_down, rings, spin, burst, sparkle]
+      color:
+        description: Not used by burst, it is a rainbow
+        default: [255, 255, 255]
+        selector:
+          color_rgb:
+      duration:
+        default: 5
+        selector:
+          number:
+            min: 1
+            max: 60
+            unit_of_measurement: s
+    sequence:
+      - action: rest_command.twinkly_event
+        continue_on_error: true
+        data:
+          event: "{{ event }}"
+          color: "{{ color | default([255, 255, 255]) }}"
+          duration: "{{ duration | default(5) }}"
+
+automation:
+  - id: repo_twinkly_effect_from_picker
+    alias: "Twinkly: effect from the picker"
+    mode: restart
+    triggers:
+      - trigger: state
+        entity_id:
+          - input_select.twinkly_effect
+          - input_number.twinkly_effect_speed
+        not_from:
+          - unavailable
+          - unknown
+    actions:
+      - action: rest_command.twinkly_effect
+        continue_on_error: true
+        data:
+          effect: "{{ states('input_select.twinkly_effect') | lower | replace(' ', '_') | replace('candy_cane', 'candy') }}"
+          speed: "{{ states('input_number.twinkly_effect_speed') | float(1) }}"
+      - action: homeassistant.update_entity
+        target:
+          entity_id: sensor.twinkly_stream
+
+  # The service's effect back to the picker: after a restart of HA, or when the string was taken back (off)
+  - id: repo_twinkly_picker_from_stream
+    alias: "Twinkly: picker follows the stream"
+    triggers:
+      - trigger: state
+        entity_id: sensor.twinkly_stream
+        not_to:
+          - unavailable
+          - unknown
+      - trigger: homeassistant
+        event: start
+    variables:
+      options: *twinkly_effects
+      option: >-
+        {% set effect = states('sensor.twinkly_stream') %}
+        {{ options | select('eq', 'Candy cane' if effect == 'candy' else effect | replace('_', ' ') | capitalize) | first | default('') }}
+    conditions:
+      - "{{ option != '' and option != states('input_select.twinkly_effect') }}"
+    actions:
+      - action: input_select.select_option
+        target:
+          entity_id: input_select.twinkly_effect
+        data:
+          option: "{{ option }}"

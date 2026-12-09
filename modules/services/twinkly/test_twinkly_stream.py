@@ -1,0 +1,190 @@
+import base64
+import json
+import threading
+import urllib.request
+from http.server import ThreadingHTTPServer
+
+import pytest
+
+import twinkly_stream as ts
+
+TOKEN = base64.b64encode(b"12345678").decode()
+
+
+def cone(count=60):
+    """LEDs on a cone, the wire going up around it"""
+    points = []
+    for i in range(count):
+        height = i / (count - 1)
+        angle = i * 0.7
+        radius = 1 - height
+        points.append({"x": radius * ts.math.cos(angle), "y": height, "z": radius * ts.math.sin(angle)})
+    return points
+
+
+class FakeDevice:
+    def __init__(self, mode="movie", count=60):
+        self.current = mode
+        self.points = cone(count)
+        self.frames = []
+        self.modes = []
+
+    def mode(self):
+        return self.current
+
+    def set_mode(self, mode):
+        self.modes.append(mode)
+        self.current = mode
+
+    def layout(self):
+        return self.points
+
+    def send(self, colors):
+        self.frames.append(colors)
+
+
+def test_packets_are_v3_chunks_of_900_bytes():
+    data = bytes(range(256)) * 5  # 1280 bytes, 2 chunks
+    first, second = ts.packets(TOKEN, data)
+    assert first[:1] == b"\x03" and first[1:9] == b"12345678" and first[9:11] == b"\x00\x00"
+    assert first[11] == 0 and second[11] == 1
+    assert first[12:] + second[12:] == data
+    assert len(first) == 12 + 900
+
+
+def test_frame_is_rgb_in_wire_order():
+    assert ts.frame_bytes([(1, 2, 3), (4, 5, 6)]) == bytes([1, 2, 3, 4, 5, 6])
+
+
+def test_a_mis_detected_led_moves_between_its_neighbours():
+    points = cone()
+    points[30] = {"x": 9.0, "y": 0.5, "z": 0.0}
+    cleaned = ts.clean_layout(points)
+    assert abs(cleaned[30][0]) < 2
+    assert cleaned[10] == (points[10]["x"], points[10]["y"], points[10]["z"])
+
+
+def test_layout_values_are_between_0_and_1():
+    layout = ts.Layout(ts.clean_layout(cone()))
+    for values in (layout.height, layout.angle, layout.radius, layout.middle):
+        assert len(values) == 60 and all(0 <= v <= 1 for v in values)
+    assert layout.height[0] == 0 and layout.height[-1] == 1
+
+
+@pytest.mark.parametrize("name", list(ts.EFFECTS))
+def test_every_effect_gives_one_colour_per_led(name):
+    layout = ts.Layout(ts.clean_layout(cone()))
+    state = {}
+    for t in (0.0, 0.5, 3.0):
+        colors = ts.EFFECTS[name](layout, t, state)
+        assert len(colors) == 60
+        assert all(len(c) == 3 and all(0 <= v <= 255 for v in c) for c in colors)
+
+
+@pytest.mark.parametrize("name", list(ts.EVENTS))
+def test_every_event_gives_a_colour_or_see_through_per_led(name):
+    layout = ts.Layout(ts.clean_layout(cone()))
+    state = {}
+    for p in (0.0, 0.3, 0.7, 0.99):
+        colors = ts.EVENTS[name](layout, p, (255, 0, 0), state)
+        assert len(colors) == 60
+        assert all(c is None or (len(c) == 3 and all(0 <= v <= 255 for v in c)) for c in colors)
+
+
+def test_colours_from_a_list_or_hex_and_junk_is_white():
+    assert ts.parse_color([300, -1, 10]) == (255, 0, 10)
+    assert ts.parse_color("#ff8000") == (255, 128, 0)
+    assert ts.parse_color("zzz") == (255, 255, 255)
+
+
+def test_an_effect_starts_rt_and_off_gives_the_saved_mode_back(tmp_path):
+    device = FakeDevice("color")
+    player = ts.Player(device, str(tmp_path / "state.json"))
+    player.set_effect("spiral", 2)
+    player.step()
+    assert device.current == "rt" and len(device.frames) == 1 and len(device.frames[0]) == 60
+    player.set_effect("off")
+    player.step()
+    assert device.current == "color"
+    assert json.loads((tmp_path / "state.json").read_text()) == {"effect": "off", "speed": 2.0}
+
+
+def test_an_event_with_no_effect_plays_then_restores_the_mode():
+    device = FakeDevice("movie")
+    player = ts.Player(device)
+    player.play_event("pulse", [0, 255, 0], 1)
+    player.step()
+    assert device.current == "rt"
+    player.event["start"] -= 2
+    player.step()
+    assert player.event is None
+    player.step()
+    assert device.current == "movie"
+
+
+def test_an_event_plays_over_the_effect_and_the_effect_goes_on():
+    device = FakeDevice()
+    player = ts.Player(device)
+    player.set_effect("breathe")
+    player.play_event("flash", [255, 0, 0], 2)
+    player.step()
+    assert device.frames[-1][0] == (255, 0, 0)
+    player.event["start"] -= 3
+    player.step()
+    player.step()
+    assert device.current == "rt" and device.frames[-1][0] != (255, 0, 0)
+
+
+def test_the_string_taken_back_turns_the_effect_off(tmp_path):
+    device = FakeDevice()
+    player = ts.Player(device, str(tmp_path / "state.json"))
+    player.set_effect("fire")
+    player.step()
+    device.current = "movie"
+    player.last_check -= ts.MODE_CHECK + 1
+    player.step()
+    assert player.effect == "off" and not player.streaming
+    assert device.modes == ["rt"]
+
+
+def test_the_effect_comes_back_after_a_restart(tmp_path):
+    ts.Player(FakeDevice(), str(tmp_path / "state.json")).set_effect("snow", 0.5)
+    player = ts.Player(FakeDevice(), str(tmp_path / "state.json"))
+    assert (player.effect, player.speed) == ("snow", 0.5)
+
+
+def test_unknown_names_are_refused():
+    player = ts.Player(FakeDevice())
+    with pytest.raises(ValueError):
+        player.set_effect("nope")
+    with pytest.raises(ValueError):
+        player.play_event("nope")
+
+
+def test_a_lost_string_reports_an_error_and_tries_again_later():
+    device = FakeDevice()
+    device.mode = lambda: (_ for _ in ()).throw(OSError("no route"))
+    player = ts.Player(device)
+    player.set_effect("rainbow")
+    assert player.step() == 10
+    assert player.status()["connected"] is False and "no route" in player.status()["error"]
+
+
+def test_http_api():
+    player = ts.Player(FakeDevice())
+    server = ThreadingHTTPServer(("127.0.0.1", 0), ts.handler_for(player))
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    base = f"http://127.0.0.1:{server.server_port}"
+
+    def post(path, body):
+        req = urllib.request.Request(base + path, data=json.dumps(body).encode(), headers={"Content-Type": "application/json"})
+        return json.load(urllib.request.urlopen(req))
+
+    assert post("/effect", {"effect": "Aurora", "speed": 1.5})["effect"] == "aurora"
+    assert post("/event", {"event": "spin", "color": [0, 0, 255], "duration": 3})["event"] == "spin"
+    status = json.load(urllib.request.urlopen(base + "/status"))
+    assert "off" in status["effects"] and "spin" in status["events"]
+    with pytest.raises(urllib.error.HTTPError) as error:
+        post("/effect", {"effect": "nope"})
+    assert error.value.code == 400
+    server.shutdown()

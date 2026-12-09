@@ -22,6 +22,7 @@ in
   test-media-janitor = call ./media-janitor.nix;
   test-work-calendar = call ./work-calendar.nix;
   test-work-calendar-service = call ./work-calendar-service.nix;
+  test-twinkly-stream = call ./twinkly-stream.nix;
   test-nutrition = call ./nutrition.nix;
   test-nutrition-service = call ./nutrition-service.nix;
   test-wellness-charts = call ./wellness-charts.nix;
