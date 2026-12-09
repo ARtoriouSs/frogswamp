@@ -148,6 +148,54 @@ input_text:
   notification_suggest_vacation:
     name: "Notify: Suggest Vacation"
     max: 255
+  notification_desk_up:
+    name: "Notify: Desk went up"
+    max: 255
+  notification_desk_down:
+    name: "Notify: Desk went down"
+    max: 255
+  notification_blinds_opening:
+    name: "Notify: Blinds opening"
+    max: 255
+  notification_blinds_closing:
+    name: "Notify: Blinds closing"
+    max: 255
+  notification_curtains_opening:
+    name: "Notify: Curtains opening"
+    max: 255
+  notification_curtains_closing:
+    name: "Notify: Curtains closing"
+    max: 255
+  notification_mode_on:
+    name: "Notify: Mode turned on by hand"
+    max: 255
+  notification_mode_off:
+    name: "Notify: Mode turned off by hand"
+    max: 255
+  notification_tv_cast:
+    name: "Notify: TV cast started"
+    max: 255
+  notification_coffee_ready:
+    name: "Notify: Coffee ready"
+    max: 255
+  notification_robot_done:
+    name: "Notify: Robot vacuum finished"
+    max: 255
+  notification_window_opened:
+    name: "Notify: Window opened"
+    max: 255
+  notification_printer_started:
+    name: "Notify: Printer started"
+    max: 255
+  notification_meeting_soon:
+    name: "Notify: Work meeting soon"
+    max: 255
+  notification_problem_integration:
+    name: "Notify: Integration problem"
+    max: 255
+  notification_problem_server:
+    name: "Notify: Server problem"
+    max: 255
   notification_car_fuel:
     name: "Notify: Car fuel low"
     max: 255
@@ -411,9 +459,200 @@ input_text:
   notification_integration_down_wyoming:
     name: "Notify: Integration down: Wyoming (voice)"
     max: 255
+  # The sign on the office cube, "preset:seconds" or none (off). Empty is the cube from the catalogue
+  notification_cube_water_leak:
+    name: "Notify cube: Water leak"
+    max: 255
+  notification_cube_arm_mode:
+    name: "Notify cube: Arm mode alert"
+    max: 255
+  notification_cube_window_tamper:
+    name: "Notify cube: Window sensor tampered"
+    max: 255
+  notification_cube_fridge_door:
+    name: "Notify cube: Fridge door left open"
+    max: 255
+  notification_cube_blinds_window_open:
+    name: "Notify cube: Balcony blind stopped, window open"
+    max: 255
+  notification_cube_robot_night_report:
+    name: "Notify cube: Robot night clean report"
+    max: 255
+  notification_cube_robot_vacation_clean:
+    name: "Notify cube: Robot cleaning on the last Vacation day"
+    max: 255
+  notification_cube_robot_auto_clean:
+    name: "Notify cube: Robot cleaning while away"
+    max: 255
+  notification_cube_vacation_window_open:
+    name: "Notify cube: Window open when Vacation starts"
+    max: 255
+  notification_cube_window_open_temperature:
+    name: "Notify cube: Room temperature changed, window open"
+    max: 255
+  notification_cube_laundry_finished:
+    name: "Notify cube: Washing machine finished"
+    max: 255
+  notification_cube_dryer_finished:
+    name: "Notify cube: Dryer finished"
+    max: 255
+  notification_cube_robot_vacuum_error:
+    name: "Notify cube: Robot vacuum error"
+    max: 255
+  notification_cube_robot_vacuum_part:
+    name: "Notify cube: Robot vacuum part to change"
+    max: 255
+  notification_cube_coffee_machine_care:
+    name: "Notify cube: Coffee machine needs care"
+    max: 255
+  notification_cube_coffee_water_tank:
+    name: "Notify cube: Coffee machine water tank"
+    max: 255
+  notification_cube_coffee_order:
+    name: "Notify cube: Coffee not made"
+    max: 255
+  notification_cube_printer_ink:
+    name: "Notify cube: Printer ink low"
+    max: 255
+  notification_cube_fridge_filter:
+    name: "Notify cube: Fridge filter"
+    max: 255
+  notification_cube_battery_low:
+    name: "Notify cube: Battery low"
+    max: 255
+  notification_cube_radiator_valve_problem:
+    name: "Notify cube: Radiator valve problem"
+    max: 255
+  notification_cube_timed_heat:
+    name: "Notify cube: Timed heat didn't turn off"
+    max: 255
+  notification_cube_mode_ended:
+    name: "Notify cube: Mode ended"
+    max: 255
+  notification_cube_suggest_vacation:
+    name: "Notify cube: Suggest Vacation"
+    max: 255
+  notification_cube_desk_up:
+    name: "Notify cube: Desk went up"
+    max: 255
+  notification_cube_desk_down:
+    name: "Notify cube: Desk went down"
+    max: 255
+  notification_cube_blinds_opening:
+    name: "Notify cube: Blinds opening"
+    max: 255
+  notification_cube_blinds_closing:
+    name: "Notify cube: Blinds closing"
+    max: 255
+  notification_cube_curtains_opening:
+    name: "Notify cube: Curtains opening"
+    max: 255
+  notification_cube_curtains_closing:
+    name: "Notify cube: Curtains closing"
+    max: 255
+  notification_cube_mode_on:
+    name: "Notify cube: Mode turned on by hand"
+    max: 255
+  notification_cube_mode_off:
+    name: "Notify cube: Mode turned off by hand"
+    max: 255
+  notification_cube_tv_cast:
+    name: "Notify cube: TV cast started"
+    max: 255
+  notification_cube_coffee_ready:
+    name: "Notify cube: Coffee ready"
+    max: 255
+  notification_cube_robot_done:
+    name: "Notify cube: Robot vacuum finished"
+    max: 255
+  notification_cube_window_opened:
+    name: "Notify cube: Window opened"
+    max: 255
+  notification_cube_printer_started:
+    name: "Notify cube: Printer started"
+    max: 255
+  notification_cube_meeting_soon:
+    name: "Notify cube: Work meeting soon"
+    max: 255
+  notification_cube_problem_integration:
+    name: "Notify cube: Integration problem"
+    max: 255
+  notification_cube_problem_server:
+    name: "Notify cube: Server problem"
+    max: 255
+  notification_cube_car_fuel:
+    name: "Notify cube: Car fuel low"
+    max: 255
+  notification_cube_car_part:
+    name: "Notify cube: Car part due"
+    max: 255
+  notification_cube_car_part_days:
+    name: "Notify cube: Car part due in a month"
+    max: 255
+  notification_cube_adblue:
+    name: "Notify cube: AdBlue low"
+    max: 255
+  notification_cube_nutrition_over_goal:
+    name: "Notify cube: Over the nutrition goal"
+    max: 255
+  notification_cube_nutrition_reminder:
+    name: "Notify cube: Nutrition not logged yet"
+    max: 255
+  notification_cube_work_alarm:
+    name: "Notify cube: Set the alarm"
+    max: 255
+  notification_cube_voice_job:
+    name: "Notify cube: Voice job"
+    max: 255
+  notification_cube_voice_job_partner:
+    name: "Notify cube: Voice job (partner)"
+    max: 255
+  notification_cube_battery_hot:
+    name: "Notify cube: Phone or watch battery hot"
+    max: 255
+  notification_cube_phone_warm_charge:
+    name: "Notify cube: Phone charges while warm"
+    max: 255
+  notification_cube_phone_battery_evening:
+    name: "Notify cube: Phone won't last till the evening"
+    max: 255
+  notification_cube_device_offline:
+    name: "Notify cube: Device offline"
+    max: 255
+  notification_cube_integration_down:
+    name: "Notify cube: Integration down"
+    max: 255
+  notification_cube_zigbee_bridge:
+    name: "Notify cube: Zigbee bridge down"
+    max: 255
+  notification_cube_internet_down:
+    name: "Notify cube: Internet was down"
+    max: 255
+  notification_cube_backup_old:
+    name: "Notify cube: Backup is old"
+    max: 255
+  notification_cube_backup_disk:
+    name: "Notify cube: Backup disk missing"
+    max: 255
+  notification_cube_server_disk:
+    name: "Notify cube: Server disk almost full"
+    max: 255
+  notification_cube_server_cpu:
+    name: "Notify cube: Server CPU hot"
+    max: 255
+  notification_cube_work_calendar:
+    name: "Notify cube: Work calendar is old"
+    max: 255
+  notification_cube_nutrition_sync:
+    name: "Notify cube: Nutrition sync is old"
+    max: 255
+  notification_cube_google_health:
+    name: "Notify cube: Google Health sync"
+    max: 255
 
 # Mute switches on the Notifications tab. Mute all stops every notification (push, Telegram, the Satellite1) and
-# the voice job announcements; Mute Satellite1 stops only the satellite ones. No initial, so HA restores them
+# the voice job announcements, the cube signs still play; Mute Satellite1 stops only the satellite ones. No initial,
+# so HA restores them
 input_boolean:
   notifications_muted:
     name: Mute all notifications
@@ -590,6 +829,7 @@ script:
             {% if is_state('input_boolean.notifications_muted', 'on') %}[]
             {% elif is_state('input_boolean.notifications_satellite_muted', 'on') %}{{ present | reject('match', 'satellite') | list }}
             {% else %}{{ present }}{% endif %}
+          cube: "{% from 'notifications.jinja' import notification_cube %}{{ notification_cube(id) }}"
           known: >-
             {% from 'notifications.jinja' import notification_catalog %}
             {{ notification_catalog() | from_json | selectattr('id', 'eq', id) | list | count > 0 }}
@@ -614,7 +854,7 @@ script:
               level: warning
               logger: notifications
               message: "Unknown notification id {{ id }}, sent to the owner"
-      - if: "{{ tokens | count == 0 }}"
+      - if: "{{ tokens | count == 0 and not cube }}"
         then:
           - stop: Nobody picked, or muted
       # Each push runs as its own script started with turn_on, so a phone whose notify service is gone only logs
@@ -651,6 +891,15 @@ script:
               audience: "{{ roles }}"
               title: "{{ title }}"
               message: "{{ message }}"
+      # Last, as it waits for the animation to end: the problem signs play one after the other
+      - if: "{{ cube }}"
+        then:
+          - action: script.cube_event
+            continue_on_error: true
+            data:
+              preset: "{{ cube.preset }}"
+              repeat: forever
+              duration: "{{ cube.duration }}"
 
   notification_push:
     alias: Send one push

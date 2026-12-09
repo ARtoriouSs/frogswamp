@@ -127,17 +127,19 @@
 # The desk: a scene's state is the time it was last run from HA, so a new value means it just ran.
 # The modes: only a tap by a person, so the calendar doesn't flash the cube at midnight.
 # The blinds and curtains: their button scripts. Moves from the Tuya app or by hand are not seen here.
-# The printer is polled by IPP once a minute, so a very short job may be missed
+# The printer is polled by IPP once a minute, so a very short job may be missed.
+# Each event is a notification (the Events group on the Notifications tab): its cube sign and anyone to tell are
+# picked there. The washing machine, the dryer and the robot's errors play their sign from their own alerts
 - id: repo_cube_event_animations
   alias: "Cube: event animations"
   mode: restart
   triggers:
     - trigger: state
       entity_id: scene.office_desk_up
-      id: arrow_up
+      id: desk_up
     - trigger: state
       entity_id: scene.office_desk_down
-      id: arrow_down
+      id: desk_down
     # The blinds button scripts, when they start
     - trigger: state
       entity_id:
@@ -145,22 +147,22 @@
         - script.blinds_full_close_open
         - script.blinds_open_door
       to: "on"
-      id: blinds_open
+      id: blinds_opening
     - trigger: state
       entity_id:
         - script.blinds_full_close
         - script.blinds_close_door
       to: "on"
-      id: blinds_close
+      id: blinds_closing
     # The curtains have their own animation (cubematrix/curtains.yaml)
     - trigger: state
       entity_id: script.curtains_open
       to: "on"
-      id: curtains_open
+      id: curtains_opening
     - trigger: state
       entity_id: script.curtains_close
       to: "on"
-      id: curtains_close
+      id: curtains_closing
     # Something starts playing through the TV's Chromecast: Jellyfin cast from the phone, or a match
     # from the football page. Kodi isn't in HA, so a match played in Kodi isn't seen
     # Only a start: buffering in the middle of a film and a resume after a pause don't count
@@ -173,26 +175,17 @@
       to:
         - buffering
         - playing
-      id: play
-    - trigger: state
-      entity_id:
-        - sensor.washing_machine_finished
-        - sensor.dryer_finished
-      id: laundry
+      id: tv_cast
     - trigger: state
       entity_id: sensor.living_room_coffee_machine_operation_state
       from: run
       to: finished
-      id: coffee
+      id: coffee_ready
     # The same "job done" as in robot_blinds.yaml: a mop wash in the middle is docked too, but still cleaning
     - trigger: template
       value_template: "{{ is_state('vacuum.roborock_qrevo_5ae', 'docked') and is_state('binary_sensor.roborock_qrevo_5ae_cleaning', 'off') }}"
       for: "00:00:05"
       id: robot_done
-    - trigger: state
-      entity_id: vacuum.roborock_qrevo_5ae
-      to: error
-      id: robot_error
     - trigger: state
       entity_id:
         - binary_sensor.living_room_balcony_window_sensor_contact
@@ -201,11 +194,11 @@
         - binary_sensor.office_window_sensor_contact
       from: "off"
       to: "on"
-      id: window
+      id: window_opened
     - trigger: state
       entity_id: sensor.office_printer
       to: printing
-      id: printer
+      id: printer_started
     - trigger: state
       entity_id:
         - input_boolean.day_off
@@ -226,15 +219,24 @@
            and trigger.from_state.state not in ['unavailable', 'unknown']
            and trigger.to_state.state not in ['unavailable', 'unknown']
            and (trigger.id != 'mode' or trigger.to_state.context.user_id is not none) }}
+  variables:
+    id: "{{ 'mode_' ~ trigger.to_state.state if trigger.id == 'mode' else trigger.id }}"
+    title: >-
+      {{ {'desk_up': 'Desk went up', 'desk_down': 'Desk went down', 'blinds_opening': 'Blinds opening',
+          'blinds_closing': 'Blinds closing', 'curtains_opening': 'Curtains opening', 'curtains_closing': 'Curtains closing',
+          'mode_on': 'Mode turned on', 'mode_off': 'Mode turned off', 'tv_cast': 'TV cast started',
+          'coffee_ready': 'Coffee ready', 'robot_done': 'Robot vacuum finished', 'window_opened': 'Window opened',
+          'printer_started': 'Printer started'}[id] }}
+    message: >-
+      {% if trigger.id in ['mode', 'window_opened'] %}{{ state_attr(trigger.entity_id, 'friendly_name') }}
+      {%- elif trigger.id == 'tv_cast' %}{{ state_attr(trigger.entity_id, 'media_title') or 'Cast' }}
+      {%- else %}{{ title }}{% endif %}
   actions:
-    - action: script.cube_event
+    - action: script.send_notification
       data:
-        # A mode turned on shows the green check, turned off the red one
-        preset: >-
-          {% if trigger.id == 'mode' %}{{ 'check' if trigger.to_state.state == 'on' else 'check_red' }}{% else %}{{ trigger.id }}{% endif %}
-        # The checks are still pictures, the rest are animations looped for the time
-        repeat: forever
-        duration: "{{ 10 if trigger.id in ['mode', 'laundry', 'robot_error'] else 5 }}"
+        id: "{{ id }}"
+        title: "{{ title }}"
+        message: "{{ message }}"
 
 # The same problems as in alerts.yaml, shown when they start and again every hour (at :30, between
 # the frog changes) while they last. A failed integration is amber, a server problem pulses red
@@ -261,26 +263,19 @@
   conditions:
     - "{{ integration_down or server_problem }}"
     - *not_quiet
+  # The signs are the Integration problem and Server problem notifications (Events group on the Notifications tab)
   actions:
     - if: "{{ integration_down }}"
       then:
-        - action: cubematrix.show
-          target:
-            entity_id: light.cube_matrix_192_168_101_121
+        - action: script.send_notification
           data:
-            preset: integration_down
-            repeat: forever
-            duration: 10
-            wait: true
-            wake: true
+            id: problem_integration
+            title: Integration problem
+            message: "{{ states('sensor.failed_integrations') }} integration(s) failed"
     - if: "{{ server_problem }}"
       then:
-        - action: cubematrix.show
-          target:
-            entity_id: light.cube_matrix_192_168_101_121
+        - action: script.send_notification
           data:
-            preset: server_problem
-            repeat: forever
-            duration: 10
-            wait: true
-            wake: true
+            id: problem_server
+            title: Server problem
+            message: A backup is old, the backup disk is missing or Zigbee is down

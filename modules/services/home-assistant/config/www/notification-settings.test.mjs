@@ -17,7 +17,7 @@ const load = () => {
   };
   context.window = { ...context, innerWidth: 1000, innerHeight: 800 };
   vm.createContext(context);
-  vm.runInContext(`${source}\nglobalThis.t = { parseTokens, writeValue, usesDefault, ownEnabled, ownStartValue, testCall, childHint, levelValue, TOKENS, FrogNotificationSettings };`, context);
+  vm.runInContext(`${source}\nglobalThis.t = { parseTokens, writeValue, usesDefault, ownEnabled, ownStartValue, testCall, childHint, levelValue, cubeSetting, cubeValue, TOKENS, FrogNotificationSettings };`, context);
   return context.t;
 };
 
@@ -37,7 +37,7 @@ test("satellite guests is kept only with satellite, and a test goes only to push
   assert.equal(t.testCall({ id: "x", title: "X", hint: "h" }, null, ["satellite", "satellite_guests"]), null);
 });
 
-test("every box has a tooltip, guests is disabled until Say is on, one first box per row", () => {
+test("every box has a tooltip (8 channels and the cube), guests is disabled until Say is on, one first box per row", () => {
   const card = new t.FrogNotificationSettings();
   card.config = { catalog: "sensor.catalog" };
   card.open = new Set();
@@ -45,7 +45,7 @@ test("every box has a tooltip, guests is disabled until Say is on, one first box
   const item = { id: "water_leak", title: "Water leak", hint: "h", default: "push_admin" };
   const off = card.row(item, null, ["push_admin"]);
   assert.equal((off.match(/data-token=/g) || []).length, 8);
-  assert.equal((off.match(/title="/g) || []).length, 8);
+  assert.equal((off.match(/title="/g) || []).length, 9);
   assert.equal((off.match(/class="cell first"/g) || []).length, 1);
   assert.match(off, /data-token="satellite_guests"[^>]* disabled/);
   assert.doesNotMatch(card.row(item, null, ["satellite"]), /data-token="satellite_guests"[^>]* disabled/);
@@ -102,6 +102,42 @@ test("test call prefixes [TEST] and carries the key", () => {
     message: "[TEST] A listed device is unavailable for 1 h",
   });
   assert.equal(t.testCall(item, null, []), null);
+});
+
+test("a test goes out with only the cube on", () => {
+  const item = { id: "desk_up", title: "Desk went up", hint: "h" };
+  assert.equal(t.testCall(item, null, [], false), null);
+  assert.equal(t.testCall(item, null, [], true).id, "desk_up");
+});
+
+test("cube: empty is the catalogue's, none is off, a preset and seconds is on, junk is the catalogue's", () => {
+  assert.deepEqual(plain(t.cubeSetting("", "laundry:10")), { on: true, preset: "laundry", duration: 10 });
+  assert.deepEqual(plain(t.cubeSetting("unavailable", "laundry:10")), { on: true, preset: "laundry", duration: 10 });
+  assert.deepEqual(plain(t.cubeSetting("none", "laundry:10")), { on: false, preset: "laundry", duration: 10 });
+  assert.deepEqual(plain(t.cubeSetting("play:30", "laundry:10")), { on: true, preset: "play", duration: 30 });
+  assert.deepEqual(plain(t.cubeSetting("", undefined)), { on: false, preset: "check", duration: 5 });
+  assert.deepEqual(plain(t.cubeSetting("printer:5", undefined)), { on: true, preset: "printer", duration: 5 });
+  assert.equal(t.cubeValue(true, "window", 5), "window:5");
+  assert.equal(t.cubeValue(false, "window", 5), "none");
+});
+
+test("a parent row has the cube check and selects, off disables them, a child row has no cube", () => {
+  const card = new t.FrogNotificationSettings();
+  card.config = { catalog: "sensor.catalog" };
+  card.open = new Set();
+  const item = { id: "laundry_finished", title: "Washing machine finished", hint: "h", default: "push_admin", cube: "laundry:10" };
+  card._hass = { states: {} };
+  const on = card.row(item, null, ["push_admin"]);
+  assert.match(on, /data-cube="input_text.notification_cube_laundry_finished"[^>]* checked/);
+  assert.match(on, /<option value="laundry" selected>laundry<\/option>/);
+  assert.match(on, /<option value="10" selected>10 s<\/option>/);
+  assert.doesNotMatch(on, /data-cube-part="preset"[^>]* disabled/);
+  card._hass = { states: { "input_text.notification_cube_laundry_finished": { state: "none" } } };
+  const off = card.row(item, null, ["push_admin"]);
+  assert.doesNotMatch(off, /data-cube="[^"]*"[^>]* checked/);
+  assert.match(off, /data-cube-part="preset"[^>]* disabled/);
+  card._hass = { states: {}, devices: {}, entities: {} };
+  assert.doesNotMatch(card.row({ ...item, child_hint: "device" }, { key: "switch.x", title: "X" }, ["push_admin"]), /data-cube/);
 });
 
 test("only a parent row has the show-children toggle", () => {

@@ -96,11 +96,12 @@
         {{ calendar_events['calendar.work_meetings'].events | selectattr('start', 'search', 'T')
            | map(attribute='start') | map('as_datetime') | select('>=', as_datetime(window_start))
            | select('<', as_datetime(window_end)) | list | count > 0 }}
-    - action: script.cube_event
+    # The sign and its time are the Work meeting soon notification (Events group on the Notifications tab)
+    - action: script.send_notification
       data:
-        preset: meeting
-        repeat: forever
-        duration: 30
+        id: meeting_soon
+        title: Work meeting soon
+        message: "{{ calendar_events['calendar.work_meetings'].events | selectattr('start', 'search', 'T') | map(attribute='summary') | first | default('Meeting') }}"
 
 # The morning is 04:00 to 13:00, like for sensor.wakeup. The calendar isn't read during a day off, so it is read first, e.g. on Sunday evening.
 # No alarm at all counts as a late one

@@ -2249,16 +2249,17 @@ views:
             bar: null
             hint: &cube_event_animations_hint |-
               A short animation on the cube when:
-              • the desk goes up or down: an arrow, 5 s
-              • the blinds start to open or close: 5 s
-              • the curtains open or close: 5 s
-              • Day off, Vacation or Guests is turned on (green check) or off (red check) by hand: 10 s
-              • the TV starts playing a cast (Jellyfin, a football match): a play sign, 5 s
-              • the washing machine or the dryer finished: a washing machine, 10 s
-              • the coffee is ready: a cup, 5 s
-              • the robot vacuum finished its job (green robot, 5 s) or has an error (red robot, 10 s)
-              • a window opens: a window, 5 s
-              • the printer starts printing: a printer, 5 s
+              • the desk goes up or down
+              • the blinds start to open or close
+              • the curtains open or close
+              • Day off, Vacation or Guests is turned on or off by hand
+              • the TV starts playing a cast
+              • the coffee is ready
+              • the robot vacuum finished its job
+              • a window opens
+              • the printer starts printing
+              Each one is a row in the Events group on the Notifications tab: its animation, how long, and who else gets it.
+              The washing machine, the dryer, the robot's errors and the meeting sign have their own rows there and don't need this switch
           - <<: *cube_automation_base
             entity: automation.cube_green_dot_at_night_and_on_vacation
             primary: Night mode schedule
@@ -4079,6 +4080,7 @@ views:
     max_columns: 2
     sections:
       - type: grid
+        column_span: 2
         cards:
           - type: custom:frog-notification-settings
             catalog: sensor.notification_catalog

@@ -25,6 +25,16 @@ const CHANNELS = [
   ]],
 ];
 const HINTS = Object.fromEntries(CHANNELS.flatMap(([, , columns]) => columns.map(([token, , , hint]) => [token, hint])));
+// The Cube column: a sign on the office cube, in input_text.notification_cube_<id> as "preset:seconds" or none (off).
+// Empty is the catalogue's cube. Only a parent row has it, its child rows use it too
+const CUBE_HINT = "Cube\nA short animation on the cube in the office, with the animation and how long it plays.\nIt still plays while notifications are muted";
+const CUBE_PRESETS = [
+  "arrow_up", "arrow_down", "arrow_left", "arrow_right", "blinds_open", "blinds_close", "curtains_open", "curtains_close",
+  "check", "check_red", "cross_green", "cross_red", "play", "coffee", "laundry", "robot_done", "robot_error", "window",
+  "printer", "meeting", "moon", "integration_down", "server_problem", "frog_jump", "frog_sway", "frog_blink", "frog_croak",
+];
+const CUBE_DURATIONS = [3, 5, 10, 15, 20, 30, 60];
+const CUBE_FALLBACK = "check:5";
 const GAP = 8;
 const WIDTH = 320;
 const NARROW = 500;
@@ -55,9 +65,21 @@ const levelValue = (text) => {
   return level > 0 ? Math.min(level, 100) : 0;
 };
 
+// Same rules as notification_cube in notifications.jinja. Off still keeps a preset and a time, to show in the selects
+const CUBE_VALUE = /^[a-z0-9_]+:[0-9.]+$/;
+const cubeSetting = (value, fallback) => {
+  const own = String(value ?? "").trim().toLowerCase();
+  const picked = own === "none" || CUBE_VALUE.test(own) ? own : String(fallback || "none").toLowerCase();
+  const [preset, duration] = (picked === "none" ? String(fallback || CUBE_FALLBACK) : picked).split(":");
+  const [fallbackPreset, fallbackDuration] = CUBE_FALLBACK.split(":");
+  return { on: picked !== "none", preset: preset || fallbackPreset, duration: Number(duration) || Number(fallbackDuration) };
+};
+
+const cubeValue = (on, preset, duration) => (on ? `${preset}:${duration}` : "none");
+
 // The service data of a Test tap, or null when nobody would get it
-const testCall = (item, child, tokens) => {
-  if (!tokens.some((token) => !token.startsWith("satellite"))) return null;
+const testCall = (item, child, tokens, cube = false) => {
+  if (!cube && !tokens.some((token) => !token.startsWith("satellite"))) return null;
   const title = child ? `${item.title}: ${child.title}` : item.title;
   return { id: item.id, ...(child ? { key: child.key } : {}), title: `[TEST] ${title}`, message: `[TEST] ${item.hint}` };
 };
@@ -95,7 +117,8 @@ class FrogNotificationSettings extends HTMLElement {
     const helpers = items.flatMap((item) => [this.helper(item.id), ...(item.children || []).map((child) => this.helper(item.id, child.key))]);
     const levels = items.filter((item) => item.level).flatMap((item) => [undefined, ...(item.children || []).map((child) => child.key)].map((child) => this.levelHelper(item.id, child)));
     const times = items.map((item) => item.time).filter(Boolean);
-    const key = JSON.stringify([items, [...helpers, ...levels, ...times].map((helper) => hass.states[helper]?.state)]);
+    const cubes = items.map((item) => this.cubeHelper(item.id));
+    const key = JSON.stringify([items, [...helpers, ...levels, ...times, ...cubes].map((helper) => hass.states[helper]?.state)]);
     if (key !== this.key) {
       this.key = key;
       this.render(items);
@@ -131,6 +154,40 @@ class FrogNotificationSettings extends HTMLElement {
     return this.helper(id, key).replace("input_text.notification_", "input_number.notification_level_");
   }
 
+  cubeHelper(id) {
+    return `input_text.notification_cube_${id}`;
+  }
+
+  cube(item) {
+    return cubeSetting(this.value(this.cubeHelper(item.id)), item.cube);
+  }
+
+  // The check, then the animation and the seconds, which are off while the check is. where is cell or title:
+  // a wide card shows them in the column, a narrow one under the title
+  cubeFields(item, where) {
+    const { on, preset, duration } = this.cube(item);
+    const helper = escape(this.cubeHelper(item.id));
+    const presets = CUBE_PRESETS.includes(preset) ? CUBE_PRESETS : [preset, ...CUBE_PRESETS];
+    const durations = CUBE_DURATIONS.includes(duration) ? CUBE_DURATIONS : [...CUBE_DURATIONS, duration].sort((a, b) => a - b);
+    const options = (list, current, text) =>
+      list.map((value) => `<option value="${escape(value)}"${value === current ? " selected" : ""}>${escape(text(value))}</option>`).join("");
+    if (where === "title" && !on) return "";
+    const off = on ? "" : " disabled";
+    const box =
+      where === "cell"
+        ? `<input type="checkbox" data-cube="${helper}" title="${escape(CUBE_HINT)}" aria-label="${escape(item.title)}: cube"${on ? " checked" : ""}>`
+        : "";
+    return `<span class="cube ${where}">${box}<select data-cube-part="preset" data-cube-helper="${helper}" aria-label="${escape(item.title)}: cube animation"${off}>${options(
+      presets,
+      preset,
+      (value) => value.replace(/_/g, " ")
+    )}</select><select data-cube-part="duration" data-cube-helper="${helper}" aria-label="${escape(item.title)}: cube seconds"${off}>${options(
+      durations,
+      duration,
+      (value) => `${value} s`
+    )}</select></span>`;
+  }
+
   // The field shows only a level set for this row, the grey number is the one that applies without it
   levelField(item, child) {
     if (!item.level) return "";
@@ -164,15 +221,17 @@ class FrogNotificationSettings extends HTMLElement {
     const channels = CHANNELS.map(
       ([name, icon, columns]) =>
         `<span class="channel" style="grid-column: span ${columns.length}"><ha-icon icon="${icon}"></ha-icon><span class="label">${name}</span></span>`
-    ).join("<span></span>");
-    const people = CHANNELS.map(([, , columns]) =>
-      columns
-        .map(
-          ([, name, letter, hint]) =>
-            `<button class="person" data-hint="${escape(hint)}" aria-label="${escape(hint)}"><span class="long">${name}</span><span class="short">${letter}</span></button>`
-        )
-        .join("")
-    ).join("<span></span>");
+    ).join("<span></span>") + '<span></span><span class="channel"><ha-icon icon="mdi:cube-outline"></ha-icon><span class="label">Cube</span></span>';
+    const people =
+      CHANNELS.map(([, , columns]) =>
+        columns
+          .map(
+            ([, name, letter, hint]) =>
+              `<button class="person" data-hint="${escape(hint)}" aria-label="${escape(hint)}"><span class="long">${name}</span><span class="short">${letter}</span></button>`
+          )
+          .join("")
+      ).join("<span></span>") +
+      `<span></span><button class="person" data-hint="${escape(CUBE_HINT)}" aria-label="${escape(CUBE_HINT)}"><span class="long">Animation · time</span><span class="short">C</span></button>`;
     const groups = [...new Set(items.map((item) => item.group))];
     const rows = groups
       .map((group) => {
@@ -182,8 +241,17 @@ class FrogNotificationSettings extends HTMLElement {
       .join("");
     root.innerHTML = `<style>
       ha-card { padding: 12px 16px; }
-      .grid { display: grid; grid-template-columns: minmax(0, 1fr) repeat(3, 56px) 16px repeat(3, 56px) 16px repeat(2, 56px); align-items: center; row-gap: 2px; }
-      :host(.narrow) .grid { grid-template-columns: minmax(0, 1fr) repeat(3, 30px) 8px repeat(3, 30px) 8px repeat(2, 30px); }
+      .grid { display: grid; grid-template-columns: minmax(0, 1fr) repeat(3, 56px) 16px repeat(3, 56px) 16px repeat(2, 56px) 16px 220px; align-items: center; row-gap: 2px; }
+      :host(.narrow) .grid { grid-template-columns: minmax(0, 1fr) repeat(3, 30px) 8px repeat(3, 30px) 8px repeat(2, 30px) 8px 30px; }
+      .cube { display: flex; align-items: center; gap: 4px; }
+      .cube.cell { justify-content: flex-start; }
+      .cube select { font: inherit; font-size: 12px; color: var(--primary-text-color); background: transparent;
+        border: 1px solid var(--divider-color); border-radius: 6px; padding: 1px 2px; }
+      .cube select[data-cube-part="preset"] { width: 130px; }
+      .cube.title { display: none; }
+      :host(.narrow) .cube.title { display: flex; }
+      :host(.narrow) .cube.cell { justify-content: center; }
+      :host(.narrow) .cube.cell select { display: none; }
       :host(.narrow) .title { grid-column: 1 / -1; padding-bottom: 0; }
       :host(.narrow) .first { grid-column: 2; }
       .channel { text-align: center; font-weight: 500; display: flex; justify-content: center; gap: 4px; }
@@ -230,7 +298,7 @@ class FrogNotificationSettings extends HTMLElement {
         color: var(--primary-text-color); background: var(--card-background-color, #222);
         border: 1px solid var(--divider-color); box-shadow: 0 4px 16px rgba(0, 0, 0, 0.4);
       }
-    </style><ha-card><div class="legend">A admin · P partner · G guest · S say on the Satellite1 · +G also with guests. Tap a letter for more</div><div class="grid">
+    </style><ha-card><div class="legend">A admin · P partner · G guest · S say on the Satellite1 · +G also with guests · C cube. Tap a letter for more</div><div class="grid">
       <span></span>${channels}
       <span></span>${people}
       ${rows || `<div class="group">No notifications: ${escape(this.config.catalog)} is not loaded</div>`}
@@ -240,6 +308,10 @@ class FrogNotificationSettings extends HTMLElement {
     root.querySelectorAll("input[data-level]").forEach((field) => field.addEventListener("change", () => this.saveLevel(field)));
     root.querySelectorAll("select[data-time]").forEach((field) => field.addEventListener("change", () => this.saveTime(field)));
     root.querySelectorAll("input[data-own]").forEach((box) => box.addEventListener("change", () => this.setOwn(box)));
+    root.querySelectorAll("input[data-cube]").forEach((box) => box.addEventListener("change", () => this.saveCube(box.dataset.cube, { on: box.checked })));
+    root.querySelectorAll("select[data-cube-part]").forEach((field) =>
+      field.addEventListener("change", () => this.saveCube(field.dataset.cubeHelper, { [field.dataset.cubePart]: field.value }))
+    );
     root.querySelectorAll("[data-action]").forEach((button) => button.addEventListener("click", () => this.act(button.dataset)));
     this.owner = null;
   }
@@ -279,9 +351,18 @@ class FrogNotificationSettings extends HTMLElement {
         : this.notice === helper
           ? '<span class="note">Nobody is picked</span>'
           : `<button class="test" data-action="ask" ${data}>Test</button>`;
-    return `<span class="title${child ? " child" : ""}">${toggle}${ownBox}${escape(title)}${hint}${this.levelField(item, child)}${this.timeField(item, child)}${label}${test}</span>${CHANNELS.map(([, , columns], channel) =>
+    const cubeTitle = child ? "" : this.cubeFields(item, "title");
+    const cubeCell = child ? "<span></span>" : this.cubeFields(item, "cell");
+    return `<span class="title${child ? " child" : ""}">${toggle}${ownBox}${escape(title)}${hint}${this.levelField(item, child)}${this.timeField(item, child)}${cubeTitle}${label}${test}</span>${CHANNELS.map(([, , columns], channel) =>
       columns.map(([token], index) => box(token, channel + index)).join("")
-    ).join("<span></span>")}`;
+    ).join("<span></span>")}<span></span>${cubeCell}`;
+  }
+
+  // A change of the check or of a select writes the whole value again
+  saveCube(helper, change) {
+    const item = this.items().find((entry) => this.cubeHelper(entry.id) === helper);
+    const next = { ...this.cube(item), ...change };
+    this._hass.callService("input_text", "set_value", { entity_id: helper, value: cubeValue(next.on, next.preset, Number(next.duration)) });
   }
 
   save(helper) {
@@ -319,7 +400,7 @@ class FrogNotificationSettings extends HTMLElement {
       const child = key ? item.children.find((entry) => entry.key === key) : null;
       const parentTokens = parseTokens(this.value(this.helper(item.id)), item.default);
       const own = child && ownEnabled(this.value(helper));
-      const call = testCall(item, child, own ? known(this.value(helper)) : parentTokens);
+      const call = testCall(item, child, own ? known(this.value(helper)) : parentTokens, this.cube(item).on);
       if (call) this._hass.callService("script", "send_notification", call);
       else {
         this.notice = helper;

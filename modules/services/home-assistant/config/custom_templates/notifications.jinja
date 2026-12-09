@@ -2,7 +2,8 @@
    a new notification also needs that helper in packages/notifications.yaml. default is who gets it while the
    setting is empty. level is the battery % that triggers it, until another one is set on the tab (notification_level
    below), level_text is the word before the field. It also needs an input_number.notification_level_<id>, and one
-   per child #}
+   per child. cube is the default sign on the office cube, "preset:seconds" (notification_cube below), none is off.
+   Every notification has an input_text.notification_cube_<id> for it, the child rows use their parent's #}
 {% macro notification_catalog() -%}
 {{- [
   {"id": "water_leak", "group": "Home", "title": "Water leak", "default": "push_admin, telegram_admin, telegram_partner",
@@ -25,11 +26,11 @@
    "hint": "Vacation turns on (by hand, with days or by the calendar) while a window is open. One message lists the open windows"},
   {"id": "window_open_temperature", "group": "Home", "title": "Room temperature changed, window open", "default": "push_admin, push_partner",
    "hint": "A window is open for 10 min or more and the room is over 2 °C warmer or colder than when it opened. Once per opening"},
-  {"id": "laundry_finished", "group": "Home", "title": "Washing machine finished", "default": "push_admin, push_partner, telegram_admin, telegram_partner",
+  {"id": "laundry_finished", "group": "Home", "title": "Washing machine finished", "default": "push_admin, push_partner, telegram_admin, telegram_partner", "cube": "laundry:10",
    "hint": "A wash of 15 min or more ended (the plug below 10 W for 10 min). Only to whoever is home, both if nobody is. Again after 1 h unless a new wash started"},
-  {"id": "dryer_finished", "group": "Home", "title": "Dryer finished", "default": "push_admin, push_partner, telegram_admin, telegram_partner",
+  {"id": "dryer_finished", "group": "Home", "title": "Dryer finished", "default": "push_admin, push_partner, telegram_admin, telegram_partner", "cube": "laundry:10",
    "hint": "A drying of 15 min or more ended (the plug below 10 W for 10 min). Only to whoever is home, both if nobody is. Again after 1 h unless a new drying started"},
-  {"id": "robot_vacuum_error", "group": "Home", "title": "Robot vacuum error", "default": "push_admin, telegram_admin, telegram_partner",
+  {"id": "robot_vacuum_error", "group": "Home", "title": "Robot vacuum error", "default": "push_admin, telegram_admin, telegram_partner", "cube": "robot_error:10",
    "hint": "The robot or its dock reports a new error (stuck, brush jammed, dock water empty…)"},
   {"id": "robot_vacuum_part", "group": "Home", "title": "Robot vacuum part to change", "default": "push_admin",
    "hint": "A part drops below 10 % of a new one's hours. Once per drop"},
@@ -73,6 +74,38 @@
      {"key": "arm_mode", "title": "Arm mode"}]},
   {"id": "suggest_vacation", "group": "Home", "title": "Suggest Vacation", "default": "push_admin",
    "hint": "Nobody has been home for 24 h and Vacation is off. A tap opens the Schedule tab"},
+  {"id": "desk_up", "group": "Events", "title": "Desk went up", "default": "none", "cube": "arrow_up:5",
+   "hint": "The desk goes up from HA: the button, the office switch, a meeting, a voice command. Only while Event animations is on (Light & media tab)"},
+  {"id": "desk_down", "group": "Events", "title": "Desk went down", "default": "none", "cube": "arrow_down:5",
+   "hint": "The desk goes down from HA. Only while Event animations is on"},
+  {"id": "blinds_opening", "group": "Events", "title": "Blinds opening", "default": "none", "cube": "blinds_open:5",
+   "hint": "A blinds script that opens them starts: Open, Reset, Open door. Not a move from the Tuya app or by hand. Only while Event animations is on"},
+  {"id": "blinds_closing", "group": "Events", "title": "Blinds closing", "default": "none", "cube": "blinds_close:5",
+   "hint": "A blinds script that closes them starts: Full close, Close door. Only while Event animations is on"},
+  {"id": "curtains_opening", "group": "Events", "title": "Curtains opening", "default": "none", "cube": "curtains_open:5",
+   "hint": "The curtains open script starts. Only while Event animations is on"},
+  {"id": "curtains_closing", "group": "Events", "title": "Curtains closing", "default": "none", "cube": "curtains_close:5",
+   "hint": "The curtains close script starts. Only while Event animations is on"},
+  {"id": "mode_on", "group": "Events", "title": "Mode turned on by hand", "default": "none", "cube": "check:10",
+   "hint": "Someone turns on Day off, Vacation or Guests. Not the calendar or an automation. Only while Event animations is on"},
+  {"id": "mode_off", "group": "Events", "title": "Mode turned off by hand", "default": "none", "cube": "check_red:10",
+   "hint": "Someone turns off Day off, Vacation or Guests. Only while Event animations is on"},
+  {"id": "tv_cast", "group": "Events", "title": "TV cast started", "default": "none", "cube": "play:5",
+   "hint": "Something starts playing through the TV's Chromecast: Jellyfin from the phone, a match from the football page. Not a resume after a pause. Only while Event animations is on"},
+  {"id": "coffee_ready", "group": "Events", "title": "Coffee ready", "default": "none", "cube": "coffee:5",
+   "hint": "The coffee machine finished a drink. Only while Event animations is on"},
+  {"id": "robot_done", "group": "Events", "title": "Robot vacuum finished", "default": "none", "cube": "robot_done:5",
+   "hint": "The robot is back on the dock and its job is over (a mop wash in the middle doesn't count). Only while Event animations is on"},
+  {"id": "window_opened", "group": "Events", "title": "Window opened", "default": "none", "cube": "window:5",
+   "hint": "One of the 4 window sensors reports open. Only while Event animations is on"},
+  {"id": "printer_started", "group": "Events", "title": "Printer started", "default": "none", "cube": "printer:5",
+   "hint": "The printer starts printing, from anywhere. HA asks it once a minute, so a very short job may be missed. Only while Event animations is on"},
+  {"id": "meeting_soon", "group": "Events", "title": "Work meeting soon", "default": "none", "cube": "meeting:30",
+   "hint": "The picked minutes before a work meeting (Work meetings automations). Not on a day off, on Vacation, at night or while nobody is home"},
+  {"id": "problem_integration", "group": "Events", "title": "Integration problem", "default": "none", "cube": "integration_down:10",
+   "hint": "An integration has failed for 10 min: when it starts, then every hour at :30 while it lasts. Not in the cube's quiet mode. Only while Problem alerts is on (Light & media tab)"},
+  {"id": "problem_server", "group": "Events", "title": "Server problem", "default": "none", "cube": "server_problem:10",
+   "hint": "A backup is old, the backup disk is missing for 30 min or Zigbee is down for 10 min: when it starts, then every hour at :30. Not in the cube's quiet mode. Only while Problem alerts is on"},
   {"id": "car_fuel", "group": "Car", "title": "Car fuel low", "default": "push_admin",
    "hint": "The fuel level drops below 10 %"},
   {"id": "car_part", "group": "Car", "title": "Car part due", "default": "push_admin",
@@ -217,6 +250,19 @@
   {%- set own = states('input_text.notification_' ~ id ~ '_' ~ (key | slugify)) if child else '' -%}
   {%- set own_on = own | trim | lower == 'none' or (notification_parse(own, '') | from_json | count > 0) -%}
   {{- notification_parse(own, '') if own_on else notification_parse(states('input_text.notification_' ~ id), item.default) -}}
+{%- endif -%}
+{%- endmacro %}
+
+{# The sign on the office cube for a notification: {"preset": ..., "duration": ...}, or {} when it is off. Its
+   input_text.notification_cube_<id> is "preset:seconds" or none (off); anything else is the catalogue's cube #}
+{% macro notification_cube(id) -%}
+{%- set item = notification_catalog() | from_json | selectattr('id', 'eq', id) | first -%}
+{%- set own = states('input_text.notification_cube_' ~ id) | string | trim | lower -%}
+{%- set value = own if own == 'none' or own is match('^[a-z0-9_]+:[0-9.]+$') else ((item.cube if item else none) or 'none') -%}
+{%- if value == 'none' -%}
+{{- {} | to_json -}}
+{%- else -%}
+{{- {'preset': value.split(':')[0], 'duration': value.split(':')[1] | float} | to_json -}}
 {%- endif -%}
 {%- endmacro %}
 
