@@ -63,13 +63,16 @@ script:
     mode: parallel
     fields:
       event:
-        description: flash, pulse, wipe_up, wipe_down, rings, spin, burst, sparkle
+        description: >-
+          Saved ones in their own colours: blinds_open (dark yellow, top to bottom), blinds_close (bottom to top),
+          curtains_open (white, sides to the middle), curtains_close (middle to the sides), error (red blinking).
+          Ones in the picked colour: flash, pulse, wipe_up, wipe_down, rings, spin, burst (a rainbow), sparkle
         required: true
         selector:
           select:
-            options: [flash, pulse, wipe_up, wipe_down, rings, spin, burst, sparkle]
+            options: [blinds_open, blinds_close, curtains_open, curtains_close, error, flash, pulse, wipe_up, wipe_down, rings, spin, burst, sparkle]
       color:
-        description: Not used by burst, it is a rainbow
+        description: Not used by the saved ones and burst
         default: [255, 255, 255]
         selector:
           color_rgb:

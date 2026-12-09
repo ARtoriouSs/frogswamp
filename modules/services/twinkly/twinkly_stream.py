@@ -64,7 +64,8 @@ def clean_layout(points):
 
 class Layout:
     """Per LED: height 0 (bottom) to 1 (top), angle around the vertical axis in turns (0 to 1), distance from
-    the axis 0 to 1, and the 3D distance from the middle 0 to 1"""
+    the axis 0 to 1, the 3D distance from the middle 0 to 1, and side: how far left or right it is as the scan's
+    camera saw it, 0 in the middle to 1 at the edges"""
 
     def __init__(self, coords):
         self.count = len(coords)
@@ -74,6 +75,8 @@ class Layout:
         cx, cz = (sum(xs) / max(len(xs), 1)), (sum(zs) / max(len(zs), 1))
         cy = (low + high) / 2
         self.height = [(y - low) / span for y in ys]
+        widest_side = max((abs(x - cx) for x in xs), default=1) or 1
+        self.side = [abs(x - cx) / widest_side for x in xs]
         self.angle = [(math.atan2(z - cz, x - cx) / (2 * math.pi)) % 1 for x, z in zip(xs, zs)]
         radial = [math.hypot(x - cx, z - cz) for x, z in zip(xs, zs)]
         widest = max(radial, default=1) or 1
@@ -303,7 +306,47 @@ def sparkle(layout, p, color, state):
     return out
 
 
+# Saved animations for the home's events, in their own colours (the color field is ignored)
+DARK_YELLOW = (200, 120, 0)
+
+
+def fill_then_fade(layout, p, color, lit):
+    """lit(led, edge) says if an LED is reached when the fill is at edge (0 to 1). Fills in the first 60 %,
+    then the whole tree fades out"""
+    if p >= 0.6:
+        return [scale(color, 1 - (p - 0.6) / 0.4)] * layout.count
+    edge = p / 0.6
+    return [color if lit(i, edge) else (0, 0, 0) for i in range(layout.count)]
+
+
+def blinds_open(layout, p, color, state):
+    return fill_then_fade(layout, p, DARK_YELLOW, lambda i, edge: layout.height[i] >= 1 - edge)
+
+
+def blinds_close(layout, p, color, state):
+    return fill_then_fade(layout, p, DARK_YELLOW, lambda i, edge: layout.height[i] <= edge)
+
+
+def curtains_open(layout, p, color, state):
+    return fill_then_fade(layout, p, (255, 255, 255), lambda i, edge: layout.side[i] >= 1 - edge)
+
+
+def curtains_close(layout, p, color, state):
+    return fill_then_fade(layout, p, (255, 255, 255), lambda i, edge: layout.side[i] <= edge)
+
+
+# The whole tree blinks red twice a second, whatever the duration
+def error(layout, p, color, state):
+    on = int(p * state.get("duration", 5) * 4) % 2 == 0
+    return [(255, 0, 0) if on else (0, 0, 0)] * layout.count
+
+
 EVENTS = {
+    "blinds_open": blinds_open,
+    "blinds_close": blinds_close,
+    "curtains_open": curtains_open,
+    "curtains_close": curtains_close,
+    "error": error,
     "flash": flash,
     "pulse": pulse,
     "wipe_up": wipe_up,
@@ -465,7 +508,7 @@ class Player:
             raise ValueError(f"unknown event {name}")
         duration = max(0.5, min(120.0, float(duration)))
         with self.lock:
-            self.event = {"name": name, "color": parse_color(color), "duration": duration, "start": time.monotonic(), "state": {}}
+            self.event = {"name": name, "color": parse_color(color), "duration": duration, "start": time.monotonic(), "state": {"duration": duration}}
         self.wake.set()
 
     def wanted(self):

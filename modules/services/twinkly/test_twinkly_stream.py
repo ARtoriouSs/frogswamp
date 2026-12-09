@@ -66,7 +66,7 @@ def test_a_mis_detected_led_moves_between_its_neighbours():
 
 def test_layout_values_are_between_0_and_1():
     layout = ts.Layout(ts.clean_layout(cone()))
-    for values in (layout.height, layout.angle, layout.radius, layout.middle):
+    for values in (layout.height, layout.angle, layout.radius, layout.middle, layout.side):
         assert len(values) == 60 and all(0 <= v <= 1 for v in values)
     assert layout.height[0] == 0 and layout.height[-1] == 1
 
@@ -89,6 +89,31 @@ def test_every_event_gives_a_colour_or_see_through_per_led(name):
         colors = ts.EVENTS[name](layout, p, (255, 0, 0), state)
         assert len(colors) == 60
         assert all(c is None or (len(c) == 3 and all(0 <= v <= 255 for v in c)) for c in colors)
+
+
+def test_blinds_fill_from_the_top_or_the_bottom_and_curtains_from_the_sides_or_the_middle():
+    layout = ts.Layout(ts.clean_layout(cone()))
+    top = layout.height.index(1)
+    bottom = layout.height.index(0)
+    opening = ts.EVENTS["blinds_open"](layout, 0.1, None, {})
+    assert opening[top] == ts.DARK_YELLOW and opening[bottom] == (0, 0, 0)
+    closing = ts.EVENTS["blinds_close"](layout, 0.1, None, {})
+    assert closing[bottom] == ts.DARK_YELLOW and closing[top] == (0, 0, 0)
+    edge = layout.side.index(1)
+    middle = layout.side.index(min(layout.side))
+    assert ts.EVENTS["curtains_open"](layout, 0.1, None, {})[edge] == (255, 255, 255)
+    assert ts.EVENTS["curtains_open"](layout, 0.1, None, {})[middle] == (0, 0, 0)
+    assert ts.EVENTS["curtains_close"](layout, 0.1, None, {})[middle] == (255, 255, 255)
+    assert ts.EVENTS["curtains_close"](layout, 0.1, None, {})[edge] == (0, 0, 0)
+    assert all(c == ts.DARK_YELLOW for c in ts.EVENTS["blinds_open"](layout, 0.6, None, {}))
+
+
+def test_error_blinks_the_whole_tree_red_twice_a_second():
+    layout = ts.Layout(ts.clean_layout(cone()))
+    state = {"duration": 4}
+    assert set(ts.EVENTS["error"](layout, 0.0, None, state)) == {(255, 0, 0)}
+    assert set(ts.EVENTS["error"](layout, 0.25 / 4 + 0.001, None, state)) == {(0, 0, 0)}
+    assert set(ts.EVENTS["error"](layout, 0.5 / 4 + 0.001, None, state)) == {(255, 0, 0)}
 
 
 def test_colours_from_a_list_or_hex_and_junk_is_white():
