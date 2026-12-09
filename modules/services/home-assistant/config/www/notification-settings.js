@@ -37,7 +37,7 @@ const SIGNS = [
     hint: "Cube\nA short animation on the cube in the office, with the animation and how long it plays.\nMute all stops it too",
     presets: [
       "arrow_up", "arrow_down", "arrow_left", "arrow_right", "blinds_open", "blinds_close", "curtains_open", "curtains_close",
-      "check", "check_red", "cross_green", "cross_red", "play", "coffee", "laundry", "robot_done", "robot_error", "window",
+      "check", "check_red", "cross_green", "cross_red", "error", "play", "coffee", "laundry", "robot_done", "robot_error", "window",
       "printer", "meeting", "moon", "integration_down", "server_problem", "water_leak", "fridge_door", "frog_jump", "frog_sway", "frog_blink", "frog_croak",
     ],
   },
