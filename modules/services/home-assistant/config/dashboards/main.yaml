@@ -2969,7 +2969,8 @@ views:
             hold_action:
               action: none
           # Paused with the location rules above too (automations/cleaning.yaml)
-          - <<: *sched_toggle_base
+          - &robot_when_out
+            <<: *sched_toggle_base
             tap_action: *toggle_tap_action
             vertical: *toggle_vertical
             grid_options: *sched_toggle_grid_options
@@ -2985,7 +2986,7 @@ views:
           - type: heading
             heading: ""
           - type: heading
-            heading: Schedules
+            heading: All schedules
             icon: mdi:clock-outline
           - type: heading
             heading: Desk
@@ -2999,6 +3000,12 @@ views:
             entity: automation.desk_schedule
             primary: Standing breaks
             icon: mdi:desk
+            vertical: false
+            grid_options:
+              columns: 12
+              rows: 1
+          # The same toggle as under Location
+          - <<: *desk_location
             vertical: false
             grid_options:
               columns: 12
@@ -3289,6 +3296,26 @@ views:
             entity: automation.cleaning_robot_at_night
             primary: Night clean
             icon: mdi:weather-night
+          # The same toggle as under Location
+          - <<: *robot_when_out
+            vertical: false
+            grid_options:
+              columns: 12
+              rows: 1
+          # The whole home at 12:00 on the last day of a Vacation with an end (automations/cleaning.yaml)
+          - <<: *sched_toggle_base
+            secondary: *toggle_secondary
+            color: *toggle_color
+            tap_action: *toggle_tap_action
+            vertical: false
+            grid_options:
+              columns: 12
+              rows: 1
+            hold_action: *toggle_hold_action
+            type: *toggle_type
+            entity: automation.cleaning_robot_on_the_last_vacation_day
+            primary: Last Vacation day clean
+            icon: mdi:bag-suitcase
           # When each room and zone was last cleaned, by the robot or by hand (packages/cleaning.yaml). A tap marks it
           # as cleaned now; the living room marks its zones too. Green up to 3 days, amber up to 7, red after
           - &cleaned_living_room
