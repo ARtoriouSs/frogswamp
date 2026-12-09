@@ -262,7 +262,7 @@ Wi-Fi plugs with Tasmota (now: the NOUS A4T on the balcony) talk to HA through M
 1. Plug it in, join its Wi-Fi `tasmota-XXXX` and open `http://192.168.4.1`. Pick the home Wi-Fi (`pupsich-network-2G`, the plugs have no 5 GHz).
 2. Find its IP and MAC in the router's client list, or under *Information* in the plug's web UI. Add a DHCP reservation and a row to the table in the root README.
 3. In the plug's web UI, *Configuration → MQTT*: host `192.168.101.10`, port `1884`, user `tasmota`, the password from `just secret mosquitto/tasmota_password`, topic `<model>_<room>` (e.g. `nous_a4t_balcony`). Save, the plug restarts.
-4. In *Console*: `SetOption19 0` (Tasmota discovery, not the old HA MQTT discovery), `WebPassword <password>` (the web UI and its HTTP API are open to the LAN without it; the user is always `admin`), and the names: `Backlog DeviceName <Room> plug; FriendlyName1 <Room> plug 1; FriendlyName2 <Room> plug 2`.
+4. In *Console*: `SetOption19 0` (Tasmota discovery, not the old HA MQTT discovery), `WebPassword <password>` (the web UI and its HTTP API are open to the LAN without it; the user is always `admin`), and the names: `Backlog DeviceName <Room> plug; FriendlyName1 Socket 1; FriendlyName2 Socket 2` (HA puts the device name in front). A new name reaches HA only after `Restart 1`.
 5. In HA, rename the device and its entities to `<room>_plug` (`switch.<room>_plug_1`, `sensor.<room>_plug_power`, `sensor.<room>_plug_energy`…) and set the area.
 6. Calibrate it (below), then add it like any other device: the offline alert, the Notifications row, the Monitor tab and, for its energy, the steps in [Energy costs](#energy-costs).
 
