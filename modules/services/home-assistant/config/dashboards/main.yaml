@@ -3304,7 +3304,7 @@ views:
             heading: Light
             heading_style: subtitle
           - <<: *sched_toggle_base
-            secondary: *toggle_secondary
+            secondary: "{{ 'Cube · ' ~ ('On' if is_state(entity, 'on') else 'Off') }}"
             color: *toggle_color
             tap_action: *toggle_tap_action
             vertical: *toggle_vertical
@@ -3324,12 +3324,12 @@ views:
             bar: null
             hint: *cube_event_animations_hint
             entity: input_boolean.cube_events_paused
-            secondary: *paused_secondary
+            secondary: "{{ 'Cube · ' ~ ('Off' if is_state(entity, 'on') else 'On') }}"
             color: *paused_color
             primary: Event animations
             icon: mdi:animation-play
           - <<: *sched_toggle_base
-            secondary: *toggle_secondary
+            secondary: "{{ 'Cube · ' ~ ('On' if is_state(entity, 'on') else 'Off') }}"
             color: *toggle_color
             tap_action: *toggle_tap_action
             vertical: *toggle_vertical
@@ -3340,7 +3340,7 @@ views:
             primary: Night mode schedule
             icon: mdi:weather-night
           - <<: *sched_toggle_base
-            secondary: *toggle_secondary
+            secondary: "{{ 'Cube · ' ~ ('On' if is_state(entity, 'on') else 'Off') }}"
             color: *toggle_color
             tap_action: *toggle_tap_action
             vertical: *toggle_vertical
@@ -3351,7 +3351,7 @@ views:
             primary: Problem alerts
             icon: mdi:alert-outline
           - <<: *sched_toggle_base
-            secondary: *toggle_secondary
+            secondary: "{{ 'Thermostat screens · ' ~ ('On' if is_state(entity, 'on') else 'Off') }}"
             color: *toggle_color
             tap_action: *toggle_tap_action
             vertical: *toggle_vertical
@@ -3370,7 +3370,7 @@ views:
             bar: null
             hint: *tree_events_hint
             entity: input_boolean.tree_events_paused
-            secondary: *paused_secondary
+            secondary: "{{ 'Twinkly tree · ' ~ ('Off' if is_state(entity, 'on') else 'On') }}"
             color: *paused_color
             primary: Tree events
             icon: mdi:pine-tree
@@ -3383,7 +3383,7 @@ views:
             bar: null
             hint: *tree_alerts_hint
             entity: input_boolean.tree_alerts_paused
-            secondary: *paused_secondary
+            secondary: "{{ 'Twinkly tree · ' ~ ('Off' if is_state(entity, 'on') else 'On') }}"
             color: *paused_color
             primary: Tree alerts
             icon: mdi:alarm-light
