@@ -8,6 +8,7 @@ input_select:
     icon: mdi:string-lights
     options: &twinkly_effects
       - "Off"
+      - Red core
       - Rainbow
       - Spiral
       - Candy cane

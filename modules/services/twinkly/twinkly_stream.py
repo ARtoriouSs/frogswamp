@@ -204,7 +204,26 @@ def breathe(layout, t, state):
     return [scale(WARM, level)] * layout.count
 
 
+# A red sphere grows from the middle of the tree to past its edges, brightest on its surface, then fades and
+# starts again. Only the LEDs it has reached are lit, so the red spreads from the middle up, down and out
+def red_core(layout, t, state):
+    phase = (t * 0.2) % 1
+    radius = phase * 1.15
+    fade = 1.0 if phase < 0.85 else 1 - (phase - 0.85) / 0.15
+    out = []
+    for d in layout.middle:
+        if d > radius:
+            out.append((0, 0, 0))
+            continue
+        surface = max(0.0, 1 - (radius - d) / 0.12)
+        inside = 0.3 + 0.5 * (d / radius if radius else 0)
+        color = mix(scale((255, 0, 0), inside), (255, 60, 10), surface)
+        out.append(scale(color, fade))
+    return out
+
+
 EFFECTS = {
+    "red_core": red_core,
     "rainbow": rainbow,
     "spiral": spiral,
     "candy": candy,
