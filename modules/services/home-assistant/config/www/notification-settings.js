@@ -59,7 +59,8 @@ const SIGN_DURATIONS = [3, 5, 10, 15, 20, 30, 60];
 const WHILE = "while";
 const GAP = 8;
 const WIDTH = 320;
-const NARROW = 500;
+// Below this the title gets its own line over the checks
+const NARROW = 640;
 
 const known = (value) => {
   const picked = String(value ?? "").toLowerCase().split(",").map((token) => token.trim());
@@ -185,8 +186,8 @@ class FrogNotificationSettings extends HTMLElement {
     return signSetting(this.value(this.signHelper(sign, item.id)), item[sign.kind], sign.fallback);
   }
 
-  // The check, then the animation and the seconds, which are off while the check is. where is cell or title:
-  // a wide card shows them in the column, a narrow one under the title
+  // where cell: the check in the sign's column. where title: the animation and the seconds by the title, only
+  // while the check is on
   signFields(sign, item, where) {
     const { on, preset, duration } = this.sign(sign, item);
     const helper = escape(this.signHelper(sign, item.id));
@@ -195,16 +196,15 @@ class FrogNotificationSettings extends HTMLElement {
     const durations = item.ongoing || duration === WHILE ? [...seconds, WHILE] : seconds;
     const options = (list, current, text) =>
       list.map((value) => `<option value="${escape(value)}"${value === current ? " selected" : ""}>${escape(text(value))}</option>`).join("");
-    if (where === "title" && !on) return "";
-    const off = on ? "" : " disabled";
     const label = `${escape(item.title)}: ${sign.name.toLowerCase()}`;
     const data = `data-sign="${sign.kind}" data-sign-helper="${helper}"`;
-    const box = where === "cell" ? `<input type="checkbox" ${data} title="${escape(sign.hint)}" aria-label="${label}"${on ? " checked" : ""}>` : "";
-    return `<span class="sign ${where}">${box}${where === "title" ? `<ha-icon icon="${sign.icon}"></ha-icon>` : ""}<select ${data} data-sign-part="preset" aria-label="${label} animation"${off}>${options(
+    if (where === "cell") return `<span class="cell"><input type="checkbox" ${data} title="${escape(sign.hint)}" aria-label="${label}"${on ? " checked" : ""}></span>`;
+    if (!on) return "";
+    return `<span class="sign"><ha-icon icon="${sign.icon}"></ha-icon><select ${data} data-sign-part="preset" aria-label="${label} animation">${options(
       presets,
       preset,
       (value) => value.replace(/_/g, " ")
-    )}</select><select ${data} data-sign-part="duration" aria-label="${label} seconds"${off}>${options(
+    )}</select><select ${data} data-sign-part="duration" aria-label="${label} seconds">${options(
       durations,
       duration,
       (value) => (value === WHILE ? "while event runs" : `${value} s`)
@@ -256,7 +256,7 @@ class FrogNotificationSettings extends HTMLElement {
       ).join("<span></span>") +
       SIGNS.map(
         (sign) =>
-          `<span></span><button class="person" data-hint="${escape(sign.hint)}" aria-label="${escape(sign.hint)}"><span class="long">Animation · time</span><span class="short">${sign.letter}</span></button>`
+          `<span></span><button class="person" data-hint="${escape(sign.hint)}" aria-label="${escape(sign.hint)}"><span class="long">On</span><span class="short">${sign.letter}</span></button>`
       ).join("");
     const groups = [...new Set(items.map((item) => item.group))];
     const rows = groups
@@ -266,19 +266,20 @@ class FrogNotificationSettings extends HTMLElement {
       })
       .join("");
     root.innerHTML = `<style>
+      :host { display: block; }
       ha-card { padding: 12px 16px; }
-      .grid { display: grid; grid-template-columns: minmax(0, 1fr) repeat(3, 56px) 16px repeat(3, 56px) 16px repeat(2, 56px) repeat(${SIGNS.length}, 16px 220px); align-items: center; row-gap: 2px; }
+      .grid { display: grid; grid-template-columns: minmax(0, 1fr) repeat(3, 48px) 12px repeat(3, 48px) 12px repeat(2, 48px) repeat(${SIGNS.length}, 12px 48px); align-items: stretch; }
       :host(.narrow) .grid { grid-template-columns: minmax(0, 1fr) repeat(3, 30px) 8px repeat(3, 30px) 8px repeat(2, 30px) repeat(${SIGNS.length}, 8px 30px); }
-      .sign { display: flex; align-items: center; gap: 4px; }
-      .sign.cell { justify-content: flex-start; }
+      /* A row's cells sit in the grid, the very thin line runs under all of them */
+      .line { display: contents; }
+      .line > * { border-bottom: 1px solid color-mix(in srgb, var(--divider-color) 45%, transparent); }
+      .line > .cell, .line > span:empty { display: flex; align-items: center; justify-content: center; }
+      :host(.narrow) .line > .title { border-bottom: none; }
+      .sign { display: inline-flex; align-items: center; gap: 4px; }
       .sign ha-icon { --mdc-icon-size: 16px; color: var(--secondary-text-color); }
       .sign select { font: inherit; font-size: 12px; color: var(--primary-text-color); background: transparent;
         border: 1px solid var(--divider-color); border-radius: 6px; padding: 1px 2px; }
       .sign select[data-sign-part="preset"] { width: 130px; }
-      .sign.title { display: none; }
-      :host(.narrow) .sign.title { display: flex; }
-      :host(.narrow) .sign.cell { justify-content: center; }
-      :host(.narrow) .sign.cell select { display: none; }
       :host(.narrow) .title { grid-column: 1 / -1; padding-bottom: 0; }
       :host(.narrow) .first { grid-column: 2; }
       .channel { text-align: center; font-weight: 500; display: flex; justify-content: center; gap: 4px; }
@@ -298,7 +299,7 @@ class FrogNotificationSettings extends HTMLElement {
       .title { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; padding: 6px 0; min-width: 0; }
       .default { font-size: 11px; color: var(--secondary-text-color); border: 1px solid var(--divider-color);
         border-radius: 8px; padding: 0 6px; }
-      .cell { display: flex; justify-content: center; }
+      .cell { display: flex; align-items: center; justify-content: center; }
       .child { padding-left: 22px; font-size: 13px; }
       .own { font-size: 11px; color: var(--secondary-text-color); display: inline-flex; align-items: center; gap: 3px; }
       .own input { width: 14px; height: 14px; }
@@ -380,9 +381,9 @@ class FrogNotificationSettings extends HTMLElement {
           : `<button class="test" data-action="ask" ${data}>Test</button>`;
     const signTitles = child ? "" : SIGNS.map((sign) => this.signFields(sign, item, "title")).join("");
     const signCells = SIGNS.map((sign) => `<span></span>${child ? "<span></span>" : this.signFields(sign, item, "cell")}`).join("");
-    return `<span class="title${child ? " child" : ""}">${toggle}${ownBox}${escape(title)}${hint}${this.levelField(item, child)}${this.timeField(item, child)}${signTitles}${label}${test}</span>${CHANNELS.map(([, , columns], channel) =>
+    return `<div class="line"><span class="title${child ? " child" : ""}">${toggle}${ownBox}${escape(title)}${hint}${this.levelField(item, child)}${this.timeField(item, child)}${signTitles}${label}${test}</span>${CHANNELS.map(([, , columns], channel) =>
       columns.map(([token], index) => box(token, channel + index)).join("")
-    ).join("<span></span>")}${signCells}`;
+    ).join("<span></span>")}${signCells}</div>`;
   }
 
   // A change of the check or of a select writes the whole value again

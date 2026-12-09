@@ -142,7 +142,7 @@ test("the columns are the cube and the tree, the tree has the service's events",
   for (const name of ["blinds_open", "blinds_close", "curtains_open", "curtains_close", "error"]) assert.ok(tree.presets.includes(name));
 });
 
-test("a parent row has the cube check and selects, off disables them, a child row has no cube", () => {
+test("a parent row has the cube check, its selects show by the title only while it is on, a child row has no signs", () => {
   const card = new t.FrogNotificationSettings();
   card.config = { catalog: "sensor.catalog" };
   card.open = new Set();
@@ -153,15 +153,25 @@ test("a parent row has the cube check and selects, off disables them, a child ro
   assert.doesNotMatch(on, /data-sign="tree" [^>]*type|type="checkbox" data-sign="tree"[^>]* checked/);
   assert.match(on, /<option value="laundry" selected>laundry<\/option>/);
   assert.match(on, /<option value="10" selected>10 s<\/option>/);
-  assert.doesNotMatch(on, /data-sign="cube"[^>]*data-sign-part="preset"[^>]* disabled/);
+  assert.match(on, /data-sign="cube"[^>]*data-sign-part="preset"/);
   card._hass = { states: { "input_text.notification_cube_laundry_finished": { state: "none" }, "input_text.notification_tree_laundry_finished": { state: "error:5" } } };
   const off = card.row(item, null, ["push_admin"]);
   assert.doesNotMatch(off, /type="checkbox" data-sign="cube"[^>]* checked/);
-  assert.match(off, /data-sign="cube"[^>]*data-sign-part="preset"[^>]* disabled/);
+  assert.doesNotMatch(off, /data-sign="cube"[^>]*data-sign-part="preset"/);
   assert.match(off, /type="checkbox" data-sign="tree"[^>]* checked/);
   assert.match(off, /<option value="error" selected>error<\/option>/);
   card._hass = { states: {}, devices: {}, entities: {} };
   assert.doesNotMatch(card.row({ ...item, child_hint: "device" }, { key: "switch.x", title: "X" }, ["push_admin"]), /data-sign/);
+});
+
+test("every row is one line, so the thin line runs under all its cells", () => {
+  const card = new t.FrogNotificationSettings();
+  card.config = { catalog: "sensor.catalog" };
+  card.open = new Set();
+  card._hass = { states: {} };
+  const row = card.row({ id: "x", title: "X", hint: "h", default: "push_admin" }, null, ["push_admin"]);
+  assert.match(row, /^<div class="line">/);
+  assert.match(row, /<\/div>$/);
 });
 
 test("only a parent row has the show-children toggle", () => {
