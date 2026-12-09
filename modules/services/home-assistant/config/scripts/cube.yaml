@@ -49,6 +49,22 @@ cube_event:
           target:
             entity_id: "{{ cube }}"
 
+# Ends the event animation now (one played "while event runs"): back to the background, and to 0% in the quiet mode
+cube_event_stop:
+  alias: "Cube: stop the event animation"
+  icon: mdi:stop
+  mode: queued
+  sequence:
+    - action: script.turn_off
+      target:
+        entity_id: script.cube_event
+    - action: cubematrix.stop
+      target:
+        entity_id: light.cube_matrix_192_168_101_121
+    - if: "{% from 'cube.jinja' import cube_quiet %}{{ cube_quiet() }}"
+      then:
+        - action: script.cube_brightness_off
+
 # 0% in HA. The raw value is 1 of 255: 0 would turn the light off, and the lamp can't stay off,
 # so this is its "off"
 cube_brightness_off:

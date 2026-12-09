@@ -53,7 +53,12 @@ rest_command:
     url: http://127.0.0.1:8133/event
     method: post
     content_type: application/json
-    payload: '{"event": "{{ event }}", "color": {{ color | to_json }}, "duration": {{ duration | float(5) }}}'
+    payload: '{"event": "{{ event }}", "color": {{ color | to_json }}, "duration": {{ duration | to_json }}}'
+  twinkly_event_stop:
+    url: http://127.0.0.1:8133/event/stop
+    method: post
+    content_type: application/json
+    payload: '{"event": "{{ event | default() }}"}'
 
 script:
   twinkly_event:
@@ -65,18 +70,20 @@ script:
       event:
         description: >-
           Saved ones in their own colours: blinds_open (dark yellow, top to bottom), blinds_close (bottom to top),
-          curtains_open (white, sides to the middle), curtains_close (middle to the sides), error (red blinking).
+          curtains_open (white, sides to the middle), curtains_close (middle to the sides), error (red blinking),
+          police (red and blue).
           Ones in the picked colour: flash, pulse, wipe_up, wipe_down, rings, spin, burst (a rainbow), sparkle
         required: true
         selector:
           select:
-            options: [blinds_open, blinds_close, curtains_open, curtains_close, error, flash, pulse, wipe_up, wipe_down, rings, spin, burst, sparkle]
+            options: [blinds_open, blinds_close, curtains_open, curtains_close, error, police, flash, pulse, wipe_up, wipe_down, rings, spin, burst, sparkle]
       color:
         description: Not used by the saved ones and burst
         default: [255, 255, 255]
         selector:
           color_rgb:
       duration:
+        description: Seconds, or while (until script.twinkly_event_stop, an hour at most)
         default: 5
         selector:
           number:
@@ -89,7 +96,22 @@ script:
         data:
           event: "{{ event }}"
           color: "{{ color | default([255, 255, 255]) }}"
-          duration: "{{ duration | default(5) }}"
+          duration: "{{ 'while' if duration | default(5) | string == 'while' else duration | default(5) | float(5) }}"
+
+  twinkly_event_stop:
+    alias: "Twinkly: stop the event animation"
+    description: Ends an event played with the duration while. With event, only when that one is playing
+    icon: mdi:stop
+    mode: parallel
+    fields:
+      event:
+        selector:
+          text:
+    sequence:
+      - action: rest_command.twinkly_event_stop
+        continue_on_error: true
+        data:
+          event: "{{ event | default('') }}"
 
 automation:
   - id: repo_twinkly_effect_from_picker

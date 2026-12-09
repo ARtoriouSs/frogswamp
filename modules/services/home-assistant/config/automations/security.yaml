@@ -258,6 +258,10 @@
         id: water_leak
         title: "💧 Water leak - {{ place }}"
         message: "The sensor {{ spot }} found water at {{ now().strftime('%H:%M') }}"
+        # A cube or tree sign set to "while event runs" plays until this sensor is dry
+        ongoing:
+          entities: ["{{ trigger.entity_id }}"]
+          state: "on"
         data:
           tag: "leak-{{ trigger.entity_id }}"
           channel: alarm_stream

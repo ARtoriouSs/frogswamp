@@ -38,7 +38,7 @@ const SIGNS = [
     presets: [
       "arrow_up", "arrow_down", "arrow_left", "arrow_right", "blinds_open", "blinds_close", "curtains_open", "curtains_close",
       "check", "check_red", "cross_green", "cross_red", "play", "coffee", "laundry", "robot_done", "robot_error", "window",
-      "printer", "meeting", "moon", "integration_down", "server_problem", "frog_jump", "frog_sway", "frog_blink", "frog_croak",
+      "printer", "meeting", "moon", "integration_down", "server_problem", "police", "frog_jump", "frog_sway", "frog_blink", "frog_croak",
     ],
   },
   {
@@ -47,14 +47,16 @@ const SIGNS = [
     icon: "mdi:pine-tree",
     letter: "T",
     fallback: "flash:5",
-    hint: "Tree\nA short animation on the Twinkly tree in the living room, over its effect or its own mode, then it goes on.\nBlinds, curtains and error have their own colours, the others are white. Mute all stops it too",
+    hint: "Tree\nA short animation on the Twinkly tree in the living room, over its effect or its own mode, then it goes on.\nBlinds, curtains, error and police have their own colours, the others are white. Mute all stops it too",
     presets: [
-      "blinds_open", "blinds_close", "curtains_open", "curtains_close", "error", "flash", "pulse", "wipe_up", "wipe_down",
+      "blinds_open", "blinds_close", "curtains_open", "curtains_close", "error", "police", "flash", "pulse", "wipe_up", "wipe_down",
       "rings", "spin", "burst", "sparkle",
     ],
   },
 ];
 const SIGN_DURATIONS = [3, 5, 10, 15, 20, 30, 60];
+// The last choice for a notification whose alert says when its event ends ("ongoing" in the catalogue)
+const WHILE = "while";
 const GAP = 8;
 const WIDTH = 320;
 const NARROW = 500;
@@ -86,14 +88,14 @@ const levelValue = (text) => {
 };
 
 // Same rules as notification_sign in notifications.jinja. Off still keeps a preset and a time, to show in the selects.
-// base is the column's own fallback, for a row with nothing in the catalogue
-const SIGN_VALUE = /^[a-z0-9_]+:[0-9.]+$/;
+// base is the column's own fallback, for a row with nothing in the catalogue. The time is seconds or while
+const SIGN_VALUE = /^[a-z0-9_]+:([0-9.]+|while)$/;
 const signSetting = (value, fallback, base = "check:5") => {
   const own = String(value ?? "").trim().toLowerCase();
   const picked = own === "none" || SIGN_VALUE.test(own) ? own : String(fallback || "none").toLowerCase();
   const [preset, duration] = (picked === "none" ? String(fallback || base) : picked).split(":");
   const [basePreset, baseDuration] = base.split(":");
-  return { on: picked !== "none", preset: preset || basePreset, duration: Number(duration) || Number(baseDuration) };
+  return { on: picked !== "none", preset: preset || basePreset, duration: duration === WHILE ? WHILE : Number(duration) || Number(baseDuration) };
 };
 
 const signValue = (on, preset, duration) => (on ? `${preset}:${duration}` : "none");
@@ -189,7 +191,8 @@ class FrogNotificationSettings extends HTMLElement {
     const { on, preset, duration } = this.sign(sign, item);
     const helper = escape(this.signHelper(sign, item.id));
     const presets = sign.presets.includes(preset) ? sign.presets : [preset, ...sign.presets];
-    const durations = SIGN_DURATIONS.includes(duration) ? SIGN_DURATIONS : [...SIGN_DURATIONS, duration].sort((a, b) => a - b);
+    const seconds = duration === WHILE || SIGN_DURATIONS.includes(duration) ? SIGN_DURATIONS : [...SIGN_DURATIONS, duration].sort((a, b) => a - b);
+    const durations = item.ongoing || duration === WHILE ? [...seconds, WHILE] : seconds;
     const options = (list, current, text) =>
       list.map((value) => `<option value="${escape(value)}"${value === current ? " selected" : ""}>${escape(text(value))}</option>`).join("");
     if (where === "title" && !on) return "";
@@ -204,7 +207,7 @@ class FrogNotificationSettings extends HTMLElement {
     )}</select><select ${data} data-sign-part="duration" aria-label="${label} seconds"${off}>${options(
       durations,
       duration,
-      (value) => `${value} s`
+      (value) => (value === WHILE ? "while event runs" : `${value} s`)
     )}</select></span>`;
   }
 
@@ -387,7 +390,8 @@ class FrogNotificationSettings extends HTMLElement {
     const sign = SIGNS.find((entry) => entry.kind === kind);
     const item = this.items().find((entry) => this.signHelper(sign, entry.id) === helper);
     const next = { ...this.sign(sign, item), ...change };
-    this._hass.callService("input_text", "set_value", { entity_id: helper, value: signValue(next.on, next.preset, Number(next.duration)) });
+    const duration = next.duration === WHILE ? WHILE : Number(next.duration);
+    this._hass.callService("input_text", "set_value", { entity_id: helper, value: signValue(next.on, next.preset, duration) });
   }
 
   save(helper) {

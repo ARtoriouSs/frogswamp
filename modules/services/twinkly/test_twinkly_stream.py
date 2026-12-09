@@ -116,6 +116,29 @@ def test_error_blinks_the_whole_tree_red_twice_a_second():
     assert set(ts.EVENTS["error"](layout, 0.5 / 4 + 0.001, None, state)) == {(255, 0, 0)}
 
 
+def test_police_turns_the_whole_tree_red_then_blue():
+    layout = ts.Layout(ts.clean_layout(cone()))
+    state = {"duration": 4}
+    assert set(ts.EVENTS["police"](layout, 0.0, None, state)) == {(255, 0, 0)}
+    assert set(ts.EVENTS["police"](layout, 0.25 / 4 + 0.001, None, state)) == {(0, 40, 255)}
+
+
+def test_a_while_event_plays_until_it_is_stopped():
+    device = FakeDevice("color")
+    player = ts.Player(device)
+    player.play_event("police", None, "while")
+    assert player.event["duration"] == ts.WHILE_LIMIT
+    player.step()
+    player.event["start"] -= 600
+    player.step()
+    assert player.event is not None and device.current == "rt"
+    player.stop_event("flash")
+    assert player.event is not None
+    player.stop_event("police")
+    player.step()
+    assert player.event is None and device.current == "color"
+
+
 def test_colours_from_a_list_or_hex_and_junk_is_white():
     assert ts.parse_color([300, -1, 10]) == (255, 0, 10)
     assert ts.parse_color("#ff8000") == (255, 128, 0)
@@ -260,6 +283,7 @@ def test_http_api():
 
     assert post("/effect", {"effect": "Aurora", "speed": 1.5})["effect"] == "aurora"
     assert post("/event", {"event": "spin", "color": [0, 0, 255], "duration": 3})["event"] == "spin"
+    assert post("/event/stop", {"event": "spin"})["event"] is None
     status = json.load(urllib.request.urlopen(base + "/status"))
     assert "off" in status["effects"] and "spin" in status["events"]
     with pytest.raises(urllib.error.HTTPError) as error:

@@ -192,3 +192,22 @@
       sssss
       ssssg
       .www.
+
+# The whole cube red and blue in turn, 4 changes a second: an alarm such as a water leak
+- name: police
+  size: 5x5
+  palette: {r: '#ff0000', b: '#0028ff'}
+  fps: 4
+  frames:
+    - |
+      rrrrr
+      rrrrr
+      rrrrr
+      rrrrr
+      rrrrr
+    - |
+      bbbbb
+      bbbbb
+      bbbbb
+      bbbbb
+      bbbbb

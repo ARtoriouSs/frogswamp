@@ -7,7 +7,8 @@ Two kinds: a continuous effect that loops until it is changed, and a short event
 HTTP API on localhost, for HA's rest_command and rest sensor:
   GET  /status                                   what plays now, the lists of effects and events
   POST /effect {"effect": "spiral", "speed": 1}  "off" gives the string back to its own mode
-  POST /event  {"event": "pulse", "color": [255, 0, 0], "duration": 5}
+  POST /event  {"event": "pulse", "color": [255, 0, 0], "duration": 5}   "while" plays until /event/stop (1 h at most)
+  POST /event/stop {"event": "police"}           ends that event now, or any event without a name
 
 The protocol isn't documented by Twinkly, it follows the xled project: login and verify over HTTP, the mode set
 to rt, then frames to UDP 7777. A frame is 3 bytes (RGB) per LED in wire order, sent in chunks of 900 bytes
@@ -35,6 +36,8 @@ CHUNK = 900
 FPS = 25
 # A new login a bit before the 4 h token runs out
 TOKEN_MARGIN = 300
+# The longest an event with the duration "while" plays without a stop
+WHILE_LIMIT = 3600
 # How often the mode is read while streaming. The string has one login at a time: HA's Twinkly integration logs
 # in again on its 30 s poll, and our frames are dropped until we log in again, which this read does on its 401.
 # It also sees the Twinkly app or the Mode picker taking the string back
@@ -341,12 +344,19 @@ def error(layout, p, color, state):
     return [(255, 0, 0) if on else (0, 0, 0)] * layout.count
 
 
+# The whole tree red and blue in turn, 4 changes a second: an alarm such as a water leak
+def police(layout, p, color, state):
+    red = int(p * state.get("duration", 5) * 4) % 2 == 0
+    return [(255, 0, 0) if red else (0, 40, 255)] * layout.count
+
+
 EVENTS = {
     "blinds_open": blinds_open,
     "blinds_close": blinds_close,
     "curtains_open": curtains_open,
     "curtains_close": curtains_close,
     "error": error,
+    "police": police,
     "flash": flash,
     "pulse": pulse,
     "wipe_up": wipe_up,
@@ -506,9 +516,16 @@ class Player:
     def play_event(self, name, color=None, duration=5.0):
         if name not in EVENTS:
             raise ValueError(f"unknown event {name}")
-        duration = max(0.5, min(120.0, float(duration)))
+        # while: until stop_event, an hour at most
+        duration = WHILE_LIMIT if str(duration).lower() == "while" else max(0.5, min(120.0, float(duration)))
         with self.lock:
             self.event = {"name": name, "color": parse_color(color), "duration": duration, "start": time.monotonic(), "state": {"duration": duration}}
+        self.wake.set()
+
+    def stop_event(self, name=None):
+        with self.lock:
+            if self.event and (not name or self.event["name"] == name):
+                self.event = None
         self.wake.set()
 
     def wanted(self):
@@ -631,6 +648,8 @@ def handler_for(player):
                     player.set_effect(str(body.get("effect", "off")).lower(), body.get("speed"))
                 elif self.path == "/event":
                     player.play_event(str(body.get("event", "")).lower(), body.get("color"), body.get("duration", 5))
+                elif self.path == "/event/stop":
+                    player.stop_event(str(body.get("event") or "").lower() or None)
                 else:
                     return self.reply(404, {"error": "not found"})
                 self.reply(200, player.status())

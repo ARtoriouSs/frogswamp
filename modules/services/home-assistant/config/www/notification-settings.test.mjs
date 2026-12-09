@@ -122,6 +122,20 @@ test("sign: empty is the catalogue's, none is off, a preset and seconds is on, j
   assert.equal(t.signValue(false, "window", 5), "none");
 });
 
+test("while event runs is offered only to a notification that can say when its event ends", () => {
+  assert.deepEqual(plain(t.signSetting("police:while", undefined)), { on: true, preset: "police", duration: "while" });
+  assert.equal(t.signValue(true, "police", "while"), "police:while");
+  const card = new t.FrogNotificationSettings();
+  card.config = { catalog: "sensor.catalog" };
+  card.open = new Set();
+  card._hass = { states: {} };
+  const leak = { id: "water_leak", title: "Water leak", hint: "h", default: "push_admin", ongoing: true, cube: "police:while" };
+  const row = card.row(leak, null, ["push_admin"]);
+  assert.match(row, /<option value="while" selected>while event runs<\/option>/);
+  const plainRow = card.row({ id: "x", title: "X", hint: "h", default: "push_admin", cube: "check:5" }, null, ["push_admin"]);
+  assert.doesNotMatch(plainRow, /value="while"/);
+});
+
 test("the columns are the cube and the tree, the tree has the service's events", () => {
   assert.deepEqual(plain(t.SIGNS.map((sign) => sign.kind)), ["cube", "tree"]);
   const tree = t.SIGNS.find((sign) => sign.kind === "tree");

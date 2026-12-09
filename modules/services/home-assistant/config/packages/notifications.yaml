@@ -1010,6 +1010,12 @@ script:
         description: Skip the owner or the partner while away, if the other one is home. Both away get it as usual
         selector:
           boolean:
+      ongoing:
+        description: >-
+          When the event ends, for a cube or tree sign set to "while event runs": {entities: [...], state: "on"}, it
+          runs while any of them is in that state. Without it such a sign plays 10 s
+        selector:
+          object:
     sequence:
       - variables:
           picked: "{% from 'notifications.jinja' import notification_tokens %}{{ notification_tokens(id, key | default('')) }}"
@@ -1028,6 +1034,13 @@ script:
           tree: >-
             {% from 'notifications.jinja' import notification_sign %}
             {{ {} if is_state('input_boolean.notifications_muted', 'on') else notification_sign('tree', id) }}
+          # A "while event runs" sign goes to script.notification_signs_while, or plays 10 s when the caller can't
+          # say when the event ends
+          has_ongoing: "{{ ongoing is defined and ongoing is mapping and (ongoing.entities | default([])) | count > 0 }}"
+          cube_while: "{{ cube if cube and cube.duration == 'while' and has_ongoing else {} }}"
+          tree_while: "{{ tree if tree and tree.duration == 'while' and has_ongoing else {} }}"
+          cube_now: "{{ {} if cube_while else (dict(cube, duration=10) if cube and cube.duration == 'while' else cube) }}"
+          tree_now: "{{ {} if tree_while else (dict(tree, duration=10) if tree and tree.duration == 'while' else tree) }}"
           known: >-
             {% from 'notifications.jinja' import notification_catalog %}
             {{ notification_catalog() | from_json | selectattr('id', 'eq', id) | list | count > 0 }}
@@ -1089,23 +1102,89 @@ script:
               audience: "{{ roles }}"
               title: "{{ title }}"
               message: "{{ message }}"
+      - if: "{{ cube_while or tree_while }}"
+        then:
+          - action: script.turn_on
+            target:
+              entity_id: script.notification_signs_while
+            data:
+              variables:
+                cube: "{{ cube_while }}"
+                tree: "{{ tree_while }}"
+                ongoing: "{{ ongoing }}"
       # The tree's service plays it on its own, so this doesn't wait
+      - if: "{{ tree_now }}"
+        then:
+          - action: script.twinkly_event
+            continue_on_error: true
+            data:
+              event: "{{ tree_now.preset }}"
+              duration: "{{ tree_now.duration }}"
+      # Last, as it waits for the animation to end: the problem signs play one after the other
+      - if: "{{ cube_now }}"
+        then:
+          - action: script.cube_event
+            continue_on_error: true
+            data:
+              preset: "{{ cube_now.preset }}"
+              repeat: forever
+              duration: "{{ cube_now.duration }}"
+
+  # A cube or tree sign set to "while event runs": it plays until none of the ongoing entities is in its state,
+  # an hour at most. The cube's show starts again every minute, so another event on the cube doesn't end it
+  notification_signs_while:
+    alias: Play a notification sign while its event runs
+    icon: mdi:alarm-light
+    mode: parallel
+    max: 10
+    fields:
+      cube:
+        description: '{"preset": ...} or {}'
+        selector:
+          object:
+      tree:
+        description: '{"preset": ...} or {}'
+        selector:
+          object:
+      ongoing:
+        description: "{entities: [...], state: on}"
+        selector:
+          object:
+    sequence:
+      - variables:
+          entities: "{{ ongoing.entities | default([]) }}"
+          wanted: "{{ ongoing.state | default('on') | string }}"
       - if: "{{ tree }}"
         then:
           - action: script.twinkly_event
             continue_on_error: true
             data:
               event: "{{ tree.preset }}"
-              duration: "{{ tree.duration }}"
-      # Last, as it waits for the animation to end: the problem signs play one after the other
-      - if: "{{ cube }}"
+              duration: while
+      - repeat:
+          sequence:
+            - if: "{{ cube }}"
+              then:
+                - action: script.turn_on
+                  target:
+                    entity_id: script.cube_event
+                  data:
+                    variables:
+                      preset: "{{ cube.preset }}"
+                      repeat: forever
+                      duration: 65
+            - wait_template: "{{ entities | select('is_state', wanted) | list | count == 0 }}"
+              timeout: "00:01:00"
+          until: "{{ entities | select('is_state', wanted) | list | count == 0 or repeat.index >= 60 }}"
+      - if: "{{ tree }}"
         then:
-          - action: script.cube_event
+          - action: script.twinkly_event_stop
             continue_on_error: true
             data:
-              preset: "{{ cube.preset }}"
-              repeat: forever
-              duration: "{{ cube.duration }}"
+              event: "{{ tree.preset }}"
+      - if: "{{ cube }}"
+        then:
+          - action: script.cube_event_stop
 
   notification_push:
     alias: Send one push

@@ -3,11 +3,13 @@
    setting is empty. level is the battery % that triggers it, until another one is set on the tab (notification_level
    below), level_text is the word before the field. It also needs an input_number.notification_level_<id>, and one
    per child. cube is the default sign on the office cube, "preset:seconds" (notification_sign below), tree the same
-   on the Twinkly tree (an event of script.twinkly_event); missing is off. Every notification has an
+   on the Twinkly tree (an event of script.twinkly_event); missing is off. seconds can be "while" (while event
+   runs) for a notification with "ongoing": its alert passes send_notification an ongoing that says when the event
+   ends. Every notification has an
    input_text.notification_cube_<id> and input_text.notification_tree_<id> for them, the child rows use their parent's #}
 {% macro notification_catalog() -%}
 {{- [
-  {"id": "water_leak", "group": "Home", "title": "Water leak", "default": "push_admin, telegram_admin, telegram_partner",
+  {"id": "water_leak", "group": "Home", "title": "Water leak", "default": "push_admin, telegram_admin, telegram_partner", "ongoing": true, "cube": "police:while", "tree": "police:while",
    "hint": "A leak sensor (kitchen under the sink, master bathroom by the washing machine) reports water. Sent at once, on the alarm channel"},
   {"id": "arm_mode", "group": "Home", "title": "Arm mode alert", "default": "push_admin, telegram_admin, telegram_partner",
    "hint": "While Arm mode is on: a fridge or freezer door opens, or a listed device changes state: windows, TV, PS5, PC, laptop, desk, office switch, coffee machine and its drinks, washing machine, dryer, thermostats, guest towel heat, robot vacuum, blinds, curtains. The full list is on the Security tab. 2 min after Arm mode starts"},
@@ -261,11 +263,12 @@
 {% macro notification_sign(kind, id) -%}
 {%- set item = notification_catalog() | from_json | selectattr('id', 'eq', id) | first -%}
 {%- set own = states('input_text.notification_' ~ kind ~ '_' ~ id) | string | trim | lower -%}
-{%- set value = own if own == 'none' or own is match('^[a-z0-9_]+:[0-9.]+$') else ((item[kind] if item else none) or 'none') -%}
+{%- set value = own if own == 'none' or own is match('^[a-z0-9_]+:([0-9.]+|while)$') else ((item[kind] if item else none) or 'none') -%}
 {%- if value == 'none' -%}
 {{- {} | to_json -}}
 {%- else -%}
-{{- {'preset': value.split(':')[0], 'duration': value.split(':')[1] | float} | to_json -}}
+{%- set seconds = value.split(':')[1] -%}
+{{- {'preset': value.split(':')[0], 'duration': seconds if seconds == 'while' else seconds | float} | to_json -}}
 {%- endif -%}
 {%- endmacro %}
 
