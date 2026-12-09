@@ -133,6 +133,9 @@
 # picked there. The washing machine, the dryer and the robot's errors play their sign from their own alerts
 - id: repo_cube_event_animations
   alias: "Cube: event animations"
+  # Always on, it also starts the tree's signs. The cube's and the tree's Events switches are checked in
+  # script.send_notification
+  initial_state: true
   mode: restart
   triggers:
     - trigger: state

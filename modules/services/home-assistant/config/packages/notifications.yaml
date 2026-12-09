@@ -847,6 +847,17 @@ input_text:
 # the voice job announcements and the cube and tree signs; Mute Satellite1 stops only the satellite ones. No initial,
 # so HA restores them
 input_boolean:
+  # The cube and tree switches on the Light & media and Schedules tabs. On = paused, so a new install starts with
+  # them working. Events: the home events (gate events in the catalogue), Alerts: every other notification's tree sign
+  cube_events_paused:
+    name: Cube events paused
+    icon: mdi:animation-play
+  tree_events_paused:
+    name: Tree events paused
+    icon: mdi:animation-play
+  tree_alerts_paused:
+    name: Tree alerts paused
+    icon: mdi:alarm-light
   notifications_muted:
     name: Mute all notifications
     icon: mdi:bell-off
@@ -1028,12 +1039,22 @@ script:
             {% if is_state('input_boolean.notifications_muted', 'on') %}[]
             {% elif is_state('input_boolean.notifications_satellite_muted', 'on') %}{{ present | reject('match', 'satellite') | list }}
             {% else %}{{ present }}{% endif %}
+          # A home event (gate events) follows the cube's and the tree's Events switches, the tree's other signs its
+          # Alerts switch (Light & media tab)
+          event_row: >-
+            {% from 'notifications.jinja' import notification_catalog %}
+            {{ notification_catalog() | from_json | selectattr('id', 'eq', id) | selectattr('gate', 'defined')
+               | selectattr('gate', 'eq', 'events') | list | count > 0 }}
           cube: >-
             {% from 'notifications.jinja' import notification_sign %}
-            {{ {} if is_state('input_boolean.notifications_muted', 'on') else notification_sign('cube', id) }}
+            {{ {} if is_state('input_boolean.notifications_muted', 'on')
+                     or (event_row and is_state('input_boolean.cube_events_paused', 'on'))
+               else notification_sign('cube', id) }}
           tree: >-
             {% from 'notifications.jinja' import notification_sign %}
-            {{ {} if is_state('input_boolean.notifications_muted', 'on') else notification_sign('tree', id) }}
+            {{ {} if is_state('input_boolean.notifications_muted', 'on')
+                     or is_state('input_boolean.tree_events_paused' if event_row else 'input_boolean.tree_alerts_paused', 'on')
+               else notification_sign('tree', id) }}
           # A "while event runs" sign goes to script.notification_signs_while, or plays 10 s when the caller can't
           # say when the event ends
           has_ongoing: "{{ ongoing is defined and ongoing is mapping and (ongoing.entities | default([])) | count > 0 }}"

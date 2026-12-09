@@ -32,9 +32,8 @@ blinds_run:
              and is_state('binary_sensor.living_room_balcony_window_sensor_contact', 'on')
              and is_state('input_boolean.balcony_blind_hold_paused', 'off') }}
     # The Blinds opening or closing notification (the cube and tree signs), started on its own so the move doesn't
-    # wait for the cube. Only while Event animations is on, like the other events
-    - if: >-
-        {{ move != 'stop' and is_state('automation.cube_animations_for_desk_blinds_and_modes', 'on') }}
+    # wait for the cube. The Events switches are checked there
+    - if: "{{ move != 'stop' }}"
       then:
         - variables:
             opening: "{{ move in ['open', 'full_close_open', 'open_door', 'slats_open', 'slats_reset', 'raise', 'raise_reset'] }}"

@@ -71,12 +71,12 @@ script:
         description: >-
           Saved ones in their own colours: blinds_open (dark yellow, top to bottom), blinds_close (bottom to top),
           curtains_open (white, sides to the middle), curtains_close (middle to the sides), error (red blinking),
-          police (red and blue).
+          water_leak (red and blue).
           Ones in the picked colour: flash, pulse, wipe_up, wipe_down, rings, spin, burst (a rainbow), sparkle
         required: true
         selector:
           select:
-            options: [blinds_open, blinds_close, curtains_open, curtains_close, error, police, flash, pulse, wipe_up, wipe_down, rings, spin, burst, sparkle]
+            options: [blinds_open, blinds_close, curtains_open, curtains_close, error, water_leak, flash, pulse, wipe_up, wipe_down, rings, spin, burst, sparkle]
       color:
         description: Not used by the saved ones and burst
         default: [255, 255, 255]

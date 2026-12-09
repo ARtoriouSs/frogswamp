@@ -2240,10 +2240,13 @@ views:
             entity: automation.cube_another_frog_every_hour
             primary: Frog every hour
             icon: frog:frog-face
+          # On means paused: the switch shows On while the signs play
           - <<: *cube_automation_base
-            entity: automation.cube_animations_for_desk_blinds_and_modes
+            entity: input_boolean.cube_events_paused
             primary: Event animations
             icon: mdi:animation-play
+            secondary: &paused_secondary "{{ 'Off' if is_state(entity, 'on') else 'On' }}"
+            color: &paused_color "{{ 'disabled' if is_state(entity, 'on') else 'green' }}"
             # frog-bar-card for its hint, no bar
             type: custom:frog-bar-card
             bar: null
@@ -2342,6 +2345,30 @@ views:
               rows: 2
             tap_action:
               action: more-info
+          # The tree's notification signs (Tree column on the Notifications tab). On means paused
+          - <<: *cube_automation_base
+            entity: input_boolean.tree_events_paused
+            primary: Tree events
+            icon: mdi:pine-tree
+            secondary: *paused_secondary
+            color: *paused_color
+            type: custom:frog-bar-card
+            bar: null
+            hint: &tree_events_hint |-
+              The tree's animations for home events: the blinds and curtains moving, the desk, modes turned on or off by hand,
+              a TV cast, coffee ready, the robot done, a window opened, the printer starting.
+              Which animation each one plays is in the Tree column on the Notifications tab
+          - <<: *cube_automation_base
+            entity: input_boolean.tree_alerts_paused
+            primary: Tree alerts
+            icon: mdi:alarm-light
+            secondary: *paused_secondary
+            color: *paused_color
+            type: custom:frog-bar-card
+            bar: null
+            hint: &tree_alerts_hint |-
+              The tree's animations for every other notification picked in the Tree column on the Notifications tab:
+              the errors (red blinking), the water leak (red and blue while it lasts) and any other you turn on there
 
       - type: grid
         cards:
@@ -3288,8 +3315,6 @@ views:
             primary: Frog every hour
             icon: frog:frog-face
           - <<: *sched_toggle_base
-            secondary: *toggle_secondary
-            color: *toggle_color
             tap_action: *toggle_tap_action
             vertical: *toggle_vertical
             grid_options: *sched_toggle_grid_options
@@ -3298,7 +3323,9 @@ views:
             type: custom:frog-bar-card
             bar: null
             hint: *cube_event_animations_hint
-            entity: automation.cube_animations_for_desk_blinds_and_modes
+            entity: input_boolean.cube_events_paused
+            secondary: *paused_secondary
+            color: *paused_color
             primary: Event animations
             icon: mdi:animation-play
           - <<: *sched_toggle_base
@@ -3334,6 +3361,32 @@ views:
             entity: automation.thermostat_screens_night_and_day_brightness
             primary: Screens night dim
             icon: mdi:thermostat
+          - <<: *sched_toggle_base
+            tap_action: *toggle_tap_action
+            vertical: *toggle_vertical
+            grid_options: *sched_toggle_grid_options
+            hold_action: *toggle_hold_action
+            type: custom:frog-bar-card
+            bar: null
+            hint: *tree_events_hint
+            entity: input_boolean.tree_events_paused
+            secondary: *paused_secondary
+            color: *paused_color
+            primary: Tree events
+            icon: mdi:pine-tree
+          - <<: *sched_toggle_base
+            tap_action: *toggle_tap_action
+            vertical: *toggle_vertical
+            grid_options: *sched_toggle_grid_options
+            hold_action: *toggle_hold_action
+            type: custom:frog-bar-card
+            bar: null
+            hint: *tree_alerts_hint
+            entity: input_boolean.tree_alerts_paused
+            secondary: *paused_secondary
+            color: *paused_color
+            primary: Tree alerts
+            icon: mdi:alarm-light
           - type: heading
             heading: Robot vacuum
             heading_style: subtitle
@@ -7718,13 +7771,12 @@ views:
               columns: 6
               rows: 2
           - <<: *toggle_base
-            secondary: *toggle_secondary
-            color: *toggle_color
+            secondary: *paused_secondary
+            color: *paused_color
             vertical: *toggle_vertical
             tap_action: *toggle_tap_action
             hold_action: *toggle_hold_action
-            type: *toggle_type
-            entity: automation.cube_animations_for_desk_blinds_and_modes
+            entity: input_boolean.cube_events_paused
             primary: Event animations
             icon: mdi:animation-play
             type: custom:frog-bar-card

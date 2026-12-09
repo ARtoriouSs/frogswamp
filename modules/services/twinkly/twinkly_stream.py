@@ -8,7 +8,7 @@ HTTP API on localhost, for HA's rest_command and rest sensor:
   GET  /status                                   what plays now, the lists of effects and events
   POST /effect {"effect": "spiral", "speed": 1}  "off" gives the string back to its own mode
   POST /event  {"event": "pulse", "color": [255, 0, 0], "duration": 5}   "while" plays until /event/stop (1 h at most)
-  POST /event/stop {"event": "police"}           ends that event now, or any event without a name
+  POST /event/stop {"event": "water_leak"}           ends that event now, or any event without a name
 
 The protocol isn't documented by Twinkly, it follows the xled project: login and verify over HTTP, the mode set
 to rt, then frames to UDP 7777. A frame is 3 bytes (RGB) per LED in wire order, sent in chunks of 900 bytes
@@ -345,7 +345,7 @@ def error(layout, p, color, state):
 
 
 # The whole tree red and blue in turn, 4 changes a second: an alarm such as a water leak
-def police(layout, p, color, state):
+def water_leak(layout, p, color, state):
     red = int(p * state.get("duration", 5) * 4) % 2 == 0
     return [(255, 0, 0) if red else (0, 40, 255)] * layout.count
 
@@ -356,7 +356,7 @@ EVENTS = {
     "curtains_open": curtains_open,
     "curtains_close": curtains_close,
     "error": error,
-    "police": police,
+    "water_leak": water_leak,
     "flash": flash,
     "pulse": pulse,
     "wipe_up": wipe_up,

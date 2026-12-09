@@ -116,17 +116,17 @@ def test_error_blinks_the_whole_tree_red_twice_a_second():
     assert set(ts.EVENTS["error"](layout, 0.5 / 4 + 0.001, None, state)) == {(255, 0, 0)}
 
 
-def test_police_turns_the_whole_tree_red_then_blue():
+def test_water_leak_turns_the_whole_tree_red_then_blue():
     layout = ts.Layout(ts.clean_layout(cone()))
     state = {"duration": 4}
-    assert set(ts.EVENTS["police"](layout, 0.0, None, state)) == {(255, 0, 0)}
-    assert set(ts.EVENTS["police"](layout, 0.25 / 4 + 0.001, None, state)) == {(0, 40, 255)}
+    assert set(ts.EVENTS["water_leak"](layout, 0.0, None, state)) == {(255, 0, 0)}
+    assert set(ts.EVENTS["water_leak"](layout, 0.25 / 4 + 0.001, None, state)) == {(0, 40, 255)}
 
 
 def test_a_while_event_plays_until_it_is_stopped():
     device = FakeDevice("color")
     player = ts.Player(device)
-    player.play_event("police", None, "while")
+    player.play_event("water_leak", None, "while")
     assert player.event["duration"] == ts.WHILE_LIMIT
     player.step()
     player.event["start"] -= 600
@@ -134,7 +134,7 @@ def test_a_while_event_plays_until_it_is_stopped():
     assert player.event is not None and device.current == "rt"
     player.stop_event("flash")
     assert player.event is not None
-    player.stop_event("police")
+    player.stop_event("water_leak")
     player.step()
     assert player.event is None and device.current == "color"
 
