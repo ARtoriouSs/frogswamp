@@ -35,8 +35,10 @@ CHUNK = 900
 FPS = 25
 # A new login a bit before the 4 h token runs out
 TOKEN_MARGIN = 300
-# How often the mode is read while streaming: the Twinkly app or HA may take the string back
-MODE_CHECK = 10
+# How often the mode is read while streaming. The string has one login at a time: HA's Twinkly integration logs
+# in again on its 30 s poll, and our frames are dropped until we log in again, which this read does on its 401.
+# It also sees the Twinkly app or the Mode picker taking the string back
+MODE_CHECK = 1
 
 
 # ---------- layout ----------
@@ -323,7 +325,7 @@ class Twinkly:
         self.expires = 0.0
         self.sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
 
-    def request(self, path, body=None, auth=True):
+    def request(self, path, body=None, auth=True, retry=True):
         headers = {"Content-Type": "application/json"}
         if auth:
             self.ensure_token()
@@ -334,8 +336,10 @@ class Twinkly:
             with urllib.request.urlopen(req, timeout=self.timeout) as response:
                 return json.load(response)
         except urllib.error.HTTPError as error:
-            if error.code == 401 and auth:
+            # Someone else logged in (HA's integration, the app): log in again and try once more
+            if error.code == 401 and auth and retry:
                 self.token = None
+                return self.request(path, body, auth, retry=False)
             raise
 
     def ensure_token(self):
@@ -514,9 +518,9 @@ class Player:
             self.device.send(self.frame(time.monotonic()))
             self.error = None
             return 1 / FPS
+        # streaming stays as it is: the next turn goes on, or gives the mode back if the effect was turned off
         except (OSError, urllib.error.URLError, KeyError, ValueError) as error:
             self.error = str(error)
-            self.streaming = False
             log.warning("twinkly: %s", error)
             return 10
 

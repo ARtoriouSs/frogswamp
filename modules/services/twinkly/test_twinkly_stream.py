@@ -170,6 +170,46 @@ def test_a_lost_string_reports_an_error_and_tries_again_later():
     assert player.status()["connected"] is False and "no route" in player.status()["error"]
 
 
+def test_an_error_while_streaming_still_gives_the_mode_back_later():
+    device = FakeDevice("color")
+    player = ts.Player(device)
+    player.set_effect("rainbow")
+    player.step()
+    send = device.send
+    device.send = lambda colors: (_ for _ in ()).throw(OSError("timeout"))
+    assert player.step() == 10
+    device.send = send
+    player.set_effect("off")
+    player.step()
+    assert device.current == "color"
+
+
+def test_a_401_logs_in_again_and_retries_once(monkeypatch):
+    device = ts.Twinkly("192.0.2.1")
+    logins, calls = [], []
+    monkeypatch.setattr(device, "ensure_token", lambda: logins.append(1) or setattr(device, "token", TOKEN))
+
+    class Response:
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *args):
+            return False
+
+        def read(self, *args):
+            return b'{"mode": "rt"}'
+
+    def urlopen(req, timeout):
+        calls.append(req.full_url)
+        if len(calls) == 1:
+            raise urllib.error.HTTPError(req.full_url, 401, "Unauthorized", {}, None)
+        return Response()
+
+    monkeypatch.setattr(ts.urllib.request, "urlopen", urlopen)
+    assert device.mode() == "rt"
+    assert len(calls) == 2 and len(logins) == 2
+
+
 def test_http_api():
     player = ts.Player(FakeDevice())
     server = ThreadingHTTPServer(("127.0.0.1", 0), ts.handler_for(player))
