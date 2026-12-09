@@ -134,7 +134,7 @@ card_templates:
 
         Pick where they sleep:
         • Living room: no blinds morning opening and no 02:00 full close. The evening close stays.
-        • Office: the cube is quiet 22:00–12:00 (Times on the Schedule tab), and no meeting sign then.
+        • Office: the cube is quiet 22:00–12:00 (Times on the Schedules and Automations tab), and no meeting sign then.
     card: &guests_card_card
       <<: *guests_base
       grid_options: *mode_day_off_grid_options
@@ -2256,13 +2256,18 @@ views:
             primary: Frog every hour
             icon: frog:frog-face
           - <<: *cube_automation_base
-            entity: automation.cube_next_frog_on_button_tap
-            primary: Frog on button
-            icon: mdi:gesture-tap-button
-          - <<: *cube_automation_base
             entity: automation.cube_animations_for_desk_blinds_and_modes
             primary: Animations
             icon: mdi:animation-play
+            # frog-bar-card for its hint, no bar
+            type: custom:frog-bar-card
+            bar: null
+            hint: |-
+              A short animation on the cube when:
+              • the desk goes up or down: an arrow, 5 s
+              • the blinds start to open or close: 5 s
+              • the curtains open or close: 5 s
+              • Day off, Vacation or Guests is turned on (green check) or off (red check) by hand: 10 s
           - <<: *cube_automation_base
             entity: automation.cube_green_dot_at_night_and_on_vacation
             primary: Night green dot
@@ -2275,6 +2280,9 @@ views:
             entity: automation.cube_integration_and_server_problems
             primary: Problem alerts
             icon: mdi:alert-outline
+            grid_options:
+              columns: 12
+              rows: 1
 
           - type: heading
             heading: Living room · Twinkly
@@ -2505,7 +2513,7 @@ views:
               pipeline_id: 01m5zme405yy9kmsr49dbazjpq
               start_listening: false
 
-  - title: Schedule
+  - title: Schedules and Automations
     path: schedule
     visible:
       - user: 276c6c52cb474dd9bdf6dac5ca4fad31 # Aleksander
@@ -2954,20 +2962,6 @@ views:
             secondary: "{{ 'Paused' if is_state(entity, 'on') else ('Running, away' if is_state('binary_sensor.desk_automations_allowed', 'off') else 'Running') }}"
             icon: "{{ 'mdi:map-marker-off' if is_state(entity, 'on') else 'mdi:map-marker-check' }}"
             color: "{{ 'amber' if is_state(entity, 'on') else 'green' }}"
-          # Only shows the state, the presence automations set it
-          - <<: *sched_toggle_base
-            vertical: *toggle_vertical
-            grid_options: *sched_toggle_grid_options
-            type: *toggle_type
-            entity: input_boolean.nobody_home
-            primary: "{{ 'Nobody home' if is_state(entity, 'on') else 'Someone home' }}"
-            secondary: Home state
-            icon: "{{ 'mdi:home-export-outline' if is_state(entity, 'on') else 'mdi:home-account' }}"
-            color: "{{ 'orange' if is_state(entity, 'on') else 'green' }}"
-            tap_action:
-              action: more-info
-            hold_action:
-              action: none
           # Paused with the location rules above too (automations/cleaning.yaml)
           - &robot_when_out
             <<: *sched_toggle_base

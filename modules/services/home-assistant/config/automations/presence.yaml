@@ -108,7 +108,7 @@
       data:
         id: suggest_vacation
         title: Nobody home for 24 h
-        message: Turn on Vacation mode? Tap to open Schedule
+        message: Turn on Vacation mode? Tap to open Schedules and Automations
         data:
           tag: suggest-vacation
           clickAction: /main-yaml/schedule
