@@ -51,6 +51,7 @@ DHCP reservations (router → DHCP → static leases), so HA finds these devices
 | Laptop (Wi-Fi) | `192.168.101.118` | `ac:12:03:2d:5c:a3` | not Tuya |
 | PS5 (Wi-Fi, a cable has another MAC, so update this row and the reservation) | `192.168.101.132` | `c8:4a:a0:23:99:3c` | not Tuya |
 | HP Tango X printer (office, Wi-Fi), CUPS prints to it for the Telegram bot | `192.168.101.103` | `3c:52:82:ff:84:8a` | not Tuya |
+| NOUS A4T plug (Tasmota, MQTT on port 1884, web UI on its IP) | `192.168.101.144` | `9c:9c:1f:ae:03:67` | not Tuya |
 | Curtains | `192.168.101.101` | `bc:35:1e:d1:ff:80` | 3.5 |
 | Blinds - middle | `192.168.101.104` | `80:64:7c:be:b6:fa` | 3.5 |
 | Thermostat - Guest | `192.168.101.110` | `bc:35:1e:19:dc:f5` | 3.5 |
