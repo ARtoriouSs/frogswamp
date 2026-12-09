@@ -2225,21 +2225,6 @@ views:
           - type: heading
             heading: Automations
             heading_style: subtitle
-          # Set by the night automation, not by hand
-          - <<: *toggle_base
-            hold_action: *toggle_hold_action
-            type: *toggle_type
-            entity: input_boolean.cube_night
-            primary: Night mode
-            secondary: "{{ 'On, from bedtime to wakeup' if is_state(entity, 'on') else 'Off' }}"
-            icon: mdi:weather-night
-            color: "{{ 'indigo' if is_state(entity, 'on') else 'disabled' }}"
-            vertical: false
-            grid_options:
-              columns: 12
-              rows: 1
-            tap_action:
-              action: more-info
           - &cube_automation
             <<: &cube_automation_base
               <<: *toggle_base
@@ -2257,37 +2242,32 @@ views:
             icon: frog:frog-face
           - <<: *cube_automation_base
             entity: automation.cube_animations_for_desk_blinds_and_modes
-            primary: Animations
+            primary: Event animations
             icon: mdi:animation-play
             # frog-bar-card for its hint, no bar
             type: custom:frog-bar-card
             bar: null
-            hint: |-
+            hint: &cube_event_animations_hint |-
               A short animation on the cube when:
               • the desk goes up or down: an arrow, 5 s
               • the blinds start to open or close: 5 s
               • the curtains open or close: 5 s
               • Day off, Vacation or Guests is turned on (green check) or off (red check) by hand: 10 s
+              • the TV starts playing a cast (Jellyfin, a football match): a play sign, 5 s
           - <<: *cube_automation_base
             entity: automation.cube_green_dot_at_night_and_on_vacation
-            primary: Night green dot
+            primary: Night mode schedule
             icon: mdi:weather-night
-          - <<: *cube_automation_base
-            entity: automation.cube_play_sign_when_the_tv_starts_casting
-            primary: TV cast sign
-            icon: mdi:cast
           - <<: *cube_automation_base
             entity: automation.cube_integration_and_server_problems
             primary: Problem alerts
             icon: mdi:alert-outline
-            grid_options:
-              columns: 12
-              rows: 1
 
           - type: heading
             heading: Living room · Twinkly
             icon: mdi:string-lights
-          - type: custom:mushroom-template-card
+          - &twinkly
+            type: custom:mushroom-template-card
             entity: light.living_room_twinkly_654f59
             primary: Twinkly
             secondary: "{{ [1, (state_attr(entity, 'brightness') / 2.55) | round] | max ~ ' %' if is_state(entity, 'on') else 'Off' }}"
@@ -2304,7 +2284,8 @@ views:
             hold_action:
               action: more-info
           # Movie and Playlist play what was applied in the Twinkly app before
-          - type: custom:mushroom-template-card
+          - &twinkly_mode
+            type: custom:mushroom-template-card
             entity: select.living_room_twinkly_654f59_mode
             primary: Mode
             secondary: "{{ states(entity) | capitalize }}"
@@ -3272,7 +3253,7 @@ views:
             hold_action: *toggle_hold_action
             type: *toggle_type
             entity: automation.cube_green_dot_at_night_and_on_vacation
-            primary: Night green dot
+            primary: Night mode schedule
             icon: mdi:weather-night
           - type: heading
             heading: Robot vacuum
@@ -7061,7 +7042,7 @@ views:
       - user: 06ec04272df9426db1d4322dfc5bda92 # Natallia
     icon: mdi:sofa
     type: sections
-    max_columns: 3
+    max_columns: 4
     sections:
       - type: grid
         cards:
@@ -7365,6 +7346,15 @@ views:
             tap_action:
               action: more-info
 
+      - type: grid
+        cards:
+          # The same cards as on the Light & media tab
+          - type: heading
+            heading: Twinkly
+            icon: mdi:string-lights
+          - *twinkly
+          - *twinkly_mode
+
   - title: Bedroom
     path: bedroom
     visible:
@@ -7578,8 +7568,11 @@ views:
             hold_action: *toggle_hold_action
             type: *toggle_type
             entity: automation.cube_animations_for_desk_blinds_and_modes
-            primary: Animations
+            primary: Event animations
             icon: mdi:animation-play
+            type: custom:frog-bar-card
+            bar: null
+            hint: *cube_event_animations_hint
             grid_options:
               columns: 6
               rows: 2

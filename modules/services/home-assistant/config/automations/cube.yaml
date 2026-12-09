@@ -128,7 +128,7 @@
 # The modes: only a tap by a person, so the calendar doesn't flash the cube at midnight.
 # The blinds and curtains: their button scripts. Moves from the Tuya app or by hand are not seen here
 - id: repo_cube_event_animations
-  alias: "Cube: animations for desk, blinds and modes"
+  alias: "Cube: event animations for desk, blinds, modes and TV cast"
   mode: restart
   triggers:
     - trigger: state
@@ -160,6 +160,12 @@
       entity_id: script.curtains_close
       to: "on"
       id: curtains_close
+    # Something starts playing through the TV's Chromecast: Jellyfin cast from the phone, or a match
+    # from the football page. Kodi isn't in HA, so a match played in Kodi isn't seen
+    - trigger: state
+      entity_id: media_player.philips_tv_google_cast
+      to: playing
+      id: play
     - trigger: state
       entity_id:
         - input_boolean.day_off
@@ -189,24 +195,6 @@
         # The checks are still pictures, the rest are animations looped for the time
         repeat: forever
         duration: "{{ 10 if trigger.id == 'mode' else 5 }}"
-
-# Something starts playing through the TV's Chromecast: Jellyfin cast from the phone, or a match
-# from the football page. Kodi isn't in HA, so a match played in Kodi isn't seen
-- id: repo_cube_tv_play
-  alias: "Cube: play sign when the TV starts casting"
-  mode: restart
-  triggers:
-    - trigger: state
-      entity_id: media_player.philips_tv_google_cast
-      to: playing
-      not_from:
-        - unavailable
-        - unknown
-  actions:
-    - action: script.cube_event
-      data:
-        preset: play
-        duration: 5
 
 # The same problems as in alerts.yaml, shown when they start and again every hour (at :30, between
 # the frog changes) while they last. A failed integration is amber, a server problem pulses red
