@@ -146,6 +146,7 @@
         - binary_sensor.leak_sensor_master_bathroom_water_leak
         - switch.master_bathroom_washing_machine_smart_plug
         - switch.master_bathroom_dryer_smart_plug
+        - switch.balcony_plug_1
         - sensor.living_room_temperature_screen_temperature
         - sensor.master_bathroom_temperature_sensor_temperature
         - sensor.balcony_temperature_sensor_temperature

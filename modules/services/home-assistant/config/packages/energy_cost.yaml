@@ -42,6 +42,7 @@ input_select:
       - Fridge
       - Washing machine
       - Dryer
+      - Balcony plug
   energy_compare:
     name: Compare devices
     icon: mdi:chart-bar
@@ -66,6 +67,7 @@ input_select:
       - Robot vacuum
       - Washing machine
       - Dryer
+      - Balcony plug
 
 template:
   # Measured by the plugs. Own names, so each `<device>_cost_total` finds its `<device>_energy`
@@ -108,6 +110,7 @@ template:
           - sensor.robot_vacuum_energy
           - sensor.washing_machine_energy
           - sensor.dryer_energy
+          - sensor.balcony_plug_energy
         not_to:
           - unavailable
           - unknown
@@ -248,6 +251,14 @@ template:
         state_class: total_increasing
         state: *cost_state
         attributes: *cost_attributes
+      # The plug's own total, no copy needed: its ID already ends in _energy
+      - name: Balcony plug cost
+        unique_id: repo_energy_cost_balcony_plug
+        default_entity_id: sensor.balcony_plug_cost_total
+        unit_of_measurement: zł
+        state_class: total_increasing
+        state: *cost_state
+        attributes: *cost_attributes
 
   # The whole fixed charge is added once a month. At minute 1, so the monthly meter below has already
   # started again at midnight. A new amount counts from the next month
@@ -299,7 +310,8 @@ template:
                'sensor.blinds_cost_total', 'sensor.curtains_cost_total', 'sensor.router_cost_total',
                'sensor.server_cost_total', 'sensor.pc_cost_total', 'sensor.ps5_cost_total',
                'sensor.coffee_machine_cost_total', 'sensor.robot_vacuum_cost_total',
-               'sensor.washing_machine_cost_total', 'sensor.dryer_cost_total'] %}
+               'sensor.washing_machine_cost_total', 'sensor.dryer_cost_total',
+               'sensor.balcony_plug_cost_total'] %}
             {{ parts | map('states') | map('float', 0) | sum | round(6) }}
         availability: >-
             {% set parts = ['sensor.living_room_refrigerator_cost_total',
@@ -309,7 +321,8 @@ template:
                'sensor.blinds_cost_total', 'sensor.curtains_cost_total', 'sensor.router_cost_total',
                'sensor.server_cost_total', 'sensor.pc_cost_total', 'sensor.ps5_cost_total',
                'sensor.coffee_machine_cost_total', 'sensor.robot_vacuum_cost_total',
-               'sensor.washing_machine_cost_total', 'sensor.dryer_cost_total'] %}
+               'sensor.washing_machine_cost_total', 'sensor.dryer_cost_total',
+               'sensor.balcony_plug_cost_total'] %}
             {{ parts | reject('has_value') | list | count == 0 }}
       - name: Devices energy
         unique_id: repo_energy_devices
@@ -324,7 +337,8 @@ template:
                'sensor.printer_energy', 'sensor.cube_matrix_energy', 'sensor.blinds_energy',
                'sensor.curtains_energy', 'sensor.router_energy', 'sensor.server_energy',
                'sensor.pc_energy', 'sensor.ps5_energy', 'sensor.coffee_machine_energy',
-               'sensor.robot_vacuum_energy', 'sensor.washing_machine_energy', 'sensor.dryer_energy'] %}
+               'sensor.robot_vacuum_energy', 'sensor.washing_machine_energy', 'sensor.dryer_energy',
+               'sensor.balcony_plug_energy'] %}
             {{ parts | map('states') | map('float', 0) | sum | round(6) }}
         availability: >-
             {% set parts = ['sensor.living_room_refrigerator_energy',
@@ -333,7 +347,8 @@ template:
                'sensor.printer_energy', 'sensor.cube_matrix_energy', 'sensor.blinds_energy',
                'sensor.curtains_energy', 'sensor.router_energy', 'sensor.server_energy',
                'sensor.pc_energy', 'sensor.ps5_energy', 'sensor.coffee_machine_energy',
-               'sensor.robot_vacuum_energy', 'sensor.washing_machine_energy', 'sensor.dryer_energy'] %}
+               'sensor.robot_vacuum_energy', 'sensor.washing_machine_energy', 'sensor.dryer_energy',
+               'sensor.balcony_plug_energy'] %}
             {{ parts | reject('has_value') | list | count == 0 }}
 
 utility_meter:
@@ -390,6 +405,9 @@ utility_meter:
     cycle: monthly
   dryer_cost_month:
     source: sensor.dryer_cost_total
+    cycle: monthly
+  balcony_plug_cost_month:
+    source: sensor.balcony_plug_cost_total
     cycle: monthly
   climate_cost_month:
     source: sensor.climate_cost_total

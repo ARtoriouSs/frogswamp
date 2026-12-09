@@ -245,13 +245,38 @@ Each room has a target temperature (`input_number.room_target_<room>`: `living_r
 
 ## Energy costs
 
-The Energy tab shows the cost of each device, Climate (floors + towel heaters), all devices and the fixed charge, from the 1st of the month. It's an estimate: only the devices in HA's Energy list, most of them calculated by Powercalc, not measured. The fridge reports its own kWh, the washing machine and the dryer are measured by their SONOFF S60 plugs in the master bathroom (`sensor.washing_machine_energy` and `sensor.dryer_energy` copy the plugs' totals). The months stay in long-term statistics, the graphs under Compare devices read them.
+The Energy tab shows the cost of each device, Climate (floors + towel heaters), all devices and the fixed charge, from the 1st of the month. It's an estimate: only the devices in HA's Energy list, most of them calculated by Powercalc, not measured. The fridge reports its own kWh, the washing machine and the dryer are measured by their SONOFF S60 plugs in the master bathroom (`sensor.washing_machine_energy` and `sensor.dryer_energy` copy the plugs' totals), and the balcony plug measures itself (`sensor.balcony_plug_energy`, both sockets together, see [Tasmota plugs](#tasmota-plugs)). Measured devices don't go to Powercalc, it only estimates. The months stay in long-term statistics, the graphs under Compare devices read them.
 
-The Energy tab has the same range buttons as the Wellness tab (`input_select.energy_range`, its own period, kept apart from Wellness). They also move HA's own energy graphs (`energy: true` on the nav card sets the period of the dashboard's energy collection). Power sensors shows the fridge and the two plugs: Day is the highest power of each 5 minutes, the longer ranges the highest of each day; the select picks one device or all. Compare devices draws daily kWh and cost bars for the picked range.
+The Energy tab has the same range buttons as the Wellness tab (`input_select.energy_range`, its own period, kept apart from Wellness). They also move HA's own energy graphs (`energy: true` on the nav card sets the period of the dashboard's energy collection). Power sensors shows the fridge and the three plugs: Day is the highest power of each 5 minutes, the longer ranges the highest of each day; the select picks one device or all. Compare devices draws daily kWh and cost bars for the picked range.
 
 **Washing machine reminder** (`packages/laundry.yaml`, `automations/laundry.yaml`). `binary_sensor.washing_machine_running` is on while the plug reads more than 10 W (after 30 s) and goes off after 10 min at low power. A run of at least 15 min sets `sensor.washing_machine_finished` to the time the power went low, and the reminder goes to whoever is picked for it on the Notifications tab (by default a push to the Pixel and Natallia's iPhone and Telegram to both). While one of you is home, the one who is away doesn't get it (`home_only` of `script.send_notification`); when both are away, both get it. It comes once more after 1 h, unless a new wash has started. A HA restart in that hour drops the second one. The Master bathroom and Maintenance tabs show Running or the last finish. The dryer works the same way: `binary_sensor.dryer_running`, `sensor.dryer_finished`, its own Dryer finished row on the Notifications tab, and its status under Laundry on the Maintenance tab.
 
 The Per kWh and Fixed fields on that tab are the prices. Enter gross prices, from the invoice. HA restores them after a restart, and they are in the backup with the rest of `/var/lib/home-assistant`. A new Per kWh price counts from that moment on, a new Fixed amount from the next month, and neither changes what was already counted. The whole Fixed amount is added on the 1st. It works only with one flat price (G11), not with day/night tariffs. A new device goes to `packages/energy_cost.yaml`, `dashboards/main.yaml`, the device list in `packages/voice_info.yaml` and HA's Energy list (Settings → Dashboards → Energy → Individual devices).
+
+## Tasmota plugs
+
+Wi-Fi plugs with Tasmota (now: the NOUS A4T on the balcony) talk to HA through Mosquitto on the LAN port `1884`, as the `tasmota` user (`mqtt.lanClients` in `modules/services/mqtt.nix`, the password in `mosquitto/tasmota_password`). The **Tasmota** integration finds them by itself through `tasmota/discovery`. Port 1883 stays on localhost for HA and Z2M.
+
+**A new plug:**
+
+1. Plug it in, join its Wi-Fi `tasmota-XXXX` and open `http://192.168.4.1`. Pick the home Wi-Fi (`pupsich-network-2G`, the plugs have no 5 GHz).
+2. Find its IP and MAC in the router's client list, or under *Information* in the plug's web UI. Add a DHCP reservation and a row to the table in the root README.
+3. In the plug's web UI, *Configuration → MQTT*: host `192.168.101.10`, port `1884`, user `tasmota`, the password from `just secret mosquitto/tasmota_password`, topic `<model>_<room>` (e.g. `nous_a4t_balcony`). Save, the plug restarts.
+4. In *Console*: `SetOption19 0` (Tasmota discovery, not the old HA MQTT discovery), `WebPassword <password>` (the web UI and its HTTP API are open to the LAN without it; the user is always `admin`), and the names: `Backlog DeviceName <Room> plug; FriendlyName1 <Room> plug 1; FriendlyName2 <Room> plug 2`.
+5. In HA, rename the device and its entities to `<room>_plug` (`switch.<room>_plug_1`, `sensor.<room>_plug_power`, `sensor.<room>_plug_energy`…) and set the area.
+6. Calibrate it (below), then add it like any other device: the offline alert, the Notifications row, the Monitor tab and, for its energy, the steps in [Energy costs](#energy-costs).
+
+**Calibrate** once after setup, and after a factory reset. A plug reading 306 V instead of about 230 V needs it, and then its W and kWh are wrong too. Use a load with a known power that stays steady, like a kettle. The rating label gives its power at 240 V when it shows a range: at 230 V it is `W × (230/240)²`, e.g. 2200 W → about 2020 W. The label can be about 5% off, a plug-in meter you trust is better.
+
+1. Fill the kettle at least half, so it doesn't stop, and leave the plug's other socket empty: the A4T has one meter for both sockets.
+2. Turn it on through the plug, wait about 10 s for steady readings.
+3. In *Console*, with your numbers (`CurrentSet` is in mA, `W / 230 × 1000`):
+   ```
+   VoltageSet 230
+   PowerSet 2020
+   CurrentSet 8783
+   ```
+4. Check in HA: about 230 V and about the kettle's W.
 
 ## Bluetooth recovery
 

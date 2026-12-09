@@ -300,6 +300,9 @@ input_text:
   notification_device_offline_switch_master_bathroom_dryer_smart_plug:
     name: "Notify: Device offline: Dryer plug"
     max: 255
+  notification_device_offline_switch_balcony_plug_1:
+    name: "Notify: Device offline: Balcony plug"
+    max: 255
   notification_device_offline_sensor_living_room_temperature_screen_temperature:
     name: "Notify: Device offline: Living room temp. screen"
     max: 255
