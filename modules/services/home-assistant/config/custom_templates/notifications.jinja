@@ -2,8 +2,9 @@
    a new notification also needs that helper in packages/notifications.yaml. default is who gets it while the
    setting is empty. level is the battery % that triggers it, until another one is set on the tab (notification_level
    below), level_text is the word before the field. It also needs an input_number.notification_level_<id>, and one
-   per child. cube is the default sign on the office cube, "preset:seconds" (notification_cube below), none is off.
-   Every notification has an input_text.notification_cube_<id> for it, the child rows use their parent's #}
+   per child. cube is the default sign on the office cube, "preset:seconds" (notification_sign below), tree the same
+   on the Twinkly tree (an event of script.twinkly_event); missing is off. Every notification has an
+   input_text.notification_cube_<id> and input_text.notification_tree_<id> for them, the child rows use their parent's #}
 {% macro notification_catalog() -%}
 {{- [
   {"id": "water_leak", "group": "Home", "title": "Water leak", "default": "push_admin, telegram_admin, telegram_partner",
@@ -30,7 +31,7 @@
    "hint": "A wash of 15 min or more ended (the plug below 10 W for 10 min). Only to whoever is home, both if nobody is. Again after 1 h unless a new wash started"},
   {"id": "dryer_finished", "group": "Home", "title": "Dryer finished", "default": "push_admin, push_partner, telegram_admin, telegram_partner", "cube": "laundry:10",
    "hint": "A drying of 15 min or more ended (the plug below 10 W for 10 min). Only to whoever is home, both if nobody is. Again after 1 h unless a new drying started"},
-  {"id": "robot_vacuum_error", "group": "Home", "title": "Robot vacuum error", "default": "push_admin, telegram_admin, telegram_partner", "cube": "robot_error:10",
+  {"id": "robot_vacuum_error", "group": "Home", "title": "Robot vacuum error", "default": "push_admin, telegram_admin, telegram_partner", "tree": "error:5", "cube": "robot_error:10",
    "hint": "The robot or its dock reports a new error (stuck, brush jammed, dock water empty…)"},
   {"id": "robot_vacuum_part", "group": "Home", "title": "Robot vacuum part to change", "default": "push_admin",
    "hint": "A part drops below 10 % of a new one's hours. Once per drop"},
@@ -38,7 +39,7 @@
    "hint": "The machine asks for descaling, cleaning or Calc'n'Clean. Once per request"},
   {"id": "coffee_water_tank", "group": "Home", "title": "Coffee machine water tank", "default": "push_admin",
    "hint": "The machine reports a nearly empty water tank, and again when it is empty. Once for each"},
-  {"id": "coffee_order", "group": "Home", "title": "Coffee not made", "default": "push_admin",
+  {"id": "coffee_order", "group": "Home", "title": "Coffee not made", "default": "push_admin", "tree": "error:5",
    "hint": "A coffee ordered by voice or with Make couldn't be made: the machine wasn't ready, or an amount or milk the drink doesn't have"},
   {"id": "printer_ink", "group": "Home", "title": "Printer ink low", "default": "push_admin",
    "hint": "A cartridge drops below 15 %"},
@@ -61,9 +62,9 @@
      {"key": "sensor.living_room_kitchen_trv_battery", "title": "Radiator valve living room, kitchen"},
      {"key": "sensor.bedroom_trv_battery", "title": "Radiator valve bedroom"},
      {"key": "sensor.office_trv_battery", "title": "Radiator valve office"}]},
-  {"id": "radiator_valve_problem", "group": "Home", "title": "Radiator valve problem", "default": "push_admin",
+  {"id": "radiator_valve_problem", "group": "Home", "title": "Radiator valve problem", "default": "push_admin", "tree": "error:5",
    "hint": "A radiator valve reports a fault, or its calibration failed (also the monthly summer one), for 15 min"},
-  {"id": "timed_heat", "group": "Home", "title": "Timed heat didn't turn off", "default": "push_admin",
+  {"id": "timed_heat", "group": "Home", "title": "Timed heat didn't turn off", "default": "push_admin", "tree": "error:5",
    "hint": "A timed floor or towel heat run ended but the device isn't off after 30 min of tries, or after a day; also when it confirms late"},
   {"id": "mode_ended", "group": "Home", "title": "Mode ended", "default": "push_admin",
    "hint": "A mode turned on for some days ended by itself at 12:00 of its last day. Not when it is turned off by hand, by the calendar or with 0 days (no end)",
@@ -78,13 +79,13 @@
    "hint": "The desk goes up from HA: the button, the office switch, a meeting, a voice command. Only while Event animations is on (Light & media tab)"},
   {"id": "desk_down", "group": "Events", "title": "Desk went down", "default": "none", "cube": "arrow_down:5",
    "hint": "The desk goes down from HA. Only while Event animations is on"},
-  {"id": "blinds_opening", "group": "Events", "title": "Blinds opening", "default": "none", "cube": "blinds_open:5",
-   "hint": "A blinds script that opens them starts: Open, Reset, Open door. Not a move from the Tuya app or by hand. Only while Event animations is on"},
-  {"id": "blinds_closing", "group": "Events", "title": "Blinds closing", "default": "none", "cube": "blinds_close:5",
-   "hint": "A blinds script that closes them starts: Full close, Close door. Only while Event animations is on"},
-  {"id": "curtains_opening", "group": "Events", "title": "Curtains opening", "default": "none", "cube": "curtains_open:5",
+  {"id": "blinds_opening", "group": "Events", "title": "Blinds opening", "default": "none", "tree": "blinds_open:5", "cube": "blinds_open:5",
+   "hint": "Any blinds move from HA that opens them: Open, Reset, Open door, the slats opening, the robot raising them. Not a move from the Tuya app or by hand. Only while Event animations is on"},
+  {"id": "blinds_closing", "group": "Events", "title": "Blinds closing", "default": "none", "tree": "blinds_close:5", "cube": "blinds_close:5",
+   "hint": "Any blinds move from HA that closes them: Full close, Close door, the slats closing. Only while Event animations is on"},
+  {"id": "curtains_opening", "group": "Events", "title": "Curtains opening", "default": "none", "tree": "curtains_open:5", "cube": "curtains_open:5",
    "hint": "The curtains open script starts. Only while Event animations is on"},
-  {"id": "curtains_closing", "group": "Events", "title": "Curtains closing", "default": "none", "cube": "curtains_close:5",
+  {"id": "curtains_closing", "group": "Events", "title": "Curtains closing", "default": "none", "tree": "curtains_close:5", "cube": "curtains_close:5",
    "hint": "The curtains close script starts. Only while Event animations is on"},
   {"id": "mode_on", "group": "Events", "title": "Mode turned on by hand", "default": "none", "cube": "check:10",
    "hint": "Someone turns on Day off, Vacation or Guests. Not the calendar or an automation. Only while Event animations is on"},
@@ -131,7 +132,7 @@
   {"id": "phone_battery_evening", "group": "Personal", "title": "Phone won't last till the evening", "default": "push_admin", "level": 50, "level_text": "below",
    "time": "input_datetime.time_at_phone_battery_check",
    "hint": "At the time set here (16:00 by default), the phone is below the level set here (50 % by default) and not charging"},
-  {"id": "device_offline", "group": "System", "title": "Device offline", "default": "push_admin", "child_hint": "device",
+  {"id": "device_offline", "group": "System", "title": "Device offline", "default": "push_admin", "tree": "error:5", "child_hint": "device",
    "hint": "A listed device is unavailable for 1 h (battery Zigbee devices after about 26 h). Not while its whole integration is down",
    "children": [
      {"key": "cover.blinds_left_door_local", "title": "Blinds left / door"},
@@ -165,7 +166,7 @@
      {"key": "binary_sensor.living_room_coffee_machine_connectivity", "title": "Coffee machine"},
      {"key": "vacuum.roborock_qrevo_5ae", "title": "Robot vacuum"},
      {"key": "binary_sensor.workday_sensor_pl", "title": "Workday calendar"}]},
-  {"id": "integration_down", "group": "System", "title": "Integration down", "default": "push_admin, telegram_admin",
+  {"id": "integration_down", "group": "System", "title": "Integration down", "default": "push_admin, telegram_admin", "tree": "error:5",
    "hint": "An integration failed for 10 min: HA reloads it once, then says whether that helped. One message per integration",
    "children": [
      {"key": "backup", "title": "Backup"},
@@ -203,23 +204,23 @@
      {"key": "watchman", "title": "Watchman"},
      {"key": "workday", "title": "Workday"},
      {"key": "wyoming", "title": "Wyoming (voice)"}]},
-  {"id": "zigbee_bridge", "group": "System", "title": "Zigbee bridge down", "default": "push_admin, telegram_admin",
+  {"id": "zigbee_bridge", "group": "System", "title": "Zigbee bridge down", "default": "push_admin, telegram_admin", "tree": "error:5",
    "hint": "Zigbee2MQTT is disconnected for 10 min"},
-  {"id": "internet_down", "group": "System", "title": "Internet was down", "default": "push_admin",
+  {"id": "internet_down", "group": "System", "title": "Internet was down", "default": "push_admin", "tree": "error:5",
    "hint": "The router's internet was down for 1 min or more; sent when it is back, with when and how long"},
-  {"id": "backup_old", "group": "System", "title": "Backup is old", "default": "push_admin, telegram_admin",
+  {"id": "backup_old", "group": "System", "title": "Backup is old", "default": "push_admin, telegram_admin", "tree": "error:5",
    "hint": "The newest snapshot is older than 48 h, or the backup repo can't be read"},
-  {"id": "backup_disk", "group": "System", "title": "Backup disk missing", "default": "push_admin, telegram_admin",
+  {"id": "backup_disk", "group": "System", "title": "Backup disk missing", "default": "push_admin, telegram_admin", "tree": "error:5",
    "hint": "The backup disk isn't mounted for 30 min"},
-  {"id": "server_disk", "group": "System", "title": "Server disk almost full", "default": "push_admin, telegram_admin",
+  {"id": "server_disk", "group": "System", "title": "Server disk almost full", "default": "push_admin, telegram_admin", "tree": "error:5",
    "hint": "The server's disk is above 85 % for 10 min"},
-  {"id": "server_cpu", "group": "System", "title": "Server CPU hot", "default": "push_admin, telegram_admin",
+  {"id": "server_cpu", "group": "System", "title": "Server CPU hot", "default": "push_admin, telegram_admin", "tree": "error:5",
    "hint": "The server's CPU is above 85 °C for 10 min"},
-  {"id": "work_calendar", "group": "System", "title": "Work calendar is old", "default": "push_admin, telegram_admin",
+  {"id": "work_calendar", "group": "System", "title": "Work calendar is old", "default": "push_admin, telegram_admin", "tree": "error:5",
    "hint": "The work-calendar service hasn't read the calendar for 2 h (not on a day off)"},
-  {"id": "nutrition_sync", "group": "System", "title": "Nutrition sync is old", "default": "push_admin, telegram_admin",
+  {"id": "nutrition_sync", "group": "System", "title": "Nutrition sync is old", "default": "push_admin, telegram_admin", "tree": "error:5",
    "hint": "nutrition-sync hasn't read Notion for 1 h"},
-  {"id": "google_health", "group": "System", "title": "Google Health sync", "default": "push_admin",
+  {"id": "google_health", "group": "System", "title": "Google Health sync", "default": "push_admin", "tree": "error:5",
    "hint": "nutrition-sync can't write meals to Google Health for 1 h, or can't read wellness data for 30 min"},
 ] | to_json -}}
 {%- endmacro %}
@@ -253,12 +254,13 @@
 {%- endif -%}
 {%- endmacro %}
 
-{# The sign on the office cube for a notification: {"preset": ..., "duration": ...}, or {} when it is off. Its
-   input_text.notification_cube_<id> is "preset:seconds" or none (off); anything else is the catalogue's cube #}
-{% macro notification_cube(id) -%}
+{# A notification's sign on the office cube (kind cube) or the Twinkly tree (kind tree): {"preset": ..., "duration": ...},
+   or {} when it is off. Its input_text.notification_<kind>_<id> is "preset:seconds" or none (off); anything else is
+   the catalogue's #}
+{% macro notification_sign(kind, id) -%}
 {%- set item = notification_catalog() | from_json | selectattr('id', 'eq', id) | first -%}
-{%- set own = states('input_text.notification_cube_' ~ id) | string | trim | lower -%}
-{%- set value = own if own == 'none' or own is match('^[a-z0-9_]+:[0-9.]+$') else ((item.cube if item else none) or 'none') -%}
+{%- set own = states('input_text.notification_' ~ kind ~ '_' ~ id) | string | trim | lower -%}
+{%- set value = own if own == 'none' or own is match('^[a-z0-9_]+:[0-9.]+$') else ((item[kind] if item else none) or 'none') -%}
 {%- if value == 'none' -%}
 {{- {} | to_json -}}
 {%- else -%}

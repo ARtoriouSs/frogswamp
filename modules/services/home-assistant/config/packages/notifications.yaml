@@ -459,6 +459,196 @@ input_text:
   notification_integration_down_wyoming:
     name: "Notify: Integration down: Wyoming (voice)"
     max: 255
+  # The sign on the Twinkly tree, "event:seconds" or none (off). Empty is the tree from the catalogue
+  notification_tree_water_leak:
+    name: "Notify tree: Water leak"
+    max: 255
+  notification_tree_arm_mode:
+    name: "Notify tree: Arm mode alert"
+    max: 255
+  notification_tree_window_tamper:
+    name: "Notify tree: Window sensor tampered"
+    max: 255
+  notification_tree_fridge_door:
+    name: "Notify tree: Fridge door left open"
+    max: 255
+  notification_tree_blinds_window_open:
+    name: "Notify tree: Balcony blind stopped, window open"
+    max: 255
+  notification_tree_robot_night_report:
+    name: "Notify tree: Robot night clean report"
+    max: 255
+  notification_tree_robot_vacation_clean:
+    name: "Notify tree: Robot cleaning on the last Vacation day"
+    max: 255
+  notification_tree_robot_auto_clean:
+    name: "Notify tree: Robot cleaning while away"
+    max: 255
+  notification_tree_vacation_window_open:
+    name: "Notify tree: Window open when Vacation starts"
+    max: 255
+  notification_tree_window_open_temperature:
+    name: "Notify tree: Room temperature changed, window open"
+    max: 255
+  notification_tree_laundry_finished:
+    name: "Notify tree: Washing machine finished"
+    max: 255
+  notification_tree_dryer_finished:
+    name: "Notify tree: Dryer finished"
+    max: 255
+  notification_tree_robot_vacuum_error:
+    name: "Notify tree: Robot vacuum error"
+    max: 255
+  notification_tree_robot_vacuum_part:
+    name: "Notify tree: Robot vacuum part to change"
+    max: 255
+  notification_tree_coffee_machine_care:
+    name: "Notify tree: Coffee machine needs care"
+    max: 255
+  notification_tree_coffee_water_tank:
+    name: "Notify tree: Coffee machine water tank"
+    max: 255
+  notification_tree_coffee_order:
+    name: "Notify tree: Coffee not made"
+    max: 255
+  notification_tree_printer_ink:
+    name: "Notify tree: Printer ink low"
+    max: 255
+  notification_tree_fridge_filter:
+    name: "Notify tree: Fridge filter"
+    max: 255
+  notification_tree_battery_low:
+    name: "Notify tree: Battery low"
+    max: 255
+  notification_tree_radiator_valve_problem:
+    name: "Notify tree: Radiator valve problem"
+    max: 255
+  notification_tree_timed_heat:
+    name: "Notify tree: Timed heat didn't turn off"
+    max: 255
+  notification_tree_mode_ended:
+    name: "Notify tree: Mode ended"
+    max: 255
+  notification_tree_suggest_vacation:
+    name: "Notify tree: Suggest Vacation"
+    max: 255
+  notification_tree_desk_up:
+    name: "Notify tree: Desk went up"
+    max: 255
+  notification_tree_desk_down:
+    name: "Notify tree: Desk went down"
+    max: 255
+  notification_tree_blinds_opening:
+    name: "Notify tree: Blinds opening"
+    max: 255
+  notification_tree_blinds_closing:
+    name: "Notify tree: Blinds closing"
+    max: 255
+  notification_tree_curtains_opening:
+    name: "Notify tree: Curtains opening"
+    max: 255
+  notification_tree_curtains_closing:
+    name: "Notify tree: Curtains closing"
+    max: 255
+  notification_tree_mode_on:
+    name: "Notify tree: Mode turned on by hand"
+    max: 255
+  notification_tree_mode_off:
+    name: "Notify tree: Mode turned off by hand"
+    max: 255
+  notification_tree_tv_cast:
+    name: "Notify tree: TV cast started"
+    max: 255
+  notification_tree_coffee_ready:
+    name: "Notify tree: Coffee ready"
+    max: 255
+  notification_tree_robot_done:
+    name: "Notify tree: Robot vacuum finished"
+    max: 255
+  notification_tree_window_opened:
+    name: "Notify tree: Window opened"
+    max: 255
+  notification_tree_printer_started:
+    name: "Notify tree: Printer started"
+    max: 255
+  notification_tree_meeting_soon:
+    name: "Notify tree: Work meeting soon"
+    max: 255
+  notification_tree_problem_integration:
+    name: "Notify tree: Integration problem"
+    max: 255
+  notification_tree_problem_server:
+    name: "Notify tree: Server problem"
+    max: 255
+  notification_tree_car_fuel:
+    name: "Notify tree: Car fuel low"
+    max: 255
+  notification_tree_car_part:
+    name: "Notify tree: Car part due"
+    max: 255
+  notification_tree_car_part_days:
+    name: "Notify tree: Car part due in a month"
+    max: 255
+  notification_tree_adblue:
+    name: "Notify tree: AdBlue low"
+    max: 255
+  notification_tree_nutrition_over_goal:
+    name: "Notify tree: Over the nutrition goal"
+    max: 255
+  notification_tree_nutrition_reminder:
+    name: "Notify tree: Nutrition not logged yet"
+    max: 255
+  notification_tree_work_alarm:
+    name: "Notify tree: Set the alarm"
+    max: 255
+  notification_tree_voice_job:
+    name: "Notify tree: Voice job"
+    max: 255
+  notification_tree_voice_job_partner:
+    name: "Notify tree: Voice job (partner)"
+    max: 255
+  notification_tree_battery_hot:
+    name: "Notify tree: Phone or watch battery hot"
+    max: 255
+  notification_tree_phone_warm_charge:
+    name: "Notify tree: Phone charges while warm"
+    max: 255
+  notification_tree_phone_battery_evening:
+    name: "Notify tree: Phone won't last till the evening"
+    max: 255
+  notification_tree_device_offline:
+    name: "Notify tree: Device offline"
+    max: 255
+  notification_tree_integration_down:
+    name: "Notify tree: Integration down"
+    max: 255
+  notification_tree_zigbee_bridge:
+    name: "Notify tree: Zigbee bridge down"
+    max: 255
+  notification_tree_internet_down:
+    name: "Notify tree: Internet was down"
+    max: 255
+  notification_tree_backup_old:
+    name: "Notify tree: Backup is old"
+    max: 255
+  notification_tree_backup_disk:
+    name: "Notify tree: Backup disk missing"
+    max: 255
+  notification_tree_server_disk:
+    name: "Notify tree: Server disk almost full"
+    max: 255
+  notification_tree_server_cpu:
+    name: "Notify tree: Server CPU hot"
+    max: 255
+  notification_tree_work_calendar:
+    name: "Notify tree: Work calendar is old"
+    max: 255
+  notification_tree_nutrition_sync:
+    name: "Notify tree: Nutrition sync is old"
+    max: 255
+  notification_tree_google_health:
+    name: "Notify tree: Google Health sync"
+    max: 255
   # The sign on the office cube, "preset:seconds" or none (off). Empty is the cube from the catalogue
   notification_cube_water_leak:
     name: "Notify cube: Water leak"
@@ -651,7 +841,7 @@ input_text:
     max: 255
 
 # Mute switches on the Notifications tab. Mute all stops every notification (push, Telegram, the Satellite1) and
-# the voice job announcements and the cube signs; Mute Satellite1 stops only the satellite ones. No initial,
+# the voice job announcements and the cube and tree signs; Mute Satellite1 stops only the satellite ones. No initial,
 # so HA restores them
 input_boolean:
   notifications_muted:
@@ -830,8 +1020,11 @@ script:
             {% elif is_state('input_boolean.notifications_satellite_muted', 'on') %}{{ present | reject('match', 'satellite') | list }}
             {% else %}{{ present }}{% endif %}
           cube: >-
-            {% from 'notifications.jinja' import notification_cube %}
-            {{ {} if is_state('input_boolean.notifications_muted', 'on') else notification_cube(id) }}
+            {% from 'notifications.jinja' import notification_sign %}
+            {{ {} if is_state('input_boolean.notifications_muted', 'on') else notification_sign('cube', id) }}
+          tree: >-
+            {% from 'notifications.jinja' import notification_sign %}
+            {{ {} if is_state('input_boolean.notifications_muted', 'on') else notification_sign('tree', id) }}
           known: >-
             {% from 'notifications.jinja' import notification_catalog %}
             {{ notification_catalog() | from_json | selectattr('id', 'eq', id) | list | count > 0 }}
@@ -856,7 +1049,7 @@ script:
               level: warning
               logger: notifications
               message: "Unknown notification id {{ id }}, sent to the owner"
-      - if: "{{ tokens | count == 0 and not cube }}"
+      - if: "{{ tokens | count == 0 and not cube and not tree }}"
         then:
           - stop: Nobody picked, or muted
       # Each push runs as its own script started with turn_on, so a phone whose notify service is gone only logs
@@ -893,6 +1086,14 @@ script:
               audience: "{{ roles }}"
               title: "{{ title }}"
               message: "{{ message }}"
+      # The tree's service plays it on its own, so this doesn't wait
+      - if: "{{ tree }}"
+        then:
+          - action: script.twinkly_event
+            continue_on_error: true
+            data:
+              event: "{{ tree.preset }}"
+              duration: "{{ tree.duration }}"
       # Last, as it waits for the animation to end: the problem signs play one after the other
       - if: "{{ cube }}"
         then:

@@ -2248,9 +2248,9 @@ views:
             type: custom:frog-bar-card
             bar: null
             hint: &cube_event_animations_hint |-
-              A short animation on the cube when:
+              A short animation on the cube (and the Twinkly tree, where it is picked) when:
               • the desk goes up or down
-              • the blinds start to open or close
+              • the blinds move, any move from HA (also the door, the slats and the robot raising them)
               • the curtains open or close
               • Day off, Vacation or Guests is turned on or off by hand
               • the TV starts playing a cast
@@ -2258,7 +2258,7 @@ views:
               • the robot vacuum finished its job
               • a window opens
               • the printer starts printing
-              Each one is a row in the Events group on the Notifications tab: its animation, how long, and who else gets it.
+              Each one is a row in the Events group on the Notifications tab: its cube and tree animations, how long, and who else gets it.
               The washing machine, the dryer, the robot's errors and the meeting sign have their own rows there and don't need this switch
           - <<: *cube_automation_base
             entity: automation.cube_green_dot_at_night_and_on_vacation
@@ -4131,7 +4131,7 @@ views:
             type: custom:mushroom-template-card
             entity: input_boolean.notifications_muted
             primary: All notifications
-            secondary: "{{ 'Muted' if is_state(entity, 'on') else 'Push, Telegram, the Satellite1 and the cube' }}"
+            secondary: "{{ 'Muted' if is_state(entity, 'on') else 'Push, Telegram, the Satellite1, the cube and the tree' }}"
             icon: "{{ 'mdi:bell-off' if is_state(entity, 'on') else 'mdi:bell' }}"
             color: "{{ 'red' if is_state(entity, 'on') else 'disabled' }}"
             tap_action:
