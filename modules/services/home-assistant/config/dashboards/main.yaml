@@ -2370,6 +2370,13 @@ views:
               the errors (red blinking), the water leak (red and blue while it lasts) and any other you turn on there
           # automations/tree.yaml, the times are on the Schedules tab
           - <<: *cube_automation_base
+            entity: automation.tree_50_while_the_tv_is_on
+            primary: Tree 50 % with the TV
+            icon: mdi:television
+            grid_options:
+              columns: 12
+              rows: 1
+          - <<: *cube_automation_base
             entity: automation.tree_on_at_wakeup_off_at_night
             primary: Tree schedule
             icon: mdi:pine-tree
@@ -3460,6 +3467,17 @@ views:
             secondary: "{{ 'Twinkly tree · ' ~ ('On' if is_state(entity, 'on') else 'Off') }}"
             color: *toggle_color
             icon: mdi:airplane
+          - <<: *sched_toggle_base
+            tap_action: *toggle_tap_action
+            vertical: *toggle_vertical
+            grid_options: *sched_toggle_grid_options
+            hold_action: *toggle_hold_action
+            type: *toggle_type
+            entity: automation.tree_50_while_the_tv_is_on
+            primary: Tree 50 % with the TV
+            secondary: "{{ 'Twinkly tree · ' ~ ('On' if is_state(entity, 'on') else 'Off') }}"
+            color: *toggle_color
+            icon: mdi:television
           - type: heading
             heading: Robot vacuum
             heading_style: subtitle

@@ -27,6 +27,15 @@ input_text:
     max: 32
 
 input_number:
+  # The tree's brightness before the TV turned on (automations/tree.yaml), 0 when there is nothing to restore
+  tree_brightness_before_tv:
+    name: Tree brightness before the TV
+    icon: mdi:brightness-6
+    min: 0
+    max: 100
+    step: 1
+    mode: box
+    unit_of_measurement: "%"
   twinkly_effect_speed:
     name: Twinkly effect speed
     icon: mdi:speedometer
