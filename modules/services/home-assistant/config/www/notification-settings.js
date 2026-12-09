@@ -38,7 +38,7 @@ const SIGNS = [
     presets: [
       "arrow_up", "arrow_down", "arrow_left", "arrow_right", "blinds_open", "blinds_close", "curtains_open", "curtains_close",
       "check", "check_red", "cross_green", "cross_red", "play", "coffee", "laundry", "robot_done", "robot_error", "window",
-      "printer", "meeting", "moon", "integration_down", "server_problem", "water_leak", "frog_jump", "frog_sway", "frog_blink", "frog_croak",
+      "printer", "meeting", "moon", "integration_down", "server_problem", "water_leak", "fridge_door", "frog_jump", "frog_sway", "frog_blink", "frog_croak",
     ],
   },
   {
@@ -47,9 +47,9 @@ const SIGNS = [
     icon: "mdi:pine-tree",
     letter: "T",
     fallback: "flash:5",
-    hint: "Tree\nA short animation on the Twinkly tree in the living room, over its effect or its own mode, then it goes on.\nBlinds, curtains, error and water leak have their own colours, the others are white. Mute all stops it too",
+    hint: "Tree\nA short animation on the Twinkly tree in the living room, over its effect or its own mode, then it goes on.\nBlinds, curtains, error, water leak and fridge door have their own colours, the others are white. Mute all stops it too",
     presets: [
-      "blinds_open", "blinds_close", "curtains_open", "curtains_close", "error", "water_leak", "flash", "pulse", "wipe_up", "wipe_down",
+      "blinds_open", "blinds_close", "curtains_open", "curtains_close", "error", "water_leak", "fridge_door", "flash", "pulse", "wipe_up", "wipe_down",
       "rings", "spin", "burst", "sparkle",
     ],
   },

@@ -344,6 +344,12 @@ def error(layout, p, color, state):
     return [(255, 0, 0) if on else (0, 0, 0)] * layout.count
 
 
+# The whole tree cold: cyan and white in turn, twice a second, for a fridge or freezer door left open
+def fridge_door(layout, p, color, state):
+    cyan = int(p * state.get("duration", 5) * 2) % 2 == 0
+    return [(0, 180, 255) if cyan else (255, 255, 255)] * layout.count
+
+
 # The whole tree red and blue in turn, 4 changes a second: an alarm such as a water leak
 def water_leak(layout, p, color, state):
     red = int(p * state.get("duration", 5) * 4) % 2 == 0
@@ -357,6 +363,7 @@ EVENTS = {
     "curtains_close": curtains_close,
     "error": error,
     "water_leak": water_leak,
+    "fridge_door": fridge_door,
     "flash": flash,
     "pulse": pulse,
     "wipe_up": wipe_up,

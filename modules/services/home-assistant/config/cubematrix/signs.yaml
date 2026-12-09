@@ -211,3 +211,22 @@
       bbbbb
       bbbbb
       bbbbb
+
+# A fridge with its door open and the light inside blinking: the fridge or freezer door left open
+- name: fridge_door
+  size: 5x5
+  palette: {w: '#ffffff', y: '#ffd84a', d: '#5a4a10', c: '#4ac8ff'}
+  fps: 2
+  frames:
+    - |
+      www.c
+      wyw.c
+      www.c
+      wyw.c
+      www.c
+    - |
+      www.c
+      wdw.c
+      www.c
+      wdw.c
+      www.c

@@ -123,6 +123,13 @@ def test_water_leak_turns_the_whole_tree_red_then_blue():
     assert set(ts.EVENTS["water_leak"](layout, 0.25 / 4 + 0.001, None, state)) == {(0, 40, 255)}
 
 
+def test_fridge_door_turns_the_whole_tree_cyan_then_white():
+    layout = ts.Layout(ts.clean_layout(cone()))
+    state = {"duration": 4}
+    assert set(ts.EVENTS["fridge_door"](layout, 0.0, None, state)) == {(0, 180, 255)}
+    assert set(ts.EVENTS["fridge_door"](layout, 0.5 / 4 + 0.001, None, state)) == {(255, 255, 255)}
+
+
 def test_a_while_event_plays_until_it_is_stopped():
     device = FakeDevice("color")
     player = ts.Player(device)

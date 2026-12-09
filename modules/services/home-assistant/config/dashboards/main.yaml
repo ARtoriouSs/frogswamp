@@ -2259,7 +2259,6 @@ views:
               • the TV starts playing a cast
               • the coffee is ready
               • the robot vacuum finished its job
-              • a window opens
               • the printer starts printing
               Each one is a row on the Notifications tab: its cube and tree animations, how long, and who else gets it.
               The washing machine, the dryer, the robot's errors and the meeting sign have their own rows there and don't need this switch
@@ -2356,7 +2355,7 @@ views:
             bar: null
             hint: &tree_events_hint |-
               The tree's animations for home events: the blinds and curtains moving, the desk, modes turned on or off by hand,
-              a TV cast, coffee ready, the robot done, a window opened, the printer starting.
+              a TV cast, coffee ready, the robot done, the printer starting.
               Which animation each one plays is in the Tree column on the Notifications tab
           - <<: *cube_automation_base
             entity: input_boolean.tree_alerts_paused

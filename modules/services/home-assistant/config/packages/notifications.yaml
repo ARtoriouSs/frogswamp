@@ -181,9 +181,6 @@ input_text:
   notification_robot_done:
     name: "Notify: Robot vacuum finished"
     max: 255
-  notification_window_opened:
-    name: "Notify: Window opened"
-    max: 255
   notification_printer_started:
     name: "Notify: Printer started"
     max: 255
@@ -568,9 +565,6 @@ input_text:
   notification_tree_robot_done:
     name: "Notify tree: Robot vacuum finished"
     max: 255
-  notification_tree_window_opened:
-    name: "Notify tree: Window opened"
-    max: 255
   notification_tree_printer_started:
     name: "Notify tree: Printer started"
     max: 255
@@ -757,9 +751,6 @@ input_text:
     max: 255
   notification_cube_robot_done:
     name: "Notify cube: Robot vacuum finished"
-    max: 255
-  notification_cube_window_opened:
-    name: "Notify cube: Window opened"
     max: 255
   notification_cube_printer_started:
     name: "Notify cube: Printer started"

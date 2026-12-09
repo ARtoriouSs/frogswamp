@@ -177,15 +177,6 @@
       for: "00:00:05"
       id: robot_done
     - trigger: state
-      entity_id:
-        - binary_sensor.living_room_balcony_window_sensor_contact
-        - binary_sensor.living_room_kitchen_window_sensor_contact
-        - binary_sensor.bedroom_window_sensor_contact
-        - binary_sensor.office_window_sensor_contact
-      from: "off"
-      to: "on"
-      id: window_opened
-    - trigger: state
       entity_id: sensor.office_printer
       to: printing
       id: printer_started
@@ -214,16 +205,15 @@
     title: >-
       {{ {'desk_up': 'Desk went up', 'desk_down': 'Desk went down', 'curtains_opening': 'Curtains opening', 'curtains_closing': 'Curtains closing',
           'mode_on': 'Mode turned on', 'mode_off': 'Mode turned off', 'tv_cast': 'TV cast started',
-          'coffee_ready': 'Coffee ready', 'robot_done': 'Robot vacuum finished', 'window_opened': 'Window opened',
+          'coffee_ready': 'Coffee ready', 'robot_done': 'Robot vacuum finished',
           'printer_started': 'Printer started'}[id] }}
     message: >-
-      {% if trigger.id in ['mode', 'window_opened'] %}{{ state_attr(trigger.entity_id, 'friendly_name') }}
+      {% if trigger.id == 'mode' %}{{ state_attr(trigger.entity_id, 'friendly_name') }}
       {%- elif trigger.id == 'tv_cast' %}{{ state_attr(trigger.entity_id, 'media_title') or 'Cast' }}
       {%- else %}{{ title }}{% endif %}
-    # For a sign set to "while event runs": the window stays open, the printer prints, the cast plays
+    # For a sign set to "while event runs": the printer prints, the cast plays
     ongoing: >-
-      {{ {'window_opened': {'entities': [trigger.entity_id], 'state': 'on'},
-          'printer_started': {'entities': ['sensor.office_printer'], 'state': 'printing'},
+      {{ {'printer_started': {'entities': ['sensor.office_printer'], 'state': 'printing'},
           'tv_cast': {'entities': ['media_player.philips_tv_google_cast'], 'states': ['playing', 'buffering', 'paused']}}.get(id, {}) }}
   actions:
     - action: script.send_notification
