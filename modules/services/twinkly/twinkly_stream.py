@@ -390,6 +390,7 @@ class Player:
         self.error = None
         self.effect_state = {}
         self.clock = 0.0
+        self.last_check = 0.0
         self.load()
 
     def load(self):
@@ -400,7 +401,9 @@ class Player:
                 saved = json.load(file)
             if saved.get("effect") in EFFECTS:
                 self.effect = saved["effect"]
-                self.speed = float(saved.get("speed", 1.0))
+            self.speed = float(saved.get("speed", 1.0))
+            # The string's own mode, when the service stopped while it was streaming
+            self.saved_mode = saved.get("saved_mode")
         except (OSError, ValueError):
             log.warning("state file unreadable, starting with no effect")
 
@@ -409,7 +412,7 @@ class Player:
             return
         tmp = self.state_file + ".tmp"
         with open(tmp, "w") as file:
-            json.dump({"effect": self.effect, "speed": self.speed}, file)
+            json.dump({"effect": self.effect, "speed": self.speed, "saved_mode": self.saved_mode}, file)
         os.replace(tmp, self.state_file)
 
     def status(self):
@@ -453,6 +456,8 @@ class Player:
         mode = self.device.mode()
         if mode != "rt":
             self.saved_mode = mode
+            with self.lock:
+                self.save()
         if self.layout is None:
             self.layout = Layout(clean_layout(self.device.layout()))
             log.info("layout: %d LEDs", self.layout.count)
@@ -464,8 +469,10 @@ class Player:
     def stop_stream(self):
         self.streaming = False
         mode = self.saved_mode or "movie"
-        self.saved_mode = None
         self.device.set_mode(mode)
+        self.saved_mode = None
+        with self.lock:
+            self.save()
         log.info("stopped, the string is back in %s", mode)
 
     # The string left rt on its own (the app, HA, a timeout): give it up, nothing to restore

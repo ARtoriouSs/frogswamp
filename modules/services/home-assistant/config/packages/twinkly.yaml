@@ -99,17 +99,25 @@ automation:
         not_from:
           - unavailable
           - unknown
+    variables:
+      effect: "{{ states('input_select.twinkly_effect') | lower | replace(' ', '_') | replace('candy_cane', 'candy') }}"
+      speed: "{{ states('input_number.twinkly_effect_speed') | float(1) }}"
+    # Not when the change came from the service itself (the automation below), so they don't push each other
+    conditions:
+      - >-
+        {{ effect != states('sensor.twinkly_stream')
+           or (speed - state_attr('sensor.twinkly_stream', 'speed') | float(0)) | abs > 0.01 }}
     actions:
       - action: rest_command.twinkly_effect
         continue_on_error: true
         data:
-          effect: "{{ states('input_select.twinkly_effect') | lower | replace(' ', '_') | replace('candy_cane', 'candy') }}"
-          speed: "{{ states('input_number.twinkly_effect_speed') | float(1) }}"
+          effect: "{{ effect }}"
+          speed: "{{ speed }}"
       - action: homeassistant.update_entity
         target:
           entity_id: sensor.twinkly_stream
 
-  # The service's effect back to the picker: after a restart of HA, or when the string was taken back (off)
+  # The service's effect and speed back to the helpers: after a restart of HA, or when the string was taken back (off)
   - id: repo_twinkly_picker_from_stream
     alias: "Twinkly: picker follows the stream"
     triggers:
@@ -118,6 +126,9 @@ automation:
         not_to:
           - unavailable
           - unknown
+      - trigger: state
+        entity_id: sensor.twinkly_stream
+        attribute: speed
       - trigger: homeassistant
         event: start
     variables:
@@ -125,11 +136,20 @@ automation:
       option: >-
         {% set effect = states('sensor.twinkly_stream') %}
         {{ options | select('eq', 'Candy cane' if effect == 'candy' else effect | replace('_', ' ') | capitalize) | first | default('') }}
-    conditions:
-      - "{{ option != '' and option != states('input_select.twinkly_effect') }}"
+      speed: "{{ state_attr('sensor.twinkly_stream', 'speed') }}"
     actions:
-      - action: input_select.select_option
-        target:
-          entity_id: input_select.twinkly_effect
-        data:
-          option: "{{ option }}"
+      # The effect first: a wrong effect sent back would be worse than a wrong speed
+      - if: "{{ option != '' and option != states('input_select.twinkly_effect') }}"
+        then:
+          - action: input_select.select_option
+            target:
+              entity_id: input_select.twinkly_effect
+            data:
+              option: "{{ option }}"
+      - if: "{{ speed is number and (speed - states('input_number.twinkly_effect_speed') | float(0)) | abs > 0.01 }}"
+        then:
+          - action: input_number.set_value
+            target:
+              entity_id: input_number.twinkly_effect_speed
+            data:
+              value: "{{ speed }}"

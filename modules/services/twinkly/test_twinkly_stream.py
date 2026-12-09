@@ -106,7 +106,7 @@ def test_an_effect_starts_rt_and_off_gives_the_saved_mode_back(tmp_path):
     player.set_effect("off")
     player.step()
     assert device.current == "color"
-    assert json.loads((tmp_path / "state.json").read_text()) == {"effect": "off", "speed": 2.0}
+    assert json.loads((tmp_path / "state.json").read_text()) == {"effect": "off", "speed": 2.0, "saved_mode": None}
 
 
 def test_an_event_with_no_effect_plays_then_restores_the_mode():
@@ -151,6 +151,19 @@ def test_the_effect_comes_back_after_a_restart(tmp_path):
     ts.Player(FakeDevice(), str(tmp_path / "state.json")).set_effect("snow", 0.5)
     player = ts.Player(FakeDevice(), str(tmp_path / "state.json"))
     assert (player.effect, player.speed) == ("snow", 0.5)
+
+
+def test_a_restart_while_streaming_still_gives_back_the_first_mode(tmp_path):
+    device = FakeDevice("color")
+    ts.Player(device, str(tmp_path / "state.json")).set_effect("fire")
+    first = ts.Player(device, str(tmp_path / "state.json"))
+    first.step()
+    assert device.current == "rt"
+    second = ts.Player(device, str(tmp_path / "state.json"))
+    second.step()
+    second.set_effect("off")
+    second.step()
+    assert device.current == "color"
 
 
 def test_unknown_names_are_refused():
