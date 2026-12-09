@@ -1030,7 +1030,7 @@ views:
           - *coffee_two_cups
           - *coffee_button
           - *coffee_stop
-          # Pick rooms and zones, then Start: nothing picked cleans the whole home (the Hall tab has the settings)
+          # Pick rooms and zones, set the modes, then Start: nothing picked cleans the whole home
           - type: heading
             heading: Robot vacuum
             icon: mdi:robot-vacuum
@@ -1100,6 +1100,34 @@ views:
             grid_options:
               columns: 4
               rows: 1
+          # One line each, the dropdown shows the current value so there is no secondary line
+          - &remote_robot_setting
+            <<: &remote_robot_setting_base
+              type: custom:mushroom-template-card
+              color: blue
+              features_position: inline
+              features:
+                - type: select-options
+              grid_options:
+                columns: 12
+                rows: 1
+              tap_action:
+                action: more-info
+            entity: select.robot_vacuum_suction
+            primary: Suction
+            icon: mdi:fan
+          - <<: *remote_robot_setting_base
+            entity: select.roborock_qrevo_5ae_cleaning_mode
+            primary: Cleaning
+            icon: mdi:broom
+          - <<: *remote_robot_setting_base
+            entity: select.roborock_qrevo_5ae_mop_intensity
+            primary: Mop water
+            icon: mdi:water
+          - <<: *remote_robot_setting_base
+            entity: select.roborock_qrevo_5ae_mop_mode
+            primary: Mop route
+            icon: mdi:vector-polyline
           - *robot_start
           # Boosts and towel heat only, the targets are on the Climate and room tabs. Rooms, bathrooms, towels a line each
           - type: heading
