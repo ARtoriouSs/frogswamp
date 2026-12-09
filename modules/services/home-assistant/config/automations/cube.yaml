@@ -100,6 +100,8 @@
 # A short tap on the lamp's button: the next frog, always in the same order
 - id: repo_cube_tap_next_frog
   alias: "Cube: next frog on button tap"
+  # Always on, it has no switch on the dashboard
+  initial_state: true
   mode: queued
   triggers:
     - trigger: state
