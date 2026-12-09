@@ -71,12 +71,13 @@ script:
         description: >-
           Saved ones in their own colours: blinds_open (dark yellow, bottom to top), blinds_close (top to bottom),
           curtains_open (white, sides to the middle), curtains_close (middle to the sides), error (red blinking),
-          water_leak (red and blue), fridge_door (cold cyan and white).
+          water_leak (red and blue), fridge_door (cold cyan and white),
+          spiral_rise (blue and white dots climb, then the tree blinks and fades out).
           Ones in the picked colour: flash, pulse, wipe_up, wipe_down, rings, spin, burst (a rainbow), sparkle
         required: true
         selector:
           select:
-            options: [blinds_open, blinds_close, curtains_open, curtains_close, error, water_leak, fridge_door, flash, pulse, wipe_up, wipe_down, rings, spin, burst, sparkle]
+            options: [blinds_open, blinds_close, curtains_open, curtains_close, error, water_leak, fridge_door, spiral_rise, flash, pulse, wipe_up, wipe_down, rings, spin, burst, sparkle]
       color:
         description: Not used by the saved ones and burst
         default: [255, 255, 255]
