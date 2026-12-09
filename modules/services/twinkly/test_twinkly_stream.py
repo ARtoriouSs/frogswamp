@@ -146,6 +146,12 @@ def test_spiral_rise_climbs_drops_the_bottom_then_blinks_down_to_dark():
     assert len(set(ts.EVENTS["spiral_rise"](layout, 0.8, None, state))) == 1
 
 
+def test_spiral_rise_is_also_a_looping_effect():
+    layout = ts.Layout(ts.clean_layout(cone(200)))
+    assert ts.EFFECTS["spiral_rise"](layout, 5.0, {}) == ts.EVENTS["spiral_rise"](layout, 0.5, None, {"duration": 10})
+    assert ts.EFFECTS["spiral_rise"](layout, 15.0, {}) == ts.EFFECTS["spiral_rise"](layout, 5.0, {})
+
+
 def test_a_while_event_plays_until_it_is_stopped():
     device = FakeDevice("color")
     player = ts.Player(device)

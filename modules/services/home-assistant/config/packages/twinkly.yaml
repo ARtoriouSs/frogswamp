@@ -18,6 +18,7 @@ input_select:
       - Twinkle
       - Aurora
       - Breathe
+      - Spiral rise
 
 input_number:
   twinkly_effect_speed:

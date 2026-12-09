@@ -384,6 +384,14 @@ def water_leak(layout, p, color, state):
     return [(255, 0, 0) if red else (0, 40, 255)] * layout.count
 
 
+# The spiral_rise event as a looping effect: the climb and the blink out again and again, 10 s a round at speed 1
+def spiral_rise_loop(layout, t, state):
+    return spiral_rise(layout, (t / 10) % 1, None, {"duration": 10})
+
+
+EFFECTS["spiral_rise"] = spiral_rise_loop
+
+
 EVENTS = {
     "blinds_open": blinds_open,
     "blinds_close": blinds_close,
