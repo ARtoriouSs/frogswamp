@@ -129,7 +129,7 @@
 # The curtains: their scripts. The blinds send theirs from script.blinds_run, so every move counts. Moves from
 # the Tuya app or by hand are not seen.
 # The printer is polled by IPP once a minute, so a very short job may be missed.
-# Each event is a notification (the Events group on the Notifications tab): its cube sign and anyone to tell are
+# Each event is a notification (on the Notifications tab, gate events): its cube and tree signs and anyone to tell are
 # picked there. The washing machine, the dryer and the robot's errors play their sign from their own alerts
 - id: repo_cube_event_animations
   alias: "Cube: event animations"
@@ -252,7 +252,7 @@
   conditions:
     - "{{ integration_down or server_problem }}"
     - *not_quiet
-  # The signs are the Integration problem and Server problem notifications (Events group on the Notifications tab)
+  # The signs are the Integration problem and Server problem notifications (System on the Notifications tab)
   actions:
     - if: "{{ integration_down }}"
       then:

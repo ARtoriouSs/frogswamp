@@ -96,7 +96,7 @@
         {{ calendar_events['calendar.work_meetings'].events | selectattr('start', 'search', 'T')
            | map(attribute='start') | map('as_datetime') | select('>=', as_datetime(window_start))
            | select('<', as_datetime(window_end)) | list | count > 0 }}
-    # The sign and its time are the Work meeting soon notification (Events group on the Notifications tab)
+    # The sign and its time are the Work meeting soon notification (Schedules & modes on the Notifications tab)
     - action: script.send_notification
       data:
         id: meeting_soon

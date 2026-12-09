@@ -2261,7 +2261,7 @@ views:
               • the robot vacuum finished its job
               • a window opens
               • the printer starts printing
-              Each one is a row in the Events group on the Notifications tab: its cube and tree animations, how long, and who else gets it.
+              Each one is a row on the Notifications tab: its cube and tree animations, how long, and who else gets it.
               The washing machine, the dryer, the robot's errors and the meeting sign have their own rows there and don't need this switch
           - <<: *cube_automation_base
             entity: automation.cube_green_dot_at_night_and_on_vacation

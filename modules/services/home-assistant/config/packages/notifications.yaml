@@ -1086,7 +1086,7 @@ script:
               level: warning
               logger: notifications
               message: "Unknown notification id {{ id }}, sent to the owner"
-      - if: "{{ tokens | count == 0 and not cube and not tree }}"
+      - if: "{{ tokens | count == 0 and cube | count == 0 and tree | count == 0 }}"
         then:
           - stop: Nobody picked, or muted
       # Each push runs as its own script started with turn_on, so a phone whose notify service is gone only logs
@@ -1123,7 +1123,7 @@ script:
               audience: "{{ roles }}"
               title: "{{ title }}"
               message: "{{ message }}"
-      - if: "{{ cube_while or tree_while }}"
+      - if: "{{ cube_while | count > 0 or tree_while | count > 0 }}"
         then:
           - action: script.turn_on
             target:
@@ -1133,8 +1133,9 @@ script:
                 cube: "{{ cube_while }}"
                 tree: "{{ tree_while }}"
                 ongoing: "{{ ongoing }}"
+      # The signs are dicts: an HA condition reads a dict as false, so their count is checked
       # The tree's service plays it on its own, so this doesn't wait
-      - if: "{{ tree_now }}"
+      - if: "{{ tree_now | count > 0 }}"
         then:
           - action: script.twinkly_event
             continue_on_error: true
@@ -1142,7 +1143,7 @@ script:
               event: "{{ tree_now.preset }}"
               duration: "{{ tree_now.duration }}"
       # Last, as it waits for the animation to end: the problem signs play one after the other
-      - if: "{{ cube_now }}"
+      - if: "{{ cube_now | count > 0 }}"
         then:
           - action: script.cube_event
             continue_on_error: true
@@ -1175,7 +1176,7 @@ script:
       - variables:
           entities: "{{ ongoing.entities | default([]) }}"
           wanted: "{{ ongoing.state | default('on') | string }}"
-      - if: "{{ tree }}"
+      - if: "{{ tree | count > 0 }}"
         then:
           - action: script.twinkly_event
             continue_on_error: true
@@ -1184,7 +1185,7 @@ script:
               duration: while
       - repeat:
           sequence:
-            - if: "{{ cube }}"
+            - if: "{{ cube | count > 0 }}"
               then:
                 - action: script.turn_on
                   target:
@@ -1197,13 +1198,13 @@ script:
             - wait_template: "{{ entities | select('is_state', wanted) | list | count == 0 }}"
               timeout: "00:01:00"
           until: "{{ entities | select('is_state', wanted) | list | count == 0 or repeat.index >= 60 }}"
-      - if: "{{ tree }}"
+      - if: "{{ tree | count > 0 }}"
         then:
           - action: script.twinkly_event_stop
             continue_on_error: true
             data:
               event: "{{ tree.preset }}"
-      - if: "{{ cube }}"
+      - if: "{{ cube | count > 0 }}"
         then:
           - action: script.cube_event_stop
 
