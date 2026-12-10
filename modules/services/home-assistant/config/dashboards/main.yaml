@@ -2444,15 +2444,6 @@ views:
                   data:
                     effect: rainbow
               - <<: *twinkly_rotation_effect_base
-                entity: input_number.twinkly_rotation_speed_spiral
-                primary: Spiral
-                icon: mdi:rotate-orbit
-                tap_action:
-                  action: perform-action
-                  perform_action: script.twinkly_rotation_toggle
-                  data:
-                    effect: spiral
-              - <<: *twinkly_rotation_effect_base
                 entity: input_number.twinkly_rotation_speed_candy
                 primary: Candy cane
                 icon: mdi:candycane
@@ -2533,24 +2524,6 @@ views:
                   perform_action: script.twinkly_rotation_toggle
                   data:
                     effect: equalizer
-              - <<: *twinkly_rotation_effect_base
-                entity: input_number.twinkly_rotation_speed_plasma
-                primary: Plasma
-                icon: mdi:blur
-                tap_action:
-                  action: perform-action
-                  perform_action: script.twinkly_rotation_toggle
-                  data:
-                    effect: plasma
-              - <<: *twinkly_rotation_effect_base
-                entity: input_number.twinkly_rotation_speed_comets
-                primary: Comets
-                icon: mdi:meteor
-                tap_action:
-                  action: perform-action
-                  perform_action: script.twinkly_rotation_toggle
-                  data:
-                    effect: comets
               - <<: *twinkly_rotation_effect_base
                 entity: input_number.twinkly_rotation_speed_matrix
                 primary: Matrix

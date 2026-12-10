@@ -185,7 +185,7 @@ def test_colours_from_a_list_or_hex_and_junk_is_white():
 def test_an_effect_starts_rt_and_off_gives_the_saved_mode_back(tmp_path):
     device = FakeDevice("color")
     player = ts.Player(device, str(tmp_path / "state.json"))
-    player.set_effect("spiral", 2)
+    player.set_effect("rainbow", 2)
     player.step()
     assert device.current == "rt" and len(device.frames) == 1 and len(device.frames[0]) == 60
     player.set_effect("off")

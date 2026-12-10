@@ -6,7 +6,7 @@ Two kinds: a continuous effect that loops until it is changed, and a short event
 
 HTTP API on localhost, for HA's rest_command and rest sensor:
   GET  /status                                   what plays now, the lists of effects and events
-  POST /effect {"effect": "spiral", "speed": 1}  "off" gives the string back to its own mode
+  POST /effect {"effect": "fire", "speed": 1}    "off" gives the string back to its own mode
   POST /event  {"event": "pulse", "color": [255, 0, 0], "duration": 5}   "while" plays until /event/stop (1 h at most)
   POST /event/stop {"event": "water_leak"}           ends that event now, or any event without a name
 
@@ -146,10 +146,6 @@ def rainbow(layout, t, state):
     return [hsv(h * 0.8 - t * 0.15) for h in layout.height]
 
 
-def spiral(layout, t, state):
-    return [hsv(a + h * 1.5 - t * 0.2) for a, h in zip(layout.angle, layout.height)]
-
-
 def candy(layout, t, state):
     out = []
     for a, h in zip(layout.angle, layout.height):
@@ -169,15 +165,17 @@ def fire(layout, t, state):
     return out
 
 
-# Fire up the whole tree, the flames moving about 35 % more than in fire
+# Fire up the whole tree, yellow-orange at the bottom and red at the top. The flames move about 35 % more than
+# in fire, and slow tongues around the tree make some sides burn higher than others
 def fire2(layout, t, state):
     heat = state.setdefault("heat", [0.0] * layout.count)
     out = []
-    for i, h in enumerate(layout.height):
-        target = max(0.0, 1.0 - h * 0.65) * random.uniform(0.39, 1.0)
+    for i, (a, h) in enumerate(zip(layout.angle, layout.height)):
+        tongues = 0.8 + 0.2 * math.sin(a * 2 * math.pi * 3 + t * 0.7) * math.sin(a * 2 * math.pi * 2 - t * 0.45)
+        target = max(0.0, 1.0 - h * 0.65 / tongues) * random.uniform(0.3, 1.0)
         heat[i] += (target - heat[i]) * 0.47
         level = heat[i]
-        out.append(hsv(level * 0.11, 1.0, min(1.0, level * 1.6)))
+        out.append(hsv(0.12 * (1 - h) * (0.5 + 0.5 * min(1.0, level * 1.5)), 1.0, min(1.0, level * 1.6)))
     return out
 
 
@@ -295,38 +293,6 @@ def equalizer(layout, t, state):
     return out
 
 
-# Waves of colour through the tree's volume: LEDs close in space get close colours, wherever they are on the wire
-def plasma(layout, t, state):
-    out = []
-    for x, y, z in layout.xyz:
-        value = (
-            math.sin(x * 3 + t)
-            + math.sin(y * 4 - t * 1.3)
-            + math.sin((x + z) * 2.5 + t * 0.7)
-            + math.sin(math.hypot(x, z + math.sin(t * 0.5)) * 5 - t)
-        )
-        out.append(hsv(value / 8 + t * 0.03, 1, 0.55 + 0.45 * math.cos(value * 0.8) ** 2))
-    return out
-
-
-# Three comets fly up around the tree on a spiral, each with a white head and a tail that fades behind it
-def comets(layout, t, state):
-    out = [(0, 0, 0)] * layout.count
-    for number in range(3):
-        start = number / 3
-        head = ((t * 0.15 + start) % 1) * 1.4 - 0.1
-        color = hsv(start + t * 0.02)
-        for i, (a, h) in enumerate(zip(layout.angle, layout.height)):
-            behind = head - h
-            if not 0 <= behind < 0.35:
-                continue
-            off = turn_distance(a, start + h * 2.5)
-            if off < 0.06:
-                level = (1 - behind / 0.35) ** 2 * (1 - off / 0.06)
-                out[i] = add(out[i], scale(mix(color, (255, 255, 255), 1 - behind / 0.05), level))
-    return out
-
-
 MATRIX_COLUMNS = 16
 
 
@@ -431,7 +397,6 @@ def scanner(layout, t, state):
 EFFECTS = {
     "red_core": red_core,
     "rainbow": rainbow,
-    "spiral": spiral,
     "candy": candy,
     "fire": fire,
     "fire2": fire2,
@@ -441,8 +406,6 @@ EFFECTS = {
     "aurora": aurora,
     "breathe": breathe,
     "equalizer": equalizer,
-    "plasma": plasma,
-    "comets": comets,
     "matrix": matrix,
     "fireworks": fireworks,
     "lava_lamp": lava_lamp,

@@ -10,7 +10,6 @@ input_select:
       - "Off"
       - Red core
       - Rainbow
-      - Spiral
       - Candy cane
       - Fire
       - Fire2
@@ -20,8 +19,6 @@ input_select:
       - Aurora
       - Breathe
       - Equalizer
-      - Plasma
-      - Comets
       - Matrix
       - Fireworks
       - Lava lamp
@@ -74,9 +71,6 @@ input_number:
   twinkly_rotation_speed_rainbow:
     <<: *twinkly_rotation_speed
     name: Twinkly rotation speed Rainbow
-  twinkly_rotation_speed_spiral:
-    <<: *twinkly_rotation_speed
-    name: Twinkly rotation speed Spiral
   twinkly_rotation_speed_candy:
     <<: *twinkly_rotation_speed
     name: Twinkly rotation speed Candy cane
@@ -104,12 +98,6 @@ input_number:
   twinkly_rotation_speed_equalizer:
     <<: *twinkly_rotation_speed
     name: Twinkly rotation speed Equalizer
-  twinkly_rotation_speed_plasma:
-    <<: *twinkly_rotation_speed
-    name: Twinkly rotation speed Plasma
-  twinkly_rotation_speed_comets:
-    <<: *twinkly_rotation_speed
-    name: Twinkly rotation speed Comets
   twinkly_rotation_speed_matrix:
     <<: *twinkly_rotation_speed
     name: Twinkly rotation speed Matrix
@@ -255,7 +243,7 @@ script:
     fields:
       effect:
         required: true
-        example: plasma
+        example: fire2
         selector:
           text:
     variables:
@@ -416,7 +404,6 @@ automation:
           entity_id:
             - input_number.twinkly_rotation_speed_red_core
             - input_number.twinkly_rotation_speed_rainbow
-            - input_number.twinkly_rotation_speed_spiral
             - input_number.twinkly_rotation_speed_candy
             - input_number.twinkly_rotation_speed_fire
             - input_number.twinkly_rotation_speed_fire2
@@ -426,8 +413,6 @@ automation:
             - input_number.twinkly_rotation_speed_aurora
             - input_number.twinkly_rotation_speed_breathe
             - input_number.twinkly_rotation_speed_equalizer
-            - input_number.twinkly_rotation_speed_plasma
-            - input_number.twinkly_rotation_speed_comets
             - input_number.twinkly_rotation_speed_matrix
             - input_number.twinkly_rotation_speed_fireworks
             - input_number.twinkly_rotation_speed_lava_lamp
