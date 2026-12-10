@@ -62,10 +62,10 @@
   actions:
     - action: script.tree_off
 
-# 50 % while the TV is on, the brightness it had comes back when the TV goes off. Only a tree that is on and
+# 25 % while the TV is on, the brightness it had comes back when the TV goes off. Only a tree that is on and
 # brighter than that, and only the string's own brightness: the effects keep their colours
 - id: repo_tree_tv_dim
-  alias: "Tree: 50 % while the TV is on"
+  alias: "Tree: 25 % while the TV is on"
   mode: queued
   triggers:
     # The TV also wakes from unavailable, and flips between off and unavailable all the time while it sleeps
@@ -86,7 +86,7 @@
         saved: "{{ states('input_number.tree_brightness_before_tv') | int(0) }}"
         now_pct: "{{ ((state_attr('light.living_room_twinkly_654f59', 'brightness') | int(0)) / 2.55) | round }}"
     - choose:
-        - conditions: "{{ trigger.id == 'tv_on' and is_state(tree, 'on') and now_pct > 50 }}"
+        - conditions: "{{ trigger.id == 'tv_on' and is_state(tree, 'on') and now_pct > 25 }}"
           sequence:
             - action: input_number.set_value
               target:
@@ -97,7 +97,7 @@
               target:
                 entity_id: "{{ tree }}"
               data:
-                brightness_pct: 50
+                brightness_pct: 25
         - conditions: "{{ trigger.id == 'tv_off' and saved > 0 }}"
           sequence:
             - if: "{{ is_state(tree, 'on') }}"

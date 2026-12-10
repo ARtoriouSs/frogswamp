@@ -1842,6 +1842,52 @@ views:
                 name: Hall
                 area: hall
                 extra: *thermostats
+          # The devices' own correction of what their sensor reads, kept in the device. Only the ones nothing sets by
+          # itself: HA sets the radiator valves' one (automations/radiator_valves.yaml), so they aren't here
+          - type: custom:frog-hint-card
+            heading: Device temperature calibration
+            icon: mdi:thermometer-plus
+            hint: |-
+              Added by the device itself to what its sensor reads, so the device and HA see the corrected value.
+              The thermostats and the towel heater go in steps of 1 °C, the sensors 0.1 °C.
+              The radiator valves aren't here: HA sets their calibration to the room temperature by itself
+          - &device_calibration
+            <<: &device_calibration_base
+              type: custom:mushroom-template-card
+              secondary: "{{ '%+g' | format(states(entity) | float(0)) }} °C"
+              color: "{{ 'disabled' if states(entity) | float(0) == 0 else 'amber' }}"
+              features_position: bottom
+              features:
+                - type: numeric-input
+                  style: buttons
+              grid_options:
+                columns: 6
+                rows: 2
+              tap_action:
+                action: more-info
+            entity: number.thermostat_master_local_temperature_calibration
+            primary: Master floor thermostat
+            icon: mdi:thermostat
+          - <<: *device_calibration_base
+            entity: number.thermostat_guest_local_temperature_calibration
+            primary: Guest floor thermostat
+            icon: mdi:thermostat
+          - <<: *device_calibration_base
+            entity: number.towel_heat_guest_temperature_correction
+            primary: Guest towel heat
+            icon: mdi:radiator
+          - <<: *device_calibration_base
+            entity: number.living_room_temperature_screen_temperature_calibration
+            primary: Living room screen
+            icon: mdi:thermometer
+          - <<: *device_calibration_base
+            entity: number.master_bathroom_temperature_sensor_temperature_calibration
+            primary: Master bathroom sensor
+            icon: mdi:thermometer
+          - <<: *device_calibration_base
+            entity: number.balcony_temperature_sensor_temperature_calibration
+            primary: Balcony sensor
+            icon: mdi:thermometer
 
       - type: grid
         cards:
@@ -2372,7 +2418,7 @@ views:
           # automations/tree.yaml, the times are on the Schedules tab
           - <<: *cube_automation_base
             entity: automation.tree_50_while_the_tv_is_on
-            primary: Tree 50 % with the TV
+            primary: Tree 25 % with the TV
             icon: mdi:television
             grid_options:
               columns: 6
@@ -3477,7 +3523,7 @@ views:
             hold_action: *toggle_hold_action
             type: *toggle_type
             entity: automation.tree_50_while_the_tv_is_on
-            primary: Tree 50 % with the TV
+            primary: Tree 25 % with the TV
             secondary: "{{ 'Twinkly tree · ' ~ ('On' if is_state(entity, 'on') else 'Off') }}"
             color: *toggle_color
             icon: mdi:television
