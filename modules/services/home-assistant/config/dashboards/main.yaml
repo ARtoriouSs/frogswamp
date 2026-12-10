@@ -2471,6 +2471,15 @@ views:
                   data:
                     effect: fire
               - <<: *twinkly_rotation_effect_base
+                entity: input_number.twinkly_rotation_speed_fire2
+                primary: Fire2
+                icon: mdi:fire-circle
+                tap_action:
+                  action: perform-action
+                  perform_action: script.twinkly_rotation_toggle
+                  data:
+                    effect: fire2
+              - <<: *twinkly_rotation_effect_base
                 entity: input_number.twinkly_rotation_speed_snow
                 primary: Snow
                 icon: mdi:snowflake
@@ -2560,33 +2569,6 @@ views:
                   perform_action: script.twinkly_rotation_toggle
                   data:
                     effect: fireworks
-              - <<: *twinkly_rotation_effect_base
-                entity: input_number.twinkly_rotation_speed_ripples
-                primary: Ripples
-                icon: mdi:waves
-                tap_action:
-                  action: perform-action
-                  perform_action: script.twinkly_rotation_toggle
-                  data:
-                    effect: ripples
-              - <<: *twinkly_rotation_effect_base
-                entity: input_number.twinkly_rotation_speed_helix
-                primary: Helix
-                icon: mdi:dna
-                tap_action:
-                  action: perform-action
-                  perform_action: script.twinkly_rotation_toggle
-                  data:
-                    effect: helix
-              - <<: *twinkly_rotation_effect_base
-                entity: input_number.twinkly_rotation_speed_bouncing_balls
-                primary: Bouncing balls
-                icon: mdi:circle-multiple
-                tap_action:
-                  action: perform-action
-                  perform_action: script.twinkly_rotation_toggle
-                  data:
-                    effect: bouncing_balls
               - <<: *twinkly_rotation_effect_base
                 entity: input_number.twinkly_rotation_speed_lava_lamp
                 primary: Lava lamp

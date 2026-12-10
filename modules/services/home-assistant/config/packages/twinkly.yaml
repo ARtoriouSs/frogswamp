@@ -13,6 +13,7 @@ input_select:
       - Spiral
       - Candy cane
       - Fire
+      - Fire2
       - Snow
       - Lighthouse
       - Twinkle
@@ -23,9 +24,6 @@ input_select:
       - Comets
       - Matrix
       - Fireworks
-      - Ripples
-      - Helix
-      - Bouncing balls
       - Lava lamp
       - Scanner
 
@@ -85,6 +83,9 @@ input_number:
   twinkly_rotation_speed_fire:
     <<: *twinkly_rotation_speed
     name: Twinkly rotation speed Fire
+  twinkly_rotation_speed_fire2:
+    <<: *twinkly_rotation_speed
+    name: Twinkly rotation speed Fire2
   twinkly_rotation_speed_snow:
     <<: *twinkly_rotation_speed
     name: Twinkly rotation speed Snow
@@ -115,15 +116,6 @@ input_number:
   twinkly_rotation_speed_fireworks:
     <<: *twinkly_rotation_speed
     name: Twinkly rotation speed Fireworks
-  twinkly_rotation_speed_ripples:
-    <<: *twinkly_rotation_speed
-    name: Twinkly rotation speed Ripples
-  twinkly_rotation_speed_helix:
-    <<: *twinkly_rotation_speed
-    name: Twinkly rotation speed Helix
-  twinkly_rotation_speed_bouncing_balls:
-    <<: *twinkly_rotation_speed
-    name: Twinkly rotation speed Bouncing balls
   twinkly_rotation_speed_lava_lamp:
     <<: *twinkly_rotation_speed
     name: Twinkly rotation speed Lava lamp
@@ -272,7 +264,7 @@ script:
            | map('lower') | map('replace', ' ', '_') | map('replace', 'candy_cane', 'candy') | list }}
       before: >-
         {% set raw = states('input_text.twinkly_rotation_effects') %}
-        {{ [] if raw in ['', 'unknown', 'unavailable'] else raw.split(',') }}
+        {{ [] if raw in ['', 'unknown', 'unavailable'] else raw.split(',') | select('in', order) | list }}
       after: >-
         {% if effect in before %}{{ before | reject('eq', effect) | list }}
         {% else %}{{ order | select('in', before + [effect]) | list }}{% endif %}
@@ -379,9 +371,12 @@ automation:
         from: "off"
         to: "on"
     variables:
+      # Only effects the picker still has, a removed one may stay in the list
       picked: >-
         {% set raw = states('input_text.twinkly_rotation_effects') %}
-        {{ [] if raw in ['', 'unknown', 'unavailable'] else raw.split(',') }}
+        {% set known = state_attr('input_select.twinkly_effect', 'options') | map('lower') | map('replace', ' ', '_')
+           | map('replace', 'candy_cane', 'candy') | list %}
+        {{ [] if raw in ['', 'unknown', 'unavailable'] else raw.split(',') | select('in', known) | list }}
       current: "{{ states('sensor.twinkly_stream') }}"
       next: >-
         {{ picked[(picked.index(current) + 1) % picked | count] if current in picked else picked | first | default('') }}
@@ -424,6 +419,7 @@ automation:
             - input_number.twinkly_rotation_speed_spiral
             - input_number.twinkly_rotation_speed_candy
             - input_number.twinkly_rotation_speed_fire
+            - input_number.twinkly_rotation_speed_fire2
             - input_number.twinkly_rotation_speed_snow
             - input_number.twinkly_rotation_speed_lighthouse
             - input_number.twinkly_rotation_speed_twinkle
@@ -434,9 +430,6 @@ automation:
             - input_number.twinkly_rotation_speed_comets
             - input_number.twinkly_rotation_speed_matrix
             - input_number.twinkly_rotation_speed_fireworks
-            - input_number.twinkly_rotation_speed_ripples
-            - input_number.twinkly_rotation_speed_helix
-            - input_number.twinkly_rotation_speed_bouncing_balls
             - input_number.twinkly_rotation_speed_lava_lamp
             - input_number.twinkly_rotation_speed_scanner
         data:

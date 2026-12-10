@@ -169,6 +169,18 @@ def fire(layout, t, state):
     return out
 
 
+# Fire up the whole tree, the flames moving about 35 % more than in fire
+def fire2(layout, t, state):
+    heat = state.setdefault("heat", [0.0] * layout.count)
+    out = []
+    for i, h in enumerate(layout.height):
+        target = max(0.0, 1.0 - h * 0.65) * random.uniform(0.39, 1.0)
+        heat[i] += (target - heat[i]) * 0.47
+        level = heat[i]
+        out.append(hsv(level * 0.11, 1.0, min(1.0, level * 1.6)))
+    return out
+
+
 def snow(layout, t, state):
     flakes = state.setdefault("flakes", [])
     last = state.get("last", t)
@@ -387,62 +399,6 @@ def fireworks(layout, t, state):
     return out
 
 
-# Raindrops on a pond: rings of colour spread over the tree from random points and fade
-def ripples(layout, t, state):
-    drops = state.setdefault("drops", [])
-    if layout.count and (not drops or (len(drops) < 4 and random.random() < 0.03)):
-        drops.append((random.choice(layout.xyz), t, random.uniform(0.5, 0.75)))
-    drops[:] = [d for d in drops if t - d[1] < 2.5]
-    out = []
-    for point in layout.xyz:
-        color = (0, 4, 20)
-        for centre, start, hue in drops:
-            age = t - start
-            ring = 1 - abs(math.dist(point, centre) - age * 0.8) / 0.1
-            if ring > 0:
-                color = add(color, hsv(hue, 0.8, ring * (1 - age / 2.5)))
-        out.append(color)
-    return out
-
-
-# A turning DNA helix: two strands around the tree, and rungs between them that go from one strand's colour to
-# the other's
-def helix(layout, t, state):
-    first, second = (0, 120, 255), (255, 0, 160)
-    out = []
-    for a, h in zip(layout.angle, layout.height):
-        strand = t * 0.2 + h * 1.5
-        to_first, to_second = turn_distance(a, strand), turn_distance(a, strand + 0.5)
-        if min(to_first, to_second) < 0.05:
-            out.append(first if to_first < to_second else second)
-        elif (h * 10) % 1 < 0.15:
-            out.append(scale(mix(first, second, to_first / 0.5), 0.5))
-        else:
-            out.append((0, 0, 0))
-    return out
-
-
-BALLS = 5
-
-
-# Coloured balls bounce on the floor at their places around the tree, each with its own height and pace
-def bouncing_balls(layout, t, state):
-    balls = []
-    for number in range(BALLS):
-        progress = (t / (1.2 + number * 0.23) + number * 0.37) % 1
-        top = 0.55 + 0.4 * ((number * 0.61) % 1)
-        balls.append((number / BALLS + t * 0.01, 0.05 + top * 4 * progress * (1 - progress), hsv(number / BALLS)))
-    out = []
-    for a, h in zip(layout.angle, layout.height):
-        color = (0, 0, 0)
-        for angle, height, ball in balls:
-            off, up = turn_distance(a, angle), abs(h - height)
-            if off < 0.09 and up < 0.1:
-                color = add(color, scale(ball, (1 - off / 0.09) * (1 - up / 0.1)))
-        out.append(color)
-    return out
-
-
 # A lava lamp: soft warm blobs rise and sink slowly through the tree and melt into each other when they meet
 def lava_lamp(layout, t, state):
     blobs = [
@@ -478,6 +434,7 @@ EFFECTS = {
     "spiral": spiral,
     "candy": candy,
     "fire": fire,
+    "fire2": fire2,
     "snow": snow,
     "lighthouse": lighthouse,
     "twinkle": twinkle,
@@ -488,9 +445,6 @@ EFFECTS = {
     "comets": comets,
     "matrix": matrix,
     "fireworks": fireworks,
-    "ripples": ripples,
-    "helix": helix,
-    "bouncing_balls": bouncing_balls,
     "lava_lamp": lava_lamp,
     "scanner": scanner,
 }
