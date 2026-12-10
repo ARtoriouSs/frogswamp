@@ -23,7 +23,7 @@ in
     enable = lib.mkEnableOption "Homepage dashboard";
     environmentFile = lib.mkOption {
       type = lib.types.str;
-      description = "Runtime env file with HOMEPAGE_VAR_{HA_TOKEN,JELLYFIN_KEY,RADARR_KEY,SONARR_KEY,PROWLARR_KEY,BAZARR_KEY,QBIT_PASSWORD}";
+      description = "Runtime env file with HOMEPAGE_VAR_{HA_TOKEN,JELLYFIN_KEY,RADARR_KEY,SONARR_KEY,PROWLARR_KEY,BAZARR_KEY,QBIT_PASSWORD,SEERR_KEY}";
     };
   };
 
@@ -338,6 +338,16 @@ in
                     icon = "jellyseerr.png";
                     description = "Ask for a movie or a show";
                     siteMonitor = local config.frogswamp.seerr.port;
+                    widget = {
+                      type = "seerr";
+                      url = local config.frogswamp.seerr.port;
+                      key = "{{HOMEPAGE_VAR_SEERR_KEY}}";
+                      fields = [
+                        "pending"
+                        "processing"
+                        "available"
+                      ];
+                    };
                   };
                 }
                 {

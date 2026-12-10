@@ -20,15 +20,20 @@
       (lib.mkIf config.frogswamp.homepage.enable {
         "homepage.env" = {
           content = lib.concatStrings (
-            lib.mapAttrsToList (var: secret: "HOMEPAGE_VAR_${var}=${config.sops.placeholder.${secret}}\n") {
-              HA_TOKEN = "home_assistant/api_token";
-              JELLYFIN_KEY = "jellyfin/api_key";
-              RADARR_KEY = "arr/radarr_api_key";
-              SONARR_KEY = "arr/sonarr_api_key";
-              PROWLARR_KEY = "arr/prowlarr_api_key";
-              BAZARR_KEY = "arr/bazarr_api_key";
-              QBIT_PASSWORD = "arr/ui_password";
-            }
+            lib.mapAttrsToList (var: secret: "HOMEPAGE_VAR_${var}=${config.sops.placeholder.${secret}}\n") (
+              {
+                HA_TOKEN = "home_assistant/api_token";
+                JELLYFIN_KEY = "jellyfin/api_key";
+                RADARR_KEY = "arr/radarr_api_key";
+                SONARR_KEY = "arr/sonarr_api_key";
+                PROWLARR_KEY = "arr/prowlarr_api_key";
+                BAZARR_KEY = "arr/bazarr_api_key";
+                QBIT_PASSWORD = "arr/ui_password";
+              }
+              // lib.optionalAttrs config.frogswamp.seerr.enable {
+                SEERR_KEY = "arr/seer_api_key";
+              }
+            )
           );
           restartUnits = [ "homepage-dashboard.service" ];
         };
@@ -99,6 +104,10 @@
           "home_assistant/api_token" = { };
         }
       )
+      (lib.mkIf (config.frogswamp.seerr.enable && config.frogswamp.homepage.enable) {
+        # for the Homepage widget only, Seerr keeps its own key in its state
+        "arr/seer_api_key" = { };
+      })
       (lib.mkIf config.frogswamp.football.enable {
         "kodi/password" = { };
       })
