@@ -18,6 +18,16 @@ input_select:
       - Twinkle
       - Aurora
       - Breathe
+      - Equalizer
+      - Plasma
+      - Comets
+      - Matrix
+      - Fireworks
+      - Ripples
+      - Helix
+      - Bouncing balls
+      - Lava lamp
+      - Scanner
 
 # The effect that ran when script.tree_off turned the tree off, script.tree_on starts it again
 input_text:
@@ -25,6 +35,17 @@ input_text:
     name: Twinkly effect to resume
     icon: mdi:string-lights
     max: 32
+  # The effects picked for the hourly rotation, their keys in the picker's order (script.twinkly_rotation_toggle)
+  twinkly_rotation_effects:
+    name: Twinkly rotation effects
+    icon: mdi:playlist-play
+    max: 255
+
+input_boolean:
+  # Off only before the first start, when the rotation speeds are still at their minimum
+  twinkly_rotation_ready:
+    name: Twinkly rotation speeds set up
+    icon: mdi:check
 
 input_number:
   # The tree's brightness before the TV turned on (automations/tree.yaml), 0 when there is nothing to restore
@@ -43,6 +64,72 @@ input_number:
     max: 3
     step: 0.1
     mode: slider
+  # Each effect's speed in the hourly rotation
+  twinkly_rotation_speed_red_core:
+    <<: &twinkly_rotation_speed
+      icon: mdi:speedometer
+      min: 0.2
+      max: 3
+      step: 0.1
+      mode: slider
+    name: Twinkly rotation speed Red core
+  twinkly_rotation_speed_rainbow:
+    <<: *twinkly_rotation_speed
+    name: Twinkly rotation speed Rainbow
+  twinkly_rotation_speed_spiral:
+    <<: *twinkly_rotation_speed
+    name: Twinkly rotation speed Spiral
+  twinkly_rotation_speed_candy:
+    <<: *twinkly_rotation_speed
+    name: Twinkly rotation speed Candy cane
+  twinkly_rotation_speed_fire:
+    <<: *twinkly_rotation_speed
+    name: Twinkly rotation speed Fire
+  twinkly_rotation_speed_snow:
+    <<: *twinkly_rotation_speed
+    name: Twinkly rotation speed Snow
+  twinkly_rotation_speed_lighthouse:
+    <<: *twinkly_rotation_speed
+    name: Twinkly rotation speed Lighthouse
+  twinkly_rotation_speed_twinkle:
+    <<: *twinkly_rotation_speed
+    name: Twinkly rotation speed Twinkle
+  twinkly_rotation_speed_aurora:
+    <<: *twinkly_rotation_speed
+    name: Twinkly rotation speed Aurora
+  twinkly_rotation_speed_breathe:
+    <<: *twinkly_rotation_speed
+    name: Twinkly rotation speed Breathe
+  twinkly_rotation_speed_equalizer:
+    <<: *twinkly_rotation_speed
+    name: Twinkly rotation speed Equalizer
+  twinkly_rotation_speed_plasma:
+    <<: *twinkly_rotation_speed
+    name: Twinkly rotation speed Plasma
+  twinkly_rotation_speed_comets:
+    <<: *twinkly_rotation_speed
+    name: Twinkly rotation speed Comets
+  twinkly_rotation_speed_matrix:
+    <<: *twinkly_rotation_speed
+    name: Twinkly rotation speed Matrix
+  twinkly_rotation_speed_fireworks:
+    <<: *twinkly_rotation_speed
+    name: Twinkly rotation speed Fireworks
+  twinkly_rotation_speed_ripples:
+    <<: *twinkly_rotation_speed
+    name: Twinkly rotation speed Ripples
+  twinkly_rotation_speed_helix:
+    <<: *twinkly_rotation_speed
+    name: Twinkly rotation speed Helix
+  twinkly_rotation_speed_bouncing_balls:
+    <<: *twinkly_rotation_speed
+    name: Twinkly rotation speed Bouncing balls
+  twinkly_rotation_speed_lava_lamp:
+    <<: *twinkly_rotation_speed
+    name: Twinkly rotation speed Lava lamp
+  twinkly_rotation_speed_scanner:
+    <<: *twinkly_rotation_speed
+    name: Twinkly rotation speed Scanner
 
 rest:
   - resource: http://127.0.0.1:8133/status
@@ -168,6 +255,34 @@ script:
           color: "{{ color | default([255, 255, 255]) }}"
           duration: "{{ 'while' if duration | default(5) | string == 'while' else duration | default(5) | float(5) }}"
 
+  # A tap on an effect under Every hour (Light & media and Living room tabs): in the rotation or out of it
+  twinkly_rotation_toggle:
+    alias: "Twinkly: effect in the rotation or out"
+    icon: mdi:playlist-check
+    mode: queued
+    fields:
+      effect:
+        required: true
+        example: plasma
+        selector:
+          text:
+    variables:
+      order: >-
+        {{ state_attr('input_select.twinkly_effect', 'options') | reject('eq', 'Off')
+           | map('lower') | map('replace', ' ', '_') | map('replace', 'candy_cane', 'candy') | list }}
+      before: >-
+        {% set raw = states('input_text.twinkly_rotation_effects') %}
+        {{ [] if raw in ['', 'unknown', 'unavailable'] else raw.split(',') }}
+      after: >-
+        {% if effect in before %}{{ before | reject('eq', effect) | list }}
+        {% else %}{{ order | select('in', before + [effect]) | list }}{% endif %}
+    sequence:
+      - action: input_text.set_value
+        target:
+          entity_id: input_text.twinkly_rotation_effects
+        data:
+          value: "{{ after | join(',') }}"
+
   twinkly_event_stop:
     alias: "Twinkly: stop the event animation"
     description: Ends an event played with the duration while. With event, only when that one is playing
@@ -195,15 +310,16 @@ automation:
         not_from:
           - unavailable
           - unknown
-    variables:
-      effect: "{{ states('input_select.twinkly_effect') | lower | replace(' ', '_') | replace('candy_cane', 'candy') }}"
-      speed: "{{ states('input_number.twinkly_effect_speed') | float(1) }}"
-    # Not when the change came from the service itself (the automation below), so they don't push each other
-    conditions:
-      - >-
-        {{ effect != states('sensor.twinkly_stream')
-           or (speed - state_attr('sensor.twinkly_stream', 'speed') | float(0)) | abs > 0.01 }}
     actions:
+      # When the effect and the speed change together (the rotation, the automation below), one push with both
+      - delay: "00:00:00.5"
+      - variables:
+          effect: "{{ states('input_select.twinkly_effect') | lower | replace(' ', '_') | replace('candy_cane', 'candy') }}"
+          speed: "{{ states('input_number.twinkly_effect_speed') | float(1) }}"
+      # Not when the change came from the service itself (the automation below), so they don't push each other
+      - condition: >-
+          {{ effect != states('sensor.twinkly_stream')
+             or (speed - state_attr('sensor.twinkly_stream', 'speed') | float(0)) | abs > 0.01 }}
       - action: rest_command.twinkly_effect
         continue_on_error: true
         data:
@@ -249,3 +365,82 @@ automation:
               entity_id: input_number.twinkly_effect_speed
             data:
               value: "{{ speed }}"
+
+  # Every hour, and when it is turned on, the next effect picked under Every hour with its own speed. Only while the
+  # tree is on: script.tree_on brings back the effect it had, the rotation goes on from it at the next hour
+  - id: repo_twinkly_effect_rotation
+    alias: "Twinkly: effect rotation every hour"
+    mode: single
+    triggers:
+      - trigger: time_pattern
+        minutes: 0
+      - trigger: state
+        entity_id: automation.twinkly_effect_rotation_every_hour
+        from: "off"
+        to: "on"
+    variables:
+      picked: >-
+        {% set raw = states('input_text.twinkly_rotation_effects') %}
+        {{ [] if raw in ['', 'unknown', 'unavailable'] else raw.split(',') }}
+      current: "{{ states('sensor.twinkly_stream') }}"
+      next: >-
+        {{ picked[(picked.index(current) + 1) % picked | count] if current in picked else picked | first | default('') }}
+    conditions:
+      - "{{ next != '' }}"
+      - condition: state
+        entity_id: light.living_room_twinkly_654f59
+        state: "on"
+    actions:
+      # The speed first: the picker automation above sends both in one push
+      - action: input_number.set_value
+        target:
+          entity_id: input_number.twinkly_effect_speed
+        data:
+          value: "{{ states('input_number.twinkly_rotation_speed_' ~ next) | float(1) }}"
+      - action: input_select.select_option
+        target:
+          entity_id: input_select.twinkly_effect
+        data:
+          option: "{{ 'Candy cane' if next == 'candy' else next | replace('_', ' ') | capitalize }}"
+
+  # A new speed helper starts at its minimum (0.2): all of them to 1 once
+  - id: repo_twinkly_rotation_first_values
+    alias: "Twinkly: rotation speeds first values"
+    triggers:
+      - trigger: homeassistant
+        event: start
+      - trigger: event
+        event_type: automation_reloaded
+    conditions:
+      - condition: state
+        entity_id: input_boolean.twinkly_rotation_ready
+        state: "off"
+    actions:
+      - action: input_number.set_value
+        target:
+          entity_id:
+            - input_number.twinkly_rotation_speed_red_core
+            - input_number.twinkly_rotation_speed_rainbow
+            - input_number.twinkly_rotation_speed_spiral
+            - input_number.twinkly_rotation_speed_candy
+            - input_number.twinkly_rotation_speed_fire
+            - input_number.twinkly_rotation_speed_snow
+            - input_number.twinkly_rotation_speed_lighthouse
+            - input_number.twinkly_rotation_speed_twinkle
+            - input_number.twinkly_rotation_speed_aurora
+            - input_number.twinkly_rotation_speed_breathe
+            - input_number.twinkly_rotation_speed_equalizer
+            - input_number.twinkly_rotation_speed_plasma
+            - input_number.twinkly_rotation_speed_comets
+            - input_number.twinkly_rotation_speed_matrix
+            - input_number.twinkly_rotation_speed_fireworks
+            - input_number.twinkly_rotation_speed_ripples
+            - input_number.twinkly_rotation_speed_helix
+            - input_number.twinkly_rotation_speed_bouncing_balls
+            - input_number.twinkly_rotation_speed_lava_lamp
+            - input_number.twinkly_rotation_speed_scanner
+        data:
+          value: 1
+      - action: input_boolean.turn_on
+        target:
+          entity_id: input_boolean.twinkly_rotation_ready

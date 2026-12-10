@@ -2391,6 +2391,220 @@ views:
               rows: 2
             tap_action:
               action: more-info
+          # The hourly rotation (packages/twinkly.yaml): a tap on an effect puts it in or takes it out, the slider is
+          # its speed in the rotation
+          - &twinkly_rotation
+            <<: *cube_automation_base
+            entity: automation.twinkly_effect_rotation_every_hour
+            primary: Effect every hour
+            icon: mdi:playlist-play
+            secondary: >-
+              {% set picked = states('input_text.twinkly_rotation_effects') %}
+              {% set count = 0 if picked in ['', 'unknown', 'unavailable'] else picked.split(',') | count %}
+              {{ ('On' if is_state(entity, 'on') else 'Off') ~ ' · ' ~ count ~ (' effect' if count == 1 else ' effects') }}
+            grid_options:
+              columns: 12
+              rows: 1
+          - &twinkly_rotation_effects
+            type: grid
+            columns: 2
+            square: false
+            grid_options:
+              columns: full
+            cards:
+              - <<: &twinkly_rotation_effect_base
+                  type: custom:mushroom-template-card
+                  secondary: >-
+                    {% set key = entity | replace('input_number.twinkly_rotation_speed_', '') %}
+                    {{ states(entity) }}×{{ ' · in the rotation' if key in states('input_text.twinkly_rotation_effects').split(',') else '' }}
+                  color: >-
+                    {% set key = entity | replace('input_number.twinkly_rotation_speed_', '') %}
+                    {{ 'purple' if key in states('input_text.twinkly_rotation_effects').split(',') else 'disabled' }}
+                  features_position: bottom
+                  features:
+                    - type: numeric-input
+                      style: slider
+                  hold_action:
+                    action: more-info
+                entity: input_number.twinkly_rotation_speed_red_core
+                primary: Red core
+                icon: mdi:circle-slice-8
+                tap_action:
+                  action: perform-action
+                  perform_action: script.twinkly_rotation_toggle
+                  data:
+                    effect: red_core
+              - <<: *twinkly_rotation_effect_base
+                entity: input_number.twinkly_rotation_speed_rainbow
+                primary: Rainbow
+                icon: mdi:looks
+                tap_action:
+                  action: perform-action
+                  perform_action: script.twinkly_rotation_toggle
+                  data:
+                    effect: rainbow
+              - <<: *twinkly_rotation_effect_base
+                entity: input_number.twinkly_rotation_speed_spiral
+                primary: Spiral
+                icon: mdi:rotate-orbit
+                tap_action:
+                  action: perform-action
+                  perform_action: script.twinkly_rotation_toggle
+                  data:
+                    effect: spiral
+              - <<: *twinkly_rotation_effect_base
+                entity: input_number.twinkly_rotation_speed_candy
+                primary: Candy cane
+                icon: mdi:candycane
+                tap_action:
+                  action: perform-action
+                  perform_action: script.twinkly_rotation_toggle
+                  data:
+                    effect: candy
+              - <<: *twinkly_rotation_effect_base
+                entity: input_number.twinkly_rotation_speed_fire
+                primary: Fire
+                icon: mdi:fire
+                tap_action:
+                  action: perform-action
+                  perform_action: script.twinkly_rotation_toggle
+                  data:
+                    effect: fire
+              - <<: *twinkly_rotation_effect_base
+                entity: input_number.twinkly_rotation_speed_snow
+                primary: Snow
+                icon: mdi:snowflake
+                tap_action:
+                  action: perform-action
+                  perform_action: script.twinkly_rotation_toggle
+                  data:
+                    effect: snow
+              - <<: *twinkly_rotation_effect_base
+                entity: input_number.twinkly_rotation_speed_lighthouse
+                primary: Lighthouse
+                icon: mdi:lighthouse
+                tap_action:
+                  action: perform-action
+                  perform_action: script.twinkly_rotation_toggle
+                  data:
+                    effect: lighthouse
+              - <<: *twinkly_rotation_effect_base
+                entity: input_number.twinkly_rotation_speed_twinkle
+                primary: Twinkle
+                icon: mdi:star-four-points
+                tap_action:
+                  action: perform-action
+                  perform_action: script.twinkly_rotation_toggle
+                  data:
+                    effect: twinkle
+              - <<: *twinkly_rotation_effect_base
+                entity: input_number.twinkly_rotation_speed_aurora
+                primary: Aurora
+                icon: mdi:wave
+                tap_action:
+                  action: perform-action
+                  perform_action: script.twinkly_rotation_toggle
+                  data:
+                    effect: aurora
+              - <<: *twinkly_rotation_effect_base
+                entity: input_number.twinkly_rotation_speed_breathe
+                primary: Breathe
+                icon: mdi:lungs
+                tap_action:
+                  action: perform-action
+                  perform_action: script.twinkly_rotation_toggle
+                  data:
+                    effect: breathe
+              - <<: *twinkly_rotation_effect_base
+                entity: input_number.twinkly_rotation_speed_equalizer
+                primary: Equalizer
+                icon: mdi:equalizer
+                tap_action:
+                  action: perform-action
+                  perform_action: script.twinkly_rotation_toggle
+                  data:
+                    effect: equalizer
+              - <<: *twinkly_rotation_effect_base
+                entity: input_number.twinkly_rotation_speed_plasma
+                primary: Plasma
+                icon: mdi:blur
+                tap_action:
+                  action: perform-action
+                  perform_action: script.twinkly_rotation_toggle
+                  data:
+                    effect: plasma
+              - <<: *twinkly_rotation_effect_base
+                entity: input_number.twinkly_rotation_speed_comets
+                primary: Comets
+                icon: mdi:meteor
+                tap_action:
+                  action: perform-action
+                  perform_action: script.twinkly_rotation_toggle
+                  data:
+                    effect: comets
+              - <<: *twinkly_rotation_effect_base
+                entity: input_number.twinkly_rotation_speed_matrix
+                primary: Matrix
+                icon: mdi:matrix
+                tap_action:
+                  action: perform-action
+                  perform_action: script.twinkly_rotation_toggle
+                  data:
+                    effect: matrix
+              - <<: *twinkly_rotation_effect_base
+                entity: input_number.twinkly_rotation_speed_fireworks
+                primary: Fireworks
+                icon: mdi:firework
+                tap_action:
+                  action: perform-action
+                  perform_action: script.twinkly_rotation_toggle
+                  data:
+                    effect: fireworks
+              - <<: *twinkly_rotation_effect_base
+                entity: input_number.twinkly_rotation_speed_ripples
+                primary: Ripples
+                icon: mdi:waves
+                tap_action:
+                  action: perform-action
+                  perform_action: script.twinkly_rotation_toggle
+                  data:
+                    effect: ripples
+              - <<: *twinkly_rotation_effect_base
+                entity: input_number.twinkly_rotation_speed_helix
+                primary: Helix
+                icon: mdi:dna
+                tap_action:
+                  action: perform-action
+                  perform_action: script.twinkly_rotation_toggle
+                  data:
+                    effect: helix
+              - <<: *twinkly_rotation_effect_base
+                entity: input_number.twinkly_rotation_speed_bouncing_balls
+                primary: Bouncing balls
+                icon: mdi:circle-multiple
+                tap_action:
+                  action: perform-action
+                  perform_action: script.twinkly_rotation_toggle
+                  data:
+                    effect: bouncing_balls
+              - <<: *twinkly_rotation_effect_base
+                entity: input_number.twinkly_rotation_speed_lava_lamp
+                primary: Lava lamp
+                icon: mdi:lava-lamp
+                tap_action:
+                  action: perform-action
+                  perform_action: script.twinkly_rotation_toggle
+                  data:
+                    effect: lava_lamp
+              - <<: *twinkly_rotation_effect_base
+                entity: input_number.twinkly_rotation_speed_scanner
+                primary: Scanner
+                icon: mdi:line-scan
+                tap_action:
+                  action: perform-action
+                  perform_action: script.twinkly_rotation_toggle
+                  data:
+                    effect: scanner
           # The tree's notification signs (Tree column on the Notifications tab). On means paused
           - <<: *cube_automation_base
             entity: input_boolean.tree_events_paused
@@ -3527,9 +3741,36 @@ views:
             secondary: "{{ 'Twinkly tree · ' ~ ('On' if is_state(entity, 'on') else 'Off') }}"
             color: *toggle_color
             icon: mdi:television
+          - <<: *sched_toggle_base
+            tap_action: *toggle_tap_action
+            vertical: *toggle_vertical
+            grid_options: *sched_toggle_grid_options
+            hold_action: *toggle_hold_action
+            type: *toggle_type
+            entity: automation.twinkly_effect_rotation_every_hour
+            primary: Tree effect every hour
+            secondary: "{{ 'Twinkly tree · ' ~ ('On' if is_state(entity, 'on') else 'Off') }}"
+            color: *toggle_color
+            icon: mdi:playlist-play
           - type: heading
             heading: Robot vacuum
             heading_style: subtitle
+          - type: custom:frog-hint-card
+            hint: After any job, once the robot is back on the dock, its suction, cleaning mode, mop water and mop route go back to Smart, so the options of a plan below don't stay for the next job.
+            card:
+              <<: *sched_toggle_base
+              secondary: *toggle_secondary
+              color: *toggle_color
+              tap_action: *toggle_tap_action
+              hold_action: *toggle_hold_action
+              type: *toggle_type
+              vertical: false
+              grid_options:
+                columns: 12
+                rows: 1
+              entity: automation.cleaning_robot_options_back_to_smart_after_a_job
+              primary: Smart options after a job
+              icon: mdi:auto-mode
           # Each robot automation with its plan under it (packages/robot_vacuum.yaml, script.robot_run_plan): the areas,
           # the robot's options and the skip days. A tap on an area picks it or drops it, Whole home drops them all
           - type: custom:frog-hint-card
@@ -7738,6 +7979,8 @@ views:
           - *twinkly_effect
           - *twinkly
           - *twinkly_speed
+          - *twinkly_rotation
+          - *twinkly_rotation_effects
 
   - title: Bedroom
     path: bedroom
