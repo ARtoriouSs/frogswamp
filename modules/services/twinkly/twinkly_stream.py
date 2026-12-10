@@ -87,6 +87,9 @@ class Layout:
         middle = [math.dist(c, (cx, cy, cz)) for c in coords]
         farthest = max(middle, default=1) or 1
         self.middle = [d / farthest for d in middle]
+        # The position around the middle, -1 to 1 on the longest axis, the others in the same scale
+        extent = max((max(abs(x - cx), abs(y - cy), abs(z - cz)) for x, y, z in coords), default=1) or 1
+        self.xyz = [((x - cx) / extent, (y - cy) / extent, (z - cz) / extent) for x, y, z in coords]
 
 
 # ---------- colours ----------
@@ -109,6 +112,16 @@ def scale(color, amount):
 def mix(first, second, amount):
     amount = max(0.0, min(1.0, amount))
     return tuple(clamp(a + (b - a) * amount) for a, b in zip(first, second))
+
+
+def add(first, second):
+    return tuple(clamp(a + b) for a, b in zip(first, second))
+
+
+def turn_distance(first, second):
+    """How far apart two angles in turns are, 0 to 0.5"""
+    difference = abs(first - second) % 1
+    return min(difference, 1 - difference)
 
 
 def parse_color(value, default=(255, 255, 255)):
@@ -228,6 +241,237 @@ def red_core(layout, t, state):
     return out
 
 
+# ---------- effects that need the LED positions in space ----------
+
+
+def elapsed(state, t):
+    """Effect seconds since the last frame"""
+    last = state.get("last", t)
+    state["last"] = t
+    return max(0.0, t - last)
+
+
+EQ_BANDS = 8
+
+
+# A music equalizer: bars around the tree, each jumps with its own beat and a white peak falls back slowly on top
+# of it. The bars turn slowly, so each side of the tree gets all of them. No sound yet, the levels are made up
+def equalizer(layout, t, state):
+    dt = elapsed(state, t)
+    levels = state.setdefault("levels", [0.0] * EQ_BANDS)
+    peaks = state.setdefault("peaks", [0.0] * EQ_BANDS)
+    kick = max(0.0, math.cos(t * math.pi * 4)) ** 6
+    for band in range(EQ_BANDS):
+        bass = 1 - band / EQ_BANDS
+        target = 0.35 + 0.2 * math.sin(t * (1.1 + band * 0.6) + band * 2.3) + 0.12 * math.sin(t * (2.9 + band * 1.3) + band)
+        target = max(0.05, min(1.0, target + kick * bass * 0.45 + random.uniform(-0.08, 0.08)))
+        # Up fast, down slower, like a real meter
+        levels[band] += (target - levels[band]) * (0.7 if target > levels[band] else 0.2)
+        peaks[band] = max(levels[band], peaks[band] - dt * 0.4)
+    out = []
+    for a, h in zip(layout.angle, layout.height):
+        position = ((a + t * 0.02) % 1) * EQ_BANDS
+        band = int(position) % EQ_BANDS
+        if position % 1 < 0.08:
+            out.append((0, 0, 0))
+        elif h <= levels[band]:
+            out.append(hsv(0.33 * (1 - h)))
+        elif abs(h - peaks[band]) < 0.035:
+            out.append((255, 255, 255))
+        else:
+            out.append((0, 0, 0))
+    return out
+
+
+# Waves of colour through the tree's volume: LEDs close in space get close colours, wherever they are on the wire
+def plasma(layout, t, state):
+    out = []
+    for x, y, z in layout.xyz:
+        value = (
+            math.sin(x * 3 + t)
+            + math.sin(y * 4 - t * 1.3)
+            + math.sin((x + z) * 2.5 + t * 0.7)
+            + math.sin(math.hypot(x, z + math.sin(t * 0.5)) * 5 - t)
+        )
+        out.append(hsv(value / 8 + t * 0.03, 1, 0.55 + 0.45 * math.cos(value * 0.8) ** 2))
+    return out
+
+
+# Three comets fly up around the tree on a spiral, each with a white head and a tail that fades behind it
+def comets(layout, t, state):
+    out = [(0, 0, 0)] * layout.count
+    for number in range(3):
+        start = number / 3
+        head = ((t * 0.15 + start) % 1) * 1.4 - 0.1
+        color = hsv(start + t * 0.02)
+        for i, (a, h) in enumerate(zip(layout.angle, layout.height)):
+            behind = head - h
+            if not 0 <= behind < 0.35:
+                continue
+            off = turn_distance(a, start + h * 2.5)
+            if off < 0.06:
+                level = (1 - behind / 0.35) ** 2 * (1 - off / 0.06)
+                out[i] = add(out[i], scale(mix(color, (255, 255, 255), 1 - behind / 0.05), level))
+    return out
+
+
+MATRIX_COLUMNS = 16
+
+
+# Green code rain: drops fall in columns around the tree, a pale head and a tail that fades above it
+def matrix(layout, t, state):
+    dt = elapsed(state, t)
+    drops = state.setdefault("drops", [])
+    if random.random() < 0.3:
+        # column, head height, fall speed, tail length
+        drops.append([random.randrange(MATRIX_COLUMNS), 1.05, random.uniform(0.25, 0.6), random.uniform(0.2, 0.45)])
+    for drop in drops:
+        drop[1] -= drop[2] * dt
+    drops[:] = [d for d in drops if d[1] + d[3] > 0]
+    columns = {}
+    for drop in drops:
+        columns.setdefault(drop[0], []).append(drop)
+    out = []
+    for a, h in zip(layout.angle, layout.height):
+        level, head = 0.0, False
+        for _, top, _, length in columns.get(int(a * MATRIX_COLUMNS) % MATRIX_COLUMNS, ()):
+            above = h - top
+            if 0 <= above < length:
+                level = max(level, 1 - above / length)
+                head = head or above < 0.03
+        out.append((200, 255, 200) if head else scale((0, 255, 40), level**1.5))
+    return out
+
+
+RISE = 1.0
+BURST = 1.8
+
+
+def burst_centre(layout, angle, height):
+    """The middle of the LEDs around that place on the tree's side"""
+    near = [p for p, a, h in zip(layout.xyz, layout.angle, layout.height) if turn_distance(a, angle) < 0.08 and abs(h - height) < 0.08]
+    return tuple(sum(c) / len(near) for c in zip(*near)) if near else (0.0, 0.0, 0.0)
+
+
+# Rockets go up the tree's side with a short tail and burst into a ball of sparks that grows, falls a little
+# and fades
+def fireworks(layout, t, state):
+    shots = state.setdefault("shots", [])
+    if len(shots) < 3 and random.random() < 0.04:
+        shots.append({"angle": random.random(), "top": random.uniform(0.45, 0.85), "start": t, "hue": random.random()})
+    out = [(0, 0, 0)] * layout.count
+    for shot in list(shots):
+        age = t - shot["start"]
+        if age < RISE:
+            head = shot["top"] * age / RISE
+            for i, (a, h) in enumerate(zip(layout.angle, layout.height)):
+                below = head - h
+                if 0 <= below < 0.12 and turn_distance(a, shot["angle"]) < 0.04:
+                    out[i] = add(out[i], scale((255, 200, 120), 1 - below / 0.12))
+            continue
+        age -= RISE
+        if age > BURST:
+            shots.remove(shot)
+            continue
+        if "centre" not in shot:
+            shot["centre"] = burst_centre(layout, shot["angle"], shot["top"])
+        radius = 0.8 * (1 - math.exp(-3 * age))
+        x, y, z = shot["centre"]
+        centre = (x, y - 0.2 * age * age, z)
+        fade = (1 - age / BURST) ** 1.5
+        color = mix((255, 255, 255), hsv(shot["hue"]), age * 3)
+        for i, point in enumerate(layout.xyz):
+            shell = 1 - abs(math.dist(point, centre) - radius) / 0.12
+            if shell > 0:
+                out[i] = add(out[i], scale(color, shell * fade * random.uniform(0.5, 1)))
+    return out
+
+
+# Raindrops on a pond: rings of colour spread over the tree from random points and fade
+def ripples(layout, t, state):
+    drops = state.setdefault("drops", [])
+    if layout.count and (not drops or (len(drops) < 4 and random.random() < 0.03)):
+        drops.append((random.choice(layout.xyz), t, random.uniform(0.5, 0.75)))
+    drops[:] = [d for d in drops if t - d[1] < 2.5]
+    out = []
+    for point in layout.xyz:
+        color = (0, 4, 20)
+        for centre, start, hue in drops:
+            age = t - start
+            ring = 1 - abs(math.dist(point, centre) - age * 0.8) / 0.1
+            if ring > 0:
+                color = add(color, hsv(hue, 0.8, ring * (1 - age / 2.5)))
+        out.append(color)
+    return out
+
+
+# A turning DNA helix: two strands around the tree, and rungs between them that go from one strand's colour to
+# the other's
+def helix(layout, t, state):
+    first, second = (0, 120, 255), (255, 0, 160)
+    out = []
+    for a, h in zip(layout.angle, layout.height):
+        strand = t * 0.2 + h * 1.5
+        to_first, to_second = turn_distance(a, strand), turn_distance(a, strand + 0.5)
+        if min(to_first, to_second) < 0.05:
+            out.append(first if to_first < to_second else second)
+        elif (h * 10) % 1 < 0.15:
+            out.append(scale(mix(first, second, to_first / 0.5), 0.5))
+        else:
+            out.append((0, 0, 0))
+    return out
+
+
+BALLS = 5
+
+
+# Coloured balls bounce on the floor at their places around the tree, each with its own height and pace
+def bouncing_balls(layout, t, state):
+    balls = []
+    for number in range(BALLS):
+        progress = (t / (1.2 + number * 0.23) + number * 0.37) % 1
+        top = 0.55 + 0.4 * ((number * 0.61) % 1)
+        balls.append((number / BALLS + t * 0.01, 0.05 + top * 4 * progress * (1 - progress), hsv(number / BALLS)))
+    out = []
+    for a, h in zip(layout.angle, layout.height):
+        color = (0, 0, 0)
+        for angle, height, ball in balls:
+            off, up = turn_distance(a, angle), abs(h - height)
+            if off < 0.09 and up < 0.1:
+                color = add(color, scale(ball, (1 - off / 0.09) * (1 - up / 0.1)))
+        out.append(color)
+    return out
+
+
+# A lava lamp: soft warm blobs rise and sink slowly through the tree and melt into each other when they meet
+def lava_lamp(layout, t, state):
+    blobs = [
+        (0.45 * math.sin(t * 0.13 + n * 2.1), 0.9 * math.sin(t * (0.17 + n * 0.03) + n * 1.7), 0.45 * math.cos(t * 0.11 + n * 2.9))
+        for n in range(5)
+    ]
+    out = []
+    for point in layout.xyz:
+        field = sum(0.06 / (math.dist(point, blob) ** 2 + 0.01) for blob in blobs)
+        if field > 1:
+            out.append(mix((255, 30, 0), (255, 170, 0), (field - 1) / 2))
+        else:
+            out.append(mix((25, 0, 40), (160, 10, 30), field**3))
+    return out
+
+
+# A flat sheet of light passes through the tree again and again, each time at another tilt and colour
+def scanner(layout, t, state):
+    tilt, turn = 0.6 * math.sin(t * 0.13), t * 0.07 * 2 * math.pi
+    normal = (math.sin(tilt) * math.cos(turn), math.cos(tilt), math.sin(tilt) * math.sin(turn))
+    place = 1.2 * math.sin(t * 0.9)
+    color = hsv(t * 0.025)
+    out = []
+    for point in layout.xyz:
+        distance = abs(sum(p * n for p, n in zip(point, normal)) - place)
+        out.append(scale(color, max(0.0, 1 - distance / 0.12) ** 1.5))
+    return out
+
+
 EFFECTS = {
     "red_core": red_core,
     "rainbow": rainbow,
@@ -239,6 +483,16 @@ EFFECTS = {
     "twinkle": twinkle,
     "aurora": aurora,
     "breathe": breathe,
+    "equalizer": equalizer,
+    "plasma": plasma,
+    "comets": comets,
+    "matrix": matrix,
+    "fireworks": fireworks,
+    "ripples": ripples,
+    "helix": helix,
+    "bouncing_balls": bouncing_balls,
+    "lava_lamp": lava_lamp,
+    "scanner": scanner,
 }
 
 

@@ -69,6 +69,36 @@ def test_layout_values_are_between_0_and_1():
     for values in (layout.height, layout.angle, layout.radius, layout.middle, layout.side):
         assert len(values) == 60 and all(0 <= v <= 1 for v in values)
     assert layout.height[0] == 0 and layout.height[-1] == 1
+    assert all(-1 <= v <= 1 for point in layout.xyz for v in point)
+    assert max(abs(v) for point in layout.xyz for v in point) == 1
+
+
+def test_equalizer_bars_grow_from_the_bottom_with_a_white_peak_above():
+    layout = ts.Layout(ts.clean_layout(cone(400)))
+    state = {}
+    for frame in range(50):
+        colors = ts.equalizer(layout, frame / 25, state)
+    for band in range(ts.EQ_BANDS):
+        leds = []
+        for i, a in enumerate(layout.angle):
+            position = ((a + 49 / 25 * 0.02) % 1) * ts.EQ_BANDS
+            if int(position) % ts.EQ_BANDS == band and position % 1 >= 0.08:
+                leds.append(i)
+        bar = [layout.height[i] for i in leds if colors[i] not in ((0, 0, 0), (255, 255, 255))]
+        dark = [layout.height[i] for i in leds if colors[i] == (0, 0, 0)]
+        peak = [layout.height[i] for i in leds if colors[i] == (255, 255, 255)]
+        assert bar and (not dark or max(bar) < min(dark))
+        assert all(h > max(bar) for h in peak)
+
+
+@pytest.mark.parametrize("name", list(ts.EFFECTS))
+def test_every_effect_is_fast_enough_for_400_leds(name):
+    layout = ts.Layout(ts.clean_layout(cone(400)))
+    state = {}
+    started = ts.time.perf_counter()
+    for frame in range(50):
+        ts.EFFECTS[name](layout, frame / ts.FPS, state)
+    assert (ts.time.perf_counter() - started) / 50 < 1 / ts.FPS / 2
 
 
 @pytest.mark.parametrize("name", list(ts.EFFECTS))
