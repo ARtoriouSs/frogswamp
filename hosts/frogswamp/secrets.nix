@@ -149,6 +149,12 @@
           owner = "grafana";
           restartUnits = [ "grafana.service" ];
         };
+        # the non-admin voice-agent user, read by Prometheus for the HA charts
+        "prometheus/ha_token" = {
+          key = "voice/ha_token";
+          owner = "prometheus";
+          restartUnits = [ "prometheus.service" ];
+        };
       })
       # Later tasks append blocks here, one per module:
       # (lib.mkIf config.frogswamp.<module>.enable { ... })
@@ -180,6 +186,7 @@
       adminUserFile = lib.mkDefault config.sops.secrets."grafana/username".path;
       adminPasswordFile = lib.mkDefault config.sops.secrets."grafana/password".path;
       secretKeyFile = lib.mkDefault config.sops.secrets."grafana/secret_key".path;
+      haTokenFile = lib.mkDefault config.sops.secrets."prometheus/ha_token".path;
     };
     jellyfin.apiKeyFile = lib.mkDefault config.sops.secrets."jellyfin/api_key".path;
     samba.passwordFile = lib.mkDefault config.sops.secrets."samba/password".path;

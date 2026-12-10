@@ -11,12 +11,14 @@ pkgs.testers.runNixOSTest {
         adminUserFile = "/etc/grafana-test-user";
         adminPasswordFile = "/etc/grafana-test-password";
         secretKeyFile = "/etc/grafana-test-secret";
+        haTokenFile = "/etc/ha-test-token";
       };
     };
     environment.etc = {
       grafana-test-user.text = "pupsich";
       grafana-test-password.text = "test-password";
       grafana-test-secret.text = "test-secret-key";
+      ha-test-token.text = "test-token";
     };
   };
   testScript = ''
@@ -52,7 +54,12 @@ pkgs.testers.runNixOSTest {
 
     titles = json.loads(server.succeed(f"curl -sf {auth} 'http://127.0.0.1:3000/api/search?type=dash-db'"))
     names = sorted(d["title"] for d in titles)
-    assert names == ["Node Exporter Full", "Services"], names
+    assert names == ["Home", "Node Exporter Full", "Services"], names
+
+    # HA is not in this VM, but its job is there and sends the token
+    targets = json.loads(server.succeed("curl -sf http://127.0.0.1:9090/api/v1/targets"))["data"]["activeTargets"]
+    hass = [t for t in targets if t["labels"]["job"] == "hass"]
+    assert hass and hass[0]["scrapeUrl"] == "http://127.0.0.1:8123/api/prometheus", hass
 
     # Prometheus and the exporters stay on localhost
     server.fail("ss -ltnH | grep -E ':(9090|9100|9558) ' | grep -v '127.0.0.1'")

@@ -32,6 +32,52 @@ recorder:
       - sensor.energy_history_data
       - sensor.notification_catalog
 
+# States for the Home dashboard in Grafana (modules/services/monitoring), read by Prometheus every minute.
+# Charts use these entity ids, so a rename needs the dashboard updated too. No phone, health or car data
+prometheus:
+  filter:
+    include_domains:
+      - person
+      - cover
+      - vacuum
+    include_entity_globs:
+      - sensor.room_temperature_*
+      - sensor.room_target_now_*
+      - sensor.floor_target_*
+      - sensor.*_heating_today
+      - sensor.*_temperature_sensor_humidity
+      - sensor.*_refrigerator_f*_temperature
+      - sensor.*_power
+      - sensor.*_cost_month
+      - sensor.speedtest_*
+      - sensor.*_trv_battery
+      - sensor.*_window_sensor_battery
+      - sensor.*_temperature_sensor_battery
+      - sensor.leak_sensor_*_battery
+      - sensor.*_offline_day
+      - binary_sensor.heating_*
+      - binary_sensor.*_window_sensor_contact
+    include_entities:
+      - sensor.outside_temperature
+      - sensor.outside_humidity
+      - sensor.home_temperature
+      - sensor.home_humidity
+      - sensor.living_room_temperature_screen_humidity
+      - sensor.living_room_temperature_screen_battery
+      - sensor.office_switch_battery
+      - sensor.roborock_qrevo_5ae_battery
+      - sensor.air_pressure
+      - sensor.qbittorrent_download_speed
+      - sensor.qbittorrent_upload_speed
+      - binary_sensor.window_open_living_room
+      - binary_sensor.washing_machine_running
+      - binary_sensor.dryer_running
+      - binary_sensor.ps5_online
+    # an include glob wins over an exclude glob, so matches of the globs above are listed one by one
+    exclude_entities:
+      - person.guest
+      - sensor.audi_offline_day
+
 # The "frog:" icon set; www/ is mounted at /config/www/frogswamp, served as /local/frogswamp
 frontend:
   extra_module_url:
