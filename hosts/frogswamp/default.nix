@@ -88,6 +88,8 @@
       uri = "ipp://192.168.101.103/ipp/print";
     };
     homepage.enable = true;
+    # Server metrics: Prometheus with node and systemd exporters, Grafana on :3000
+    monitoring.enable = true;
     qbittorrent = {
       enable = true;
       # line: ~260 Mbit/s down, ~120 Mbit/s up (measured 2026-10-21); leave room for everything else

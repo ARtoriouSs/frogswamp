@@ -136,6 +136,20 @@
             restartUnits = [ "telegram-bot.service" ];
           })
       ))
+      (lib.mkIf config.frogswamp.monitoring.enable {
+        "grafana/username" = {
+          owner = "grafana";
+          restartUnits = [ "grafana.service" ];
+        };
+        "grafana/password" = {
+          owner = "grafana";
+          restartUnits = [ "grafana.service" ];
+        };
+        "grafana/secret_key" = {
+          owner = "grafana";
+          restartUnits = [ "grafana.service" ];
+        };
+      })
       # Later tasks append blocks here, one per module:
       # (lib.mkIf config.frogswamp.<module>.enable { ... })
     ];
@@ -161,6 +175,11 @@
     homeAssistant = {
       secretsFile = lib.mkDefault config.sops.secrets."home_assistant/secrets_yaml".path;
       haTokenFile = lib.mkDefault config.sops.secrets."home_assistant/api_token".path;
+    };
+    monitoring = {
+      adminUserFile = lib.mkDefault config.sops.secrets."grafana/username".path;
+      adminPasswordFile = lib.mkDefault config.sops.secrets."grafana/password".path;
+      secretKeyFile = lib.mkDefault config.sops.secrets."grafana/secret_key".path;
     };
     jellyfin.apiKeyFile = lib.mkDefault config.sops.secrets."jellyfin/api_key".path;
     samba.passwordFile = lib.mkDefault config.sops.secrets."samba/password".path;

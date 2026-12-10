@@ -38,5 +38,6 @@ in
   test-football = call ./football.nix;
   test-samba = call ./samba.nix;
   test-homepage = call ./homepage.nix;
+  test-monitoring = call ./monitoring.nix;
   test-backup = call ./backup.nix;
 }

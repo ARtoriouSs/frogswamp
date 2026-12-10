@@ -24,5 +24,6 @@
     ./services/work-calendar
     ./services/twinkly
     ./services/nutrition
+    ./services/monitoring
   ];
 }

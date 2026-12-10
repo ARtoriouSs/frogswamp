@@ -13,6 +13,7 @@ Everything about the server is declared in this repo. Its state (HA integrations
 | qBittorrent | http://192.168.101.10:8090 |
 | Radarr / Sonarr | http://192.168.101.10:7878 / :8989 |
 | Prowlarr / Bazarr | http://192.168.101.10:9696 / :6767 |
+| Grafana (server metrics) | http://192.168.101.10:3000 |
 | Football (Ace Stream → TV) | http://192.168.101.10:8093 |
 | Media share | `smb://frogswamp.local/media` |
 

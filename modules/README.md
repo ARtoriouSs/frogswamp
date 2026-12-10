@@ -17,6 +17,7 @@ Each module does one thing and is switched on in `hosts/frogswamp/default.nix` (
 | `services/twinkly/` | Live effects and event animations on the Twinkly string, for HA | 8133 (localhost) |
 | `services/nutrition/` | Meals from the Notion log (written by Claude) for the Wellness charts and Google Health ([README](services/nutrition/README.md)) | 8131 (localhost) |
 | `services/homepage.nix` | Start page with links and widgets | 8082 |
+| `services/monitoring/` | Prometheus (1 year of metrics) with node and systemd exporters, plus memory, CPU and OOM kills per service and container read from cgroups. Grafana shows the "Services" and "Node Exporter Full" dashboards, both set up from the repo; login in `grafana/username` and `grafana/password` | 3000; 9090, 9100, 9558 (localhost) |
 | `services/qbittorrent.nix` | Torrent client: sequential downloads, stops seeding at completion | 8090, 51413 |
 | `services/arr.nix` | Radarr, Sonarr, Prowlarr, Bazarr | 7878, 8989, 9696, 6767 |
 | `services/media-provision/` | Sets up the media apps once (create-if-missing); the UIs own the settings after that | |

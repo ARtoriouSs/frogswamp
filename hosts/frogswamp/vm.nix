@@ -54,6 +54,11 @@
       claudeTokenFile = lib.mkForce "/etc/vm-dummy-secret";
       haTokenFile = lib.mkForce "/etc/vm-dummy-secret";
     };
+    monitoring = {
+      adminUserFile = lib.mkForce "/etc/vm-dummy-secret";
+      adminPasswordFile = lib.mkForce "/etc/vm-dummy-secret";
+      secretKeyFile = lib.mkForce "/etc/vm-dummy-secret";
+    };
     # Later tasks add service overrides here.
   };
 }

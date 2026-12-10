@@ -373,6 +373,14 @@ in
               };
             }
             {
+              Grafana = {
+                href = link config.frogswamp.monitoring.port;
+                icon = "grafana.png";
+                description = "Server metrics: CPU, memory per service, disks";
+                siteMonitor = local config.frogswamp.monitoring.port;
+              };
+            }
+            {
               Router = {
                 href = "http://192.168.101.1";
                 icon = "router.png";
