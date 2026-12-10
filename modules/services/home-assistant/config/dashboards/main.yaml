@@ -2274,23 +2274,6 @@ views:
           - type: heading
             heading: Living room · Twinkly
             icon: mdi:string-lights
-          - &twinkly
-            type: custom:mushroom-template-card
-            entity: light.living_room_twinkly_654f59
-            primary: Twinkly
-            secondary: "{{ [1, (state_attr(entity, 'brightness') / 2.55) | round] | max ~ ' %' if is_state(entity, 'on') else 'Off' }}"
-            icon: mdi:string-lights
-            color: "{{ 'amber' if is_state(entity, 'on') else 'disabled' }}"
-            grid_options:
-              columns: 12
-              rows: 2
-            features_position: bottom
-            features:
-              - type: light-brightness
-            tap_action:
-              action: toggle
-            hold_action:
-              action: more-info
           # Movie and Playlist play what was applied in the Twinkly app before
           - &twinkly_mode
             type: custom:mushroom-template-card
@@ -2303,7 +2286,7 @@ views:
             features:
               - type: select-options
             grid_options:
-              columns: 12
+              columns: 6
               rows: 2
             tap_action:
               action: more-info
@@ -2324,9 +2307,27 @@ views:
             features:
               - type: select-options
             grid_options:
-              columns: 12
+              columns: 6
               rows: 2
             tap_action:
+              action: more-info
+          # The light's brightness and the effect speed on the next line
+          - &twinkly
+            type: custom:mushroom-template-card
+            entity: light.living_room_twinkly_654f59
+            primary: Twinkly
+            secondary: "{{ [1, (state_attr(entity, 'brightness') / 2.55) | round] | max ~ ' %' if is_state(entity, 'on') else 'Off' }}"
+            icon: mdi:string-lights
+            color: "{{ 'amber' if is_state(entity, 'on') else 'disabled' }}"
+            grid_options:
+              columns: 6
+              rows: 2
+            features_position: bottom
+            features:
+              - type: light-brightness
+            tap_action:
+              action: toggle
+            hold_action:
               action: more-info
           - &twinkly_speed
             type: custom:mushroom-template-card
@@ -2340,7 +2341,7 @@ views:
               - type: numeric-input
                 style: slider
             grid_options:
-              columns: 12
+              columns: 6
               rows: 2
             tap_action:
               action: more-info
@@ -2374,7 +2375,7 @@ views:
             primary: Tree 50 % with the TV
             icon: mdi:television
             grid_options:
-              columns: 12
+              columns: 6
               rows: 1
           - <<: *cube_automation_base
             entity: automation.tree_on_at_wakeup_off_at_night
@@ -2384,7 +2385,7 @@ views:
               {{ 'Off' if is_state(entity, 'off') else 'On · ' ~ as_timestamp(states('sensor.time_tree_on'), 0) | timestamp_custom('%H:%M')
                  ~ '–' ~ as_timestamp(states('sensor.time_tree_off'), 0) | timestamp_custom('%H:%M') }}
             grid_options:
-              columns: 12
+              columns: 6
               rows: 1
 
           # The left socket of the balcony plug, the same switch as on the Balcony tab
@@ -3048,8 +3049,10 @@ views:
           - &desk_location
             <<: *sched_toggle_base
             tap_action: *toggle_tap_action
-            vertical: *toggle_vertical
-            grid_options: *sched_toggle_grid_options
+            vertical: false
+            grid_options: &sched_small_grid_options
+              columns: 6
+              rows: 1
             hold_action: *toggle_hold_action
             type: *toggle_type
             entity: input_boolean.desk_location_paused
@@ -3061,8 +3064,8 @@ views:
           - &robot_when_out
             <<: *sched_toggle_base
             tap_action: *toggle_tap_action
-            vertical: *toggle_vertical
-            grid_options: *sched_toggle_grid_options
+            vertical: false
+            grid_options: *sched_small_grid_options
             hold_action: *toggle_hold_action
             type: *toggle_type
             entity: automation.cleaning_robot_when_both_are_out
@@ -3075,8 +3078,8 @@ views:
           - &tree_away
             <<: *sched_toggle_base
             tap_action: *toggle_tap_action
-            vertical: *toggle_vertical
-            grid_options: *sched_toggle_grid_options
+            vertical: false
+            grid_options: *sched_small_grid_options
             hold_action: *toggle_hold_action
             type: *toggle_type
             entity: automation.tree_off_when_nobody_is_home
@@ -3216,8 +3219,8 @@ views:
             secondary: *toggle_secondary
             color: *toggle_color
             tap_action: *toggle_tap_action
-            vertical: *toggle_vertical
-            grid_options: *sched_toggle_grid_options
+            vertical: false
+            grid_options: *sched_small_grid_options
             hold_action: *toggle_hold_action
             type: *toggle_type
             entity: automation.floor_warming_master_schedule
@@ -3227,8 +3230,8 @@ views:
             secondary: *toggle_secondary
             color: *toggle_color
             tap_action: *toggle_tap_action
-            vertical: *toggle_vertical
-            grid_options: *sched_toggle_grid_options
+            vertical: false
+            grid_options: *sched_small_grid_options
             hold_action: *toggle_hold_action
             type: *toggle_type
             entity: automation.floor_warming_guest_schedule
@@ -3238,8 +3241,8 @@ views:
             secondary: *toggle_secondary
             color: *toggle_color
             tap_action: *toggle_tap_action
-            vertical: *toggle_vertical
-            grid_options: *sched_toggle_grid_options
+            vertical: false
+            grid_options: *sched_small_grid_options
             hold_action: *toggle_hold_action
             type: *toggle_type
             entity: automation.towel_heat_master_schedule
@@ -3248,8 +3251,8 @@ views:
           - <<: *sched_toggle_base
             color: *toggle_color
             tap_action: *toggle_tap_action
-            vertical: *toggle_vertical
-            grid_options: *sched_toggle_grid_options
+            vertical: false
+            grid_options: *sched_small_grid_options
             hold_action: *toggle_hold_action
             entity: automation.towel_heat_guest_schedule
             primary: Guest towel heat
@@ -3265,8 +3268,8 @@ views:
           # Off = the night or morning change of the room targets isn't used, the degrees are on the Climate tab
           - <<: *sched_toggle_base
             tap_action: *toggle_tap_action
-            vertical: *toggle_vertical
-            grid_options: *sched_toggle_grid_options
+            vertical: false
+            grid_options: *sched_small_grid_options
             hold_action: *toggle_hold_action
             type: *toggle_type
             entity: input_boolean.room_target_change_night_paused
@@ -3276,8 +3279,8 @@ views:
             color: "{{ 'disabled' if is_state(entity, 'on') else 'green' }}"
           - <<: *sched_toggle_base
             tap_action: *toggle_tap_action
-            vertical: *toggle_vertical
-            grid_options: *sched_toggle_grid_options
+            vertical: false
+            grid_options: *sched_small_grid_options
             hold_action: *toggle_hold_action
             type: *toggle_type
             entity: input_boolean.room_target_change_morning_paused
@@ -3289,8 +3292,8 @@ views:
           - <<: *sched_toggle_base
             color: *toggle_color
             tap_action: *toggle_tap_action
-            vertical: *toggle_vertical
-            grid_options: *sched_toggle_grid_options
+            vertical: false
+            grid_options: *sched_small_grid_options
             hold_action: *toggle_hold_action
             type: *toggle_type
             entity: automation.radiator_valves_summer_pin_exercise
@@ -7685,9 +7688,9 @@ views:
           - type: heading
             heading: Twinkly
             icon: mdi:string-lights
-          - *twinkly
           - *twinkly_mode
           - *twinkly_effect
+          - *twinkly
           - *twinkly_speed
 
   - title: Bedroom
