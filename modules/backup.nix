@@ -19,6 +19,7 @@ let
     "/var/lib/radarr"
     "/var/lib/sonarr"
     "/var/lib/private/prowlarr"
+    "/var/lib/private/seerr"
     "/var/lib/bazarr"
     "/var/lib/matter-server"
     "/var/lib/music-assistant"
@@ -34,6 +35,7 @@ let
     "/var/lib/radarr/.config/Radarr/radarr.db"
     "/var/lib/sonarr/.config/NzbDrone/sonarr.db"
     "/var/lib/private/prowlarr/prowlarr.db"
+    "/var/lib/private/seerr/db/db.sqlite3"
     "/var/lib/bazarr/db/bazarr.db"
   ];
   # Service users whose state dirs get re-owned after restore (UIDs differ on a fresh install)
@@ -60,6 +62,7 @@ let
     "radarr"
     "sonarr"
     "prowlarr"
+    "seerr"
     "bazarr"
     "podman-matter-server"
     "podman-music-assistant"
@@ -114,6 +117,8 @@ let
       "/var/lib/private/prowlarr/Backups"
       "/var/lib/private/prowlarr/logs"
       "/var/lib/bazarr/log"
+      "/var/lib/private/seerr/logs"
+      "/var/lib/private/seerr/cache"
       # log databases: copied live they can be inconsistent, and the apps create new ones
       "/var/lib/radarr/.config/Radarr/logs.db*"
       "/var/lib/sonarr/.config/NzbDrone/logs.db*"

@@ -333,6 +333,14 @@ in
                   };
                 }
                 {
+                  Jellyseerr = {
+                    href = link config.frogswamp.seerr.port;
+                    icon = "jellyseerr.png";
+                    description = "Ask for a movie or a show";
+                    siteMonitor = local config.frogswamp.seerr.port;
+                  };
+                }
+                {
                   "Ace Stream" = {
                     href = link 8093;
                     icon = "mdi-soccer";

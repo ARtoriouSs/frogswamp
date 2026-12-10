@@ -9,6 +9,7 @@
     ./services/jellyfin.nix
     ./services/qbittorrent.nix
     ./services/arr.nix
+    ./services/seerr.nix
     ./services/media-provision
     ./services/media-janitor
     ./services/samba.nix

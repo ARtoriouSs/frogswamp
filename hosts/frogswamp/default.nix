@@ -101,6 +101,8 @@
       };
     };
     arr.enable = true;
+    # Movie and show requests from the phone, sent to Radarr and Sonarr
+    seerr.enable = true;
     mediaProvision.enable = true;
     mediaJanitor = {
       enable = true;

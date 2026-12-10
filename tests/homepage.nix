@@ -35,7 +35,7 @@ pkgs.testers.runNixOSTest {
     groups = json.loads(services)
     assert [g["name"] for g in groups] == ["Home", "Media", "Infrastructure"], [g["name"] for g in groups]
     rows = lambda name: {r["name"]: [t["name"] for t in r["services"]] for r in next(g for g in groups if g["name"] == name)["groups"]}
-    assert rows("Media")["Stream"] == ["Jellyfin", "Ace Stream"], rows("Media")
+    assert rows("Media")["Stream"] == ["Jellyfin", "Jellyseerr", "Ace Stream"], rows("Media")
     # the subgroups have no titles and list their tiles top to bottom
     server.succeed("grep -A3 'Stream:' /etc/homepage-dashboard/settings.yaml | grep -q 'header: false'")
     server.succeed("grep -A3 'Stream:' /etc/homepage-dashboard/settings.yaml | grep -q 'style: column'")

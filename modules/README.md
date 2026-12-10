@@ -20,6 +20,7 @@ Each module does one thing and is switched on in `hosts/frogswamp/default.nix` (
 | `services/monitoring/` | Prometheus (1 year of metrics) with node and systemd exporters, plus memory, CPU and OOM kills per service and container read from cgroups. Grafana shows the "Services" and "Node Exporter Full" dashboards, both set up from the repo; login in `grafana/username` and `grafana/password` | 3000; 9090, 9100, 9558 (localhost) |
 | `services/qbittorrent.nix` | Torrent client: sequential downloads, stops seeding at completion | 8090, 51413 |
 | `services/arr.nix` | Radarr, Sonarr, Prowlarr, Bazarr | 7878, 8989, 9696, 6767 |
+| `services/seerr.nix` | Seerr (Jellyseerr): movie and show requests that go to Radarr and Sonarr. Jellyfin, Radarr and Sonarr are connected once in its setup wizard | 5055 |
 | `services/media-provision/` | Sets up the media apps once (create-if-missing); the UIs own the settings after that | |
 | `services/acestream/` | Ace Stream engine (`acestream-http-proxy` container), pinned by digest | 6878, 8621 |
 | `services/football/` | Phone page: paste an Ace Stream match, play it on the TV through Chromecast or Kodi ([README](services/football/README.md)) | 8093 |

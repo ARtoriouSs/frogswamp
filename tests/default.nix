@@ -18,6 +18,7 @@ in
   test-jellyfin = call ./jellyfin.nix;
   test-qbittorrent = call ./qbittorrent.nix;
   test-arr = call ./arr.nix;
+  test-seerr = call ./seerr.nix;
   test-media-provision = call ./media-provision.nix;
   test-media-janitor = call ./media-janitor.nix;
   test-work-calendar = call ./work-calendar.nix;
