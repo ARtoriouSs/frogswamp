@@ -646,6 +646,7 @@
         - sensor.robot_vacuum_filter_left
         - sensor.robot_vacuum_sensors_left
         - sensor.robot_vacuum_dock_strainer_left
+        - sensor.robot_vacuum_dust_bag_left
       not_from:
         - unavailable
         - unknown
@@ -658,13 +659,15 @@
       sensor.robot_vacuum_filter_left: Replace the filter
       sensor.robot_vacuum_sensors_left: Clean the sensors
       sensor.robot_vacuum_dock_strainer_left: Clean the dock strainer
+      sensor.robot_vacuum_dust_bag_left: Replace the dock dust bag
   actions:
     - action: script.send_notification
       data:
         id: robot_vacuum_part
         title: Robot vacuum
         message: >-
-          {{ tasks[trigger.entity_id] }}: {{ state_attr(trigger.entity_id, 'hours_left') }} h left.
+          {% set days = state_attr(trigger.entity_id, 'days_left') %}
+          {{ tasks[trigger.entity_id] }}: {{ days ~ ' days' if days is not none else state_attr(trigger.entity_id, 'hours_left') ~ ' h' }} left.
           After that, tap its card on the Maintenance tab
         data:
           tag: "robot-vacuum-{{ trigger.entity_id }}"

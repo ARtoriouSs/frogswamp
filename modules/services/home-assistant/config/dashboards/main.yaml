@@ -7010,6 +7010,36 @@ views:
                 entity_id: button.roborock_qrevo_5ae_dock_reset_strainer_consumable
               confirmation:
                 text: Dock strainer cleaned? This sets it back to 100%.
+          # Time based, Roborock doesn't report the bag (packages/robot_vacuum.yaml)
+          - <<: *robot_part_base
+            entity: sensor.robot_vacuum_dust_bag_left
+            primary: Dust bag
+            icon: mdi:delete-variant
+            secondary: >-
+              {% set changed = states('input_datetime.robot_dust_bag_changed') | as_datetime(none) %}
+              {{ 'Not set, tap after the next change' if not has_value(entity) else states(entity) ~ '% · '
+                 ~ state_attr(entity, 'days_left') ~ ' days left · changed ' ~ changed.strftime('%d.%m') }}
+            tap_action:
+              action: perform-action
+              perform_action: script.turn_on
+              target:
+                entity_id: script.robot_dust_bag_reset
+              confirmation:
+                text: Dust bag replaced? This sets it back to 100% and starts the emptying count again.
+          # To learn how many emptyings fill a bag. Counted from the status, so check it goes up after a cleaning
+          - type: custom:mushroom-template-card
+            entity: counter.robot_dust_bag_emptyings
+            primary: Emptyings into this bag
+            secondary: >-
+              {{ states(entity) }} · last bag {{ states('input_number.robot_dust_bag_last_emptyings') | int(0) }}
+              · last {{ as_timestamp(states[entity].last_changed) | timestamp_custom('%d.%m %H:%M') }}
+            icon: mdi:delete-empty
+            color: grey
+            grid_options:
+              columns: 12
+              rows: 1
+            tap_action:
+              action: more-info
           # Errors and tanks as the robot reports them. The problem sensors are on when something needs doing
           - &robot_state
             <<: &robot_state_base
@@ -7378,6 +7408,8 @@ views:
             title: Last change
             entities:
               - input_datetime.fridge_filter_changed
+              - input_datetime.robot_dust_bag_changed
+              - input_number.robot_dust_bag_last_emptyings
               - input_datetime.car_inspection_changed
               - input_number.car_oil_km
               - input_datetime.car_oil_changed

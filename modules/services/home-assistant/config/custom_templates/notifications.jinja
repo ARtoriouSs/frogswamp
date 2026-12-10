@@ -122,7 +122,7 @@
   {"id": "robot_vacuum_error", "group": "Maintenance", "ongoing": true, "title": "Robot vacuum error", "default": "push_admin, telegram_admin, telegram_partner", "tree": "error:5", "cube": "robot_error:10",
    "hint": "The robot or its dock reports a new error (stuck, brush jammed, dock water empty…)"},
   {"id": "robot_vacuum_part", "group": "Maintenance", "title": "Robot vacuum part to change", "default": "push_admin",
-   "hint": "A part drops below 10 % of a new one's hours. Once per drop"},
+   "hint": "A part drops below 10 % of a new one's hours, the dust bag below 10 % of its 7 weeks. Once per drop"},
   {"id": "robot_done", "group": "Maintenance", "gate": "events", "title": "Robot vacuum finished", "default": "none", "cube": "robot_done:5",
    "hint": "The robot is back on the dock and its job is over (a mop wash in the middle doesn't count). The Events switches turn the signs off"},
   {"id": "coffee_ready", "group": "Maintenance", "gate": "events", "title": "Coffee ready", "default": "none", "cube": "coffee:5",

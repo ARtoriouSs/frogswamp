@@ -62,3 +62,19 @@
     - action: input_boolean.turn_on
       target:
         entity_id: input_boolean.robot_touches_blinds_zone
+
+# The status comes as a push, so a short emptying isn't lost between polls. Not from unavailable, so a reconnect in the
+# middle of an emptying doesn't count it twice
+- id: repo_robot_vacuum_dust_bag_emptying
+  alias: "Robot vacuum: count dust bag emptyings"
+  triggers:
+    - trigger: state
+      entity_id: sensor.roborock_qrevo_5ae_status
+      to: emptying_the_bin
+      not_from:
+        - unavailable
+        - unknown
+  actions:
+    - action: counter.increment
+      target:
+        entity_id: counter.robot_dust_bag_emptyings
