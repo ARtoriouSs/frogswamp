@@ -1,0 +1,72 @@
+{# Jellyfin answers shaped for the voice assistant, and the Kodi add-on URL (packages/voice_tv_library.yaml).
+   Plain Jinja with to_json only, so tests/ha-tv-library.nix renders them like HA does #}
+
+{%- macro _episode(item) -%}
+{{- {'id': item.Id, 'series': item.SeriesName, 'season': item.ParentIndexNumber, 'episode': item.IndexNumber,
+     'title': item.Name} | to_json -}}
+{%- endmacro -%}
+
+{# Movies and shows, at most 5. Right after an import a movie is there twice (download and library copy):
+   the library copy wins, so the hit stays valid after the download copy goes away #}
+{%- macro library_hits(items) -%}
+{%- set ns = namespace(hits=[], keys=[]) -%}
+{%- for downloads in [false, true] -%}
+  {%- for item in items if item.Type in ['Movie', 'Series']
+        and (item.Path | default('') | string).startswith('/srv/media/downloads/') == downloads -%}
+    {%- set key = item.Type ~ '|' ~ item.Name ~ '|' ~ item.ProductionYear -%}
+    {%- if key not in ns.keys -%}
+      {%- set ns.keys = ns.keys + [key] -%}
+      {%- set ns.hits = ns.hits + [{'id': item.Id, 'type': item.Type | lower, 'title': item.Name,
+                                    'year': item.ProductionYear}] -%}
+    {%- endif -%}
+  {%- endfor -%}
+{%- endfor -%}
+{{- ns.hits[:5] | to_json -}}
+{%- endmacro -%}
+
+{# Episodes of one season, or one episode of it (episode 0 = the whole season, at most 30) #}
+{%- macro episode_hits(items, season, episode) -%}
+{%- set ns = namespace(hits=[]) -%}
+{%- for item in items if item.ParentIndexNumber == season | int
+      and (episode | int == 0 or item.IndexNumber == episode | int) -%}
+  {%- set ns.hits = ns.hits + [_episode(item) | from_json] -%}
+{%- endfor -%}
+{{- ns.hits[:30] | to_json -}}
+{%- endmacro -%}
+
+{# The episode to play when no season or episode is named: one started and watched less than 70 %, else the
+   first one after the last watched. 70 % or more counts as watched. Specials (season 0) are left out #}
+{%- macro series_pick(items) -%}
+{%- set ns = namespace(resume=none, last=-1, next=none) -%}
+{%- set regular = items | rejectattr('ParentIndexNumber', 'eq', 0) | list -%}
+{%- for item in regular -%}
+  {%- set data = item.UserData | default({}) -%}
+  {%- set percent = data.PlayedPercentage or 0 -%}
+  {%- if data.Played or percent >= 70 -%}
+    {%- set ns.last = loop.index0 -%}
+  {%- elif percent > 0 and ns.resume is none -%}
+    {%- set ns.resume = item -%}
+  {%- endif -%}
+{%- endfor -%}
+{%- for item in regular -%}
+  {%- if ns.next is none and loop.index0 > ns.last -%}
+    {%- set ns.next = item -%}
+  {%- endif -%}
+{%- endfor -%}
+{%- if ns.resume is not none -%}
+  {{- dict(_episode(ns.resume) | from_json, pick='resume') | to_json -}}
+{%- elif ns.next is not none -%}
+  {{- dict(_episode(ns.next) | from_json, pick='next') | to_json -}}
+{%- else -%}
+  {{- {} | to_json -}}
+{%- endif -%}
+{%- endmacro -%}
+
+{# Kodi plays through its Jellyfin add-on, so watched status and resume go back to Jellyfin #}
+{%- macro kodi_file(item_id, addon) -%}
+{%- if addon == 'jellycon' -%}
+  plugin://plugin.video.jellycon/?mode=PLAY&item_id={{ item_id }}
+{%- else -%}
+  plugin://plugin.video.jellyfin/?mode=play&id={{ item_id }}
+{%- endif -%}
+{%- endmacro -%}
