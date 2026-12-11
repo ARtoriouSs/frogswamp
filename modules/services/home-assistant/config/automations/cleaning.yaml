@@ -232,7 +232,6 @@
           {{ ((rooms + zones) | join(', ')) ~ ('' if 'living_room' not in cleaned else ' (with the kitchen, table and couch zones)') }}
         data:
           tag: robot-night-report
-          channel: Robot reports
           importance: low
     - action: input_text.set_value
       target:

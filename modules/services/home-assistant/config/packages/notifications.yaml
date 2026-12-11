@@ -1005,7 +1005,7 @@ script:
         selector:
           text:
       data:
-        description: Android push extras (tag, channel, importance, priority, ttl, clickAction)
+        description: Android push extras (tag, channel, importance, priority, ttl, clickAction). Without channel the group's channel is used
         selector:
           object:
       home_only:
@@ -1057,7 +1057,13 @@ script:
             {% from 'notifications.jinja' import notification_catalog %}
             {{ notification_catalog() | from_json | selectattr('id', 'eq', id) | list | count > 0 }}
           roles: "{{ tokens | select('match', 'telegram_') | map('replace', 'telegram_', '') | list }}"
-          android: "{{ data if data is mapping else {} }}"
+          # Without its own channel a push goes to the Android channel named after its group on the Notifications
+          # tab, so each group has its own sound and Do Not Disturb settings on the phone
+          android: >-
+            {%- set extras = data if data is mapping else {} -%}
+            {%- from 'notifications.jinja' import notification_catalog -%}
+            {%- set row = notification_catalog() | from_json | selectattr('id', 'eq', id) | first | default({}) -%}
+            {{- extras if 'channel' in extras or row.group is not defined else dict(extras, channel=row.group) -}}
           # iOS has no channels: the alarm channel and high priority become time-sensitive, clickAction becomes url
           ios: >-
             {% set ns = namespace(out={}) %}
