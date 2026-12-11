@@ -102,8 +102,10 @@ exceptions:
 
   - user: Guest
     order:
+      # straight to the Guest view: Main opens on its first view, Remote, which is hidden from Guest
       - item: /main-yaml
         match: href
+        href: /main-yaml/guest
         order: 1
       - item: /lovelace
         match: href
