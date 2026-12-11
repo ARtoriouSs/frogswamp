@@ -158,9 +158,8 @@
           owner = "grafana";
           restartUnits = [ "grafana.service" ];
         };
-        # the non-admin voice-agent user, read by Prometheus for the HA charts
+        # its own non-admin, local-only HA user, read by Prometheus for the HA charts
         "prometheus/ha_token" = {
-          key = "voice/ha_token";
           owner = "prometheus";
           restartUnits = [ "prometheus.service" ];
         };
