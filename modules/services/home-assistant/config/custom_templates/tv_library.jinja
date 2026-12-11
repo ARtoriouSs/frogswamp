@@ -35,10 +35,14 @@
 {%- endmacro -%}
 
 {# The episode to play when no season or episode is named: one started and watched less than 70 %, else the
-   first one after the last watched. 70 % or more counts as watched. Specials (season 0) are left out #}
+   first one after the last watched. 70 % or more counts as watched. Specials (season 0) and extras without
+   numbers are left out #}
 {%- macro series_pick(items) -%}
-{%- set ns = namespace(resume=none, last=-1, next=none) -%}
-{%- set regular = items | rejectattr('ParentIndexNumber', 'eq', 0) | list -%}
+{%- set ns = namespace(resume=none, last=-1, next=none, regular=[]) -%}
+{%- for item in items if (item.ParentIndexNumber or 0) > 0 and (item.IndexNumber or 0) > 0 -%}
+  {%- set ns.regular = ns.regular + [item] -%}
+{%- endfor -%}
+{%- set regular = ns.regular -%}
 {%- for item in regular -%}
   {%- set data = item.UserData | default({}) -%}
   {%- set percent = data.PlayedPercentage or 0 -%}

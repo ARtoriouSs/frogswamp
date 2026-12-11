@@ -57,6 +57,10 @@ let
     special = {"Id": "f" * 32, "SeriesName": "Severance", "ParentIndexNumber": 0, "IndexNumber": 1, "Name": "Special",
                "UserData": {"Played": False, "PlayedPercentage": 20}}
     assert pick([special, e(1, played=True), e(2)])["episode"] == 2
+    # extras without a season or an episode number (Jellyfin lists them last) are never picked
+    extra = {"Id": "e" * 32, "SeriesName": "Severance", "ParentIndexNumber": None, "IndexNumber": None, "Name": "Mini episode",
+             "UserData": {"Played": False, "PlayedPercentage": None}}
+    assert pick([e(1, played=True), e(2, played=True), e(3, played=True), extra]) == {}
 
     assert kodi_file("b" * 32, "jellyfin") == "plugin://plugin.video.jellyfin/?mode=play&id=" + "b" * 32
     assert kodi_file("b" * 32, "jellycon") == "plugin://plugin.video.jellycon/?mode=PLAY&item_id=" + "b" * 32

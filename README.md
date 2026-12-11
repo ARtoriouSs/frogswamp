@@ -207,17 +207,19 @@ It wipes the NUC's disk, installs the system from this repo, waits for the serve
 
 For the first setup, a factory reset or a new TV. HA, the Football page and Kodi find the TV by fixed entity ids and a fixed IP, so a new TV has to get the same ones. The current TV is a Philips 65PUS7956 (Android TV).
 
-1. **Network:** give the TV the static IP `192.168.101.20` on the TV itself, see step 1 of the [football README](modules/services/football/README.md#one-time-setup). Wi-Fi and a cable have separate IP settings. Turn on *Switch on with Chromecast* (or the TV's similar setting), so casting can wake it.
+1. **Network and ADB:** give the TV the static IP `192.168.101.20` on the TV itself, see step 1 of the [football README](modules/services/football/README.md#one-time-setup). Wi-Fi and a cable have separate IP settings. Turn on *Switch on with Chromecast* (or the TV's similar setting), so casting can wake it. For the voice command that plays library titles, HA opens Kodi through ADB: *Settings → Device preferences → About → Build*, press it 7 times; then *Developer options*: *USB debugging* on and *Network debugging* on (other TVs: *Wireless debugging*).
 2. **Kodi:** install Kodi from Google Play on the TV. Then:
    - the Jellyfin add-on (or JellyCon) and the languages, see [On the TV (Kodi)](modules/services/media/README.md#on-the-tv-kodi) in the media README
    - remote control for the Football page (user `kodi`, password from `just secret kodi/password`), see step 2 of the [football README](modules/services/football/README.md#one-time-setup)
 3. **Home Assistant:** for a new TV, first delete the old TV's devices (*Settings → Devices*), so their entity ids are free. Then add:
    - **Android TV Remote**: HA shows the TV, confirm with the code on the TV screen. It makes `remote.living_room_philips_tv` and `media_player.living_room_philips_tv`.
    - **Google Cast**: found by itself. It makes `media_player.philips_tv_google_cast`.
+   - **Kodi**: host `192.168.101.20`, port `8080`, user `kodi`, the password from `just secret kodi/password` (Kodi must be open). It makes `media_player.hall_kodi`.
+   - **Android Debug Bridge**: host `192.168.101.20`, port `5555`, no ADB server. Accept the prompt on the TV with *Always allow*. It makes `media_player.living_room_philips_tv_adb`; HA uses it only to open Kodi (`packages/voice_tv_library.yaml`). Without it the voice command still plays when Kodi is already open.
 
-   Rename the new entities to exactly these ids (entity → ⚙ → *Entity ID*). Automations, scripts, the Football page (`football.tvRemoteEntity`, `football.tvCastEntity` in `hosts/frogswamp/default.nix`), the YouTube voice command, the TV's power estimate and its uptime rows all use them. If the ids come out the same, nothing in the repo changes.
+   Rename the new entities to exactly these ids (entity → ⚙ → *Entity ID*). Automations, scripts, the Football page (`football.tvRemoteEntity`, `football.tvCastEntity` in `hosts/frogswamp/default.nix`), the YouTube and TV library voice commands, the TV's power estimate and its uptime rows all use them. If the ids come out the same, nothing in the repo changes.
 4. **A different model:** set its power in `packages/powercalc.yaml` (the `media_player.living_room_philips_tv` entry, about 100 W now) and the model name in this section.
-5. **Check:** the TV turns off and on from HA (`remote.living_room_philips_tv`), the Football page plays a match with *Chromecast to TV* and with *Play in Kodi*, a new title appears in Kodi, and the TV row on the Monitor tab is green.
+5. **Check:** the TV turns off and on from HA (`remote.living_room_philips_tv`), the Football page plays a match with *Chromecast to TV* and with *Play in Kodi*, a new title appears in Kodi, "включи «Один дома»" (or any library title) plays in Kodi with the TV off and Kodi closed, and the TV row on the Monitor tab is green.
 
 ## Troubleshooting
 

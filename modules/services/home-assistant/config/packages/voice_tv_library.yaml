@@ -1,0 +1,177 @@
+# Movies and shows from the Jellyfin library on the living room TV by voice: Claude finds the title with
+# "TV library search" and plays it with "Play on TV". The TV is woken through Android TV Remote, Kodi is opened
+# through the Android Debug Bridge integration and plays the title through its Jellyfin add-on, so watched status
+# and resume go back to Jellyfin. Without ADB, Kodi must already be open. Results are shaped in
+# custom_templates/tv_library.jinja (tested by tests/ha-tv-library.nix)
+script:
+  tv_library_search:
+    alias: TV library search
+    description: >-
+      Read only. Searches the movies and shows on the home server (the TV library) and returns ok, movies and series
+      (id, title, year) and episodes (id, series, season, episode, title). For a show with no season it returns the
+      one episode to play in episodes: a started one (pick resume) or the next unwatched one (pick next); empty when
+      all are watched. With a season (and an episode) it returns those episodes. Then play one with "Play on TV"
+    icon: mdi:movie-search
+    mode: parallel
+    fields:
+      query:
+        description: >-
+          The title as the speaker said it, without season or episode words. Titles are stored in English or Russian:
+          with no hit, search once more in the other language
+        required: true
+        example: Home Alone
+        selector:
+          text:
+      season:
+        description: Season number of a show, only when the speaker named one
+        selector:
+          number:
+            min: 1
+            max: 50
+      episode:
+        description: Episode number in that season, only when the speaker named one
+        selector:
+          number:
+            min: 1
+            max: 200
+    sequence:
+      - variables:
+          search_query: "{{ (query | default('') | string | trim)[:100] }}"
+          season_number: "{{ season | default(0) | int(0) }}"
+          episode_number: "{{ episode | default(0) | int(0) }}"
+      - if: "{{ search_query == '' }}"
+        then:
+          - variables:
+              result: { ok: false, error: query is empty }
+          - stop: Empty query
+            response_variable: result
+      - action: rest_command.jellyfin_items
+        data:
+          query: "{{ search_query }}"
+        response_variable: found
+        continue_on_error: true
+      - if: "{{ found is not defined or found.status | default(0) != 200 }}"
+        then:
+          - variables:
+              result: "{{ {'ok': false, 'error': 'Jellyfin did not answer: ' ~ (found.status | default('no answer'))} }}"
+          - stop: No answer
+            response_variable: result
+      - variables:
+          hits: >-
+            {% from 'tv_library.jinja' import library_hits %}
+            {{ library_hits(found.content['Items'] | default([])) | from_json }}
+          first_series: "{{ (hits | selectattr('type', 'eq', 'series') | first | default({})).id | default('') }}"
+      - if: "{{ first_series != '' }}"
+        then:
+          - action: rest_command.jellyfin_episodes
+            data:
+              series_id: "{{ first_series }}"
+            response_variable: seasons
+            continue_on_error: true
+      - variables:
+          all_episodes: "{{ seasons.content['Items'] | default([]) if seasons is defined and seasons.status | default(0) == 200 else [] }}"
+          picked: >-
+            {% from 'tv_library.jinja' import episode_hits, series_pick %}
+            {% if first_series == '' %}[]
+            {% elif season_number > 0 %}{{ episode_hits(all_episodes, season_number, episode_number) | from_json }}
+            {% else %}{% set one = series_pick(all_episodes) | from_json %}{{ [one] if one else [] }}
+            {% endif %}
+          result: >-
+            {{ {'ok': true,
+                'movies': hits | selectattr('type', 'eq', 'movie') | list,
+                'series': hits | selectattr('type', 'eq', 'series') | list,
+                'episodes': picked} }}
+      - stop: Done
+        response_variable: result
+
+  tv_library_play:
+    alias: Play on TV
+    description: >-
+      Plays a movie or an episode from "TV library search" on the living room TV in Kodi, by its id. Turns the TV on
+      and opens Kodi first, which can take up to a minute. Returns ok and the title Kodi is playing
+    icon: mdi:television-play
+    mode: single
+    fields:
+      item_id:
+        description: The id of a movie or an episode from "TV library search", 32 characters
+        required: true
+        example: d2c5c448d8b2bd5b98f62a57bc6965b2
+        selector:
+          text:
+    variables:
+      tv_remote: remote.living_room_philips_tv
+      tv_adb: media_player.living_room_philips_tv_adb
+      kodi: media_player.hall_kodi
+      # jellycon when Kodi uses JellyCon instead of Jellyfin for Kodi
+      kodi_addon: jellyfin
+    sequence:
+      - if: "{{ not (item_id | default('') | string | regex_match('^[0-9a-f]{32}$')) }}"
+        then:
+          - variables:
+              result: { ok: false, error: not a library item id }
+          - stop: Bad id
+            response_variable: result
+      - if: "{{ is_state(tv_remote, 'off') }}"
+        then:
+          - action: remote.turn_on
+            target:
+              entity_id: "{{ tv_remote }}"
+            continue_on_error: true
+          - wait_template: "{{ is_state(tv_remote, 'on') }}"
+            timeout: 15
+          - delay: 4
+      # ADB reconnects a moment after the TV wakes. Kodi is started even when it runs, so it comes to the front
+      - wait_template: "{{ states(tv_adb) not in ['unavailable', 'unknown'] }}"
+        timeout: 20
+      - if: "{{ states(tv_adb) not in ['unavailable', 'unknown'] }}"
+        then:
+          - action: androidtv.adb_command
+            target:
+              entity_id: "{{ tv_adb }}"
+            data:
+              command: am start -n org.xbmc.kodi/.Splash
+            continue_on_error: true
+      - wait_template: "{{ states(kodi) not in ['off', 'unavailable', 'unknown'] }}"
+        timeout: 45
+      - if: "{{ states(kodi) in ['off', 'unavailable', 'unknown'] }}"
+        then:
+          - variables:
+              result: { ok: false, error: "Kodi is not open on the TV and couldn't be opened. Open Kodi and ask again" }
+          - stop: No Kodi
+            response_variable: result
+      - action: kodi.call_method
+        target:
+          entity_id: "{{ kodi }}"
+        data:
+          method: Player.Open
+          item:
+            file: "{% from 'tv_library.jinja' import kodi_file %}{{ kodi_file(item_id, kodi_addon) }}"
+        continue_on_error: true
+      - wait_template: "{{ is_state(kodi, 'playing') }}"
+        timeout: 60
+      - variables:
+          result: >-
+            {% if is_state(kodi, 'playing') %}
+              {{ {'ok': true, 'playing': state_attr(kodi, 'media_title')} }}
+            {% else %}
+              {{ {'ok': false, 'error': 'Kodi did not start playing', 'kodi': states(kodi)} }}
+            {% endif %}
+      - stop: Done
+        response_variable: result
+
+rest_command:
+  jellyfin_items:
+    url: >-
+      http://127.0.0.1:8096/Items?searchTerm={{ query | urlencode }}&IncludeItemTypes=Movie,Series&Recursive=true&Limit=10&Fields=Path,ProductionYear
+    method: get
+    headers:
+      Authorization: !secret jellyfin_authorization
+    timeout: 15
+  # All seasons with the owner's watch state (Kodi plays as this Jellyfin user, pupsich)
+  jellyfin_episodes:
+    url: >-
+      http://127.0.0.1:8096/Shows/{{ series_id }}/Episodes?userId=7c8227daf4e44384bc780c8dc24a4d18&Fields=Path
+    method: get
+    headers:
+      Authorization: !secret jellyfin_authorization
+    timeout: 15
