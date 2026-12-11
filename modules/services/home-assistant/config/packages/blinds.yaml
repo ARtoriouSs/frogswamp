@@ -7,6 +7,11 @@ input_boolean:
   balcony_blind_hold_paused:
     name: Balcony blind window check paused
     icon: mdi:blinds-horizontal-closed
+  # On: the evening and night closes take the balcony door blind down even while the balcony plug draws over 500 W
+  # (coals for the hookah, scripts/blinds.yaml). Off by default
+  balcony_blind_power_hold_paused:
+    name: Balcony blind power check paused
+    icon: mdi:fire
 
 template:
   - binary_sensor:

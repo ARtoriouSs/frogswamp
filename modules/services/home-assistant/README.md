@@ -146,6 +146,8 @@ Workdays come from the **Workday** integration (`binary_sensor.workday_sensor_pl
 | Phone battery check | 16:00 | Charge the phone (set time also on the Notifications tab; setting it there makes the picker a set time) |
 | Car part due check | 18:00 | Car part due in a month (same) |
 
+**Balcony door and the hookah** (`scripts/blinds.yaml`). While the balcony plug draws more than 500 W (`sensor.balcony_plug_power`, coals for the hookah), a full close of the blinds (evening, night, the robot vacuum's return, buttons, voice) moves only the middle and right blinds and leaves the door blind as it is. The door's own close button still closes it. *Block balcony door when the socket is powered* under Curtains and blinds on the Schedule tab switches the check off (`input_boolean.balcony_blind_power_hold_paused`).
+
 Workday can only be added in the UI (once, it is kept in HA's state dir): **Settings → Devices & services → Add integration → Workday**. Country Poland (the entity becomes `binary_sensor.workday_sensor_pl`), workdays Monday–Friday, excludes Saturday, Sunday and Holidays, offset 0. Without it the wakeup isn't set, so there is no morning floor warming, the desk doesn't run, and every night counts as one before a workday unless Day off is on (Vacation still works).
 
 ## Modes
