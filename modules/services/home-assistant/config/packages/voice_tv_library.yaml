@@ -9,9 +9,10 @@ script:
     description: >-
       Read only. Searches the movies and shows on the home server (the TV library) and returns ok, movies and series
       (id, title, year) and episodes (id, series, season, episode, title). For a show with no season it returns the
-      one episode to play in episodes: a started one (pick resume) or the next unwatched one (pick next); empty when
-      all are watched. With a season (and an episode) it returns those episodes; when there are none, available lists
-      the seasons on disk with their first and last episode. Then play one with "Play on TV"
+      one episode to play in episodes: the last watched one again when it was left under 70 % (pick resume), else the
+      one after it (pick next); empty after the last episode. A season alone works the same inside that season. With a
+      season and an episode it returns that episode. When nothing fits, available lists the seasons on disk with
+      their first and last episode. Then play one with "Play on TV"
     icon: mdi:movie-search
     mode: parallel
     fields:
@@ -30,7 +31,7 @@ script:
             min: 1
             max: 50
       episode:
-        description: Episode number in that season, only when the speaker named one
+        description: Episode number in that season, only when the speaker named one. Without it the search picks the episode
         selector:
           number:
             min: 1
@@ -74,13 +75,16 @@ script:
           picked: >-
             {% from 'tv_library.jinja' import episode_hits, series_pick %}
             {% if first_series == '' %}[]
-            {% elif season_number > 0 %}{{ episode_hits(all_episodes, season_number, episode_number) | from_json }}
-            {% else %}{% set one = series_pick(all_episodes) | from_json %}{{ [one] if one else [] }}
+            {% elif episode_number > 0 %}{{ episode_hits(all_episodes, season_number, episode_number) | from_json }}
+            {% else %}{% set one = series_pick(all_episodes, season_number) | from_json %}{{ [one] if one else [] }}
             {% endif %}
-          # a named episode that isn't there: which seasons and episodes are
+          # a season or an episode that isn't there: which seasons and episodes are
           available: >-
             {% from 'tv_library.jinja' import seasons_available %}
-            {{ seasons_available(all_episodes) | from_json if season_number > 0 and picked | count == 0 else [] }}
+            {% set seasons = seasons_available(all_episodes) | from_json %}
+            {{ seasons if season_number > 0 and picked | count == 0
+                          and (episode_number > 0 or season_number not in seasons | map(attribute='season') | list)
+               else [] }}
           result: >-
             {{ dict({'ok': true,
                      'movies': hits | selectattr('type', 'eq', 'movie') | list,
@@ -167,16 +171,24 @@ script:
       # ADB reconnects a moment after the TV wakes. Kodi is started even when it runs, so it comes to the front
       - wait_template: "{{ states(tv_adb) not in ['unavailable', 'unknown'] }}"
         timeout: 20
-      - if: "{{ states(tv_adb) not in ['unavailable', 'unknown'] }}"
-        then:
-          - action: androidtv.adb_command
-            target:
-              entity_id: "{{ tv_adb }}"
-            data:
-              command: am start -n org.xbmc.kodi/.Splash
-            continue_on_error: true
+      # Started like the launcher does, so a running Kodi comes back instead of a second start screen.
+      # Once more after 10 s, for a command lost right after the TV woke
+      - repeat:
+          sequence:
+            - if: "{{ states(tv_adb) not in ['unavailable', 'unknown'] }}"
+              then:
+                - action: androidtv.adb_command
+                  target:
+                    entity_id: "{{ tv_adb }}"
+                  data:
+                    command: >-
+                      am start -a android.intent.action.MAIN -c android.intent.category.LAUNCHER -n org.xbmc.kodi/.Splash
+                  continue_on_error: true
+            - wait_template: "{{ states(kodi) not in ['off', 'unavailable', 'unknown'] }}"
+              timeout: 10
+          until: "{{ wait.completed or repeat.index >= 2 }}"
       - wait_template: "{{ states(kodi) not in ['off', 'unavailable', 'unknown'] }}"
-        timeout: 45
+        timeout: 35
       - if: "{{ states(kodi) in ['off', 'unavailable', 'unknown'] }}"
         then:
           - action: script.send_notification
@@ -185,9 +197,15 @@ script:
               title: The title didn't play
               message: Kodi isn't open on the TV and couldn't be opened. Open Kodi and ask again
           - stop: No Kodi
-      # What Kodi plays now, so a title already playing (the last episode's credits) isn't taken for the new one
-      - variables:
-          before: "{{ state_attr(kodi, 'media_title') if is_state(kodi, 'playing') else none }}"
+      # Stop what plays (the last episode's credits, or the same title again), so playing below means the new one
+      - if: "{{ states(kodi) in ['playing', 'paused'] }}"
+        then:
+          - action: media_player.media_stop
+            target:
+              entity_id: "{{ kodi }}"
+            continue_on_error: true
+          - wait_template: "{{ states(kodi) not in ['playing', 'paused'] }}"
+            timeout: 10
       - action: kodi.call_method
         target:
           entity_id: "{{ kodi }}"
@@ -197,7 +215,7 @@ script:
             file: "{% from 'tv_library.jinja' import kodi_file %}{{ kodi_file(item_id, kodi_addon) }}"
         continue_on_error: true
       # 2 min: for a started episode the add-on may ask "Resume / Start from the beginning" on the TV first
-      - wait_template: "{{ is_state(kodi, 'playing') and state_attr(kodi, 'media_title') != before }}"
+      - wait_template: "{{ is_state(kodi, 'playing') }}"
         timeout: 120
       - if: "{{ not wait.completed }}"
         then:
@@ -218,7 +236,7 @@ rest_command:
   # All seasons with the owner's watch state (Kodi plays as this Jellyfin user, pupsich)
   jellyfin_episodes:
     url: >-
-      http://127.0.0.1:8096/Shows/{{ series_id }}/Episodes?userId=7c8227daf4e44384bc780c8dc24a4d18&Fields=Path
+      http://127.0.0.1:8096/Shows/{{ series_id }}/Episodes?userId=7c8227daf4e44384bc780c8dc24a4d18&Fields=Path&IsMissing=false
     method: get
     headers:
       Authorization: !secret jellyfin_authorization

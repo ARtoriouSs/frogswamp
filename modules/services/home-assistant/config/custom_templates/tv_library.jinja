@@ -6,16 +6,30 @@
      'episode': item.IndexNumber | default(none), 'title': item.Name} | to_json -}}
 {%- endmacro -%}
 
+{# "Home.Alone.1990.Remux" → "home alone 1990 remux", to compare torrent names with titles #}
+{%- macro _plain(text) -%}
+{{- (text | default('') | string | lower | replace('.', ' ') | replace('_', ' ') | replace('-', ' ')).split() | join(' ') -}}
+{%- endmacro -%}
+
 {# Movies and shows, at most 5. Right after an import a movie is there twice (download and library copy):
-   the library copy wins, so the hit stays valid after the download copy goes away #}
+   the library copy wins, so the hit stays valid after the download copy goes away. An unmatched download keeps
+   its torrent name; it is left out too when its name starts with a title and year the library already has #}
 {%- macro library_hits(items) -%}
-{%- set ns = namespace(hits=[], keys=[]) -%}
+{%- set ns = namespace(hits=[], keys=[], titles=[], known=false) -%}
 {%- for downloads in [false, true] -%}
   {%- for item in items if item.Type in ['Movie', 'Series']
         and (item.Path | default('') | string).startswith('/srv/media/downloads/') == downloads -%}
     {%- set key = item.Type ~ '|' ~ item.Name ~ '|' ~ (item.ProductionYear | default('')) -%}
-    {%- if key not in ns.keys -%}
+    {%- set plain = _plain(item.Name) -%}
+    {%- set ns.known = false -%}
+    {%- for title in ns.titles if downloads and (plain ~ ' ').startswith(title ~ ' ') -%}
+      {%- set ns.known = true -%}
+    {%- endfor -%}
+    {%- if key not in ns.keys and not ns.known -%}
       {%- set ns.keys = ns.keys + [key] -%}
+      {%- if not downloads -%}
+        {%- set ns.titles = ns.titles + [(plain ~ ' ' ~ (item.ProductionYear | default(''))) | trim] -%}
+      {%- endif -%}
       {%- set ns.hits = ns.hits + [{'id': item.Id, 'type': item.Type | lower, 'title': item.Name,
                                     'year': item.ProductionYear | default(none)}] -%}
     {%- endif -%}
@@ -24,7 +38,7 @@
 {{- ns.hits[:5] | to_json -}}
 {%- endmacro -%}
 
-{# Episodes of one season, or one episode of it (episode 0 = the whole season, at most 30) #}
+{# One named episode of a season (the season alone goes to series_pick) #}
 {%- macro episode_hits(items, season, episode) -%}
 {%- set ns = namespace(hits=[]) -%}
 {%- for item in items if item.ParentIndexNumber | default(none) == season | int
@@ -48,33 +62,39 @@
 {{- ns.seasons | to_json -}}
 {%- endmacro -%}
 
-{# The episode to play when no season or episode is named: one started and watched less than 70 %, else the
-   first one after the last watched. 70 % or more counts as watched. Specials (season 0) and extras without
-   numbers are left out #}
-{%- macro series_pick(items) -%}
-{%- set ns = namespace(resume=none, last=-1, next=none, regular=[]) -%}
-{%- for item in items if (item.ParentIndexNumber | default(none) or 0) > 0 and (item.IndexNumber | default(none) or 0) > 0 -%}
+{# The episode to play when no episode is named (season 0 = the whole show). The last watched or started episode,
+   by its last played date (by order when there are no dates), decides: watched or at 70 % or more → the next one,
+   under 70 % → that one again. Nothing watched → the first. Specials (season 0) and extras without numbers are
+   left out #}
+{%- macro series_pick(items, season) -%}
+{%- set ns = namespace(regular=[], last=-1, last_date='', pick=none, kind='next') -%}
+{%- for item in items if (item.ParentIndexNumber | default(none) or 0) > 0 and (item.IndexNumber | default(none) or 0) > 0
+      and (season | int == 0 or item.ParentIndexNumber == season | int) -%}
   {%- set ns.regular = ns.regular + [item] -%}
 {%- endfor -%}
-{%- set regular = ns.regular -%}
-{%- for item in regular -%}
+{%- for item in ns.regular -%}
   {%- set data = item.UserData | default({}) -%}
-  {%- set percent = data.PlayedPercentage | default(none) or 0 -%}
-  {%- if data.Played | default(false) or percent >= 70 -%}
-    {%- set ns.last = loop.index0 -%}
-  {%- elif percent > 0 and ns.resume is none -%}
-    {%- set ns.resume = item -%}
+  {%- if data.Played | default(false) or (data.PlayedPercentage | default(none) or 0) > 0 -%}
+    {%- set date = data.LastPlayedDate | default('') or '' -%}
+    {%- if date >= ns.last_date -%}
+      {%- set ns.last = loop.index0 -%}
+      {%- set ns.last_date = date -%}
+    {%- endif -%}
   {%- endif -%}
 {%- endfor -%}
-{%- for item in regular -%}
-  {%- if ns.next is none and loop.index0 > ns.last -%}
-    {%- set ns.next = item -%}
+{%- if ns.last < 0 -%}
+  {%- set ns.pick = ns.regular[0] if ns.regular else none -%}
+{%- else -%}
+  {%- set data = ns.regular[ns.last].UserData | default({}) -%}
+  {%- if not data.Played | default(false) and (data.PlayedPercentage | default(none) or 0) < 70 -%}
+    {%- set ns.pick = ns.regular[ns.last] -%}
+    {%- set ns.kind = 'resume' -%}
+  {%- elif ns.last + 1 < ns.regular | count -%}
+    {%- set ns.pick = ns.regular[ns.last + 1] -%}
   {%- endif -%}
-{%- endfor -%}
-{%- if ns.resume is not none -%}
-  {{- dict(_episode(ns.resume) | from_json, pick='resume') | to_json -}}
-{%- elif ns.next is not none -%}
-  {{- dict(_episode(ns.next) | from_json, pick='next') | to_json -}}
+{%- endif -%}
+{%- if ns.pick is not none -%}
+  {{- dict(_episode(ns.pick) | from_json, pick=ns.kind) | to_json -}}
 {%- else -%}
   {{- {} | to_json -}}
 {%- endif -%}
