@@ -11,7 +11,8 @@ home: Home Assistant tools
     can't steer the devices. Reading the home stays allowed
   - the same in a request with a photo or PDF (the bridge sets VOICE_ATTACHMENT): its text may come from anyone.
     Only logging food stays allowed, for a photo of a meal or a label
-  - after a YouTube search (its titles are web text too) the only control in that request is playing a video
+  - after a YouTube or TV library search (titles and file names are outside text too) the only control in that
+    request is playing what it found
 """
 
 import json
@@ -31,11 +32,15 @@ HA_READ_TOOLS = {
     "media_player__search_media", "intent_script__FrogRoomTemperature",
     # scripts that only return data (packages/voice_info.yaml, voice_food.yaml, voice_jobs.yaml)
     "script__maintenance_status", "script__energy_history", "script__wellness_data", "script__food_recent",
-    "script__voice_jobs", "script__youtube_search",
+    "script__voice_jobs", "script__youtube_search", "script__tv_library_search",
 }
 WEB_TOOLS = {"WebSearch", "WebFetch"}
-YOUTUBE_SEARCH = HA_PREFIX + "script__youtube_search"
-YOUTUBE_PLAY = "script__youtube_play"
+# Search results are outside text too (video titles, torrent file names): after a search, the request may only
+# play what it found
+SEARCH_ONLY_THEN = {
+    HA_PREFIX + "script__youtube_search": ("script__youtube_play", "a YouTube search", "a video"),
+    HA_PREFIX + "script__tv_library_search": ("script__tv_library_play", "a TV library search", "a title"),
+}
 FOOD_LOG = "script__food_log"
 # Music Assistant's own URIs (spotify://, library://) are fine, these go out to the network
 NETWORK_URL_RE = re.compile(r"\b(?:https?|ftps?|rtsps?|rtmps?|mms|wss?|sftp)://", re.IGNORECASE)
@@ -156,8 +161,9 @@ def check_home(event):
     used = tools_used_in_this_request(event["transcript_path"])
     if used & WEB_TOOLS:
         return "the home can't be controlled in a request after reading the web. Answer, and the owner can ask again"
-    if YOUTUBE_SEARCH in used and tool != YOUTUBE_PLAY:
-        return "after a YouTube search only a video can be played in this request. Answer, and the owner can ask again"
+    for search, (play, what, item) in SEARCH_ONLY_THEN.items():
+        if search in used and tool != play:
+            return f"after {what} only {item} can be played in this request. Answer, and the owner can ask again"
     return None
 
 
