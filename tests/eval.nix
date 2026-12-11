@@ -143,6 +143,7 @@ let
           ]
           [
             "Jellyfin"
+            "Jellyseerr"
             "Ace Stream"
           ]
         ];
@@ -244,7 +245,12 @@ let
     "voice-agent-state failure alerts, a good run checks for recovered" =
       cfg.systemd.services.voice-agent-state.onFailure == [ "telegram-alert@%n.service" ]
       && cfg.systemd.services.voice-agent-state.onSuccess == [ "telegram-alert-ok@%n.service" ];
-    "mosquitto localhost only" = lib.all (l: l.address == "127.0.0.1") cfg.services.mosquitto.listeners;
+    # 1883 (HA, Z2M, PS5-MQTT) stays on localhost. Wi-Fi devices get only the LAN port, with their own users
+    "mosquitto: localhost, plus the LAN port for Wi-Fi devices only" = lib.all (
+      l:
+      l.address == "127.0.0.1"
+      || (l.port == cfg.frogswamp.mqtt.lanPort && !(l.users ? ha) && !(l.users ? z2m) && !(l.users ? ps5))
+    ) cfg.services.mosquitto.listeners;
   };
   failed = lib.attrNames (lib.filterAttrs (_: ok: !ok) checks);
 in
