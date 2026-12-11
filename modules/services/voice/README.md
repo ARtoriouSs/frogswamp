@@ -123,6 +123,18 @@ Setup, once:
 3. `just secrets`, add the line `youtube_api_key: <key>` inside the `home_assistant/secrets_yaml` block. **Do this before the deploy**: HA doesn't start its config with a missing `!secret`
 4. `just deploy`, then expose *YouTube search* and *Play YouTube video* to Assist (*Settings → Voice assistants → Expose*) with aliases (Поиск на ютубе, Включить видео на ютубе)
 
+## Movies and shows on the TV
+
+"Включи «Один дома»", "включи «Шерлок»", "включи «Шерлок», четвёртый сезон, вторая серия": Claude calls *TV library search* (`script.tv_library_search`, read only), then *Play on TV* (`script.tv_library_play`). Both are in `home-assistant/config/packages/voice_tv_library.yaml`, the result shaping in `custom_templates/tv_library.jinja`.
+
+- Search: Jellyfin's `/Items` on localhost, nothing leaves the house. A movie that is there twice right after an import comes back once, as the library copy. Titles are in English or Russian, so Claude tries the other language once
+- A show without a season or an episode plays the episode started and watched less than 70 %, else the next unwatched one, by the owner's Jellyfin watch state. Specials and extras are never picked by themselves
+- Play: wakes the TV (`remote.living_room_philips_tv`), opens Kodi through ADB (`media_player.living_room_philips_tv_adb`, `am start -n org.xbmc.kodi/.Splash`, also when Kodi runs, so it comes to the front), waits for `media_player.hall_kodi` and plays through the Kodi Jellyfin add-on (`plugin://plugin.video.jellyfin/…`), so watched status and resume stay in Jellyfin. Without ADB it plays when Kodi is already open, else it answers "Open Kodi and ask again"
+- Web guard: unmatched downloads keep their torrent file names, so after *TV library search* the only control in that request is *Play on TV*
+- Guests may use it
+
+Setup, once: the HA secret `jellyfin_authorization` (`MediaBrowser Token="<jellyfin/api_key>"` in the `home_assistant/secrets_yaml` block), the Kodi and Android Debug Bridge integrations (README [4. TV set up](../../../README.md#4-tv-set-up)), then expose *TV library search* and *Play on TV* to Assist with aliases (Поиск фильмов, Включить на телевизоре).
+
 ## Who is speaking
 
 The bridge runs as the static user `voice-agent` (group `voice-bridge`). The socket is `/run/voice-agent/bridge.sock` on the host and `/run/voice-bridge/bridge.sock` inside HA's container. `voice-agent-state.service` runs before every start of the bridge and gives the state folder to `voice-agent` (`chown -R`), so it still works after the move off `DynamicUser`.
