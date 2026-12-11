@@ -156,7 +156,7 @@ The dashboard's **Backups** tile shows whether the A400 is mounted (and how full
 5. **Prowlarr** (`:9696`): add indexers (*Indexers → Add*). They are synced to Radarr and Sonarr by themselves. Download clients, the `frogswamp` quality profile, folders and Bazarr were already set up by the server.
 6. **Radarr / Sonarr:** optional, *Settings → Indexers → (each) → Minimum Seeders* = 3.
 7. **Phone:** Tailscale app (always-on VPN), HA Companion app (`http://192.168.101.10:8123`), Jellyfin app.
-8. **TV:** Kodi with the Jellyfin add-on, see the [media README](modules/services/media/README.md#on-the-tv-kodi). For the Football page: the TV's static IP (set on the TV) and Kodi's remote control, see the [football README](modules/services/football/README.md#one-time-setup).
+8. **TV:** see [4. TV set up](#4-tv-set-up).
 9. `just backup-now`, so the backup contains all of the above.
 
 ## 2. Making changes
@@ -202,6 +202,22 @@ It wipes the NUC's disk, installs the system from this repo, waits for the serve
 | USB SSD lost or broken | `just rebuild-from-scratch` uses B2 by itself; later `just init-backup-disk` a new disk |
 | Only restore (system fine, app state broken) | `just restore local --force` (or `b2`) |
 | Lost the admin age key | see [secrets/README.md](secrets/README.md#recovery) |
+
+## 4. TV set up
+
+For the first setup, a factory reset or a new TV. HA, the Football page and Kodi find the TV by fixed entity ids and a fixed IP, so a new TV has to get the same ones. The current TV is a Philips 65PUS7956 (Android TV).
+
+1. **Network:** give the TV the static IP `192.168.101.20` on the TV itself, see step 1 of the [football README](modules/services/football/README.md#one-time-setup). Wi-Fi and a cable have separate IP settings. Turn on *Switch on with Chromecast* (or the TV's similar setting), so casting can wake it.
+2. **Kodi:** install Kodi from Google Play on the TV. Then:
+   - the Jellyfin add-on (or JellyCon) and the languages, see [On the TV (Kodi)](modules/services/media/README.md#on-the-tv-kodi) in the media README
+   - remote control for the Football page (user `kodi`, password from `just secret kodi/password`), see step 2 of the [football README](modules/services/football/README.md#one-time-setup)
+3. **Home Assistant:** for a new TV, first delete the old TV's devices (*Settings → Devices*), so their entity ids are free. Then add:
+   - **Android TV Remote**: HA shows the TV, confirm with the code on the TV screen. It makes `remote.living_room_philips_tv` and `media_player.living_room_philips_tv`.
+   - **Google Cast**: found by itself. It makes `media_player.philips_tv_google_cast`.
+
+   Rename the new entities to exactly these ids (entity → ⚙ → *Entity ID*). Automations, scripts, the Football page (`football.tvRemoteEntity`, `football.tvCastEntity` in `hosts/frogswamp/default.nix`), the YouTube voice command, the TV's power estimate and its uptime rows all use them. If the ids come out the same, nothing in the repo changes.
+4. **A different model:** set its power in `packages/powercalc.yaml` (the `media_player.living_room_philips_tv` entry, about 100 W now) and the model name in this section.
+5. **Check:** the TV turns off and on from HA (`remote.living_room_philips_tv`), the Football page plays a match with *Chromecast to TV* and with *Play in Kodi*, a new title appears in Kodi, and the TV row on the Monitor tab is green.
 
 ## Troubleshooting
 
