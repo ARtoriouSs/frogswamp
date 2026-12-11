@@ -407,6 +407,23 @@ in
               };
             }
             {
+              Printer = {
+                href = "http://192.168.101.103";
+                icon = "mdi-printer";
+                description = "HP Tango X, office (192.168.101.103)";
+                siteMonitor = "http://192.168.101.103";
+              };
+            }
+            {
+              # the web UI asks for its password (just secret tasmota_balcony_plug_web_ui/password)
+              "Balcony plug" = {
+                href = "http://192.168.101.144";
+                icon = "tasmota.png";
+                description = "NOUS A4T, Tasmota (192.168.101.144)";
+                siteMonitor = "http://192.168.101.144";
+              };
+            }
+            {
               Tailscale = {
                 href = "https://login.tailscale.com/admin/machines";
                 icon = "tailscale.png";
