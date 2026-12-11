@@ -12,6 +12,11 @@ input_boolean:
   balcony_blind_power_hold_paused:
     name: Balcony blind power check paused
     icon: mdi:fire
+  # On from the end of the coals until the hot plate is taken in (the balcony window opened and closed) or the second
+  # reminder is sent (automations/blinds.yaml)
+  balcony_hot_plate_out:
+    name: Balcony hot plate out
+    icon: mdi:stove
 
 # The balcony door lease: the coals were heated for 5 min or more and the plug went below 500 W, so the hot plate
 # cools on the balcony for 2 h and the door must stay open to take it back (automations/blinds.yaml)
@@ -22,6 +27,19 @@ input_datetime:
     has_date: true
     has_time: true
 
+  # When the plug went below 500 W after the coals: the lease starts then, the window counts as the hot plate
+  # taken in from 5 min after it
+  balcony_coals_off_at:
+    name: Balcony coals off at
+    icon: mdi:fire-off
+    has_date: true
+    has_time: true
+  # When the next hot plate reminder comes: 1 h 5 min after the coals, then 2 h later
+  balcony_hot_plate_reminder_at:
+    name: Balcony hot plate reminder at
+    icon: mdi:bell-ring
+    has_date: true
+    has_time: true
   # When the door blind runs the full close it skipped: 2 h after it, and 2 h more each time the plug is still on
   # or the lease still runs then
   balcony_door_close_at:

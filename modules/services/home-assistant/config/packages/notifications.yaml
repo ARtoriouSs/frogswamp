@@ -43,6 +43,9 @@ input_text:
   notification_blinds_window_open:
     name: "Notify: Balcony blind stopped, window open"
     max: 255
+  notification_balcony_hot_plate:
+    name: "Notify: Hot plate on the balcony"
+    max: 255
   notification_window_open_temperature:
     name: "Notify: Room temperature changed, window open"
     max: 255
@@ -478,6 +481,9 @@ input_text:
   notification_tree_blinds_window_open:
     name: "Notify tree: Balcony blind stopped, window open"
     max: 255
+  notification_tree_balcony_hot_plate:
+    name: "Notify tree: Hot plate on the balcony"
+    max: 255
   notification_tree_robot_night_report:
     name: "Notify tree: Robot night clean report"
     max: 255
@@ -667,6 +673,9 @@ input_text:
     max: 255
   notification_cube_blinds_window_open:
     name: "Notify cube: Balcony blind stopped, window open"
+    max: 255
+  notification_cube_balcony_hot_plate:
+    name: "Notify cube: Hot plate on the balcony"
     max: 255
   notification_cube_robot_night_report:
     name: "Notify cube: Robot night clean report"

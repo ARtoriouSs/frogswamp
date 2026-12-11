@@ -69,9 +69,11 @@
 # The balcony door lease (packages/blinds.yaml). The coals heated for 5 min or more and the plug went below 500 W:
 # the door blind stays open for 2 h. A full close in that time, or while the plug is on, skipped the door blind
 # (scripts/blinds.yaml) and is due 2 h later. If the plug is on or the lease still runs then, it moves 2 h more.
-# The balcony window opened 5 min or more after the lease started and closed again for 1 min means the hot plate
-# was taken in: the lease ends, and a skipped close runs at once (the window check in blinds_run still applies).
-# The Block balcony door switch on the Schedule tab turned off sets no lease and drops a put off close without closing
+# The hot plate reminder (balcony_hot_plate) comes 1 h 5 min after the drop and once more 2 h later.
+# The balcony window opened 5 min or more after the drop and closed again for 1 min means the hot plate was taken
+# in: the lease ends, a skipped close runs at once (the window check in blinds_run still applies) and the reminders
+# stop (script.balcony_hot_plate_taken, also Done on the push and a "готово" reply in Telegram). The Block balcony
+# door switch on the Schedule tab turned off sets no lease, sends no reminder and drops a put off close without closing
 - id: repo_blinds_balcony_door_lease
   alias: "Blinds: balcony door lease"
   mode: queued
@@ -91,33 +93,23 @@
     - trigger: homeassistant
       event: start
       id: close
+    - trigger: time
+      at: input_datetime.balcony_hot_plate_reminder_at
+      id: reminder
     - trigger: state
       entity_id: binary_sensor.living_room_balcony_window_sensor_contact
       from: "on"
       to: "off"
       for: "00:01:00"
       id: release
+    # Done on the reminder push
+    - trigger: event
+      event_type: mobile_app_notification_action
+      event_data:
+        action: BALCONY_HOT_PLATE_DONE
+      id: done
   actions:
     - choose:
-        # from_state is the open window, so its last_changed is when it opened
-        - conditions: >-
-            {% set lease = state_attr('input_datetime.balcony_door_lease_until', 'timestamp') or 0 %}
-            {{ trigger.id == 'release' and lease > now().timestamp()
-               and as_timestamp(trigger.from_state.last_changed) >= lease - 2 * 3600 + 5 * 60
-               and is_state('input_boolean.balcony_blind_power_hold_paused', 'off')
-               and states('sensor.balcony_plug_power') | float(0) <= 500 }}
-          sequence:
-            - action: input_datetime.set_datetime
-              target:
-                entity_id: input_datetime.balcony_door_lease_until
-              data:
-                timestamp: "{{ now().timestamp() }}"
-            - if: "{{ states('input_text.balcony_door_pending_close') in ['full_close', 'full_close_open'] }}"
-              then:
-                - action: script.blinds_run
-                  data:
-                    move: "{{ states('input_text.balcony_door_pending_close') }}"
-                    door_only: true
         - conditions: "{{ trigger.id == 'lease' }}"
           sequence:
             - condition: state
@@ -128,6 +120,19 @@
                 entity_id: input_datetime.balcony_door_lease_until
               data:
                 timestamp: "{{ (now() + timedelta(hours=2)).timestamp() }}"
+            - action: input_datetime.set_datetime
+              target:
+                entity_id: input_datetime.balcony_coals_off_at
+              data:
+                timestamp: "{{ now().timestamp() }}"
+            - action: input_datetime.set_datetime
+              target:
+                entity_id: input_datetime.balcony_hot_plate_reminder_at
+              data:
+                timestamp: "{{ (now() + timedelta(hours=1, minutes=5)).timestamp() }}"
+            - action: input_boolean.turn_on
+              target:
+                entity_id: input_boolean.balcony_hot_plate_out
         - conditions: "{{ trigger.id == 'paused' }}"
           sequence:
             - action: input_text.set_value
@@ -135,6 +140,40 @@
                 entity_id: input_text.balcony_door_pending_close
               data:
                 value: ""
+            - action: input_boolean.turn_off
+              target:
+                entity_id: input_boolean.balcony_hot_plate_out
+        - conditions: >-
+            {{ trigger.id == 'reminder' and is_state('input_boolean.balcony_hot_plate_out', 'on')
+               and is_state('input_boolean.balcony_blind_power_hold_paused', 'off') }}
+          sequence:
+            - variables:
+                first: "{{ now().timestamp() < (state_attr('input_datetime.balcony_coals_off_at', 'timestamp') or 0) + 90 * 60 }}"
+            - action: script.send_notification
+              data:
+                id: balcony_hot_plate
+                title: Hot plate on the balcony
+                message: >-
+                  {{ 'The coals were done at ' ~ (state_attr('input_datetime.balcony_coals_off_at', 'timestamp') or 0)
+                     | timestamp_custom('%H:%M') ~ '. Take the hot plate in'
+                     ~ ('' if first else ', it is still out there') }}
+                reply_script: script.balcony_hot_plate_taken
+                data:
+                  tag: balcony-hot-plate
+                  actions:
+                    - action: BALCONY_HOT_PLATE_DONE
+                      title: Done
+            - if: "{{ first }}"
+              then:
+                - action: input_datetime.set_datetime
+                  target:
+                    entity_id: input_datetime.balcony_hot_plate_reminder_at
+                  data:
+                    timestamp: "{{ (now() + timedelta(hours=2)).timestamp() }}"
+              else:
+                - action: input_boolean.turn_off
+                  target:
+                    entity_id: input_boolean.balcony_hot_plate_out
         # Due: when it was skipped + 2 h. After a restart that missed it, now
         - conditions: >-
             {{ trigger.id == 'close' and states('input_text.balcony_door_pending_close') in ['full_close', 'full_close_open']
@@ -155,3 +194,15 @@
                   data:
                     move: "{{ states('input_text.balcony_door_pending_close') }}"
                     door_only: true
+        # from_state is the open window, so its last_changed is when it opened
+        - conditions: >-
+            {{ trigger.id == 'release'
+               and as_timestamp(trigger.from_state.last_changed)
+                   >= (state_attr('input_datetime.balcony_coals_off_at', 'timestamp') or 0) + 5 * 60
+               and is_state('input_boolean.balcony_blind_power_hold_paused', 'off')
+               and states('sensor.balcony_plug_power') | float(0) <= 500 }}
+          sequence:
+            - action: script.balcony_hot_plate_taken
+        - conditions: "{{ trigger.id == 'done' }}"
+          sequence:
+            - action: script.balcony_hot_plate_taken

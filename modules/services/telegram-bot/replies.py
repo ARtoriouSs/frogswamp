@@ -16,7 +16,10 @@ log = logging.getLogger("telegram-bot")
 
 KEEP_SECONDS = 2 * 86400
 # script: what the bot says after it ran
-SCRIPTS = {"script.laundry_unloaded": "Отметил: стиралка и сушилка разгружены"}
+SCRIPTS = {
+    "script.laundry_unloaded": "Отметил: стиралка и сушилка разгружены",
+    "script.balcony_hot_plate_taken": "Отметил: плитка дома, дверь на балкон снова закрывается",
+}
 
 DONE_WORDS = {
     "готово",
@@ -45,6 +48,10 @@ DONE_WORDS = {
     "сделал",
     "сделала",
     "сделали",
+    "занёс",
+    "занес",
+    "занесла",
+    "занесли",
     "done",
     "unloaded",
     "ok",
@@ -74,6 +81,10 @@ EXTRA_WORDS = {
     "сушилку",
     "машинка",
     "машинку",
+    "плитка",
+    "плитку",
+    "домой",
+    "дома",
     "it",
     "is",
     "all",

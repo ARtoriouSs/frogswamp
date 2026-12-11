@@ -667,6 +667,15 @@ def test_short_reply_to_notification_runs_its_script(parts, text):
     assert bridge.calls == [] and ha.asked == []
 
 
+@pytest.mark.parametrize("text", ["готово", "ok", "забрал", "занесла плитку домой"])
+def test_short_reply_to_hot_plate_reminder_marks_it_taken(parts, text):
+    the_bot, telegram, ha, _, _ = parts
+    the_bot.notify("admin", "Hot plate on the balcony\nTake the hot plate in", "script.balcony_hot_plate_taken")
+    the_bot.handle(message(OWNER, text, reply_to_message={"message_id": sent_id(telegram, OWNER)}))
+    assert ha.scripts == ["script.balcony_hot_plate_taken"]
+    assert telegram.texts_to(OWNER)[-1] == "Отметил: плитка дома, дверь на балкон снова закрывается"
+
+
 def test_reply_after_restart_still_works(parts, tmp_path):
     the_bot, telegram, ha, _, _ = parts
     the_bot.notify("home", "Washing machine finished", LAUNDRY)
