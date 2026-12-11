@@ -133,6 +133,15 @@ intents:
         slots:
           lang: en
           clean_area: all
+  # "The washing machine is unloaded": marks the washing machine and the dryer as unloaded (script.laundry_unloaded)
+  FrogLaundryUnloaded:
+    data:
+      - sentences:
+          - "[I|we] [just|already] (unloaded|emptied) the <laundry>"
+          - "[I|we] [just|already] took the laundry out [of the <laundry>]"
+          - "[the] <laundry> is [already] (unloaded|empty)"
+        slots:
+          lang: en
 lists:
   clean_area:
     values:
@@ -204,6 +213,7 @@ lists:
       - in: "(master bathroom|main bathroom)"
         out: master_bathroom
 expansion_rules:
+  laundry: "(washing machine|washer|dryer|tumble dryer|laundry)"
   cleaned: "(cleaned [up]|tidied [up]|(did|have done|finished) the cleaning)"
   no_limit: "(without a time limit|with no time limit|without a timer|without a lease|until I turn it off)"
   floor_heating: "(floor heating|heated floor|underfloor heating)"

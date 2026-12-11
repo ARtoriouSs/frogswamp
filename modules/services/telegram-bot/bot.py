@@ -17,6 +17,8 @@ from pathlib import Path
 import status
 from access import DAY, Access
 from printer import Printer, PrintError
+from replies import SCRIPTS as REPLY_SCRIPTS
+from replies import Replies, is_done
 from stt import Stt, SttError
 from tg import Telegram, TelegramError, TooBig
 
@@ -58,6 +60,7 @@ TEXT_PRINT_TYPES = "Печатаю только PDF, JPG и PNG"
 TEXT_PRINTER_OFFLINE = "Принтер не в сети"
 TEXT_PRINT_FAILED = "Не получилось отправить на печать"
 TEXT_PRINT_OFF = "Печать не настроена"
+TEXT_REPLY_FAILED = "Не получилось, Home Assistant не отвечает"
 TEXT_HELP_HOME = (
     "Пишите вопрос или команду для дома, можно прислать фото или PDF. Можно прислать голосовое.\n"
     "/status — состояние сервера\n"
@@ -105,6 +108,21 @@ class HomeAssistant:
         except Exception as error:
             log.warning("HA conversation failed: %s", type(error).__name__)
             return None
+
+    def run_script(self, entity_id):
+        domain, _, name = entity_id.partition(".")
+        request = urllib.request.Request(
+            f"{self.url}/api/services/{domain}/{name}",
+            data=b"{}",
+            headers={"Authorization": f"Bearer {self.token}", "Content-Type": "application/json"},
+            method="POST",
+        )
+        try:
+            with self.opener(request, timeout=15) as response:
+                return 200 <= response.status < 300
+        except Exception as error:
+            log.warning("HA script failed: %s", type(error).__name__)
+            return False
 
     def state(self, entity_id):
         request = urllib.request.Request(
@@ -223,6 +241,7 @@ class Bot:
         stt=None,
         printer=None,
         printer_entity=None,
+        replies=None,
     ):
         self.tg = tg
         self.access = access
@@ -235,6 +254,7 @@ class Bot:
         self.stt = stt
         self.printer = printer
         self.printer_entity = printer_entity
+        self.replies = replies or Replies(None)
         # media group id → (print command, until): an album's caption is on one item only
         self.groups = {}
         self.lock = threading.Lock()
@@ -301,9 +321,20 @@ class Bot:
             else:
                 self._ask_about_file(msg, user, chat_id, role)
         elif text:
-            self._chat(text, user, chat_id, role)
+            if not self._answer_notification(msg, text, chat_id):
+                self._chat(text, user, chat_id, role)
         else:
             self.tg.send(chat_id, TEXT_CANT_READ)
+
+    def _answer_notification(self, msg, text, chat_id):
+        """A short "готово" in reply to a notification runs the script it named. Anything else is a chat message"""
+        replied = msg.get("reply_to_message") or {}
+        script = self.replies.script_for(chat_id, replied.get("message_id"))
+        if script is None or not is_done(text):
+            return False
+        log.info("reply runs %s", script)
+        self.tg.send(chat_id, REPLY_SCRIPTS[script] if self.ha.run_script(script) else TEXT_REPLY_FAILED)
+        return True
 
     def _rest_of_albums(self, updates, offset, tries=3):
         # the rest of an album often comes a moment later, in more than one batch.
@@ -621,12 +652,15 @@ class Bot:
                 except Exception as error:
                     log.error("update skipped: %s", type(error).__name__)
 
-    def notify(self, audience, text):
+    def notify(self, audience, text, reply_script=None):
         for chat_id in self._access("audience", audience):
             try:
-                self.tg.send(chat_id, text)
+                sent = self.tg.send(chat_id, text)
             except Exception as error:
                 log.warning("alert not sent: %s", type(error).__name__)
+                continue
+            if reply_script:
+                self.replies.remember(chat_id, (sent or {}).get("message_id"), reply_script)
 
 
 AUDIENCES = ("home", "system", "admin", "partner", "guest")
@@ -653,11 +687,14 @@ def notify_handler(bot):
                     raise ValueError("bad audience")
                 if not isinstance(title, str) or not isinstance(message, str):
                     raise ValueError("bad fields")
+                reply_script = body.get("reply_script") or None
+                if reply_script is not None and reply_script not in REPLY_SCRIPTS:
+                    raise ValueError("bad reply script")
             except (ValueError, TypeError, KeyError):
                 self.send_response(400)
                 self.end_headers()
                 return
-            bot.notify(audience, f"{title}\n{message}" if title else message)
+            bot.notify(audience, f"{title}\n{message}" if title else message, reply_script)
             self.send_response(200)
             self.end_headers()
 
@@ -693,6 +730,7 @@ def main():
         stt=Stt(config["stt_uri"], config.get("ffmpeg", "ffmpeg")) if config.get("stt_uri") else None,
         printer=Printer(config["lp"], config["printer"]) if config.get("lp") and config.get("printer") else None,
         printer_entity=config.get("printer_entity"),
+        replies=Replies(config.get("replies_file")),
     )
 
     try:

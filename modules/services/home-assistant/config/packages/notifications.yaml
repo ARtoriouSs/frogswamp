@@ -1008,6 +1008,12 @@ script:
         description: Android push extras (tag, channel, importance, priority, ttl, clickAction). Without channel the group's channel is used
         selector:
           object:
+      reply_script:
+        description: >-
+          A script a short Telegram reply like "готово" runs, e.g. script.laundry_unloaded. The bot takes only the
+          scripts in its replies.py
+        selector:
+          text:
       home_only:
         description: Skip the owner or the partner while away, if the other one is home. Both away get it as usual
         selector:
@@ -1120,6 +1126,7 @@ script:
               audience: "{{ roles }}"
               title: "{{ title }}"
               message: "{{ message }}"
+              reply_script: "{{ reply_script | default('') }}"
       - if: "{{ cube_while | count > 0 or tree_while | count > 0 }}"
         then:
           - action: script.turn_on

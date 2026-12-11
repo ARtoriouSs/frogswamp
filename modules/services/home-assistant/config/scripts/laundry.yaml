@@ -1,0 +1,33 @@
+# Marks the washing machine and the dryer as unloaded now (packages/laundry.yaml): the Unloaded buttons, the push
+# button, the voice assistant and a "готово" reply to the Telegram reminder. The second reminder isn't sent then
+laundry_unloaded:
+  alias: "Laundry: unloaded"
+  description: >-
+    Marks the washing machine and the dryer as unloaded now, after someone took the laundry out. Stops the second
+    "still waiting to be unloaded" reminder of both machines until their next run
+  icon: mdi:basket-check
+  mode: queued
+  sequence:
+    - action: input_datetime.set_datetime
+      target:
+        entity_id: input_datetime.laundry_unloaded
+      data:
+        datetime: "{{ now().strftime('%Y-%m-%d %H:%M:%S') }}"
+    # Takes the reminder pushes off the phones
+    - repeat:
+        for_each:
+          - [notify.mobile_app_pixel_7, washing-machine-finished]
+          - [notify.mobile_app_pixel_7, dryer-finished]
+          - [notify.mobile_app_iphone, washing-machine-finished]
+          - [notify.mobile_app_iphone, dryer-finished]
+        sequence:
+          - action: script.turn_on
+            target:
+              entity_id: script.notification_push
+            data:
+              variables:
+                service: "{{ repeat.item[0] }}"
+                title: ""
+                message: clear_notification
+                data:
+                  tag: "{{ repeat.item[1] }}"

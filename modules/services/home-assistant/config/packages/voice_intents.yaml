@@ -168,6 +168,11 @@ intent_script:
         response_variable: answer
     speech:
       text: "{{ action_response.response.speech.plain.speech }}"
+  FrogLaundryUnloaded:
+    action:
+      - action: script.laundry_unloaded
+    speech:
+      text: "{{ 'Marked the laundry as unloaded' if lang == 'en' else 'Отметил, стиралка и сушилка разгружены' }}"
   FrogCleaningDone:
     action:
       - action: script.cleaning_done

@@ -6915,6 +6915,30 @@ views:
               rows: 1
             tap_action:
               action: more-info
+          # Marks both machines as unloaded (script.laundry_unloaded), so the second reminder isn't sent
+          - &laundry_unloaded
+            type: custom:mushroom-template-card
+            entity: binary_sensor.laundry_to_unload
+            primary: Unloaded
+            secondary: >-
+              {% set waiting = state_attr(entity, 'machines') or [] %}
+              {% set at = state_attr('input_datetime.laundry_unloaded', 'timestamp') %}
+              {% if waiting %}{{ waiting | map('replace', 'washing_machine', 'Washing machine') | map('replace', 'dryer', 'Dryer') | join(' and ') }} waiting · tap when done
+              {% elif at %}Last {{ at | timestamp_custom('%d.%m %H:%M') }}
+              {% else %}Nothing to unload
+              {% endif %}
+            icon: mdi:basket-check
+            color: "{{ 'amber' if is_state(entity, 'on') else 'disabled' }}"
+            grid_options:
+              columns: 12
+              rows: 1
+            tap_action:
+              action: perform-action
+              perform_action: script.laundry_unloaded
+              confirmation:
+                text: "Mark the washing machine and the dryer as unloaded?"
+            hold_action:
+              action: more-info
 
       # The Garage tab uses the same cards
       - type: grid
@@ -8348,6 +8372,7 @@ views:
               action: toggle
               confirmation:
                 text: "Switch the dryer plug?"
+          - *laundry_unloaded
 
   - title: Guest bathroom
     path: guest-bathroom

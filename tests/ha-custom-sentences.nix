@@ -72,6 +72,15 @@ let
         "я сделал уборку": ("FrogCleaningDone", {"lang": "ru", "clean_area": "all"}),
         "я сделал уборку во всём доме": ("FrogCleaningDone", {"lang": "ru", "clean_area": "all"}),
         "я убрался": ("FrogCleaningDone", {"lang": "ru", "clean_area": "all"}),
+        "стиралка разгружена": ("FrogLaundryUnloaded", {"lang": "ru"}),
+        "Стиралка разгружена.": ("FrogLaundryUnloaded", {"lang": "ru"}),
+        "сушилка уже разгружена": ("FrogLaundryUnloaded", {"lang": "ru"}),
+        "я разгрузил стиралку": ("FrogLaundryUnloaded", {"lang": "ru"}),
+        "мы уже разгрузили стиральную машину": ("FrogLaundryUnloaded", {"lang": "ru"}),
+        "стиралку разгрузила": ("FrogLaundryUnloaded", {"lang": "ru"}),
+        "я достала бельё из сушилки": ("FrogLaundryUnloaded", {"lang": "ru"}),
+        "вытащил белье": ("FrogLaundryUnloaded", {"lang": "ru"}),
+        "бельё выгружено": ("FrogLaundryUnloaded", {"lang": "ru"}),
     }
     expected_en = {
         "open the blinds": ("FrogBlindsOpen", {}),
@@ -109,6 +118,9 @@ let
         "we just tidied up around the table": ("FrogCleaningDone", {"clean_area": "around_the_table"}),
         "I cleaned": ("FrogCleaningDone", {"clean_area": "all"}),
         "I did the cleaning everywhere": ("FrogCleaningDone", {"clean_area": "all"}),
+        "I unloaded the washing machine": ("FrogLaundryUnloaded", {}),
+        "the dryer is unloaded": ("FrogLaundryUnloaded", {}),
+        "we just took the laundry out of the washer": ("FrogLaundryUnloaded", {}),
     }
     cases = [("ru", t, i, sl) for t, (i, sl) in expected.items()]
     cases += [("en", t, i, {"lang": "en", **sl}) for t, (i, sl) in expected_en.items()]
@@ -119,7 +131,7 @@ let
         assert (result.intent.name, got) == (intent, slots), (text, result.intent.name, got)
 
     # single devices stay with HA's built-in phrases
-    for text in ("открой левые жалюзи", "закрой правые жалюзи", "включи тёплый пол", "включи тёплый пол в большой ванной на 25 минут", "начать уборку", "давай начать"):
+    for text in ("открой левые жалюзи", "закрой правые жалюзи", "включи тёплый пол", "включи тёплый пол в большой ванной на 25 минут", "начать уборку", "давай начать", "стиралка", "включи стиралку"):
         assert recognize(text, phrases["ru"]) is None, f"should not match: {text}"
     for text in ("open the left blind", "turn on the floor heating"):
         assert recognize(text, phrases["en"]) is None, f"should not match: {text}"

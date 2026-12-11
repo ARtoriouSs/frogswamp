@@ -11,6 +11,7 @@ import pytest
 import bot
 import stt
 from access import Access
+from replies import Replies
 from tg import TelegramError, TooBig
 
 OWNER, PARTNER, GUEST, STRANGER = 111, 222, 333, 444
@@ -55,7 +56,7 @@ class FakeTg:
         if chat_id in self.fail_to:
             raise TelegramError("sendMessage", 403)
         self.sent.append((chat_id, text, buttons))
-        return {}
+        return {"message_id": 1000 + len(self.sent)}
 
     def typing(self, chat_id):
         self.typed.append(chat_id)
@@ -97,10 +98,16 @@ class FakeHa:
         self.asked = []
         self.states = {}
         self.state_asked = []
+        self.scripts = []
+        self.script_ok = True
 
     def local(self, text, language):
         self.asked.append((text, language))
         return self.answer
+
+    def run_script(self, entity_id):
+        self.scripts.append(entity_id)
+        return self.script_ok
 
     def state(self, entity_id):
         self.state_asked.append(entity_id)
@@ -169,6 +176,7 @@ def parts(tmp_path, access):
         stt=FakeStt(),
         printer=FakePrinter(),
         printer_entity="sensor.office_printer",
+        replies=Replies(tmp_path / "replies.json", clock=lambda: NOW),
     )
     return the_bot, telegram, ha, bridge, inbox
 
@@ -639,6 +647,75 @@ def test_notify_bad_body_400(notify_server, body):
     port, telegram = notify_server
     assert post(port, body) == 400
     assert telegram.sent == []
+
+
+LAUNDRY = "script.laundry_unloaded"
+
+
+def sent_id(telegram, chat_id):
+    return next(index for index, (target, _, _) in enumerate(telegram.sent, start=1001) if target == chat_id)
+
+
+@pytest.mark.parametrize("text", ["готово", "Разгружено!", "уже всё разгрузила", "👍", "ок", "done"])
+def test_short_reply_to_notification_runs_its_script(parts, text):
+    the_bot, telegram, ha, bridge, _ = parts
+    the_bot.notify("home", "Washing machine finished\nTime to unload it", LAUNDRY)
+    reply = {"message_id": sent_id(telegram, PARTNER), "from": {"id": 0, "is_bot": True}}
+    the_bot.handle(message(PARTNER, text, reply_to_message=reply))
+    assert ha.scripts == [LAUNDRY]
+    assert telegram.texts_to(PARTNER)[-1] == "Отметил: стиралка и сушилка разгружены"
+    assert bridge.calls == [] and ha.asked == []
+
+
+def test_reply_after_restart_still_works(parts, tmp_path):
+    the_bot, telegram, ha, _, _ = parts
+    the_bot.notify("home", "Washing machine finished", LAUNDRY)
+    the_bot.replies = Replies(tmp_path / "replies.json", clock=lambda: NOW + 3600)
+    the_bot.handle(message(OWNER, "готово", reply_to_message={"message_id": sent_id(telegram, OWNER)}))
+    assert ha.scripts == [LAUNDRY]
+
+
+def test_reply_failed_says_so(parts):
+    the_bot, telegram, ha, _, _ = parts
+    ha.script_ok = False
+    the_bot.notify("home", "Washing machine finished", LAUNDRY)
+    the_bot.handle(message(OWNER, "готово", reply_to_message={"message_id": sent_id(telegram, OWNER)}))
+    assert telegram.texts_to(OWNER)[-1] == "Не получилось, Home Assistant не отвечает"
+
+
+@pytest.mark.parametrize("text", ["когда она закончила?", "не готово", "готово, а что дальше делать с бельём сегодня"])
+def test_other_reply_goes_to_chat(parts, text):
+    the_bot, telegram, ha, bridge, _ = parts
+    the_bot.notify("home", "Washing machine finished", LAUNDRY)
+    the_bot.handle(message(OWNER, text, reply_to_message={"message_id": sent_id(telegram, OWNER)}))
+    assert ha.scripts == []
+    assert len(bridge.calls) == 1
+
+
+def test_done_without_reply_or_to_a_plain_alert_goes_to_chat(parts):
+    the_bot, telegram, ha, bridge, _ = parts
+    the_bot.notify("home", "Протечка")
+    the_bot.handle(message(OWNER, "готово", reply_to_message={"message_id": sent_id(telegram, OWNER)}))
+    the_bot.handle(message(OWNER, "готово"))
+    assert ha.scripts == []
+    assert len(bridge.calls) == 2
+
+
+def test_reply_expires(parts, tmp_path):
+    the_bot, telegram, ha, _, _ = parts
+    the_bot.notify("home", "Washing machine finished", LAUNDRY)
+    the_bot.replies = Replies(tmp_path / "replies.json", clock=lambda: NOW + 3 * 86400)
+    the_bot.handle(message(OWNER, "готово", reply_to_message={"message_id": sent_id(telegram, OWNER)}))
+    assert ha.scripts == []
+
+
+def test_notify_reply_script(notify_server, tmp_path):
+    port, telegram = notify_server
+    body = {"audience": "admin", "title": "a", "message": "b", "reply_script": LAUNDRY}
+    assert post(port, body) == 200
+    assert Replies(tmp_path / "replies.json", clock=lambda: NOW).script_for(OWNER, sent_id(telegram, OWNER)) == LAUNDRY
+    assert post(port, body | {"reply_script": ""}) == 200
+    assert post(port, body | {"reply_script": "script.unlock_door"}) == 400
 
 
 def test_notify_wrong_path_404(notify_server):

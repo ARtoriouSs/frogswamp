@@ -31,6 +31,7 @@ let
       bridge_socket = "/run/voice-agent/bridge.sock";
       inherit inbox;
       state_file = "/var/lib/telegram-bot/access.json";
+      replies_file = "/var/lib/telegram-bot/replies.json";
       notify_listen = "127.0.0.1:${toString cfg.notifyPort}";
       debug_log = cfg.debugLog;
       api_base = cfg.apiBase;

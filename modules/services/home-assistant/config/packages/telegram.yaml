@@ -5,7 +5,7 @@ rest_command:
     url: http://127.0.0.1:8132/notify
     method: post
     content_type: application/json
-    payload: '{{ {"audience": audience, "title": title, "message": message} | to_json }}'
+    payload: '{{ {"audience": audience, "title": title, "message": message, "reply_script": reply_script | default("")} | to_json }}'
     timeout: 10
 
 script:
@@ -28,6 +28,10 @@ script:
         required: true
         selector:
           text:
+      reply_script:
+        description: A script a short reply like "готово" runs, only the ones the bot knows
+        selector:
+          text:
     sequence:
       - action: rest_command.telegram_alert
         continue_on_error: true
@@ -35,3 +39,4 @@ script:
           audience: "{{ audience }}"
           title: "{{ title }}"
           message: "{{ message }}"
+          reply_script: "{{ reply_script | default('') }}"

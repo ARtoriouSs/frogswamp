@@ -55,6 +55,7 @@ in
           "script__energy_history"
           "script__in_bed"
           "script__cleaning_done"
+          "script__laundry_unloaded"
           "intent_script__FrogBalconyDoorOpen"
           "intent_script__FrogBalconyDoorClose"
           "intent_script__FrogBalconyToggle"
