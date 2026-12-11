@@ -10,7 +10,8 @@ script:
       Read only. Searches the movies and shows on the home server (the TV library) and returns ok, movies and series
       (id, title, year) and episodes (id, series, season, episode, title). For a show with no season it returns the
       one episode to play in episodes: a started one (pick resume) or the next unwatched one (pick next); empty when
-      all are watched. With a season (and an episode) it returns those episodes. Then play one with "Play on TV"
+      all are watched. With a season (and an episode) it returns those episodes; when there are none, available lists
+      the seasons on disk with their first and last episode. Then play one with "Play on TV"
     icon: mdi:movie-search
     mode: parallel
     fields:
@@ -76,21 +77,29 @@ script:
             {% elif season_number > 0 %}{{ episode_hits(all_episodes, season_number, episode_number) | from_json }}
             {% else %}{% set one = series_pick(all_episodes) | from_json %}{{ [one] if one else [] }}
             {% endif %}
+          # a named episode that isn't there: which seasons and episodes are
+          available: >-
+            {% from 'tv_library.jinja' import seasons_available %}
+            {{ seasons_available(all_episodes) | from_json if season_number > 0 and picked | count == 0 else [] }}
           result: >-
-            {{ {'ok': true,
-                'movies': hits | selectattr('type', 'eq', 'movie') | list,
-                'series': hits | selectattr('type', 'eq', 'series') | list,
-                'episodes': picked} }}
+            {{ dict({'ok': true,
+                     'movies': hits | selectattr('type', 'eq', 'movie') | list,
+                     'series': hits | selectattr('type', 'eq', 'series') | list,
+                     'episodes': picked},
+                    **({'available': available} if available else {})) }}
       - stop: Done
         response_variable: result
 
+  # Answers within a second and leaves the slow part (TV, Kodi, playback, up to 3 min) to tv_library_play_run:
+  # the voice assistant has 25 s for the whole request
   tv_library_play:
     alias: Play on TV
     description: >-
-      Plays a movie or an episode from "TV library search" on the living room TV in Kodi, by its id. Turns the TV on
-      and opens Kodi first, which can take up to a minute. Returns ok and the title Kodi is playing
+      Starts a movie or an episode from "TV library search" on the living room TV in Kodi, by its id. It answers at
+      once with starting true; turning the TV on, opening Kodi and starting playback then take up to a minute. If it
+      doesn't play, the owner gets a notification. ok false means it can't start at all
     icon: mdi:television-play
-    mode: single
+    mode: parallel
     fields:
       item_id:
         description: The id of a movie or an episode from "TV library search", 32 characters
@@ -102,8 +111,6 @@ script:
       tv_remote: remote.living_room_philips_tv
       tv_adb: media_player.living_room_philips_tv_adb
       kodi: media_player.hall_kodi
-      # jellycon when Kodi uses JellyCon instead of Jellyfin for Kodi
-      kodi_addon: jellyfin
     sequence:
       - if: "{{ not (item_id | default('') | string | regex_match('^[0-9a-f]{32}$')) }}"
         then:
@@ -111,6 +118,43 @@ script:
               result: { ok: false, error: not a library item id }
           - stop: Bad id
             response_variable: result
+      # TV on, no ADB to open Kodi and Kodi closed: say so now, it can't work
+      - if: >-
+          {{ is_state(tv_remote, 'on') and states(tv_adb) in ['unavailable', 'unknown']
+             and states(kodi) in ['off', 'unavailable', 'unknown'] }}
+        then:
+          - variables:
+              result: { ok: false, error: "Kodi is not open on the TV and can't be opened. Open Kodi and ask again" }
+          - stop: No Kodi
+            response_variable: result
+      - action: script.turn_on
+        target:
+          entity_id: script.tv_library_play_run
+        data:
+          variables:
+            item_id: "{{ item_id }}"
+      - variables:
+          result: { ok: true, starting: true }
+      - stop: Started
+        response_variable: result
+
+  tv_library_play_run:
+    alias: Play on TV (background)
+    description: The slow part of "Play on TV". Not for the voice assistant
+    icon: mdi:television-play
+    mode: restart
+    fields:
+      item_id:
+        required: true
+        selector:
+          text:
+    variables:
+      tv_remote: remote.living_room_philips_tv
+      tv_adb: media_player.living_room_philips_tv_adb
+      kodi: media_player.hall_kodi
+      # jellycon when Kodi uses JellyCon instead of Jellyfin for Kodi
+      kodi_addon: jellyfin
+    sequence:
       - if: "{{ is_state(tv_remote, 'off') }}"
         then:
           - action: remote.turn_on
@@ -135,10 +179,15 @@ script:
         timeout: 45
       - if: "{{ states(kodi) in ['off', 'unavailable', 'unknown'] }}"
         then:
-          - variables:
-              result: { ok: false, error: "Kodi is not open on the TV and couldn't be opened. Open Kodi and ask again" }
+          - action: script.send_notification
+            data:
+              id: tv_library_failed
+              title: The title didn't play
+              message: Kodi isn't open on the TV and couldn't be opened. Open Kodi and ask again
           - stop: No Kodi
-            response_variable: result
+      # What Kodi plays now, so a title already playing (the last episode's credits) isn't taken for the new one
+      - variables:
+          before: "{{ state_attr(kodi, 'media_title') if is_state(kodi, 'playing') else none }}"
       - action: kodi.call_method
         target:
           entity_id: "{{ kodi }}"
@@ -147,17 +196,16 @@ script:
           item:
             file: "{% from 'tv_library.jinja' import kodi_file %}{{ kodi_file(item_id, kodi_addon) }}"
         continue_on_error: true
-      - wait_template: "{{ is_state(kodi, 'playing') }}"
-        timeout: 60
-      - variables:
-          result: >-
-            {% if is_state(kodi, 'playing') %}
-              {{ {'ok': true, 'playing': state_attr(kodi, 'media_title')} }}
-            {% else %}
-              {{ {'ok': false, 'error': 'Kodi did not start playing', 'kodi': states(kodi)} }}
-            {% endif %}
-      - stop: Done
-        response_variable: result
+      # 2 min: for a started episode the add-on may ask "Resume / Start from the beginning" on the TV first
+      - wait_template: "{{ is_state(kodi, 'playing') and state_attr(kodi, 'media_title') != before }}"
+        timeout: 120
+      - if: "{{ not wait.completed }}"
+        then:
+          - action: script.send_notification
+            data:
+              id: tv_library_failed
+              title: The title didn't play
+              message: Kodi didn't start it within 2 minutes. If a question is open on the TV, answer it there
 
 rest_command:
   jellyfin_items:

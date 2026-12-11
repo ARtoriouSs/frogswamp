@@ -5,9 +5,10 @@ let
   python = pkgs.python3.withPackages (p: [ p.jinja2 ]);
   check = pkgs.writeText "ha-tv-library.py" ''
     import json, sys
-    from jinja2 import Environment, FileSystemLoader
+    from jinja2 import Environment, FileSystemLoader, StrictUndefined
 
-    env = Environment(loader=FileSystemLoader(sys.argv[1]))
+    # strict like HA: a missing key used in a filter is an error there
+    env = Environment(loader=FileSystemLoader(sys.argv[1]), undefined=StrictUndefined)
     env.filters["to_json"] = json.dumps
     env.filters["from_json"] = json.loads
     macros = env.get_template("tv_library.jinja").module
@@ -58,9 +59,17 @@ let
                "UserData": {"Played": False, "PlayedPercentage": 20}}
     assert pick([special, e(1, played=True), e(2)])["episode"] == 2
     # extras without a season or an episode number (Jellyfin lists them last) are never picked
-    extra = {"Id": "e" * 32, "SeriesName": "Severance", "ParentIndexNumber": None, "IndexNumber": None, "Name": "Mini episode",
+    # Jellyfin leaves the number keys out for them
+    extra = {"Id": "e" * 32, "SeriesName": "Severance", "Name": "Mini episode",
              "UserData": {"Played": False, "PlayedPercentage": None}}
     assert pick([e(1, played=True), e(2, played=True), e(3, played=True), extra]) == {}
+
+    # what is there, for "that episode isn't there": seasons with their first and last episode, specials and extras left out
+    available = lambda items: call("seasons_available", items)
+    s4 = [{**eps[n - 1], "ParentIndexNumber": 4} for n in (1, 2, 3)]
+    assert available(s4 + [special, extra]) == [{"season": 4, "episodes": [1, 3]}]
+    assert available(eps + s4) == [{"season": 1, "episodes": [1, 3]}, {"season": 4, "episodes": [1, 3]}]
+    assert available([]) == []
 
     assert kodi_file("b" * 32, "jellyfin") == "plugin://plugin.video.jellyfin/?mode=play&id=" + "b" * 32
     assert kodi_file("b" * 32, "jellycon") == "plugin://plugin.video.jellycon/?mode=PLAY&item_id=" + "b" * 32

@@ -175,6 +175,9 @@ input_text:
   notification_tv_cast:
     name: "Notify: TV cast started"
     max: 255
+  notification_tv_library_failed:
+    name: "Notify: Library title didn't play"
+    max: 255
   notification_coffee_ready:
     name: "Notify: Coffee ready"
     max: 255
@@ -559,6 +562,9 @@ input_text:
   notification_tree_tv_cast:
     name: "Notify tree: TV cast started"
     max: 255
+  notification_tree_tv_library_failed:
+    name: "Notify tree: Library title didn't play"
+    max: 255
   notification_tree_coffee_ready:
     name: "Notify tree: Coffee ready"
     max: 255
@@ -745,6 +751,9 @@ input_text:
     max: 255
   notification_cube_tv_cast:
     name: "Notify cube: TV cast started"
+    max: 255
+  notification_cube_tv_library_failed:
+    name: "Notify cube: Library title didn't play"
     max: 255
   notification_cube_coffee_ready:
     name: "Notify cube: Coffee ready"

@@ -149,6 +149,8 @@
    "hint": "A timed floor or towel heat run ended but the device isn't off after 30 min of tries, or after a day; also when it confirms late"},
   {"id": "tv_cast", "group": "Light & media", "ongoing": true, "gate": "events", "title": "TV cast started", "default": "none", "cube": "play:5",
    "hint": "Something starts playing through the TV's Chromecast: Jellyfin from the phone, a match from the football page. Not a resume after a pause. The Events switches turn the signs off"},
+  {"id": "tv_library_failed", "group": "Light & media", "title": "Library title didn't play", "default": "push_admin",
+   "hint": "A movie or an episode asked for by voice didn't start in Kodi: Kodi couldn't be opened, or it didn't start playing within 2 minutes (a Resume question may be waiting on the TV)"},
   {"id": "blinds_opening", "group": "Blinds & curtains", "gate": "events", "title": "Blinds opening", "default": "none", "tree": "blinds_open:5", "cube": "blinds_open:5",
    "hint": "Any blinds move from HA that opens them: Open, Reset, Open door, the slats opening, the robot raising them. Not a move from the Tuya app or by hand. The Events switches turn the signs off"},
   {"id": "blinds_closing", "group": "Blinds & curtains", "gate": "events", "title": "Blinds closing", "default": "none", "tree": "blinds_close:5", "cube": "blinds_close:5",

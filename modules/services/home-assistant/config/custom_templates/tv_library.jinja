@@ -2,8 +2,8 @@
    Plain Jinja with to_json only, so tests/ha-tv-library.nix renders them like HA does #}
 
 {%- macro _episode(item) -%}
-{{- {'id': item.Id, 'series': item.SeriesName, 'season': item.ParentIndexNumber, 'episode': item.IndexNumber,
-     'title': item.Name} | to_json -}}
+{{- {'id': item.Id, 'series': item.SeriesName | default(none), 'season': item.ParentIndexNumber | default(none),
+     'episode': item.IndexNumber | default(none), 'title': item.Name} | to_json -}}
 {%- endmacro -%}
 
 {# Movies and shows, at most 5. Right after an import a movie is there twice (download and library copy):
@@ -13,11 +13,11 @@
 {%- for downloads in [false, true] -%}
   {%- for item in items if item.Type in ['Movie', 'Series']
         and (item.Path | default('') | string).startswith('/srv/media/downloads/') == downloads -%}
-    {%- set key = item.Type ~ '|' ~ item.Name ~ '|' ~ item.ProductionYear -%}
+    {%- set key = item.Type ~ '|' ~ item.Name ~ '|' ~ (item.ProductionYear | default('')) -%}
     {%- if key not in ns.keys -%}
       {%- set ns.keys = ns.keys + [key] -%}
       {%- set ns.hits = ns.hits + [{'id': item.Id, 'type': item.Type | lower, 'title': item.Name,
-                                    'year': item.ProductionYear}] -%}
+                                    'year': item.ProductionYear | default(none)}] -%}
     {%- endif -%}
   {%- endfor -%}
 {%- endfor -%}
@@ -27,11 +27,25 @@
 {# Episodes of one season, or one episode of it (episode 0 = the whole season, at most 30) #}
 {%- macro episode_hits(items, season, episode) -%}
 {%- set ns = namespace(hits=[]) -%}
-{%- for item in items if item.ParentIndexNumber == season | int
-      and (episode | int == 0 or item.IndexNumber == episode | int) -%}
+{%- for item in items if item.ParentIndexNumber | default(none) == season | int
+      and (episode | int == 0 or item.IndexNumber | default(none) == episode | int) -%}
   {%- set ns.hits = ns.hits + [_episode(item) | from_json] -%}
 {%- endfor -%}
 {{- ns.hits[:30] | to_json -}}
+{%- endmacro -%}
+
+{# Seasons on disk with their first and last episode, for "that episode isn't there" #}
+{%- macro seasons_available(items) -%}
+{%- set ns = namespace(seasons=[]) -%}
+{%- for season in items | map(attribute='ParentIndexNumber', default=0) | reject('none') | select('gt', 0)
+      | unique | sort -%}
+  {%- set numbers = items | selectattr('ParentIndexNumber', 'defined') | selectattr('ParentIndexNumber', 'eq', season)
+                    | map(attribute='IndexNumber', default=none) | reject('none') | list -%}
+  {%- if numbers -%}
+    {%- set ns.seasons = ns.seasons + [{'season': season, 'episodes': [numbers | min, numbers | max]}] -%}
+  {%- endif -%}
+{%- endfor -%}
+{{- ns.seasons | to_json -}}
 {%- endmacro -%}
 
 {# The episode to play when no season or episode is named: one started and watched less than 70 %, else the
@@ -39,14 +53,14 @@
    numbers are left out #}
 {%- macro series_pick(items) -%}
 {%- set ns = namespace(resume=none, last=-1, next=none, regular=[]) -%}
-{%- for item in items if (item.ParentIndexNumber or 0) > 0 and (item.IndexNumber or 0) > 0 -%}
+{%- for item in items if (item.ParentIndexNumber | default(none) or 0) > 0 and (item.IndexNumber | default(none) or 0) > 0 -%}
   {%- set ns.regular = ns.regular + [item] -%}
 {%- endfor -%}
 {%- set regular = ns.regular -%}
 {%- for item in regular -%}
   {%- set data = item.UserData | default({}) -%}
-  {%- set percent = data.PlayedPercentage or 0 -%}
-  {%- if data.Played or percent >= 70 -%}
+  {%- set percent = data.PlayedPercentage | default(none) or 0 -%}
+  {%- if data.Played | default(false) or percent >= 70 -%}
     {%- set ns.last = loop.index0 -%}
   {%- elif percent > 0 and ns.resume is none -%}
     {%- set ns.resume = item -%}
