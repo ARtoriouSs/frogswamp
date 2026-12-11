@@ -7,14 +7,47 @@ input_boolean:
   balcony_blind_hold_paused:
     name: Balcony blind window check paused
     icon: mdi:blinds-horizontal-closed
-  # On: the evening and night closes take the balcony door blind down even while the balcony plug draws over 500 W
-  # (coals for the hookah, scripts/blinds.yaml). Off by default
+  # On: a full close takes the balcony door blind down even while the balcony plug draws over 500 W or the
+  # balcony door lease runs, and no lease is set (the Block balcony door switch on the Schedule tab). Off by default
   balcony_blind_power_hold_paused:
     name: Balcony blind power check paused
     icon: mdi:fire
 
+# The balcony door lease: the coals were heated for 5 min or more and the plug went below 500 W, so the hot plate
+# cools on the balcony for 2 h and the door must stay open to take it back (automations/blinds.yaml)
+input_datetime:
+  balcony_door_lease_until:
+    name: Balcony door lease until
+    icon: mdi:timer-lock-outline
+    has_date: true
+    has_time: true
+
+  # When the door blind runs the full close it skipped: 2 h after it, and 2 h more each time the plug is still on
+  # or the lease still runs then
+  balcony_door_close_at:
+    name: Balcony door close at
+    icon: mdi:door-closed-lock
+    has_date: true
+    has_time: true
+
+# The full close the door blind skipped while the plug was on or the lease ran (full_close or full_close_open),
+# empty when none
+input_text:
+  balcony_door_pending_close:
+    name: Balcony door pending close
+    icon: mdi:door-closed-lock
+    min: 0
+    max: 20
+
 template:
   - binary_sensor:
+      # On after the plug draws over 500 W for 5 min: coals, not a short use of the plug. Its end starts the lease
+      - name: Balcony coals heating
+        unique_id: repo_balcony_coals_heating
+        default_entity_id: binary_sensor.balcony_coals_heating
+        icon: mdi:fire
+        delay_on: "00:05:00"
+        state: "{{ states('sensor.balcony_plug_power') | float(0) > 500 }}"
       - name: Blinds night
         unique_id: repo_blinds_night
         default_entity_id: binary_sensor.blinds_night

@@ -7,7 +7,7 @@
 # the door blind, and the blinds don't wait for each other
 # (with the door open, the other two finish Reset long before it does).
 # While the balcony window is open the door blind doesn't travel, only its slats turn. While the balcony plug draws
-# over 500 W a full close skips the door blind
+# over 500 W or the balcony door lease runs (packages/blinds.yaml) a full close skips the door blind and closes it later
 blinds_run:
   alias: "Blinds: run a move"
   icon: mdi:blinds
@@ -21,19 +21,25 @@ blinds_run:
       description: Leaves the door blind alone when it is fully open
       selector:
         boolean:
+    door_only:
+      description: Runs the move on the door blind alone (the close the balcony door lease put off)
+      selector:
+        boolean:
   sequence:
     - variables:
         door_open: "{{ state_attr('cover.blinds_left_door_local', 'current_position') | int(0) >= 95 }}"
-        # The balcony plug over 500 W means coals for the hookah: a close of all blinds leaves the door blind as it is.
-        # The door's own buttons still close it
-        door_powered: >-
-          {{ move in ['full_close', 'full_close_open']
-             and states('sensor.balcony_plug_power') | float(0) > 500
-             and is_state('input_boolean.balcony_blind_power_hold_paused', 'off') }}
-        blinds: >-
-          {{ ['left_door'] if move in ['open_door', 'close_door']
-             else (['middle', 'right'] if door_powered or (keep_open_door | default(false) and door_open)
-                   else ['left_door', 'middle', 'right']) }}
+        base_blinds: >-
+          {{ ['left_door'] if move in ['open_door', 'close_door'] or door_only | default(false)
+             else (['middle', 'right'] if keep_open_door | default(false) and door_open else ['left_door', 'middle', 'right']) }}
+        # The balcony plug over 500 W (coals for the hookah) or the balcony door lease running (the hot plate cools
+        # outside): a full close leaves the door blind open and keeps the move for later. The door's own buttons
+        # still close it
+        door_deferred: >-
+          {{ 'left_door' in base_blinds and move in ['full_close', 'full_close_open'] and not door_only | default(false)
+             and is_state('input_boolean.balcony_blind_power_hold_paused', 'off')
+             and (states('sensor.balcony_plug_power') | float(0) > 500
+                  or (state_attr('input_datetime.balcony_door_lease_until', 'timestamp') or 0) > now().timestamp()) }}
+        blinds: "{{ base_blinds | reject('eq', 'left_door') | list if door_deferred else base_blinds }}"
         # The balcony window open: the door blind could catch on it, so it only turns its slats and stops
         door_held: >-
           {{ 'left_door' in blinds and move not in ['slats_open', 'slats_close', 'slats_reset', 'stop']
@@ -53,6 +59,22 @@ blinds_run:
               id: "{{ 'blinds_opening' if opening else 'blinds_closing' }}"
               title: "{{ 'Blinds opening' if opening else 'Blinds closing' }}"
               message: "{{ move | replace('_', ' ') | capitalize }}"
+    # A later move of the door blind replaces the put off close
+    - if: "{{ door_deferred or ('left_door' in blinds and move not in ['slats_open', 'slats_close', 'slats_reset', 'stop']
+              and states('input_text.balcony_door_pending_close') != '') }}"
+      then:
+        - action: input_text.set_value
+          target:
+            entity_id: input_text.balcony_door_pending_close
+          data:
+            value: "{{ move if door_deferred else '' }}"
+        - if: "{{ door_deferred }}"
+          then:
+            - action: input_datetime.set_datetime
+              target:
+                entity_id: input_datetime.balcony_door_close_at
+              data:
+                timestamp: "{{ (now() + timedelta(hours=2)).timestamp() }}"
     - if: "{{ door_held }}"
       then:
         - action: script.send_notification
