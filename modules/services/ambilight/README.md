@@ -1,6 +1,6 @@
 # Ambilight
 
-> **Not used yet and not finished.** Nothing on the server runs it, and it can't read our TV now: the TV (65PUS7956, Android TV) has the JointSpace ports 1925 and 1926 closed, also after the `5646877223` code typed on the remote on the Watch TV input and a restart. Kept for a later try. The other way to get the colours is the TV's Ambilight + Hue setting with an emulated Hue Bridge (diyHue) that drives WLED.
+> **Not used yet and not finished.** Nothing on the server runs it, and it can't read our TV now: the TV (65PUS7956, Android TV) has the JointSpace ports 1925 and 1926 closed, also after the `5646877223` code typed on the remote on the Watch TV input and a restart. Checked again through ADB on 2026-12-12: no JointSpace package on the TV (only `org.droidtv.ambisvc`, which takes internal broadcasts only), and nothing listens on 1925/1926; the other open ports (54077 "Core Playback SDK", 56789, 56790) answer 404 to the JointSpace paths. Kept for a later try. The other way to get the colours is the TV's Ambilight + Hue setting with an emulated Hue Bridge (diyHue) that drives WLED.
 
 Reads the Philips TV's Ambilight colours live (`ambilight/processed` of the JointSpace API, through `ha-philipsjs`). It's a test for now. Later the colours go to WLED lights over DDP.
 
