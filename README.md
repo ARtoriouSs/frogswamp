@@ -229,7 +229,7 @@ To open a port, add it in the module of the service that needs it, not in `base`
 
 ```nix
 networking.firewall.allowedTCPPorts = [ 8123 ];
-networking.firewall.allowedUDPPorts = [ 4002 ];
+networking.firewall.allowedUDPPorts = [ 8621 ];
 ```
 
 If the NixOS module of the service has `openFirewall = true`, use it instead. Then `just deploy` and check on the server: `ssh root@192.168.101.10 iptables -S nixos-fw | grep <port>` (the firewall uses iptables, `nft` is not installed).
@@ -238,7 +238,7 @@ Notes:
 
 - Home Assistant, Matter Server and Music Assistant run with `--network=host`, so the host firewall applies to them directly. Their ports are opened on the host, not with `-p`
 - Replies to a request the server sent come in without an open port, but only when the reply comes from the same address and port. Replies to a multicast or broadcast scan come from each device's own address, so the firewall drops them. Discovery by such a scan needs its reply port opened
-- UDP `4002` (HA module): replies for **Govee lights local**, which finds Govee lights with a multicast scan to `239.255.255.250:4001`. If it never finds the lights even with the port open, the model doesn't support the LAN API: remove the integration and this port
+- **Govee lights local** isn't used, so UDP `4002` is closed. It finds Govee lights with a multicast scan to `239.255.255.250:4001`, and they answer on UDP `4002`, so using it needs that port opened in the HA module. The balcony string lights (H702A) use Matter instead: on that model Matter and Govee's LAN Control can't be on together
 - mDNS (`5353`) is opened by Avahi in `base`, so integrations that find devices with zeroconf need nothing more
 - Port forwarding on the router is a different thing, see [1.1](#11-router-dhcp-pool)
 

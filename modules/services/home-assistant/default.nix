@@ -131,8 +131,6 @@ in
     };
 
     networking.firewall.allowedTCPPorts = [ 8123 ];
-    # Govee lights local: devices answer the multicast scan on this port, and conntrack can't match those replies
-    networking.firewall.allowedUDPPorts = [ 4002 ];
 
     # The Realtek BT chip sometimes hangs; the kernel resets it and it comes back as a new hciN.
     # HA keeps a cached list of adapter names, so it keeps looking for the old hciN even after a reload.
