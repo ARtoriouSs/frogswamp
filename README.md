@@ -221,6 +221,27 @@ For the first setup, a factory reset or a new TV. HA, the Football page and Kodi
 4. **A different model:** set its power in `packages/powercalc.yaml` (the `media_player.living_room_philips_tv` entry, about 100 W now) and the model name in this section.
 5. **Check:** the TV turns off and on from HA (`remote.living_room_philips_tv`), the Football page plays a match with *Chromecast to TV* and with *Play in Kodi*, a new title appears in Kodi, "включи «Один дома»" (or any library title) plays in Kodi with the TV off and Kodi closed, and the TV row on the Monitor tab is green.
 
+## 5. Firewall
+
+The firewall is on (`networking.firewall.enable` in `modules/base/default.nix`) and blocks every incoming port that is not opened on purpose. Tailscale (`tailscale0`) is trusted, so everything is open over Tailscale.
+
+To open a port, add it in the module of the service that needs it, not in `base`, so the port goes away with the service:
+
+```nix
+networking.firewall.allowedTCPPorts = [ 8123 ];
+networking.firewall.allowedUDPPorts = [ 4002 ];
+```
+
+If the NixOS module of the service has `openFirewall = true`, use it instead. Then `just deploy` and check on the server: `ssh root@192.168.101.10 nft list ruleset | grep <port>`.
+
+Notes:
+
+- Home Assistant, Matter Server and Music Assistant run with `--network=host`, so the host firewall applies to them directly. Their ports are opened on the host, not with `-p`
+- Replies to a request the server sent come in without an open port, but only when the reply comes from the same address and port. Replies to a multicast or broadcast scan come from each device's own address, so the firewall drops them. Discovery by such a scan needs its reply port opened
+- UDP `4002` (HA module): replies for **Govee lights local**, which finds Govee lights with a multicast scan to `239.255.255.250:4001`. If it never finds the lights even with the port open, the model doesn't support the LAN API: remove the integration and this port
+- mDNS (`5353`) is opened by Avahi in `base`, so integrations that find devices with zeroconf need nothing more
+- Port forwarding on the router is a different thing, see [1.1](#11-router-dhcp-pool)
+
 ## Troubleshooting
 
 - Service logs: `ssh root@192.168.101.10 journalctl -u <unit> -e`. Units: `podman-home-assistant`, `zigbee2mqtt`, `mosquitto`, `jellyfin`, `samba-smbd`, `homepage-dashboard`, `qbittorrent`, `radarr`, `sonarr`, `prowlarr`, `bazarr`, `media-provision`, `media-janitor`, `restic-backups-local`, `restic-backups-b2`
