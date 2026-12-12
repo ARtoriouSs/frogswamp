@@ -232,7 +232,7 @@ networking.firewall.allowedTCPPorts = [ 8123 ];
 networking.firewall.allowedUDPPorts = [ 4002 ];
 ```
 
-If the NixOS module of the service has `openFirewall = true`, use it instead. Then `just deploy` and check on the server: `ssh root@192.168.101.10 nft list ruleset | grep <port>`.
+If the NixOS module of the service has `openFirewall = true`, use it instead. Then `just deploy` and check on the server: `ssh root@192.168.101.10 iptables -S nixos-fw | grep <port>` (the firewall uses iptables, `nft` is not installed).
 
 Notes:
 
