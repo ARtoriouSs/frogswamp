@@ -1,0 +1,63 @@
+# The Govee string lights on the balcony (Matter, light.balcony_string_lights). They get power from the left
+# socket of the balcony plug, which also measures them, so they have no Powercalc estimate.
+# The schedule (automations/balcony_lights.yaml) turns them on with the brightness and colour they had the last
+# time they were on, so a change on the dashboard or in the Govee app is used at the next start
+input_number:
+  balcony_lights_brightness:
+    name: Balcony lights brightness
+    icon: mdi:brightness-6
+    min: 0
+    max: 255
+    step: 1
+    mode: box
+
+input_text:
+  # "ct:<kelvin>" or "hs:<hue>,<saturation>", empty before the first change
+  balcony_lights_color:
+    name: Balcony lights colour
+    icon: mdi:palette
+    max: 32
+
+script:
+  balcony_lights_on:
+    alias: "Balcony lights: on"
+    icon: mdi:string-lights
+    mode: queued
+    sequence:
+      # Without power from the socket the light is unavailable, it needs a few seconds to join the network
+      - if: "{{ is_state('switch.balcony_plug_1', 'off') }}"
+        then:
+          - action: switch.turn_on
+            target:
+              entity_id: switch.balcony_plug_1
+      - wait_template: "{{ not is_state('light.balcony_string_lights', 'unavailable') }}"
+        timeout: "00:02:00"
+        continue_on_timeout: false
+      - variables:
+          brightness: "{{ states('input_number.balcony_lights_brightness') | int(0) }}"
+          color: "{{ states('input_text.balcony_lights_color') }}"
+          kind: "{{ color.split(':')[0] if ':' in color else '' }}"
+          values: "{{ color.split(':')[1].split(',') | map('float') | list if ':' in color else [] }}"
+          data: >-
+            {% set data = {} %}
+            {% if brightness > 0 %}{% set data = dict(data, brightness=brightness) %}{% endif %}
+            {% if kind == 'ct' and values | count == 1 %}{% set data = dict(data, color_temp_kelvin=values[0] | int) %}
+            {% elif kind == 'hs' and values | count == 2 %}{% set data = dict(data, hs_color=values) %}
+            {% endif %}
+            {{ data }}
+      - action: light.turn_on
+        target:
+          entity_id: light.balcony_string_lights
+        data: "{{ data }}"
+
+  balcony_lights_off:
+    alias: "Balcony lights: off"
+    icon: mdi:string-lights-off
+    mode: queued
+    sequence:
+      # The socket stays on, so the light stays reachable over Matter
+      - if: "{{ is_state('light.balcony_string_lights', 'on') }}"
+        then:
+          - action: light.turn_off
+            target:
+              entity_id: light.balcony_string_lights

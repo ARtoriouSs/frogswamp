@@ -170,6 +170,14 @@ template:
         device_class: connectivity
         state: "{{ not is_state('switch.balcony_plug_1', 'unavailable') }}"
         attributes: *uptime_attributes
+      # Without power from the plug's left socket the lights are unavailable, that isn't counted as offline
+      - name: Balcony string lights online
+        unique_id: repo_uptime_balcony_string_lights
+        device_class: connectivity
+        state: >-
+          {{ not is_state('light.balcony_string_lights', 'unavailable')
+             or is_state('switch.balcony_plug_1', 'off') }}
+        attributes: *uptime_attributes
       # These sleep between reports, so Z2M counts them offline only after 25 h without a message
       - name: Living room screen online
         unique_id: repo_uptime_living_room_screen
@@ -842,6 +850,32 @@ sensor:
     type: ratio
     start: "{{ max(now() - timedelta(hours=744), '2026-12-09T21:33:46+01:00' | as_datetime) }}"
     end: *uptime_end
+  - platform: history_stats
+    name: Balcony string lights offline day
+    unique_id: repo_uptime_balcony_string_lights_offline_day
+    entity_id: binary_sensor.balcony_string_lights_online
+    state: "off"
+    type: ratio
+    end: *uptime_end
+    duration:
+      hours: 24
+  - platform: history_stats
+    name: Balcony string lights offline week
+    unique_id: repo_uptime_balcony_string_lights_offline_week
+    entity_id: binary_sensor.balcony_string_lights_online
+    state: "off"
+    type: ratio
+    end: *uptime_end
+    duration:
+      hours: 168
+  - platform: history_stats
+    name: Balcony string lights offline month
+    unique_id: repo_uptime_balcony_string_lights_offline_month
+    entity_id: binary_sensor.balcony_string_lights_online
+    state: "off"
+    type: ratio
+    end: *uptime_end
+    start: "{{ max(now() - timedelta(hours=744), '2026-12-12T12:00:00+01:00' | as_datetime) }}"
   - platform: history_stats
     name: Router offline day
     unique_id: repo_uptime_router_offline_day

@@ -117,6 +117,8 @@
       - {key: night_clean_report, anchor: Wakeup, time: "09:30:00", flag: input_boolean.timings_night_clean_report_ready}
       - {key: tree_on, anchor: Wakeup, time: "09:30:00", flag: input_boolean.timings_tree_ready}
       - {key: tree_off, anchor: Bedtime, offset: 120, time: "02:00:00", flag: input_boolean.timings_tree_ready}
+      - {key: balcony_lights_on, anchor: Sunset, offset: 120, time: "18:00:00", flag: input_boolean.timings_balcony_lights_ready}
+      - {key: balcony_lights_off, anchor: Sunrise, offset: -120, time: "06:00:00", flag: input_boolean.timings_balcony_lights_ready}
     missing: "{{ pickers | selectattr('flag', 'is_state', 'off') | list }}"
   conditions:
     - "{{ missing | count > 0 }}"
@@ -172,6 +174,8 @@
         - input_select.time_anchor_night_clean_report
         - input_select.time_anchor_tree_on
         - input_select.time_anchor_tree_off
+        - input_select.time_anchor_balcony_lights_on
+        - input_select.time_anchor_balcony_lights_off
         - input_select.time_anchor_phone_battery_check
         - input_select.time_anchor_car_part_check
       to: Time

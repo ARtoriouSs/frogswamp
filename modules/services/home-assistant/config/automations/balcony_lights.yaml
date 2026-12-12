@@ -1,0 +1,59 @@
+# The Govee string lights on the balcony (packages/balcony_lights.yaml). The switch of the schedule is on the
+# Schedules tab, under Light
+
+# On at sunset + 2 h, off at sunrise - 2 h by default. The times are on the Schedule tab (Times)
+- id: repo_balcony_lights_schedule
+  alias: "Balcony lights: on in the evening, off before sunrise"
+  mode: queued
+  triggers:
+    - trigger: time
+      at: sensor.time_balcony_lights_on
+      id: "on"
+    - trigger: time
+      at: sensor.time_balcony_lights_off
+      id: "off"
+  actions:
+    - action: "script.balcony_lights_{{ trigger.id }}"
+
+# Keeps the brightness and colour the lights have while on, for the next start of the schedule. A slider sends
+# many changes, so only the last one after 3 s is kept
+- id: repo_balcony_lights_remember
+  alias: "Balcony lights: remember brightness and colour"
+  mode: restart
+  triggers:
+    - trigger: state
+      entity_id: light.balcony_string_lights
+      attribute: brightness
+    - trigger: state
+      entity_id: light.balcony_string_lights
+      attribute: hs_color
+    - trigger: state
+      entity_id: light.balcony_string_lights
+      attribute: color_temp_kelvin
+  conditions:
+    - "{{ is_state('light.balcony_string_lights', 'on') }}"
+  actions:
+    - delay: "00:00:03"
+    - variables:
+        light: light.balcony_string_lights
+        brightness: "{{ state_attr(light, 'brightness') | int(0) }}"
+        kelvin: "{{ state_attr(light, 'color_temp_kelvin') }}"
+        hs: "{{ state_attr(light, 'hs_color') }}"
+        color: >-
+          {% if state_attr(light, 'color_mode') == 'color_temp' and kelvin is number %}ct:{{ kelvin | int }}
+          {% elif hs is not none and hs | count == 2 %}hs:{{ hs[0] | round(1) }},{{ hs[1] | round(1) }}
+          {% endif %}
+    - if: "{{ is_state(light, 'on') and brightness > 0 }}"
+      then:
+        - action: input_number.set_value
+          target:
+            entity_id: input_number.balcony_lights_brightness
+          data:
+            value: "{{ brightness }}"
+    - if: "{{ is_state(light, 'on') and color | trim != '' }}"
+      then:
+        - action: input_text.set_value
+          target:
+            entity_id: input_text.balcony_lights_color
+          data:
+            value: "{{ color | trim }}"

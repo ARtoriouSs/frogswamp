@@ -203,6 +203,24 @@ input_select:
       - Bedtime
       - Sunset
       - Sunrise
+  time_anchor_balcony_lights_on:
+    name: Balcony lights on anchor
+    icon: mdi:string-lights
+    options:
+      - Time
+      - Wakeup
+      - Bedtime
+      - Sunset
+      - Sunrise
+  time_anchor_balcony_lights_off:
+    name: Balcony lights off anchor
+    icon: mdi:string-lights-off
+    options:
+      - Time
+      - Wakeup
+      - Bedtime
+      - Sunset
+      - Sunrise
   time_anchor_phone_battery_check:
     name: Phone battery check anchor
     icon: mdi:cellphone-charging
@@ -332,6 +350,16 @@ input_datetime:
   time_at_tree_off:
     name: Tree off set time
     icon: mdi:pine-tree-variant-outline
+    has_date: false
+    has_time: true
+  time_at_balcony_lights_on:
+    name: Balcony lights on set time
+    icon: mdi:string-lights
+    has_date: false
+    has_time: true
+  time_at_balcony_lights_off:
+    name: Balcony lights off set time
+    icon: mdi:string-lights-off
     has_date: false
     has_time: true
   time_at_phone_battery_check:
@@ -522,6 +550,22 @@ input_number:
     step: 5
     mode: box
     unit_of_measurement: min
+  time_offset_balcony_lights_on:
+    name: Balcony lights on adjustment
+    icon: mdi:clock-plus-outline
+    min: -600
+    max: 600
+    step: 5
+    mode: box
+    unit_of_measurement: min
+  time_offset_balcony_lights_off:
+    name: Balcony lights off adjustment
+    icon: mdi:clock-plus-outline
+    min: -600
+    max: 600
+    step: 5
+    mode: box
+    unit_of_measurement: min
   time_offset_phone_battery_check:
     name: Phone battery check adjustment
     icon: mdi:clock-plus-outline
@@ -607,6 +651,9 @@ input_boolean:
     icon: mdi:check
   timings_tree_ready:
     name: Tree time pickers set up
+    icon: mdi:check
+  timings_balcony_lights_ready:
+    name: Balcony lights time pickers set up
     icon: mdi:check
 
 template:
@@ -808,6 +855,20 @@ template:
         icon: mdi:pine-tree-variant-outline
         state: "{% from 'timings.jinja' import next_time %}{{ next_time('tree_off') or none }}"
         availability: "{% from 'timings.jinja' import next_time %}{{ next_time('tree_off') != '' }}"
+      - device_class: timestamp
+        name: Balcony lights on time
+        unique_id: repo_time_balcony_lights_on
+        default_entity_id: sensor.time_balcony_lights_on
+        icon: mdi:string-lights
+        state: "{% from 'timings.jinja' import next_time %}{{ next_time('balcony_lights_on') or none }}"
+        availability: "{% from 'timings.jinja' import next_time %}{{ next_time('balcony_lights_on') != '' }}"
+      - device_class: timestamp
+        name: Balcony lights off time
+        unique_id: repo_time_balcony_lights_off
+        default_entity_id: sensor.time_balcony_lights_off
+        icon: mdi:string-lights-off
+        state: "{% from 'timings.jinja' import next_time %}{{ next_time('balcony_lights_off') or none }}"
+        availability: "{% from 'timings.jinja' import next_time %}{{ next_time('balcony_lights_off') != '' }}"
       - device_class: timestamp
         name: Phone battery check time
         unique_id: repo_time_phone_battery_check

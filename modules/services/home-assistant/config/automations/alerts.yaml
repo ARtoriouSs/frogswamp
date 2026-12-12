@@ -151,6 +151,7 @@
         - switch.master_bathroom_washing_machine_smart_plug
         - switch.master_bathroom_dryer_smart_plug
         - switch.balcony_plug_1
+        - light.balcony_string_lights
         - sensor.living_room_temperature_screen_temperature
         - sensor.master_bathroom_temperature_sensor_temperature
         - sensor.balcony_temperature_sensor_temperature
@@ -179,6 +180,8 @@
   conditions:
     # when the whole integration is down, "integration down" says it once instead of one message per device
     - "{{ config_entry_attr(config_entry_id(trigger.entity_id), 'state') | string == 'loaded' }}"
+    # The balcony lights have no power while the plug's left socket is off
+    - "{{ trigger.entity_id != 'light.balcony_string_lights' or is_state('switch.balcony_plug_1', 'on') }}"
   actions:
     - action: script.send_notification
       data:

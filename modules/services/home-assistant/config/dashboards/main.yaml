@@ -2603,15 +2603,38 @@ views:
               columns: 6
               rows: 1
 
-          # The left socket of the balcony plug, the same switch as on the Balcony tab
+          # The Govee string lights (Matter) and the left socket of the balcony plug, which powers them. The same
+          # cards are on the Balcony tab. Hold the light for its colour
           - type: heading
             heading: Balcony · Outdoor lights
             icon: mdi:string-lights
+          - &balcony_string_lights
+            type: custom:mushroom-template-card
+            entity: light.balcony_string_lights
+            primary: String lights
+            secondary: >-
+              {% if is_state(entity, 'on') %}{{ [1, (state_attr(entity, 'brightness') | int(0) / 2.55) | round] | max }} %
+              {% elif is_state(entity, 'off') %}Off
+              {% elif is_state('switch.balcony_plug_1', 'off') %}No power, the socket is off
+              {% else %}Unavailable
+              {% endif %}
+            icon: mdi:string-lights
+            color: "{{ 'amber' if is_state(entity, 'on') else 'disabled' }}"
+            grid_options:
+              columns: 12
+              rows: 2
+            features_position: bottom
+            features:
+              - type: light-brightness
+            tap_action:
+              action: toggle
+            hold_action:
+              action: more-info
           - <<: *toggle_base
             hold_action: *toggle_hold_action
             type: *toggle_type
             entity: switch.balcony_plug_1
-            primary: Outdoor lights
+            primary: Power (left socket)
             secondary: >-
               {% if is_state(entity, 'on') %}On · {{ states('sensor.balcony_plug_power') }} W
               {% elif is_state(entity, 'off') %}Off
@@ -3234,6 +3257,10 @@ views:
                 name: Tree on (not on Vacation or with nobody home)
               - key: tree_off
                 name: Tree off (also when In bed is pressed)
+              - key: balcony_lights_on
+                name: Balcony lights on (the last brightness and colour)
+              - key: balcony_lights_off
+                name: Balcony lights off
               - key: phone_battery_check
                 name: Phone battery check (also on the Notifications tab)
               - key: car_part_check
@@ -3729,6 +3756,19 @@ views:
             secondary: "{{ 'Twinkly tree · ' ~ ('On' if is_state(entity, 'on') else 'Off') }}"
             color: *toggle_color
             icon: mdi:playlist-play
+          - <<: *sched_toggle_base
+            tap_action: *toggle_tap_action
+            vertical: *toggle_vertical
+            grid_options: *sched_toggle_grid_options
+            hold_action: *toggle_hold_action
+            type: *toggle_type
+            entity: automation.balcony_lights_on_in_the_evening_off_before_sunrise
+            primary: Balcony lights schedule
+            secondary: >-
+              {{ 'Balcony · ' ~ ('Off' if is_state(entity, 'off') else 'On · ' ~ as_timestamp(states('sensor.time_balcony_lights_on'), 0) | timestamp_custom('%H:%M')
+                 ~ '–' ~ as_timestamp(states('sensor.time_balcony_lights_off'), 0) | timestamp_custom('%H:%M')) }}
+            color: *toggle_color
+            icon: mdi:string-lights
           - type: heading
             heading: Robot vacuum
             heading_style: subtitle
@@ -5003,6 +5043,8 @@ views:
                 states: binary_sensor.balcony_temp_sensor_online
               - name: Plug
                 states: binary_sensor.balcony_plug_online
+              - name: String lights
+                states: binary_sensor.balcony_string_lights_online
           - type: heading
             heading: ""
           - type: heading
@@ -5547,6 +5589,20 @@ views:
             primary: Plug
             secondary: "{% set u = state_attr(entity, 'uptime') %}{{ (u ~ ' %') if u is not none else '—' }} · {{ 'online' if is_state(entity, 'on') else 'offline' }}"
             icon: mdi:power-socket-eu
+            color: "{% set u = state_attr(entity, 'uptime') %}{{ 'red' if is_state(entity, 'off') else ('disabled' if u is none else ('green' if u >= 99 else ('amber' if u >= 95 else 'red'))) }}"
+            grid_options:
+              columns: 6
+              rows: 1
+            tap_action:
+              action: more-info
+          - type: custom:frog-bar-card
+            bar:
+              attribute: uptime
+              steps: {0: red, 95: amber, 99: green}
+            entity: binary_sensor.balcony_string_lights_online
+            primary: String lights
+            secondary: "{% set u = state_attr(entity, 'uptime') %}{{ (u ~ ' %') if u is not none else '—' }} · {{ 'online' if is_state(entity, 'on') else 'offline' }}"
+            icon: mdi:string-lights
             color: "{% set u = state_attr(entity, 'uptime') %}{{ 'red' if is_state(entity, 'off') else ('disabled' if u is none else ('green' if u >= 99 else ('amber' if u >= 95 else 'red'))) }}"
             grid_options:
               columns: 6
@@ -8710,6 +8766,10 @@ views:
               perform_action: script.turn_on
               target:
                 entity_id: script.blinds_close_door
+          - type: heading
+            heading: Lights
+            heading_style: subtitle
+          - *balcony_string_lights
           # One meter for both sockets, so each button shows the plug's total power
           - type: heading
             heading: Plug
