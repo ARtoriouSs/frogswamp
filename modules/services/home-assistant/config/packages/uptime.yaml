@@ -875,7 +875,7 @@ sensor:
     state: "off"
     type: ratio
     end: *uptime_end
-    start: "{{ max(now() - timedelta(hours=744), '2026-12-12T12:00:00+01:00' | as_datetime) }}"
+    start: "{{ max(now() - timedelta(hours=744), '2026-12-12T02:00:00+01:00' | as_datetime) }}"
   - platform: history_stats
     name: Router offline day
     unique_id: repo_uptime_router_offline_day
