@@ -65,6 +65,8 @@ template:
         default_entity_id: binary_sensor.balcony_coals_heating
         icon: mdi:fire
         delay_on: "00:05:00"
+        # Unavailable, not off, while the plug is offline, so a lost plug doesn't start the lease
+        availability: "{{ has_value('sensor.balcony_plug_power') }}"
         state: "{{ states('sensor.balcony_plug_power') | float(0) > 500 }}"
       - name: Blinds night
         unique_id: repo_blinds_night
