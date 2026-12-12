@@ -30,6 +30,7 @@ The same URLs work away from home with the Tailscale app on (playing still happe
    - *Allow remote control via HTTP*: on, port `8080`
    - Username: `kodi`
    - Password: the one from `just secret kodi/password` (run it in your own terminal)
+   - *Allow remote control from applications on other systems*: on (port `9090`). The Football page doesn't need it, but HA's Kodi integration (`media_player.hall_kodi`, used by the TV library voice command) only sees Kodi through it
 3. Home Assistant needs the **Google Cast** integration for the TV (`media_player.philips_tv_google_cast`) for *Chromecast to TV*, and the **Android TV Remote** integration (`remote.living_room_philips_tv`) to wake the TV before Kodi. Both already exist. (The TV rejects HA's "open app" command, so Kodi has to be opened by hand.)
 
 ## When it doesn't work

@@ -214,7 +214,7 @@ For the first setup, a factory reset or a new TV. HA, the Football page and Kodi
 3. **Home Assistant:** for a new TV, first delete the old TV's devices (*Settings → Devices*), so their entity ids are free. Then add:
    - **Android TV Remote**: HA shows the TV, confirm with the code on the TV screen. It makes `remote.living_room_philips_tv` and `media_player.living_room_philips_tv`.
    - **Google Cast**: found by itself. It makes `media_player.philips_tv_google_cast`.
-   - **Kodi**: host `192.168.101.20`, port `8080`, user `kodi`, the password from `just secret kodi/password` (Kodi must be open). It makes `media_player.hall_kodi`.
+   - **Kodi**: host `192.168.101.20`, port `8080`, user `kodi`, the password from `just secret kodi/password` (Kodi must be open, with *Allow remote control from applications on other systems* on, see step 2). It makes `media_player.hall_kodi`.
    - **Android Debug Bridge**: host `192.168.101.20`, port `5555`, no ADB server. Accept the prompt on the TV with *Always allow*. It makes `media_player.living_room_philips_tv_adb`; HA uses it only to open Kodi (`packages/voice_tv_library.yaml`). Without it the voice command still plays when Kodi is already open.
 
    Rename the new entities to exactly these ids (entity → ⚙ → *Entity ID*). Automations, scripts, the Football page (`football.tvRemoteEntity`, `football.tvCastEntity` in `hosts/frogswamp/default.nix`), the YouTube and TV library voice commands, the TV's power estimate and its uptime rows all use them. If the ids come out the same, nothing in the repo changes.
