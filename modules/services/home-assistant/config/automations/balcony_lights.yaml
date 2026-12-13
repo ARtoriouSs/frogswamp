@@ -43,6 +43,8 @@
       attribute: color_temp_kelvin
   conditions:
     - "{{ is_state('light.balcony_string_lights', 'on') }}"
+    # A scene and music mode change the colours themselves, the cloud then shows theirs
+    - "{{ is_state('input_select.balcony_lights_scene', 'Off') and is_state('input_select.balcony_lights_music', 'Off') }}"
   actions:
     - delay: "00:00:03"
     - variables:
@@ -54,18 +56,20 @@
           {% if state_attr(light, 'color_mode') == 'color_temp' and kelvin is number %}ct:{{ kelvin | int }}
           {% elif hs is not none and hs | count == 2 %}hs:{{ hs[0] | round(1) }},{{ hs[1] | round(1) }}
           {% endif %}
-    # The 10 % of Vacation isn't kept, the brightness from before comes back after it
     # The 10 % of Vacation and the 25 % of the night aren't kept
     - if: >-
         {% from 'balcony_lights.jinja' import balcony_lights_brightness_kept %}
-        {{ is_state(light, 'on') and brightness > 0 and balcony_lights_brightness_kept() | bool }}
+        {{ is_state(light, 'on') and brightness > 0 and balcony_lights_brightness_kept() | bool
+           and is_state('input_select.balcony_lights_scene', 'Off') and is_state('input_select.balcony_lights_music', 'Off') }}
       then:
         - action: input_number.set_value
           target:
             entity_id: input_number.balcony_lights_brightness
           data:
             value: "{{ brightness }}"
-    - if: "{{ is_state(light, 'on') and color | trim != '' }}"
+    - if: >-
+        {{ is_state(light, 'on') and color | trim != ''
+           and is_state('input_select.balcony_lights_scene', 'Off') and is_state('input_select.balcony_lights_music', 'Off') }}
       then:
         - action: input_text.set_value
           target:
@@ -153,15 +157,18 @@
           sequence:
             - action: script.balcony_lights_on
 
-# The scene and music mode are over when the lights go off, also from the Govee app or the socket
+# The scene and music mode are over when the lights go off, also from the Govee app or the socket. A state read
+# fails now and then for a few seconds, so unavailable counts only after 3 min
 - id: repo_balcony_lights_scene_reset
   alias: "Balcony lights: scene back to Off"
   triggers:
     - trigger: state
       entity_id: light.balcony_string_lights
-      to:
-        - "off"
-        - unavailable
+      to: "off"
+    - trigger: state
+      entity_id: light.balcony_string_lights
+      to: unavailable
+      for: "00:03:00"
   actions:
     - action: script.balcony_lights_scene_clear
 
