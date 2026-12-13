@@ -43,8 +43,9 @@
       attribute: color_temp_kelvin
   conditions:
     - "{{ is_state('light.balcony_string_lights', 'on') }}"
-    # A scene and music mode change the colours themselves, the cloud then shows theirs
+    # A scene, music mode and a notification sign change the colours themselves, the cloud then shows theirs
     - "{{ is_state('input_select.balcony_lights_scene', 'Off') and is_state('input_select.balcony_lights_music', 'Off') }}"
+    - "{{ is_state('input_boolean.balcony_lights_sign', 'off') }}"
   actions:
     - delay: "00:00:03"
     - variables:
@@ -91,38 +92,12 @@
     - choose:
         - conditions: "{{ trigger.to_state.state != 'Off' }}"
           sequence:
-            - variables:
-                scene: "{% from 'govee_scenes.jinja' import govee_scene %}{{ govee_scene(trigger.to_state.state) | string }}"
-                diy: "{% from 'govee_scenes.jinja' import govee_diy %}{{ govee_diy(trigger.to_state.state) | string }}"
-                snapshot: "{% from 'govee_scenes.jinja' import govee_snapshot %}{{ govee_snapshot(trigger.to_state.state) | string }}"
             - action: script.balcony_lights_scene_clear
               data:
                 keep: scene
-            - choose:
-                - conditions: "{{ scene | trim != '' }}"
-                  sequence:
-                    - action: script.balcony_lights_send
-                      data:
-                        type: dynamic_scene
-                        instance: lightScene
-                        scene_id: "{{ scene.split(' ')[0] }}"
-                        param_id: "{{ scene.split(' ')[1] }}"
-                # A DIY scene from the Govee app
-                - conditions: "{{ diy | trim != '' }}"
-                  sequence:
-                    - action: script.balcony_lights_send
-                      data:
-                        type: dynamic_scene
-                        instance: diyScene
-                        value: "{{ diy }}"
-                # A snapshot from the Govee app
-                - conditions: "{{ snapshot | trim != '' }}"
-                  sequence:
-                    - action: script.balcony_lights_send
-                      data:
-                        type: dynamic_scene
-                        instance: snapshot
-                        value: "{{ snapshot }}"
+            - action: script.balcony_lights_scene_send
+              data:
+                scene: "{{ trigger.to_state.state }}"
         - conditions: >-
             {% set cleared = as_datetime(states('input_datetime.balcony_lights_scene_cleared'), none) %}
             {{ is_state('light.balcony_string_lights', 'on')
@@ -159,16 +134,7 @@
             - action: script.balcony_lights_scene_clear
               data:
                 keep: music
-            - variables:
-                rgb: "{{ state_attr('light.balcony_string_lights', 'rgb_color') or [255, 255, 255] }}"
-            - action: script.balcony_lights_send
-              data:
-                type: music_setting
-                instance: musicMode
-                music_mode: "{{ state_attr('input_select.balcony_lights_music', 'options').index(music) - 1 }}"
-                sensitivity: "{{ states('input_number.balcony_lights_music_sensitivity') | int(50) }}"
-                auto_color: "{{ 1 if is_state('input_boolean.balcony_lights_music_auto_color', 'on') else 0 }}"
-                rgb: "{{ rgb[0] * 65536 + rgb[1] * 256 + rgb[2] }}"
+            - action: script.balcony_lights_music_send
         - conditions: >-
             {% set cleared = as_datetime(states('input_datetime.balcony_lights_scene_cleared'), none) %}
             {{ trigger.id == 'mode' and is_state('light.balcony_string_lights', 'on')
@@ -477,3 +443,14 @@
     - action: script.balcony_lights_event
       data:
         reason: "{{ 'on' if trigger.id == 'on' else 'change' }}"
+
+# A restart in the middle of a notification sign leaves its flag on, which would stop the kept colour and the events
+- id: repo_balcony_lights_sign_reset
+  alias: "Balcony lights: sign flag off at start"
+  triggers:
+    - trigger: homeassistant
+      event: start
+  actions:
+    - action: input_boolean.turn_off
+      target:
+        entity_id: input_boolean.balcony_lights_sign

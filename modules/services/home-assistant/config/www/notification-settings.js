@@ -25,7 +25,7 @@ const CHANNELS = [
   ]],
 ];
 const HINTS = Object.fromEntries(CHANNELS.flatMap(([, , columns]) => columns.map(([token, , , hint]) => [token, hint])));
-// The sign columns: an animation on the office cube or on the Twinkly tree, in input_text.notification_<kind>_<id>
+// The sign columns: an animation on the office cube, the Twinkly tree or the balcony lights, in input_text.notification_<kind>_<id>
 // as "preset:seconds" or none (off). Empty is the catalogue's. Only a parent row has them, its child rows use them too
 const SIGNS = [
   {
@@ -51,6 +51,32 @@ const SIGNS = [
     presets: [
       "blinds_open", "blinds_close", "curtains_open", "curtains_close", "error", "water_leak", "fridge_door", "flash", "pulse", "wipe_up", "wipe_down",
       "rings", "spin", "burst", "sparkle",
+    ],
+  },
+  // The Govee scenes of the balcony lights, as on their Scene card (packages/balcony_lights.yaml) and slugified like
+  // HA does. script.balcony_lights_sign plays it and puts the lights back after it
+  {
+    kind: "balcony",
+    name: "Balcony",
+    icon: "mdi:string-lights",
+    letter: "B",
+    fallback: "siren:30",
+    hint: "Balcony\nA Govee scene on the balcony string lights for some seconds, then they go back to what they had (off, a scene, music mode or the colour). It also turns them on.\nTakes 3-5 s to start through the Govee cloud, not while their socket is off. Mute all stops it too",
+    presets: [
+      "rainbow", "sunrise", "sunset", "sunset_glow", "aurora", "glacier", "wave", "cherry_blossoms", "firefly",
+      "bonfire", "desert", "forest", "flower_field", "spring", "summer", "fall", "winter", "starry_sky", "meteor",
+      "thunderstorm", "sunny", "cloudy", "floating_mist", "sunshine", "breeze", "grassland", "lake", "mountain_forest",
+      "cornfield", "rustling_leaves", "karst_cave", "dine_together", "children_s_day", "saint_patrick_s_day",
+      "carnival", "funfair", "beer_festival", "father_s_day", "mother_s_day", "halloween", "halloween_b",
+      "halloween_c", "halloween_d", "halloween_2", "jack_o_lantern", "ghost", "christmas", "christmas_b",
+      "christmas_gift", "christmas_decor", "dashing_sleigh", "christmas_tree", "candy_cane", "thanksgiving",
+      "valentine_s_day", "easter", "birthday", "fireworks", "party", "party_b", "dance_party", "white_light", "work",
+      "reading", "siren", "leisure", "meditation", "sleep", "neon_city", "dreamland", "sports", "dancing", "candy",
+      "colorful", "blossom", "dreamlike", "refreshing", "joyful", "energetic", "quiet", "enthusiastic", "mysterious",
+      "tension", "romantic", "healing", "warm", "soothing", "care", "mild", "meditation_2", "light", "crazy",
+      "fascination", "excited", "release", "fright", "mercury", "venus", "earth", "mars", "jupiter", "saturn",
+      "uranus", "neptune", "milky_way", "nebula", "fight", "game", "the_piano", "swing", "spin", "flash", "gary",
+      "judy", "nick", "zdp_duo", "zdp_trio", "halloween_night", "a_m", "polish_flag", "white_red_white",
     ],
   },
 ];
@@ -326,7 +352,7 @@ class FrogNotificationSettings extends HTMLElement {
         color: var(--primary-text-color); background: var(--card-background-color, #222);
         border: 1px solid var(--divider-color); box-shadow: 0 4px 16px rgba(0, 0, 0, 0.4);
       }
-    </style><ha-card><div class="legend">A admin · P partner · G guest · S say on the Satellite1 · +G also with guests · C cube · T tree. Tap a letter for more</div><div class="grid">
+    </style><ha-card><div class="legend">A admin · P partner · G guest · S say on the Satellite1 · +G also with guests · C cube · T tree · B balcony. Tap a letter for more</div><div class="grid">
       <span></span>${channels}
       <span></span>${people}
       ${rows || `<div class="group">No notifications: ${escape(this.config.catalog)} is not loaded</div>`}

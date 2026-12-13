@@ -37,7 +37,7 @@ test("satellite guests is kept only with satellite, and a test goes only to push
   assert.equal(t.testCall({ id: "x", title: "X", hint: "h" }, null, ["satellite", "satellite_guests"]), null);
 });
 
-test("every box has a tooltip (8 channels, the cube and the tree), guests is disabled until Say is on, one first box per row", () => {
+test("every box has a tooltip (8 channels, the cube, the tree and the balcony), guests is disabled until Say is on, one first box per row", () => {
   const card = new t.FrogNotificationSettings();
   card.config = { catalog: "sensor.catalog" };
   card.open = new Set();
@@ -45,7 +45,7 @@ test("every box has a tooltip (8 channels, the cube and the tree), guests is dis
   const item = { id: "water_leak", title: "Water leak", hint: "h", default: "push_admin" };
   const off = card.row(item, null, ["push_admin"]);
   assert.equal((off.match(/data-token=/g) || []).length, 8);
-  assert.equal((off.match(/title="/g) || []).length, 10);
+  assert.equal((off.match(/title="/g) || []).length, 11);
   assert.equal((off.match(/class="cell first"/g) || []).length, 1);
   assert.match(off, /data-token="satellite_guests"[^>]* disabled/);
   assert.doesNotMatch(card.row(item, null, ["satellite"]), /data-token="satellite_guests"[^>]* disabled/);
@@ -136,8 +136,10 @@ test("while event runs is offered only to a notification that can say when its e
   assert.doesNotMatch(plainRow, /value="while"/);
 });
 
-test("the columns are the cube and the tree, the tree has the service's events", () => {
-  assert.deepEqual(plain(t.SIGNS.map((sign) => sign.kind)), ["cube", "tree"]);
+test("the columns are the cube, the tree and the balcony, the tree has the service's events", () => {
+  assert.deepEqual(plain(t.SIGNS.map((sign) => sign.kind)), ["cube", "tree", "balcony"]);
+  const balcony = t.SIGNS.find((sign) => sign.kind === "balcony");
+  for (const name of ["siren", "christmas_decor", "valentine_s_day", "polish_flag", "white_red_white"]) assert.ok(balcony.presets.includes(name));
   const tree = t.SIGNS.find((sign) => sign.kind === "tree");
   for (const name of ["blinds_open", "blinds_close", "curtains_open", "curtains_close", "error"]) assert.ok(tree.presets.includes(name));
 });

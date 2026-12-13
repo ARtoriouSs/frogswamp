@@ -172,6 +172,10 @@ input_select:
       - Separation
 
 input_boolean:
+  # On while a notification sign plays (script.balcony_lights_sign): nothing is kept and no event scene starts
+  balcony_lights_sign:
+    name: Balcony lights notification sign
+    icon: mdi:alarm-light
   # On: the lights pick the colours, off: the light's colour
   balcony_lights_music_auto_color:
     name: Balcony lights music auto colour
@@ -492,7 +496,7 @@ script:
       - delay: "00:00:03"
       - wait_template: "{{ is_state('script.balcony_lights_on', 'off') }}"
         timeout: "00:03:00"
-      - condition: "{{ is_state('light.balcony_string_lights', 'on') }}"
+      - condition: "{{ is_state('light.balcony_string_lights', 'on') and is_state('input_boolean.balcony_lights_sign', 'off') }}"
       - variables:
           winner: "{% from 'balcony_lights.jinja' import balcony_lights_event_scene %}{{ balcony_lights_event_scene() | trim }}"
           applied: "{{ states('input_text.balcony_lights_event_scene') }}"
@@ -531,6 +535,152 @@ script:
       - delay: "00:00:10"
       - action: script.balcony_lights_brightness_now
 
+  # A scene by its name on the Scene card: a Govee scene, a DIY scene or a snapshot (custom_templates/govee_scenes.jinja)
+  balcony_lights_scene_send:
+    alias: "Balcony lights: send a scene"
+    icon: mdi:palette-swatch-variant
+    mode: queued
+    fields:
+      scene:
+        description: A name from input_select.balcony_lights_scene, e.g. Aurora, Polish flag
+    sequence:
+      - variables:
+          light_scene: "{% from 'govee_scenes.jinja' import govee_scene %}{{ govee_scene(scene) | string }}"
+          diy: "{% from 'govee_scenes.jinja' import govee_diy %}{{ govee_diy(scene) | string }}"
+          snapshot: "{% from 'govee_scenes.jinja' import govee_snapshot %}{{ govee_snapshot(scene) | string }}"
+      - choose:
+          - conditions: "{{ light_scene | trim != '' }}"
+            sequence:
+              - action: script.balcony_lights_send
+                data:
+                  type: dynamic_scene
+                  instance: lightScene
+                  scene_id: "{{ light_scene.split(' ')[0] }}"
+                  param_id: "{{ light_scene.split(' ')[1] }}"
+          - conditions: "{{ diy | trim != '' }}"
+            sequence:
+              - action: script.balcony_lights_send
+                data:
+                  type: dynamic_scene
+                  instance: diyScene
+                  value: "{{ diy }}"
+          - conditions: "{{ snapshot | trim != '' }}"
+            sequence:
+              - action: script.balcony_lights_send
+                data:
+                  type: dynamic_scene
+                  instance: snapshot
+                  value: "{{ snapshot }}"
+
+  # Music mode as set on the dashboard (style, sensitivity, auto colour)
+  balcony_lights_music_send:
+    alias: "Balcony lights: send music mode"
+    icon: mdi:music-note
+    mode: queued
+    sequence:
+      - variables:
+          music: "{{ states('input_select.balcony_lights_music') }}"
+          rgb: "{{ state_attr('light.balcony_string_lights', 'rgb_color') or [255, 255, 255] }}"
+      - condition: "{{ music != 'Off' }}"
+      - action: script.balcony_lights_send
+        data:
+          type: music_setting
+          instance: musicMode
+          music_mode: "{{ state_attr('input_select.balcony_lights_music', 'options').index(music) - 1 }}"
+          sensitivity: "{{ states('input_number.balcony_lights_music_sensitivity') | int(50) }}"
+          auto_color: "{{ 1 if is_state('input_boolean.balcony_lights_music_auto_color', 'on') else 0 }}"
+          rgb: "{{ rgb[0] * 65536 + rgb[1] * 256 + rgb[2] }}"
+
+  # A notification sign (the Balcony column on the Notifications tab): the scene for some seconds, or while the
+  # event runs, then the lights go back to what they had (off, the scene, music mode or the colour). Not while
+  # the socket is off. A sign during another one waits for it
+  balcony_lights_sign:
+    alias: "Balcony lights: notification sign"
+    icon: mdi:alarm-light
+    mode: queued
+    max: 5
+    fields:
+      preset:
+        description: The scene as a slug, e.g. siren, christmas_decor (the Scene card's names, slugified)
+      duration:
+        description: Seconds, or while (with ongoing)
+      ongoing:
+        description: "For while: {entities: [...], state: on} or {entities: [...], states: [...]}, an hour at most"
+    sequence:
+      - condition: "{{ not is_state('light.balcony_string_lights', 'unavailable') }}"
+      - variables:
+          scene: >-
+            {% set ns = namespace(name='') %}
+            {% for option in state_attr('input_select.balcony_lights_scene', 'options') | reject('eq', 'Off') %}
+              {% if ns.name == '' and option | slugify == preset %}{% set ns.name = option %}{% endif %}
+            {% endfor %}
+            {{ ns.name }}
+          light: light.balcony_string_lights
+          before:
+            state: "{{ states('light.balcony_string_lights') }}"
+            scene: "{{ states('input_select.balcony_lights_scene') }}"
+            music: "{{ states('input_select.balcony_lights_music') }}"
+            brightness: "{{ state_attr('light.balcony_string_lights', 'brightness') | int(0) }}"
+            color_mode: "{{ state_attr('light.balcony_string_lights', 'color_mode') }}"
+            rgb: "{{ state_attr('light.balcony_string_lights', 'rgb_color') or [255, 255, 255] }}"
+            kelvin: "{{ state_attr('light.balcony_string_lights', 'color_temp_kelvin') }}"
+      - condition: "{{ scene | trim != '' }}"
+      - action: input_boolean.turn_on
+        target:
+          entity_id: input_boolean.balcony_lights_sign
+      - action: script.balcony_lights_scene_send
+        data:
+          scene: "{{ scene | trim }}"
+      - if: "{{ duration | string == 'while' and ongoing is defined and ongoing is mapping }}"
+        then:
+          - variables:
+              entities: "{{ ongoing.entities | default([]) }}"
+              wanted: "{{ (ongoing.states if ongoing.states is defined else [ongoing.state | default('on')]) | map('string') | list }}"
+          - wait_template: "{{ entities | select('is_state', wanted) | list | count == 0 }}"
+            timeout: "01:00:00"
+        else:
+          - delay:
+              seconds: "{{ 10 if duration | string == 'while' else duration | float(10) }}"
+      # Back to what the lights had
+      - choose:
+          - conditions: "{{ before.state == 'off' }}"
+            sequence:
+              - action: script.balcony_lights_send
+                data:
+                  type: on_off
+                  instance: powerSwitch
+                  value: 0
+          - conditions: "{{ before.scene not in ['Off', 'unknown', 'unavailable'] }}"
+            sequence:
+              - action: script.balcony_lights_scene_send
+                data:
+                  scene: "{{ before.scene }}"
+          - conditions: "{{ before.music not in ['Off', 'unknown', 'unavailable'] }}"
+            sequence:
+              - action: script.balcony_lights_music_send
+          - conditions: "{{ before.color_mode == 'color_temp' and before.kelvin is number }}"
+            sequence:
+              - action: script.balcony_lights_send
+                data:
+                  type: color_setting
+                  instance: colorTemperatureK
+                  value: "{{ [2700, [before.kelvin | int, 6500] | min] | max }}"
+        default:
+          - action: script.balcony_lights_send
+            data:
+              type: color_setting
+              instance: colorRgb
+              value: "{{ before.rgb[0] * 65536 + before.rgb[1] * 256 + before.rgb[2] }}"
+      - if: "{{ before.state == 'on' and before.brightness > 0 }}"
+        then:
+          - action: script.balcony_lights_send
+            data:
+              type: range
+              instance: brightness
+              value: "{{ [1, (before.brightness / 2.55) | round] | max }}"
+      - action: input_boolean.turn_off
+        target:
+          entity_id: input_boolean.balcony_lights_sign
   # The brightness the lights should have now (Vacation, night or the kept one), only while they are on
   balcony_lights_brightness_now:
     alias: "Balcony lights: brightness for now"
