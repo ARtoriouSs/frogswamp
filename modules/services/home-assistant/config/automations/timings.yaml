@@ -185,3 +185,30 @@
         entity_id: "{{ trigger.entity_id | replace('input_select.time_anchor_', 'input_number.time_offset_') }}"
       data:
         value: 0
+
+# The birthdays of the Balcony lights' Birthday scene, set once (packages/balcony_lights.yaml)
+- id: repo_timings_birthdays_first_values
+  alias: "Schedule times: first birthdays"
+  triggers:
+    - trigger: homeassistant
+      event: start
+    - trigger: event
+      event_type: automation_reloaded
+  conditions:
+    - condition: state
+      entity_id: input_boolean.timings_birthdays_ready
+      state: "off"
+  actions:
+    - action: input_datetime.set_datetime
+      target:
+        entity_id: input_datetime.date_birthday_mine
+      data:
+        date: "2000-07-26"
+    - action: input_datetime.set_datetime
+      target:
+        entity_id: input_datetime.date_birthday_partner
+      data:
+        date: "2000-10-04"
+    - action: input_boolean.turn_on
+      target:
+        entity_id: input_boolean.timings_birthdays_ready

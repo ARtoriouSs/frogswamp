@@ -175,6 +175,12 @@ input_boolean:
     icon: mdi:palette
 
 input_text:
+  # The scene the event automations picked last. A scene picked by hand differs, then a change of the event
+  # doesn't replace it
+  balcony_lights_event_scene:
+    name: Balcony lights event scene
+    icon: mdi:party-popper
+    max: 64
   # "ct:<kelvin>" or "hs:<hue>,<saturation>", empty before the first change
   balcony_lights_color:
     name: Balcony lights colour
@@ -182,6 +188,18 @@ input_text:
     max: 32
 
 input_datetime:
+  # The birthdays for the Birthday scene, only the day and month count. On the Schedule tab (Times), the first
+  # start sets them (automations/timings.yaml)
+  date_birthday_mine:
+    name: My birthday
+    icon: mdi:cake-variant
+    has_date: true
+    has_time: false
+  date_birthday_partner:
+    name: Partner's birthday
+    icon: mdi:cake-variant-outline
+    has_date: true
+    has_time: false
   # When a colour or brightness change put the scene back to Off, so that Off doesn't bring the kept colour back
   balcony_lights_scene_cleared:
     name: Balcony lights scene cleared
@@ -456,6 +474,59 @@ script:
                   entity_id: light.balcony_string_lights
                 data:
                   hs_color: "{{ values }}"
+
+  # The event scene (custom_templates/balcony_lights.jinja) when the lights turn on, and when an event starts or
+  # ends while they are on, if the scene running is the one the events picked. The automations call it together,
+  # so it waits 3 s and runs once. After the schedule's start, which brings the kept colour first
+  balcony_lights_event:
+    alias: "Balcony lights: event scene"
+    icon: mdi:party-popper
+    mode: restart
+    fields:
+      reason:
+        description: "on: the lights just turned on, change: an event started or ended"
+    sequence:
+      - delay: "00:00:03"
+      - wait_template: "{{ is_state('script.balcony_lights_on', 'off') }}"
+        timeout: "00:03:00"
+      - condition: "{{ is_state('light.balcony_string_lights', 'on') }}"
+      - variables:
+          winner: "{% from 'balcony_lights.jinja' import balcony_lights_event_scene %}{{ balcony_lights_event_scene() | trim }}"
+          applied: "{{ states('input_text.balcony_lights_event_scene') }}"
+          current: "{{ states('input_select.balcony_lights_scene') }}"
+          fresh: "{{ now() - states.input_select.balcony_lights_scene.last_changed < timedelta(minutes=1) }}"
+      - choose:
+          # Turned on: the event scene, unless it was picked just before (a scene turns the lights on itself)
+          - conditions: "{{ reason == 'on' and winner != '' and not (current == winner and fresh) }}"
+            sequence:
+              - action: input_text.set_value
+                target:
+                  entity_id: input_text.balcony_lights_event_scene
+                data:
+                  value: "{{ winner }}"
+              - action: input_select.select_option
+                target:
+                  entity_id: input_select.balcony_lights_scene
+                data:
+                  option: "{{ winner }}"
+          # An event started or ended: only over a scene the events picked
+          - conditions: "{{ reason == 'change' and current == applied and current != winner }}"
+            sequence:
+              - action: input_text.set_value
+                target:
+                  entity_id: input_text.balcony_lights_event_scene
+                data:
+                  value: "{{ winner }}"
+              - action: input_select.select_option
+                target:
+                  entity_id: input_select.balcony_lights_scene
+                data:
+                  option: "{{ winner if winner != '' else 'Off' }}"
+        default:
+          - stop: No change
+      # A scene can bring its own brightness, the night and Vacation ones stay
+      - delay: "00:00:10"
+      - action: script.balcony_lights_brightness_now
 
   # The brightness the lights should have now (Vacation, night or the kept one), only while they are on
   balcony_lights_brightness_now:

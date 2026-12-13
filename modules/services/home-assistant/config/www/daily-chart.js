@@ -2112,6 +2112,9 @@ const ROOM_STYLE = `
 //     - key: meeting_sign
 //       name: Meeting sign
 //       before: 180             (only minutes before something, up to this many)
+//     - key: birthday_mine
+//       name: My birthday
+//       date: true              (a day and month every year, input_datetime.date_<key>, the year is ignored)
 const OFFSET_MAX = 600;
 
 // Minutes as sign, hours and minutes, and back, kept inside -max..max
@@ -2150,6 +2153,7 @@ class FrogTimePickers extends HTMLElement {
       offset: state(`input_number.time_offset_${row.key}`),
       length: state(`input_number.time_duration_${row.key}`),
       next: state(`sensor.time_${row.key}`),
+      day: row.date ? state(`input_datetime.date_${row.key}`) : undefined,
     }));
     const key = JSON.stringify(this.rows);
     if (key === this.key || this.shadowRoot.activeElement) return;
@@ -2172,7 +2176,11 @@ class FrogTimePickers extends HTMLElement {
     const part = (name) => box.querySelector(`[data-part="${name}"]`)?.value;
     const name = target.dataset.part;
     if (name === "anchor") this.call("input_select", "select_option", { entity_id: `input_select.time_anchor_${key}`, option: target.value });
-    else if (name === "hour" || name === "minute")
+    else if (name === "day" || name === "month") {
+      // A leap year, so 29.02 can be set too
+      const date = `2000-${part("month")}-${part("day")}`;
+      this.call("input_datetime", "set_datetime", { entity_id: `input_datetime.date_${key}`, date });
+    } else if (name === "hour" || name === "minute")
       this.call("input_datetime", "set_datetime", { entity_id: `input_datetime.time_at_${key}`, time: `${part("hour")}:${part("minute")}:00` });
     else if (["sign", "offset_hours", "offset_minutes"].includes(name)) {
       const before = Number(box.dataset.before) || 0;
@@ -2193,6 +2201,17 @@ class FrogTimePickers extends HTMLElement {
     };
     const rows = this.rows
       .map((row) => {
+        if (row.date) {
+          const [, month = "01", day = "01"] = (row.day || "").split("-");
+          const months = range(1, 12).map(two);
+          const monthName = (m) => new Date(2000, Number(m) - 1, 1).toLocaleDateString("en-GB", { month: "short" });
+          const today = new Date(startOfDay(Date.now()));
+          let coming = new Date(today.getFullYear(), Number(month) - 1, Number(day));
+          if (coming < today) coming = new Date(today.getFullYear() + 1, Number(month) - 1, Number(day));
+          const label = row.day ? coming.toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" }) : "–";
+          return `<div class="row" data-key="${row.key}"><div class="head"><span>${escapeHtml(row.name)}</span><b>${label}</b></div>
+            <div class="controls">${selectHtml("day", range(1, 31).map(two), day, false)}${selectHtml("month", months, month, false, monthName)}</div></div>`;
+        }
         const parts = offsetParts(row.offset);
         if (row.before) {
           const hours = selectHtml("offset_hours", range(0, Math.floor(row.before / 60)), parts.hours, false, (h) => `${h} h`);

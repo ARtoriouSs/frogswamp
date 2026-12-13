@@ -188,3 +188,140 @@
       to: "off"
   actions:
     - action: script.balcony_lights_brightness_now
+
+# Event scenes. Each automation is the switch of one event (Schedules tab, Balcony lights events) and starts
+# script.balcony_lights_event, which picks the first event that applies today among the ones that are on
+# (custom_templates/balcony_lights.jinja): Birthday, Easter, Valentine's Day, Oktoberfest, Thunderstorm, White Light
+# Birthday on the two birthdays of the Times table
+- id: repo_balcony_lights_event_birthday
+  alias: "Balcony lights event: Birthday"
+  mode: queued
+  triggers:
+    - trigger: state
+      entity_id: light.balcony_string_lights
+      to: "on"
+      id: "on"
+    - trigger: time
+      at: "00:00:05"
+      id: change
+    - trigger: state
+      entity_id:
+        - input_datetime.date_birthday_mine
+        - input_datetime.date_birthday_partner
+      id: change
+  conditions:
+    # Turned on: from off, or after more than a minute unavailable (a failed state read is shorter)
+    - >-
+      {{ trigger.id != 'on' or (trigger.from_state is not none and (trigger.from_state.state == 'off'
+         or (trigger.from_state.state == 'unavailable' and now() - trigger.from_state.last_changed > timedelta(minutes=1)))) }}
+  actions:
+    - action: script.balcony_lights_event
+      data:
+        reason: "{{ 'on' if trigger.id == 'on' else 'change' }}"
+
+# Easter from the day before Easter Sunday to Easter Monday
+- id: repo_balcony_lights_event_easter
+  alias: "Balcony lights event: Easter"
+  mode: queued
+  triggers:
+    - trigger: state
+      entity_id: light.balcony_string_lights
+      to: "on"
+      id: "on"
+    - trigger: time
+      at: "00:00:05"
+      id: change
+  conditions:
+    # Turned on: from off, or after more than a minute unavailable (a failed state read is shorter)
+    - >-
+      {{ trigger.id != 'on' or (trigger.from_state is not none and (trigger.from_state.state == 'off'
+         or (trigger.from_state.state == 'unavailable' and now() - trigger.from_state.last_changed > timedelta(minutes=1)))) }}
+  actions:
+    - action: script.balcony_lights_event
+      data:
+        reason: "{{ 'on' if trigger.id == 'on' else 'change' }}"
+
+# Valentine's Day on 14.02
+- id: repo_balcony_lights_event_valentine
+  alias: "Balcony lights event: Valentine"
+  mode: queued
+  triggers:
+    - trigger: state
+      entity_id: light.balcony_string_lights
+      to: "on"
+      id: "on"
+    - trigger: time
+      at: "00:00:05"
+      id: change
+  conditions:
+    # Turned on: from off, or after more than a minute unavailable (a failed state read is shorter)
+    - >-
+      {{ trigger.id != 'on' or (trigger.from_state is not none and (trigger.from_state.state == 'off'
+         or (trigger.from_state.state == 'unavailable' and now() - trigger.from_state.last_changed > timedelta(minutes=1)))) }}
+  actions:
+    - action: script.balcony_lights_event
+      data:
+        reason: "{{ 'on' if trigger.id == 'on' else 'change' }}"
+
+# Beer Festival during Oktoberfest (Munich dates)
+- id: repo_balcony_lights_event_oktoberfest
+  alias: "Balcony lights event: Oktoberfest"
+  mode: queued
+  triggers:
+    - trigger: state
+      entity_id: light.balcony_string_lights
+      to: "on"
+      id: "on"
+    - trigger: time
+      at: "00:00:05"
+      id: change
+  conditions:
+    # Turned on: from off, or after more than a minute unavailable (a failed state read is shorter)
+    - >-
+      {{ trigger.id != 'on' or (trigger.from_state is not none and (trigger.from_state.state == 'off'
+         or (trigger.from_state.state == 'unavailable' and now() - trigger.from_state.last_changed > timedelta(minutes=1)))) }}
+  actions:
+    - action: script.balcony_lights_event
+      data:
+        reason: "{{ 'on' if trigger.id == 'on' else 'change' }}"
+
+# Thunderstorm while met.no shows lightning at home. Below the holidays, above White Light
+- id: repo_balcony_lights_event_thunderstorm
+  alias: "Balcony lights event: Thunderstorm"
+  mode: queued
+  triggers:
+    - trigger: state
+      entity_id: light.balcony_string_lights
+      to: "on"
+      id: "on"
+    - trigger: state
+      entity_id: weather.forecast_home_assistant
+      id: change
+  conditions:
+    # Turned on: from off, or after more than a minute unavailable (a failed state read is shorter)
+    - >-
+      {{ trigger.id != 'on' or (trigger.from_state is not none and (trigger.from_state.state == 'off'
+         or (trigger.from_state.state == 'unavailable' and now() - trigger.from_state.last_changed > timedelta(minutes=1)))) }}
+  actions:
+    - action: script.balcony_lights_event
+      data:
+        reason: "{{ 'on' if trigger.id == 'on' else 'change' }}"
+
+# White Light by default, when no other event applies
+- id: repo_balcony_lights_event_white_light
+  alias: "Balcony lights event: White Light"
+  mode: queued
+  triggers:
+    - trigger: state
+      entity_id: light.balcony_string_lights
+      to: "on"
+      id: "on"
+  conditions:
+    # Turned on: from off, or after more than a minute unavailable (a failed state read is shorter)
+    - >-
+      {{ trigger.id != 'on' or (trigger.from_state is not none and (trigger.from_state.state == 'off'
+         or (trigger.from_state.state == 'unavailable' and now() - trigger.from_state.last_changed > timedelta(minutes=1)))) }}
+  actions:
+    - action: script.balcony_lights_event
+      data:
+        reason: "{{ 'on' if trigger.id == 'on' else 'change' }}"

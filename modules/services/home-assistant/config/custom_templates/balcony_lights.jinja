@@ -16,3 +16,36 @@
 {{ not (is_state('input_boolean.vacation', 'on') and is_state('automation.balcony_lights_10_on_vacation', 'on'))
    and not (now().hour < 6 and is_state('automation.balcony_lights_on_in_the_evening_off_before_sunrise', 'on')) }}
 {%- endmacro %}
+
+{# The event scene for today, from the event automations that are on (automations/balcony_lights.yaml), the first
+   that applies: Birthday (input_datetime.date_birthday_mine / _partner), Easter (the day before to the day after),
+   Valentine's Day, Beer Festival (Oktoberfest: from the Saturday after 15.09 to the first Sunday of October, at
+   least to 03.10), Thunderstorm (met.no shows lightning), White Light. Empty when none #}
+{% macro balcony_lights_event_scene() -%}
+{%- set today = now().date() -%}
+{%- set y = today.year -%}
+{%- set md = today.strftime('%m-%d') -%}
+{%- set a = y % 19 -%}{%- set b = y // 100 -%}{%- set c = y % 100 -%}
+{%- set h = (19 * a + b - b // 4 - (b - (b + 8) // 25 + 1) // 3 + 15) % 30 -%}
+{%- set l = (32 + 2 * (b % 4) + 2 * (c // 4) - h - c % 4) % 7 -%}
+{%- set m = (a + 11 * h + 22 * l) // 451 -%}
+{%- set easter = as_datetime('%04d-%02d-%02d' | format(y, (h + l - 7 * m + 114) // 31, (h + l - 7 * m + 114) % 31 + 1)).date() -%}
+{%- set sep16 = as_datetime('%04d-09-16' | format(y)).date() -%}
+{%- set oct1 = as_datetime('%04d-10-01' | format(y)).date() -%}
+{%- set fest_start = sep16 + timedelta(days=(5 - sep16.weekday()) % 7) -%}
+{%- set fest_end = [oct1 + timedelta(days=(6 - oct1.weekday()) % 7), as_datetime('%04d-10-03' | format(y)).date()] | max -%}
+{%- set birthdays = [states('input_datetime.date_birthday_mine')[5:10], states('input_datetime.date_birthday_partner')[5:10]] -%}
+{%- set rules = [
+  ('birthday', 'Birthday', md in birthdays),
+  ('easter', 'Easter', ((today - easter).days | abs) <= 1),
+  ('valentine', "Valentine's Day", md == '02-14'),
+  ('oktoberfest', 'Beer Festival', fest_start <= today <= fest_end),
+  ('thunderstorm', 'Thunderstorm', states('weather.forecast_home_assistant') in ['lightning', 'lightning-rainy']),
+  ('white_light', 'White Light', true),
+] -%}
+{%- set ns = namespace(scene='') -%}
+{%- for key, scene, active in rules if ns.scene == '' -%}
+  {%- if active and is_state('automation.balcony_lights_event_' ~ key, 'on') -%}{%- set ns.scene = scene -%}{%- endif -%}
+{%- endfor -%}
+{{ ns.scene }}
+{%- endmacro %}
