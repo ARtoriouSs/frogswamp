@@ -370,7 +370,7 @@ curtains_close:
 
 # The hot plate taken in from the balcony after the coals (automations/blinds.yaml): the balcony window opened and
 # closed, Done on the reminder push or a "готово" reply to it in Telegram. The reminders stop and their push goes
-# off the phones, the balcony door lease ends and a full close the door blind skipped runs now
+# off the phones, the balcony door lease ends and a full close the door blind skipped runs now, also after the lease
 balcony_hot_plate_taken:
   alias: "Blinds: balcony hot plate taken in"
   description: Marks the hot plate as taken in from the balcony, stops its reminders and ends the balcony door lease
@@ -403,9 +403,12 @@ balcony_hot_plate_taken:
             entity_id: input_datetime.balcony_door_lease_until
           data:
             timestamp: "{{ now().timestamp() }}"
-        - if: "{{ states('input_text.balcony_door_pending_close') in ['full_close', 'full_close_open'] }}"
-          then:
-            - action: script.blinds_run
-              data:
-                move: "{{ states('input_text.balcony_door_pending_close') }}"
-                door_only: true
+    # Also after the lease is over: the close can wait for its 2 h longer than the lease runs
+    - if: >-
+        {{ states('input_text.balcony_door_pending_close') in ['full_close', 'full_close_open']
+           and states('sensor.balcony_plug_power') | float(0) <= 500 }}
+      then:
+        - action: script.blinds_run
+          data:
+            move: "{{ states('input_text.balcony_door_pending_close') }}"
+            door_only: true
