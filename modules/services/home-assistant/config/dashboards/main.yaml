@@ -2622,49 +2622,16 @@ views:
             color: "{{ 'amber' if is_state(entity, 'on') else 'disabled' }}"
             grid_options:
               columns: 12
-              rows: 4
+              rows: 3
             features_position: bottom
-            # Favourite colours are set in the light's more-info (hold), Matter has one colour for the whole string
+            # Favourite colours are set in the light's more-info (hold), Matter has one colour for the whole string.
+            # No colour temperature slider: dragging it sends many commands, and the lights froze and rebooted
             features:
               - type: light-brightness
-              - type: light-color-temp
               - type: light-color-favorites
             tap_action:
               action: toggle
             hold_action:
-              action: more-info
-          # The lights' own fade, also used by the schedule. Tap to type a value in seconds
-          - &balcony_string_lights_fade_on
-            type: custom:mushroom-template-card
-            entity: number.balcony_string_lights_on_transition_time
-            primary: Fade on
-            secondary: "{{ states(entity) | float(0) | round(1) }} s"
-            icon: mdi:transition
-            color: amber
-            features_position: bottom
-            features:
-              - type: numeric-input
-                style: buttons
-            grid_options:
-              columns: 6
-              rows: 2
-            tap_action:
-              action: more-info
-          - &balcony_string_lights_fade_off
-            type: custom:mushroom-template-card
-            entity: number.balcony_string_lights_off_transition_time
-            primary: Fade off
-            secondary: "{{ states(entity) | float(0) | round(1) }} s"
-            icon: mdi:transition-masked
-            color: amber
-            features_position: bottom
-            features:
-              - type: numeric-input
-                style: buttons
-            grid_options:
-              columns: 6
-              rows: 2
-            tap_action:
               action: more-info
           - <<: *toggle_base
             hold_action: *toggle_hold_action
@@ -8806,8 +8773,6 @@ views:
             heading: Lights
             heading_style: subtitle
           - *balcony_string_lights
-          - *balcony_string_lights_fade_on
-          - *balcony_string_lights_fade_off
           # One meter for both sockets, so each button shows the plug's total power
           - type: heading
             heading: Plug
