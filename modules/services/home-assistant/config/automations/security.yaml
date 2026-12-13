@@ -92,16 +92,6 @@
     - trigger: mqtt
       id: office_switch
       topic: zigbee2mqtt/office_switch/action
-    # Any move of the robot: cleaning, returning, docked, paused, error
-    - trigger: state
-      id: vacuum
-      entity_id: vacuum.roborock_qrevo_5ae
-      not_from:
-        - unavailable
-        - unknown
-      not_to:
-        - unavailable
-        - unknown
     - trigger: state
       id: window
       entity_id:
@@ -162,8 +152,6 @@
             pressed: {{ trigger.payload | replace('_', ' ') }}
           {% elif trigger.id == 'window' %}
             {{ 'opened' if trigger.to_state.state == 'on' else 'closed' }}
-          {% elif trigger.id == 'vacuum' %}
-            now {{ state_translated(trigger.entity_id) | lower }}
           {% else %}
             turned {{ 'off' if trigger.to_state.state == 'off' else 'on' }}
           {% endif %}
