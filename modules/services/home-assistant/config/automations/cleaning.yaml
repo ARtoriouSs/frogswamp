@@ -57,14 +57,23 @@
         value: ""
 
 # After any job the robot's 4 options go back to Smart, so a plan's options (the night clean) don't stay for the
-# next job. The same "job done" as in cube.yaml: a mop wash in the middle is docked too, but still cleaning
+# next job. It starts from the job's end and not from "docked", because the robot coming back from unavailable (an HA
+# restart, a reconnect) is docked too. A mop wash in the middle is docked, but still cleaning
 - id: repo_cleaning_robot_smart_after_job
   alias: "Cleaning: robot options back to Smart after a job"
   triggers:
-    - trigger: template
-      value_template: "{{ is_state('vacuum.roborock_qrevo_5ae', 'docked') and is_state('binary_sensor.roborock_qrevo_5ae_cleaning', 'off') }}"
-      for: "00:00:05"
+    - trigger: state
+      entity_id: binary_sensor.roborock_qrevo_5ae_cleaning
+      from: "on"
+      to: "off"
   actions:
+    - wait_template: "{{ is_state('vacuum.roborock_qrevo_5ae', 'docked') }}"
+      timeout: "01:00:00"
+      continue_on_timeout: false
+    - delay: "00:00:05"
+    - condition: state
+      entity_id: binary_sensor.roborock_qrevo_5ae_cleaning
+      state: "off"
     - action: script.robot_settings
       data:
         suction: SmartPlan

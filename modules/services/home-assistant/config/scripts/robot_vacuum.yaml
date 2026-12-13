@@ -236,7 +236,8 @@ robot_settings:
           - select: select.robot_vacuum_suction
             option: "{{ suction | default('') }}"
         sequence:
-          - if: "{{ repeat.item.option | string | length > 0 }}"
+          # The robot beeps on each change, so a value it already has isn't sent again
+          - if: "{{ repeat.item.option | string | length > 0 and states(repeat.item.select) != repeat.item.option }}"
             then:
               - action: select.select_option
                 target:
