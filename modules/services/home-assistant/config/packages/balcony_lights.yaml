@@ -4,7 +4,8 @@
 # the lights to confirm. About 10 000 requests a day are allowed, the reads use about 1 500.
 # Power comes from the left socket of the balcony plug, which also measures them, so they have no Powercalc estimate.
 # The schedule (automations/balcony_lights.yaml) turns them on with the brightness and colour they had the last
-# time they were on, so a change on the dashboard or in the Govee app is used at the next start
+# time they were on, so a change on the dashboard or in the Govee app is used at the next start. On Vacation they
+# keep their schedule at 10 %
 input_number:
   balcony_lights_brightness:
     name: Balcony lights brightness
@@ -366,7 +367,10 @@ script:
           until: "{{ not is_state('light.balcony_string_lights', 'unavailable') or repeat.index >= 18 }}"
       - condition: "{{ not is_state('light.balcony_string_lights', 'unavailable') }}"
       - variables:
-          brightness: "{{ states('input_number.balcony_lights_brightness') | int(0) }}"
+          # 10 % on Vacation while that rule is on, automations/balcony_lights.yaml
+          brightness: >-
+            {{ 26 if is_state('input_boolean.vacation', 'on') and is_state('automation.balcony_lights_10_on_vacation', 'on')
+               else states('input_number.balcony_lights_brightness') | int(0) }}
           color: "{{ states('input_text.balcony_lights_color') }}"
           kind: "{{ color.split(':')[0] if ':' in color else '' }}"
           values: "{{ color.split(':')[1].split(',') | map('float') | list if ':' in color else [] }}"

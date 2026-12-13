@@ -43,7 +43,10 @@
           {% if state_attr(light, 'color_mode') == 'color_temp' and kelvin is number %}ct:{{ kelvin | int }}
           {% elif hs is not none and hs | count == 2 %}hs:{{ hs[0] | round(1) }},{{ hs[1] | round(1) }}
           {% endif %}
-    - if: "{{ is_state(light, 'on') and brightness > 0 }}"
+    # The 10 % of Vacation isn't kept, the brightness from before comes back after it
+    - if: >-
+        {{ is_state(light, 'on') and brightness > 0
+           and not (is_state('input_boolean.vacation', 'on') and is_state('automation.balcony_lights_10_on_vacation', 'on')) }}
       then:
         - action: input_number.set_value
           target:
@@ -102,3 +105,32 @@
     - "{{ not is_state('input_select.balcony_lights_scene', 'Off') }}"
   actions:
     - action: script.balcony_lights_scene_clear
+
+# On Vacation the lights keep their schedule, but at 10 %. When it ends they get the kept brightness back. Only
+# while they are on: the schedule's start uses the same rule (script.balcony_lights_on)
+- id: repo_balcony_lights_vacation
+  alias: "Balcony lights: 10 % on Vacation"
+  mode: queued
+  triggers:
+    - trigger: state
+      entity_id: input_boolean.vacation
+      from: "off"
+      to: "on"
+      id: "on"
+    - trigger: state
+      entity_id: input_boolean.vacation
+      from: "on"
+      to: "off"
+      id: "off"
+  conditions:
+    - "{{ is_state('light.balcony_string_lights', 'on') }}"
+  actions:
+    - variables:
+        saved: "{{ states('input_number.balcony_lights_brightness') | int(0) }}"
+    - if: "{{ trigger.id == 'on' or saved > 0 }}"
+      then:
+        - action: script.balcony_lights_send
+          data:
+            type: range
+            instance: brightness
+            value: "{{ 10 if trigger.id == 'on' else [1, (saved / 2.55) | round] | max }}"

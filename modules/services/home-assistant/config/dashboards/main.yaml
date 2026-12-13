@@ -3787,6 +3787,17 @@ views:
                  ~ '–' ~ as_timestamp(states('sensor.time_balcony_lights_off'), 0) | timestamp_custom('%H:%M')) }}
             color: *toggle_color
             icon: mdi:string-lights
+          - <<: *sched_toggle_base
+            tap_action: *toggle_tap_action
+            vertical: *toggle_vertical
+            grid_options: *sched_toggle_grid_options
+            hold_action: *toggle_hold_action
+            type: *toggle_type
+            entity: automation.balcony_lights_10_on_vacation
+            primary: Balcony lights 10 % on Vacation
+            secondary: "{{ 'Balcony · ' ~ ('On' if is_state(entity, 'on') else 'Off') }}"
+            color: *toggle_color
+            icon: mdi:airplane
           - type: heading
             heading: Robot vacuum
             heading_style: subtitle
