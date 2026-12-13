@@ -1,7 +1,8 @@
 # The Govee string lights on the balcony (packages/balcony_lights.yaml). The switch of the schedule is on the
 # Schedules tab, under Light
 
-# On at sunset + 2 h, off at sunrise - 2 h by default. The times are on the Schedule tab (Times)
+# On at sunset + 2 h, off at sunrise - 2 h by default. The times are on the Schedule tab (Times). From 00:00 to
+# 06:00 the lights are at 25 % (custom_templates/balcony_lights.jinja), at 06:00 the kept brightness comes back
 - id: repo_balcony_lights_schedule
   alias: "Balcony lights: on in the evening, off before sunrise"
   mode: queued
@@ -12,8 +13,18 @@
     - trigger: time
       at: sensor.time_balcony_lights_off
       id: "off"
+    - trigger: time
+      at: "00:00:00"
+      id: night
+    - trigger: time
+      at: "06:00:00"
+      id: night
   actions:
-    - action: "script.balcony_lights_{{ trigger.id }}"
+    - if: "{{ trigger.id in ['on', 'off'] }}"
+      then:
+        - action: "script.balcony_lights_{{ trigger.id }}"
+      else:
+        - action: script.balcony_lights_brightness_now
 
 # Keeps the brightness and colour the lights have while on, for the next start of the schedule. A slider sends
 # many changes, so only the last one after 3 s is kept
@@ -44,9 +55,10 @@
           {% elif hs is not none and hs | count == 2 %}hs:{{ hs[0] | round(1) }},{{ hs[1] | round(1) }}
           {% endif %}
     # The 10 % of Vacation isn't kept, the brightness from before comes back after it
+    # The 10 % of Vacation and the 25 % of the night aren't kept
     - if: >-
-        {{ is_state(light, 'on') and brightness > 0
-           and not (is_state('input_boolean.vacation', 'on') and is_state('automation.balcony_lights_10_on_vacation', 'on')) }}
+        {% from 'balcony_lights.jinja' import balcony_lights_brightness_kept %}
+        {{ is_state(light, 'on') and brightness > 0 and balcony_lights_brightness_kept() | bool }}
       then:
         - action: input_number.set_value
           target:
@@ -106,8 +118,8 @@
   actions:
     - action: script.balcony_lights_scene_clear
 
-# On Vacation the lights keep their schedule, but at 10 %. When it ends they get the kept brightness back. Only
-# while they are on: the schedule's start uses the same rule (script.balcony_lights_on)
+# On Vacation the lights keep their schedule, but at 10 %. When it ends they get the brightness they should have now
+# back (25 % at night). Only while they are on: the schedule's start uses the same rule (script.balcony_lights_on)
 - id: repo_balcony_lights_vacation
   alias: "Balcony lights: 10 % on Vacation"
   mode: queued
@@ -116,21 +128,9 @@
       entity_id: input_boolean.vacation
       from: "off"
       to: "on"
-      id: "on"
     - trigger: state
       entity_id: input_boolean.vacation
       from: "on"
       to: "off"
-      id: "off"
-  conditions:
-    - "{{ is_state('light.balcony_string_lights', 'on') }}"
   actions:
-    - variables:
-        saved: "{{ states('input_number.balcony_lights_brightness') | int(0) }}"
-    - if: "{{ trigger.id == 'on' or saved > 0 }}"
-      then:
-        - action: script.balcony_lights_send
-          data:
-            type: range
-            instance: brightness
-            value: "{{ 10 if trigger.id == 'on' else [1, (saved / 2.55) | round] | max }}"
+    - action: script.balcony_lights_brightness_now

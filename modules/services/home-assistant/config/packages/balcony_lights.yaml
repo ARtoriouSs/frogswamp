@@ -4,8 +4,8 @@
 # the lights to confirm. About 10 000 requests a day are allowed, the reads use about 1 500.
 # Power comes from the left socket of the balcony plug, which also measures them, so they have no Powercalc estimate.
 # The schedule (automations/balcony_lights.yaml) turns them on with the brightness and colour they had the last
-# time they were on, so a change on the dashboard or in the Govee app is used at the next start. On Vacation they
-# keep their schedule at 10 %
+# time they were on, so a change on the dashboard or in the Govee app is used at the next start. From 00:00 to
+# 06:00 they are at 25 %, on Vacation at 10 % (custom_templates/balcony_lights.jinja)
 input_number:
   balcony_lights_brightness:
     name: Balcony lights brightness
@@ -367,10 +367,8 @@ script:
           until: "{{ not is_state('light.balcony_string_lights', 'unavailable') or repeat.index >= 18 }}"
       - condition: "{{ not is_state('light.balcony_string_lights', 'unavailable') }}"
       - variables:
-          # 10 % on Vacation while that rule is on, automations/balcony_lights.yaml
-          brightness: >-
-            {{ 26 if is_state('input_boolean.vacation', 'on') and is_state('automation.balcony_lights_10_on_vacation', 'on')
-               else states('input_number.balcony_lights_brightness') | int(0) }}
+          # 10 % on Vacation, 25 % at night, otherwise the kept one
+          brightness: "{% from 'balcony_lights.jinja' import balcony_lights_brightness %}{{ balcony_lights_brightness() | int(0) }}"
           color: "{{ states('input_text.balcony_lights_color') }}"
           kind: "{{ color.split(':')[0] if ':' in color else '' }}"
           values: "{{ color.split(':')[1].split(',') | map('float') | list if ':' in color else [] }}"
@@ -402,6 +400,22 @@ script:
                   entity_id: light.balcony_string_lights
                 data:
                   hs_color: "{{ values }}"
+
+  # The brightness the lights should have now (Vacation, night or the kept one), only while they are on
+  balcony_lights_brightness_now:
+    alias: "Balcony lights: brightness for now"
+    icon: mdi:brightness-6
+    mode: queued
+    sequence:
+      - condition: "{{ is_state('light.balcony_string_lights', 'on') }}"
+      - variables:
+          brightness: "{% from 'balcony_lights.jinja' import balcony_lights_brightness %}{{ balcony_lights_brightness() | int(0) }}"
+      - condition: "{{ brightness > 0 and (state_attr('light.balcony_string_lights', 'brightness') | int(0) - brightness) | abs > 3 }}"
+      - action: script.balcony_lights_send
+        data:
+          type: range
+          instance: brightness
+          value: "{{ [1, (brightness / 2.55) | round] | max }}"
 
   balcony_lights_off:
     alias: "Balcony lights: off"

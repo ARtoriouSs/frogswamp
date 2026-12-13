@@ -3276,7 +3276,7 @@ views:
               - key: tree_off
                 name: Tree off (also when In bed is pressed)
               - key: balcony_lights_on
-                name: Balcony lights on (the last brightness and colour)
+                name: Balcony lights on (the last brightness and colour, 25 % from 00:00 to 06:00)
               - key: balcony_lights_off
                 name: Balcony lights off
               - key: phone_battery_check
