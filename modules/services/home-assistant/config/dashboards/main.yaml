@@ -2600,8 +2600,9 @@ views:
               columns: 6
               rows: 1
 
-          # The Govee string lights (Matter) and the left socket of the balcony plug, which powers them. The same
-          # cards are on the Balcony tab. Hold the light for its colour
+          # The Govee string lights (Govee cloud API, packages/balcony_lights.yaml) and the left socket of the balcony
+          # plug, which powers them. The same cards are on the Balcony tab. Hold the light for its colour.
+          # A change takes 3-5 s, the state is read every minute
           - type: heading
             heading: Balcony · Outdoor lights
             icon: mdi:string-lights
@@ -2621,8 +2622,8 @@ views:
               columns: 12
               rows: 3
             features_position: bottom
-            # Favourite colours are set in the light's more-info (hold), Matter has one colour for the whole string.
-            # No colour temperature slider: dragging it sends many commands, and the lights froze and rebooted
+            # Favourite colours are set in the light's more-info (hold), one colour for the whole string.
+            # No colour temperature slider: dragging it sends many commands, each takes seconds in the cloud
             features:
               - type: light-brightness
               - type: light-color-favorites
@@ -2630,8 +2631,8 @@ views:
               action: toggle
             hold_action:
               action: more-info
-          # Govee scenes through the Govee cloud (automations/balcony_lights.yaml). Off goes back to the kept colour,
-          # a colour or brightness change and the off end the scene too
+          # Govee scenes (automations/balcony_lights.yaml), also the light's effects. Off goes back to the kept
+          # colour, a colour or brightness change and the off end the scene too
           - &balcony_lights_scene
             type: custom:mushroom-template-card
             entity: input_select.balcony_lights_scene

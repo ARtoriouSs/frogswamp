@@ -58,8 +58,8 @@
           data:
             value: "{{ color | trim }}"
 
-# A Govee scene from input_select.balcony_lights_scene, through the Govee cloud. The lights get power and turn on
-# first. Off picked on the dashboard goes back to the kept brightness and colour over Matter
+# A Govee scene from input_select.balcony_lights_scene (also the light's effect). Off goes back to the kept
+# brightness and colour, unless a colour or brightness change put it to Off (script.balcony_lights_scene_clear)
 - id: repo_balcony_lights_scene
   alias: "Balcony lights: Govee scene"
   mode: restart
@@ -72,51 +72,33 @@
     - choose:
         - conditions: "{{ trigger.to_state.state != 'Off' }}"
           sequence:
-            - if: "{{ not is_state('light.balcony_string_lights', 'on') }}"
-              then:
-                - action: script.balcony_lights_on
             - variables:
-                scene: "{% from 'govee_scenes.jinja' import govee_scene %}{{ govee_scene(trigger.to_state.state) }}"
-            - if: "{{ scene | string | trim != '' }}"
+                scene: "{% from 'govee_scenes.jinja' import govee_scene %}{{ govee_scene(trigger.to_state.state) | string }}"
+            - if: "{{ scene | trim != '' }}"
               then:
-                - action: rest_command.govee_balcony_lights_scene
-                  continue_on_error: true
+                - action: script.balcony_lights_send
                   data:
-                    scene_id: "{{ (scene | string).split(' ')[0] }}"
-                    param_id: "{{ (scene | string).split(' ')[1] }}"
+                    type: dynamic_scene
+                    instance: lightScene
+                    scene_id: "{{ scene.split(' ')[0] }}"
+                    param_id: "{{ scene.split(' ')[1] }}"
         - conditions: >-
-            {{ trigger.to_state.context.user_id is not none
-               and is_state('light.balcony_string_lights', 'on') }}
+            {% set cleared = as_datetime(states('input_datetime.balcony_lights_scene_cleared'), none) %}
+            {{ is_state('light.balcony_string_lights', 'on')
+               and (cleared is none or now() - as_local(cleared) > timedelta(seconds=3)) }}
           sequence:
             - action: script.balcony_lights_on
 
-# The scene is over when the lights go off or get a colour or brightness over Matter. Matter doesn't see the scene
-# itself, so only changes after the scene was sent count
+# The scene is over when the lights go off, also from the Govee app or the socket
 - id: repo_balcony_lights_scene_reset
   alias: "Balcony lights: scene back to Off"
-  mode: queued
   triggers:
     - trigger: state
       entity_id: light.balcony_string_lights
       to:
         - "off"
         - unavailable
-    - trigger: state
-      entity_id: light.balcony_string_lights
-      attribute: brightness
-    - trigger: state
-      entity_id: light.balcony_string_lights
-      attribute: hs_color
-    - trigger: state
-      entity_id: light.balcony_string_lights
-      attribute: color_temp_kelvin
   conditions:
     - "{{ not is_state('input_select.balcony_lights_scene', 'Off') }}"
-    - "{{ state_attr('automation.balcony_lights_govee_scene', 'current') | int(0) == 0 }}"
-    - "{{ now() - states.input_select.balcony_lights_scene.last_changed > timedelta(seconds=5) }}"
   actions:
-    - action: input_select.select_option
-      target:
-        entity_id: input_select.balcony_lights_scene
-      data:
-        option: "Off"
+    - action: script.balcony_lights_scene_clear

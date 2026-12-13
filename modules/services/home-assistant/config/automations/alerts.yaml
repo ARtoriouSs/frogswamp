@@ -179,7 +179,10 @@
       for: "01:00:00"
   conditions:
     # when the whole integration is down, "integration down" says it once instead of one message per device
-    - "{{ config_entry_attr(config_entry_id(trigger.entity_id), 'state') | string == 'loaded' }}"
+    # A template entity (the balcony lights) has no config entry
+    - >-
+      {{ config_entry_id(trigger.entity_id) is none
+         or config_entry_attr(config_entry_id(trigger.entity_id), 'state') | string == 'loaded' }}
     # The balcony lights have no power while the plug's left socket is off
     - "{{ trigger.entity_id != 'light.balcony_string_lights' or is_state('switch.balcony_plug_1', 'on') }}"
   actions:

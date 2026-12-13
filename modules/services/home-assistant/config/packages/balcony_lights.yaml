@@ -1,5 +1,8 @@
-# The Govee string lights on the balcony (Matter, light.balcony_string_lights). They get power from the left
-# socket of the balcony plug, which also measures them, so they have no Powercalc estimate.
+# The Govee string lights on the balcony (Govee Outdoor S14 Bulb String Lights 2, H702A), through the Govee cloud
+# API only. Matter is off on the lights: in Matter mode they don't report to the cloud. light.balcony_string_lights
+# is a template light on top of the API, its state is read every minute. A command takes 3-5 s, the cloud waits for
+# the lights to confirm. About 10 000 requests a day are allowed, the reads use about 1 500.
+# Power comes from the left socket of the balcony plug, which also measures them, so they have no Powercalc estimate.
 # The schedule (automations/balcony_lights.yaml) turns them on with the brightness and colour they had the last
 # time they were on, so a change on the dashboard or in the Govee app is used at the next start
 input_number:
@@ -11,7 +14,7 @@ input_number:
     step: 1
     mode: box
 
-# A Govee scene, sent through the Govee cloud API (Matter has no scenes). Off goes back to the colour kept above
+# A Govee scene, the light's effect. Off goes back to the colour kept above
 input_select:
   balcony_lights_scene:
     name: Balcony lights scene
@@ -138,20 +141,6 @@ input_select:
       - "Halloween Night"
       - "A&M"
 
-# The cloud passes the command on, but it says the lights are offline (code 400), because in Matter mode they don't
-# report back to it. So the answer is not checked. About 10 000 requests a day are allowed
-rest_command:
-  govee_balcony_lights_scene:
-    url: https://openapi.api.govee.com/router/api/v1/device/control
-    method: post
-    headers:
-      Govee-API-Key: !secret govee_api_key
-    content_type: application/json
-    timeout: 15
-    payload: >-
-      {"requestId": "{{ now().timestamp() | int }}", "payload": {"sku": "H702A", "device": "24:A7:DB:C3:45:C6:45:19",
-       "capability": {"type": "devices.capabilities.dynamic_scene", "instance": "lightScene", "value": {"id": {{ scene_id }}, "paramId": {{ param_id }}}}}}
-
 input_text:
   # "ct:<kelvin>" or "hs:<hue>,<saturation>", empty before the first change
   balcony_lights_color:
@@ -159,46 +148,243 @@ input_text:
     icon: mdi:palette
     max: 32
 
+input_datetime:
+  # When a colour or brightness change put the scene back to Off, so that Off doesn't bring the kept colour back
+  balcony_lights_scene_cleared:
+    name: Balcony lights scene cleared
+    icon: mdi:clock-outline
+    has_date: true
+    has_time: true
+
+rest:
+  - resource: https://openapi.api.govee.com/router/api/v1/device/state
+    method: POST
+    headers:
+      Govee-API-Key: !secret govee_api_key
+      Content-Type: application/json
+    payload: '{"requestId": "state", "payload": {"sku": "H702A", "device": "24:A7:DB:C3:45:C6:45:19"}}'
+    scan_interval: 60
+    timeout: 20
+    sensor:
+      # The state the cloud has, as JSON: {"online": true, "powerSwitch": 1, "brightness": 50, ...}. The template
+      # light reads it. Only the keys it needs, a state can't be longer than 255 characters
+      - name: Balcony lights cloud state
+        unique_id: repo_balcony_lights_cloud_state
+        icon: mdi:cloud-outline
+        value_template: >-
+          {% set ns = namespace(state={}) %}
+          {% for c in value_json.payload.capabilities | default([])
+                if c.instance in ['online', 'powerSwitch', 'brightness', 'colorRgb', 'colorTemperatureK'] %}
+            {% set ns.state = dict(ns.state, **{c.instance: c.state.value}) %}
+          {% endfor %}
+          {{ ns.state | to_json }}
+
+rest_command:
+  # One capability, see the Govee API: value is a number, or a scene with scene_id and param_id
+  govee_balcony_lights:
+    url: https://openapi.api.govee.com/router/api/v1/device/control
+    method: post
+    headers:
+      Govee-API-Key: !secret govee_api_key
+    content_type: application/json
+    timeout: 20
+    payload: >-
+      {"requestId": "{{ now().timestamp() | int }}", "payload": {"sku": "H702A", "device": "24:A7:DB:C3:45:C6:45:19",
+       "capability": {"type": "devices.capabilities.{{ type }}", "instance": "{{ instance }}",
+       "value": {% if instance == 'lightScene' %}{"id": {{ scene_id }}, "paramId": {{ param_id }}}{% else %}{{ value | int }}{% endif %}}}}
+
+template:
+  - light:
+      - name: Balcony string lights
+        unique_id: repo_balcony_string_lights
+        default_entity_id: light.balcony_string_lights
+        icon: mdi:string-lights
+        availability: >-
+          {% set s = states('sensor.balcony_lights_cloud_state') %}
+          {{ s.startswith('{') and (s | from_json).get('online') == true }}
+        state: "{{ (states('sensor.balcony_lights_cloud_state') | from_json).get('powerSwitch') == 1 }}"
+        level: "{{ ((states('sensor.balcony_lights_cloud_state') | from_json).get('brightness') | int(0) * 2.55) | round }}"
+        rgb: >-
+          {% set c = (states('sensor.balcony_lights_cloud_state') | from_json).get('colorRgb') | int(0) %}
+          {{ (c // 65536, c // 256 % 256, c % 256) }}
+        temperature_kelvin: >-
+          {% set k = (states('sensor.balcony_lights_cloud_state') | from_json).get('colorTemperatureK') | int(0) %}
+          {{ k if k > 0 else none }}
+        min_kelvin: 2700
+        max_kelvin: 6500
+        effect_list: "{{ state_attr('input_select.balcony_lights_scene', 'options')[1:] }}"
+        effect: >-
+          {% set scene = states('input_select.balcony_lights_scene') %}
+          {{ scene if scene not in ['Off', 'unknown', 'unavailable'] else none }}
+        turn_on:
+          - action: script.balcony_lights_send
+            data:
+              type: on_off
+              instance: powerSwitch
+              value: 1
+        turn_off:
+          - action: script.balcony_lights_send
+            data:
+              type: on_off
+              instance: powerSwitch
+              value: 0
+        set_level:
+          - action: script.balcony_lights_scene_clear
+          - action: script.balcony_lights_send
+            data:
+              type: range
+              instance: brightness
+              value: "{{ [1, (brightness / 2.55) | round] | max }}"
+        set_rgb:
+          - action: script.balcony_lights_scene_clear
+          - action: script.balcony_lights_send
+            data:
+              type: color_setting
+              instance: colorRgb
+              value: "{{ r * 65536 + g * 256 + b }}"
+        set_temperature:
+          - action: script.balcony_lights_scene_clear
+          - action: script.balcony_lights_send
+            data:
+              type: color_setting
+              instance: colorTemperatureK
+              value: "{{ [2700, [color_temp_kelvin, 6500] | min] | max }}"
+        set_effect:
+          - action: input_select.select_option
+            target:
+              entity_id: input_select.balcony_lights_scene
+            data:
+              option: "{{ effect }}"
+
 script:
+  # One command to the lights, then the state is read again. A change while they are off turns them on first
+  balcony_lights_send:
+    alias: "Balcony lights: send to Govee"
+    icon: mdi:cloud-upload-outline
+    mode: queued
+    fields:
+      type:
+        description: Govee capability type without the prefix, e.g. on_off, range, color_setting, dynamic_scene
+      instance:
+        description: Govee instance, e.g. powerSwitch, brightness, colorRgb, colorTemperatureK, lightScene
+      value:
+        description: The number to send, not for lightScene
+      scene_id:
+        description: lightScene only
+      param_id:
+        description: lightScene only
+    sequence:
+      - if: "{{ instance != 'powerSwitch' and not is_state('light.balcony_string_lights', 'on') }}"
+        then:
+          - action: rest_command.govee_balcony_lights
+            continue_on_error: true
+            data:
+              type: on_off
+              instance: powerSwitch
+              value: 1
+      - action: rest_command.govee_balcony_lights
+        continue_on_error: true
+        response_variable: response
+        data:
+          type: "{{ type }}"
+          instance: "{{ instance }}"
+          value: "{{ value | default(0) }}"
+          scene_id: "{{ scene_id | default(0) }}"
+          param_id: "{{ param_id | default(0) }}"
+      - if: "{{ response is not defined or response.status != 200 or (response.content.code | default(0)) != 200 }}"
+        then:
+          - action: system_log.write
+            data:
+              level: warning
+              logger: balcony_lights
+              message: "Govee {{ instance }} failed: {{ response.content if response is defined else 'no answer' }}"
+      - action: homeassistant.update_entity
+        target:
+          entity_id: sensor.balcony_lights_cloud_state
+
+  # A colour or brightness change ends the scene. The time tells the scene automation not to bring the kept
+  # colour back
+  balcony_lights_scene_clear:
+    alias: "Balcony lights: scene cleared"
+    icon: mdi:palette-swatch-variant
+    mode: queued
+    sequence:
+      - if: "{{ not is_state('input_select.balcony_lights_scene', 'Off') }}"
+        then:
+          - action: input_datetime.set_datetime
+            target:
+              entity_id: input_datetime.balcony_lights_scene_cleared
+            data:
+              timestamp: "{{ now().timestamp() }}"
+          - action: input_select.select_option
+            target:
+              entity_id: input_select.balcony_lights_scene
+            data:
+              option: "Off"
+
   balcony_lights_on:
     alias: "Balcony lights: on"
     icon: mdi:string-lights
     mode: queued
     sequence:
-      # Without power from the socket the light is unavailable, it needs a few seconds to join the network
+      # Without power from the socket the lights are offline, they need about a minute to show up in the cloud
       - if: "{{ is_state('switch.balcony_plug_1', 'off') }}"
         then:
           - action: switch.turn_on
             target:
               entity_id: switch.balcony_plug_1
-      - wait_template: "{{ not is_state('light.balcony_string_lights', 'unavailable') }}"
-        timeout: "00:02:00"
-        continue_on_timeout: false
+      - repeat:
+          sequence:
+            - action: homeassistant.update_entity
+              target:
+                entity_id: sensor.balcony_lights_cloud_state
+            - delay: "00:00:10"
+          until: "{{ not is_state('light.balcony_string_lights', 'unavailable') or repeat.index >= 18 }}"
+      - condition: "{{ not is_state('light.balcony_string_lights', 'unavailable') }}"
       - variables:
           brightness: "{{ states('input_number.balcony_lights_brightness') | int(0) }}"
           color: "{{ states('input_text.balcony_lights_color') }}"
           kind: "{{ color.split(':')[0] if ':' in color else '' }}"
           values: "{{ color.split(':')[1].split(',') | map('float') | list if ':' in color else [] }}"
-          data: >-
-            {% set data = {} %}
-            {% if brightness > 0 %}{% set data = dict(data, brightness=brightness) %}{% endif %}
-            {% if kind == 'ct' and values | count == 1 %}{% set data = dict(data, color_temp_kelvin=values[0] | int) %}
-            {% elif kind == 'hs' and values | count == 2 %}{% set data = dict(data, hs_color=values) %}
-            {% endif %}
-            {{ data }}
-      - action: light.turn_on
-        target:
-          entity_id: light.balcony_string_lights
-        data: "{{ data }}"
+      - action: script.balcony_lights_send
+        data:
+          type: on_off
+          instance: powerSwitch
+          value: 1
+      - if: "{{ brightness > 0 }}"
+        then:
+          - action: script.balcony_lights_send
+            data:
+              type: range
+              instance: brightness
+              value: "{{ [1, (brightness / 2.55) | round] | max }}"
+      - choose:
+          - conditions: "{{ kind == 'ct' and values | count == 1 }}"
+            sequence:
+              - action: script.balcony_lights_send
+                data:
+                  type: color_setting
+                  instance: colorTemperatureK
+                  value: "{{ [2700, [values[0] | int, 6500] | min] | max }}"
+          - conditions: "{{ kind == 'hs' and values | count == 2 }}"
+            sequence:
+              # The template light turns it into RGB
+              - action: light.turn_on
+                target:
+                  entity_id: light.balcony_string_lights
+                data:
+                  hs_color: "{{ values }}"
 
   balcony_lights_off:
     alias: "Balcony lights: off"
     icon: mdi:string-lights-off
     mode: queued
     sequence:
-      # The socket stays on, so the light stays reachable over Matter
+      # The socket stays on, so the lights stay in the cloud
       - if: "{{ is_state('light.balcony_string_lights', 'on') }}"
         then:
-          - action: light.turn_off
-            target:
-              entity_id: light.balcony_string_lights
+          - action: script.balcony_lights_send
+            data:
+              type: on_off
+              instance: powerSwitch
+              value: 0

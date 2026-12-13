@@ -107,7 +107,7 @@ Fill in these values (see also [secrets/README.md](secrets/README.md)):
 | `tailscale/oauth_secret` | OAuth client secret from step 1.2 |
 | `mosquitto/ha_password`, `mosquitto/z2m_password`, `mosquitto/ps5_password` | random, e.g. `openssl rand -base64 24` |
 | `home_assistant/secrets_yaml` | content of HA's `secrets.yaml` (keys used in `config/`), without the keys below that are added to it |
-| `govee/api_key` | Govee API key for the balcony lights' scenes, added to HA's `secrets.yaml` as `govee_api_key`. Govee Home app → Profile → Settings → *Apply for API Key*, it comes by email |
+| `govee/api_key` | Govee API key for the balcony lights (they work only through it), added to HA's `secrets.yaml` as `govee_api_key`. Govee Home app → Profile → Settings → *Apply for API Key*, it comes by email |
 | `home_assistant/api_token` | leave empty for now, filled in step 1.7 |
 | `samba/password` | password for the media share |
 | `restic/password` | random, long. Store a copy in your password manager too |
@@ -239,7 +239,7 @@ Notes:
 
 - Home Assistant, Matter Server and Music Assistant run with `--network=host`, so the host firewall applies to them directly. Their ports are opened on the host, not with `-p`
 - Replies to a request the server sent come in without an open port, but only when the reply comes from the same address and port. Replies to a multicast or broadcast scan come from each device's own address, so the firewall drops them. Discovery by such a scan needs its reply port opened
-- **Govee lights local** isn't used, so UDP `4002` is closed. It finds Govee lights with a multicast scan to `239.255.255.250:4001`, and they answer on UDP `4002`, so using it needs that port opened in the HA module. The balcony string lights (H702A) use Matter instead: on that model Matter and Govee's LAN Control can't be on together
+- **Govee lights local** isn't used, so UDP `4002` is closed. It finds Govee lights with a multicast scan to `239.255.255.250:4001`, and they answer on UDP `4002`, so using it needs that port opened in the HA module. The balcony string lights (H702A) use the Govee cloud API instead
 - mDNS (`5353`) is opened by Avahi in `base`, so integrations that find devices with zeroconf need nothing more
 - Port forwarding on the router is a different thing, see [1.1](#11-router-dhcp-pool)
 
