@@ -3852,9 +3852,7 @@ views:
             secondary: "{{ 'Balcony · ' ~ ('On' if is_state(entity, 'on') else 'Off') }}"
             color: *toggle_color
             icon: mdi:airplane
-          # Event scenes of the balcony lights (automations/balcony_lights.yaml), from the top the first one that
-          # applies: Birthday, Easter, Valentine's Day, Oktoberfest, Thunderstorm, White Light. At every turn on, and
-          # when an event starts or ends over a scene the events picked
+          # Event scenes of the balcony lights (automations/balcony_lights.yaml), the list and order are in the hint
           - type: heading
             heading: Balcony lights events
             heading_style: subtitle
@@ -3863,7 +3861,19 @@ views:
             vertical: *toggle_vertical
             grid_options: *sched_toggle_grid_options
             hold_action: *toggle_hold_action
-            type: *toggle_type
+            type: custom:frog-bar-card
+            bar: null
+            hint: &balcony_events_hint |-
+              The balcony lights' event scenes, at every turn on, the first one from the top that applies and has its switch on:
+              1. Birthday: the two birthdays under Times (26.07, 04.10)
+              2. Halloween: 31.10 and 01.11
+              3. Easter: the Saturday before to Easter Monday
+              4. Valentine's Day: 14.02
+              5. Beer Festival: Oktoberfest, the Saturday after 15.09 to the first Sunday of October (at least 03.10)
+              6. Thunderstorm: while met.no shows lightning at home
+              7. Fall: all October
+              8. White Light: any other day
+              When an event starts or ends while the lights are on, the scene changes only if the events picked the running one
             entity: automation.balcony_lights_event_birthday
             primary: "Birthday"
             secondary: "{{ 'Balcony scene · ' ~ ('On' if is_state(entity, 'on') else 'Off') }}"
@@ -3874,7 +3884,22 @@ views:
             vertical: *toggle_vertical
             grid_options: *sched_toggle_grid_options
             hold_action: *toggle_hold_action
-            type: *toggle_type
+            type: custom:frog-bar-card
+            bar: null
+            hint: *balcony_events_hint
+            entity: automation.balcony_lights_event_halloween
+            primary: "Halloween"
+            secondary: "{{ 'Balcony scene · ' ~ ('On' if is_state(entity, 'on') else 'Off') }}"
+            color: *toggle_color
+            icon: mdi:halloween
+          - <<: *sched_toggle_base
+            tap_action: *toggle_tap_action
+            vertical: *toggle_vertical
+            grid_options: *sched_toggle_grid_options
+            hold_action: *toggle_hold_action
+            type: custom:frog-bar-card
+            bar: null
+            hint: *balcony_events_hint
             entity: automation.balcony_lights_event_easter
             primary: "Easter"
             secondary: "{{ 'Balcony scene · ' ~ ('On' if is_state(entity, 'on') else 'Off') }}"
@@ -3885,7 +3910,9 @@ views:
             vertical: *toggle_vertical
             grid_options: *sched_toggle_grid_options
             hold_action: *toggle_hold_action
-            type: *toggle_type
+            type: custom:frog-bar-card
+            bar: null
+            hint: *balcony_events_hint
             entity: automation.balcony_lights_event_valentine
             primary: "Valentine's Day"
             secondary: "{{ 'Balcony scene · ' ~ ('On' if is_state(entity, 'on') else 'Off') }}"
@@ -3896,7 +3923,9 @@ views:
             vertical: *toggle_vertical
             grid_options: *sched_toggle_grid_options
             hold_action: *toggle_hold_action
-            type: *toggle_type
+            type: custom:frog-bar-card
+            bar: null
+            hint: *balcony_events_hint
             entity: automation.balcony_lights_event_oktoberfest
             primary: "Oktoberfest"
             secondary: "{{ 'Balcony scene · ' ~ ('On' if is_state(entity, 'on') else 'Off') }}"
@@ -3907,7 +3936,9 @@ views:
             vertical: *toggle_vertical
             grid_options: *sched_toggle_grid_options
             hold_action: *toggle_hold_action
-            type: *toggle_type
+            type: custom:frog-bar-card
+            bar: null
+            hint: *balcony_events_hint
             entity: automation.balcony_lights_event_thunderstorm
             primary: "Thunderstorm"
             secondary: "{{ 'Balcony scene · ' ~ ('On' if is_state(entity, 'on') else 'Off') }}"
@@ -3918,7 +3949,22 @@ views:
             vertical: *toggle_vertical
             grid_options: *sched_toggle_grid_options
             hold_action: *toggle_hold_action
-            type: *toggle_type
+            type: custom:frog-bar-card
+            bar: null
+            hint: *balcony_events_hint
+            entity: automation.balcony_lights_event_fall
+            primary: "Fall"
+            secondary: "{{ 'Balcony scene · ' ~ ('On' if is_state(entity, 'on') else 'Off') }}"
+            color: *toggle_color
+            icon: mdi:leaf-maple
+          - <<: *sched_toggle_base
+            tap_action: *toggle_tap_action
+            vertical: *toggle_vertical
+            grid_options: *sched_toggle_grid_options
+            hold_action: *toggle_hold_action
+            type: custom:frog-bar-card
+            bar: null
+            hint: *balcony_events_hint
             entity: automation.balcony_lights_event_white_light
             primary: "White Light"
             secondary: "{{ 'Balcony scene · ' ~ ('On' if is_state(entity, 'on') else 'Off') }}"

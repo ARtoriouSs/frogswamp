@@ -18,9 +18,10 @@
 {%- endmacro %}
 
 {# The event scene for today, from the event automations that are on (automations/balcony_lights.yaml), the first
-   that applies: Birthday (input_datetime.date_birthday_mine / _partner), Easter (the day before to the day after),
-   Valentine's Day, Beer Festival (Oktoberfest: from the Saturday after 15.09 to the first Sunday of October, at
-   least to 03.10), Thunderstorm (met.no shows lightning), White Light. Empty when none #}
+   that applies: Birthday (input_datetime.date_birthday_mine / _partner), Halloween (31.10 and 01.11), Easter (the
+   day before to the day after), Valentine's Day, Beer Festival (Oktoberfest: from the Saturday after 15.09 to the
+   first Sunday of October, at least to 03.10), Thunderstorm (met.no shows lightning), Fall (all October), White
+   Light. Empty when none #}
 {% macro balcony_lights_event_scene() -%}
 {%- set today = now().date() -%}
 {%- set y = today.year -%}
@@ -37,10 +38,12 @@
 {%- set birthdays = [states('input_datetime.date_birthday_mine')[5:10], states('input_datetime.date_birthday_partner')[5:10]] -%}
 {%- set rules = [
   ('birthday', 'Birthday', md in birthdays),
+  ('halloween', 'Halloween', md in ['10-31', '11-01']),
   ('easter', 'Easter', ((today - easter).days | abs) <= 1),
   ('valentine', "Valentine's Day", md == '02-14'),
   ('oktoberfest', 'Beer Festival', fest_start <= today <= fest_end),
   ('thunderstorm', 'Thunderstorm', states('weather.forecast_home_assistant') in ['lightning', 'lightning-rainy']),
+  ('fall', 'Fall', today.month == 10),
   ('white_light', 'White Light', true),
 ] -%}
 {%- set ns = namespace(scene='') -%}
