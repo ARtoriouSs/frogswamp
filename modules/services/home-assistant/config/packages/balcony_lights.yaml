@@ -242,6 +242,14 @@ template:
               type: color_setting
               instance: colorRgb
               value: "{{ r * 65536 + g * 256 + b }}"
+          # One call with a colour and a brightness runs only this action, the brightness comes as a variable
+          - if: "{{ brightness is defined }}"
+            then:
+              - action: script.balcony_lights_send
+                data:
+                  type: range
+                  instance: brightness
+                  value: "{{ [1, (brightness / 2.55) | round] | max }}"
         set_temperature:
           - action: script.balcony_lights_scene_clear
           - action: script.balcony_lights_send
@@ -249,12 +257,28 @@ template:
               type: color_setting
               instance: colorTemperatureK
               value: "{{ [2700, [color_temp_kelvin, 6500] | min] | max }}"
+          # One call with a colour and a brightness runs only this action, the brightness comes as a variable
+          - if: "{{ brightness is defined }}"
+            then:
+              - action: script.balcony_lights_send
+                data:
+                  type: range
+                  instance: brightness
+                  value: "{{ [1, (brightness / 2.55) | round] | max }}"
         set_effect:
           - action: input_select.select_option
             target:
               entity_id: input_select.balcony_lights_scene
             data:
               option: "{{ effect }}"
+          # One call with a colour and a brightness runs only this action, the brightness comes as a variable
+          - if: "{{ brightness is defined }}"
+            then:
+              - action: script.balcony_lights_send
+                data:
+                  type: range
+                  instance: brightness
+                  value: "{{ [1, (brightness / 2.55) | round] | max }}"
 
 script:
   # One command to the lights, then the state is read again. A change while they are off turns them on first
