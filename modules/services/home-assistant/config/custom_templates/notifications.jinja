@@ -271,7 +271,7 @@
 {% macro notification_sign(kind, id) -%}
 {%- set item = notification_catalog() | from_json | selectattr('id', 'eq', id) | first -%}
 {%- set own = states('input_text.notification_' ~ kind ~ '_' ~ id) | string | trim | lower -%}
-{%- set value = own if own == 'none' or own is match('^[a-z0-9_]+:([0-9.]+|while)$') else ((item[kind] if item else none) or 'none') -%}
+{%- set value = own if own == 'none' or own is match('^[a-z0-9_]+:([0-9.]+|while)$') else ((item.get(kind) if item else none) or 'none') -%}
 {%- if value == 'none' -%}
 {{- {} | to_json -}}
 {%- else -%}
