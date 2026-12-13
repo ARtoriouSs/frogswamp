@@ -14,6 +14,14 @@ input_number:
     max: 255
     step: 1
     mode: box
+  balcony_lights_music_sensitivity:
+    name: Balcony lights music sensitivity
+    icon: mdi:microphone
+    min: 0
+    max: 100
+    step: 5
+    unit_of_measurement: "%"
+    mode: slider
 
 # A Govee scene, the light's effect. Off goes back to the colour kept above
 input_select:
@@ -142,6 +150,30 @@ input_select:
       - "Halloween Night"
       - "A&M"
 
+# Music mode: the lights react to sound from their own microphone (in the controller on the balcony). Off goes back
+# to the kept colour, like the scene. A scene and music mode end each other
+  balcony_lights_music:
+    name: Balcony lights music mode
+    icon: mdi:music-note
+    options:
+      - "Off"
+      - Rhythm
+      - Sway
+      - Flow
+      - Star
+      - Twinkle
+      - Hopping
+      - Rolling
+      - Day and Night
+      - Piano Keys
+      - Separation
+
+input_boolean:
+  # On: the lights pick the colours, off: the light's colour
+  balcony_lights_music_auto_color:
+    name: Balcony lights music auto colour
+    icon: mdi:palette
+
 input_text:
   # "ct:<kelvin>" or "hs:<hue>,<saturation>", empty before the first change
   balcony_lights_color:
@@ -181,7 +213,8 @@ rest:
           {{ ns.state | to_json }}
 
 rest_command:
-  # One capability, see the Govee API: value is a number, or a scene with scene_id and param_id
+  # One capability, see the Govee API: value is a number, a scene with scene_id and param_id, or music mode with
+  # music_mode, sensitivity, auto_color and rgb
   govee_balcony_lights:
     url: https://openapi.api.govee.com/router/api/v1/device/control
     method: post
@@ -192,7 +225,10 @@ rest_command:
     payload: >-
       {"requestId": "{{ now().timestamp() | int }}", "payload": {"sku": "H702A", "device": "24:A7:DB:C3:45:C6:45:19",
        "capability": {"type": "devices.capabilities.{{ type }}", "instance": "{{ instance }}",
-       "value": {% if instance == 'lightScene' %}{"id": {{ scene_id }}, "paramId": {{ param_id }}}{% else %}{{ value | int }}{% endif %}}}}
+       "value": {% if instance == 'lightScene' %}{"id": {{ scene_id }}, "paramId": {{ param_id }}}
+       {%- elif instance == 'musicMode' %}{"musicMode": {{ music_mode }}, "sensitivity": {{ sensitivity }}, "autoColor": {{ auto_color }}
+         {%- if auto_color | int == 0 %}, "rgb": {{ rgb }}{% endif %}}
+       {%- else %}{{ value | int }}{% endif %}}}}
 
 template:
   - light:
@@ -229,8 +265,8 @@ template:
               type: on_off
               instance: powerSwitch
               value: 0
+        # A brightness change keeps a scene or music mode running, a colour ends them
         set_level:
-          - action: script.balcony_lights_scene_clear
           - action: script.balcony_lights_send
             data:
               type: range
@@ -298,6 +334,14 @@ script:
         description: lightScene only
       param_id:
         description: lightScene only
+      music_mode:
+        description: musicMode only, 0-9 (Rhythm ... Separation)
+      sensitivity:
+        description: musicMode only, 0-100
+      auto_color:
+        description: musicMode only, 1 or 0
+      rgb:
+        description: musicMode only, the colour as one number when auto_color is 0
     sequence:
       - if: "{{ instance != 'powerSwitch' and not is_state('light.balcony_string_lights', 'on') }}"
         then:
@@ -316,6 +360,10 @@ script:
           value: "{{ value | default(0) }}"
           scene_id: "{{ scene_id | default(0) }}"
           param_id: "{{ param_id | default(0) }}"
+          music_mode: "{{ music_mode | default(0) }}"
+          sensitivity: "{{ sensitivity | default(50) }}"
+          auto_color: "{{ auto_color | default(1) }}"
+          rgb: "{{ rgb | default(16777215) }}"
       - if: "{{ response is not defined or response.status != 200 or (response.content.code | default(0)) != 200 }}"
         then:
           - action: system_log.write
@@ -327,14 +375,22 @@ script:
         target:
           entity_id: sensor.balcony_lights_cloud_state
 
-  # A colour or brightness change ends the scene. The time tells the scene automation not to bring the kept
-  # colour back
+  # A colour or brightness change ends the scene and music mode, a scene ends music mode and the other way round.
+  # The time tells their automations not to bring the kept colour back
   balcony_lights_scene_clear:
-    alias: "Balcony lights: scene cleared"
+    alias: "Balcony lights: scene and music cleared"
     icon: mdi:palette-swatch-variant
     mode: queued
+    fields:
+      keep:
+        description: scene or music to keep that one, empty to clear both
     sequence:
-      - if: "{{ not is_state('input_select.balcony_lights_scene', 'Off') }}"
+      - variables:
+          selects: >-
+            {{ [('scene', 'input_select.balcony_lights_scene'), ('music', 'input_select.balcony_lights_music')]
+               | rejectattr(0, 'eq', keep | default('')) | map(attribute=1)
+               | reject('is_state', 'Off') | list }}
+      - if: "{{ selects | count > 0 }}"
         then:
           - action: input_datetime.set_datetime
             target:
@@ -343,7 +399,7 @@ script:
               timestamp: "{{ now().timestamp() }}"
           - action: input_select.select_option
             target:
-              entity_id: input_select.balcony_lights_scene
+              entity_id: "{{ selects }}"
             data:
               option: "Off"
 

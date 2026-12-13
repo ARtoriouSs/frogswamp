@@ -89,6 +89,9 @@
           sequence:
             - variables:
                 scene: "{% from 'govee_scenes.jinja' import govee_scene %}{{ govee_scene(trigger.to_state.state) | string }}"
+            - action: script.balcony_lights_scene_clear
+              data:
+                keep: scene
             - if: "{{ scene | trim != '' }}"
               then:
                 - action: script.balcony_lights_send
@@ -104,7 +107,53 @@
           sequence:
             - action: script.balcony_lights_on
 
-# The scene is over when the lights go off, also from the Govee app or the socket
+# Music mode from input_select.balcony_lights_music, with its sensitivity and auto colour. Off goes back to the kept
+# brightness and colour, unless something else put it to Off (script.balcony_lights_scene_clear)
+- id: repo_balcony_lights_music
+  alias: "Balcony lights: music mode"
+  mode: restart
+  triggers:
+    - trigger: state
+      entity_id: input_select.balcony_lights_music
+      id: mode
+    - trigger: state
+      entity_id:
+        - input_number.balcony_lights_music_sensitivity
+        - input_boolean.balcony_lights_music_auto_color
+      id: option
+  conditions:
+    - "{{ trigger.to_state.state not in ['unavailable', 'unknown'] }}"
+  actions:
+    - variables:
+        music: "{{ states('input_select.balcony_lights_music') }}"
+    - choose:
+        - conditions: "{{ music != 'Off' }}"
+          sequence:
+            # The slider sends many changes, only the last one counts
+            - if: "{{ trigger.id == 'option' }}"
+              then:
+                - delay: "00:00:02"
+            - action: script.balcony_lights_scene_clear
+              data:
+                keep: music
+            - variables:
+                rgb: "{{ state_attr('light.balcony_string_lights', 'rgb_color') or [255, 255, 255] }}"
+            - action: script.balcony_lights_send
+              data:
+                type: music_setting
+                instance: musicMode
+                music_mode: "{{ state_attr('input_select.balcony_lights_music', 'options').index(music) - 1 }}"
+                sensitivity: "{{ states('input_number.balcony_lights_music_sensitivity') | int(50) }}"
+                auto_color: "{{ 1 if is_state('input_boolean.balcony_lights_music_auto_color', 'on') else 0 }}"
+                rgb: "{{ rgb[0] * 65536 + rgb[1] * 256 + rgb[2] }}"
+        - conditions: >-
+            {% set cleared = as_datetime(states('input_datetime.balcony_lights_scene_cleared'), none) %}
+            {{ trigger.id == 'mode' and is_state('light.balcony_string_lights', 'on')
+               and (cleared is none or now() - as_local(cleared) > timedelta(seconds=3)) }}
+          sequence:
+            - action: script.balcony_lights_on
+
+# The scene and music mode are over when the lights go off, also from the Govee app or the socket
 - id: repo_balcony_lights_scene_reset
   alias: "Balcony lights: scene back to Off"
   triggers:
@@ -113,8 +162,6 @@
       to:
         - "off"
         - unavailable
-  conditions:
-    - "{{ not is_state('input_select.balcony_lights_scene', 'Off') }}"
   actions:
     - action: script.balcony_lights_scene_clear
 

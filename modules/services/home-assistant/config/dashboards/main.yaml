@@ -2648,6 +2648,54 @@ views:
               rows: 2
             tap_action:
               action: more-info
+          # Music mode (automations/balcony_lights.yaml): the lights react to sound from their microphone on the
+          # balcony. A scene, a colour change and the off end it, Off goes back to the kept colour
+          - &balcony_lights_music
+            type: custom:mushroom-template-card
+            entity: input_select.balcony_lights_music
+            primary: Music mode
+            secondary: "{{ states(entity) }}"
+            icon: mdi:music-note
+            color: "{{ 'amber' if not is_state(entity, 'Off') else 'disabled' }}"
+            features_position: bottom
+            features:
+              - type: select-options
+            grid_options:
+              columns: 12
+              rows: 2
+            tap_action:
+              action: more-info
+          - &balcony_lights_music_sensitivity
+            type: custom:mushroom-template-card
+            entity: input_number.balcony_lights_music_sensitivity
+            primary: Sensitivity
+            secondary: "{{ states(entity) | int(0) }} %"
+            icon: mdi:microphone
+            color: amber
+            features_position: bottom
+            features:
+              - type: numeric-input
+                style: slider
+            grid_options:
+              columns: 6
+              rows: 2
+            tap_action:
+              action: more-info
+          - &balcony_lights_music_auto_color
+            <<: *toggle_base
+            hold_action: *toggle_hold_action
+            type: *toggle_type
+            entity: input_boolean.balcony_lights_music_auto_color
+            primary: Auto colour
+            secondary: "{{ 'Lights pick' if is_state(entity, 'on') else 'Light colour' }}"
+            icon: mdi:palette
+            color: "{{ 'amber' if is_state(entity, 'on') else 'disabled' }}"
+            vertical: false
+            grid_options:
+              columns: 6
+              rows: 2
+            tap_action:
+              action: toggle
           - <<: *toggle_base
             hold_action: *toggle_hold_action
             type: *toggle_type
@@ -8802,6 +8850,9 @@ views:
             heading_style: subtitle
           - *balcony_string_lights
           - *balcony_lights_scene
+          - *balcony_lights_music
+          - *balcony_lights_music_sensitivity
+          - *balcony_lights_music_auto_color
           # One meter for both sockets, so each button shows the plug's total power
           - type: heading
             heading: Plug
