@@ -94,6 +94,7 @@
             - variables:
                 scene: "{% from 'govee_scenes.jinja' import govee_scene %}{{ govee_scene(trigger.to_state.state) | string }}"
                 diy: "{% from 'govee_scenes.jinja' import govee_diy %}{{ govee_diy(trigger.to_state.state) | string }}"
+                snapshot: "{% from 'govee_scenes.jinja' import govee_snapshot %}{{ govee_snapshot(trigger.to_state.state) | string }}"
             - action: script.balcony_lights_scene_clear
               data:
                 keep: scene
@@ -114,6 +115,14 @@
                         type: dynamic_scene
                         instance: diyScene
                         value: "{{ diy }}"
+                # A snapshot from the Govee app
+                - conditions: "{{ snapshot | trim != '' }}"
+                  sequence:
+                    - action: script.balcony_lights_send
+                      data:
+                        type: dynamic_scene
+                        instance: snapshot
+                        value: "{{ snapshot }}"
         - conditions: >-
             {% set cleared = as_datetime(states('input_datetime.balcony_lights_scene_cleared'), none) %}
             {{ is_state('light.balcony_string_lights', 'on')
@@ -201,7 +210,7 @@
 
 # Event scenes. Each automation is the switch of one event (Schedules tab, Balcony lights events) and starts
 # script.balcony_lights_event, which picks the first event that applies today among the ones that are on
-# (custom_templates/balcony_lights.jinja): Christmas Gift, Birthday, Polish flag, Halloween, Easter, Valentine's Day,
+# (custom_templates/balcony_lights.jinja): Christmas Gift, Birthday, Polish flag, White-red-white, Halloween, Easter, Valentine's Day,
 # Oktoberfest, Thunderstorm, Christmas Decor, Fall, White Light
 # Birthday on the two birthdays of the Times table
 - id: repo_balcony_lights_event_birthday
@@ -255,6 +264,28 @@
 # Polish flag (a DIY scene from the Govee app) on Independence Day 11.11 and the majówka 01-03.05
 - id: repo_balcony_lights_event_polish_flag
   alias: "Balcony lights event: Polish flag"
+  mode: queued
+  triggers:
+    - trigger: state
+      entity_id: light.balcony_string_lights
+      to: "on"
+      id: "on"
+    - trigger: time
+      at: "00:00:05"
+      id: change
+  conditions:
+    # Turned on: from off, or after more than a minute unavailable (a failed state read is shorter)
+    - >-
+      {{ trigger.id != 'on' or (trigger.from_state is not none and (trigger.from_state.state == 'off'
+         or (trigger.from_state.state == 'unavailable' and now() - trigger.from_state.last_changed > timedelta(minutes=1)))) }}
+  actions:
+    - action: script.balcony_lights_event
+      data:
+        reason: "{{ 'on' if trigger.id == 'on' else 'change' }}"
+
+# White-red-white (the snapshot bchb from the Govee app) on 25.03, above Easter when they meet
+- id: repo_balcony_lights_event_march_25
+  alias: "Balcony lights event: March 25"
   mode: queued
   triggers:
     - trigger: state

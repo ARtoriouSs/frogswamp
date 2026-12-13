@@ -11,3 +11,10 @@
 {%- set scenes = {"Polish flag": 27522689} -%}
 {{ scenes[name] if name in scenes else '' }}
 {%- endmacro %}
+
+{# Snapshots saved in the Govee app (they appear in user/devices): HA name -> id. The app name is in the comment.
+   A new one needs its line here and its option in input_select.balcony_lights_scene #}
+{% macro govee_snapshot(name) -%}
+{%- set scenes = {"White-red-white": 4773061} -%}{# bchb #}
+{{ scenes[name] if name in scenes else '' }}
+{%- endmacro %}

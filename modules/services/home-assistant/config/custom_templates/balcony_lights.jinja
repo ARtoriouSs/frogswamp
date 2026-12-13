@@ -19,7 +19,8 @@
 
 {# The event scene for today, from the event automations that are on (automations/balcony_lights.yaml), the first
    that applies: Christmas Gift (24-26.12, 31.12 and 01.01), Birthday (input_datetime.date_birthday_mine /
-   _partner), Polish flag (a DIY scene: 11.11 and the majówka 01-03.05), Halloween (31.10 and 01.11), Easter (the day before to the day after), Valentine's Day, Beer Festival
+   _partner), Polish flag (a DIY scene: 11.11 and the majówka 01-03.05), White-red-white (a snapshot:
+   25.03), Halloween (31.10 and 01.11), Easter (the day before to the day after), Valentine's Day, Beer Festival
    (Oktoberfest: from the Saturday after 15.09 to the first Sunday of October, at least to 03.10), Thunderstorm
    (met.no shows lightning), Christmas Decor (December and January), Fall (all October), White Light. Empty when
    none #}
@@ -41,6 +42,7 @@
   ('christmas_gift', 'Christmas Gift', md in ['12-24', '12-25', '12-26', '12-31', '01-01']),
   ('birthday', 'Birthday', md in birthdays),
   ('polish_flag', 'Polish flag', md in ['11-11', '05-01', '05-02', '05-03']),
+  ('march_25', 'White-red-white', md == '03-25'),
   ('halloween', 'Halloween', md in ['10-31', '11-01']),
   ('easter', 'Easter', ((today - easter).days | abs) <= 1),
   ('valentine', "Valentine's Day", md == '02-14'),
