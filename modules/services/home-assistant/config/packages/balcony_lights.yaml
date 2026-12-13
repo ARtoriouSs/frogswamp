@@ -149,6 +149,8 @@ input_select:
       - "ZDP Trio"
       - "Halloween Night"
       - "A&M"
+      # DIY scenes from the Govee app (custom_templates/govee_scenes.jinja)
+      - "Polish flag"
 
 # Music mode: the lights react to sound from their own microphone (in the controller on the balcony). Off goes back
 # to the kept colour, like the scene. A scene and music mode end each other

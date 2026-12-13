@@ -3865,16 +3865,17 @@ views:
             bar: null
             hint: &balcony_events_hint |-
               The balcony lights' event scenes, at every turn on, the first one from the top that applies and has its switch on:
-              1. Birthday: the two birthdays under Times (26.07, 04.10)
-              2. Christmas Gift: Christmas 24-26.12 and New Year 31.12-01.01
-              3. Halloween: 31.10 and 01.11
-              4. Easter: the Saturday before to Easter Monday
-              5. Valentine's Day: 14.02
-              6. Beer Festival: Oktoberfest, the Saturday after 15.09 to the first Sunday of October (at least 03.10)
-              7. Thunderstorm: while met.no shows lightning at home
-              8. Christmas Decor: all December and January
-              9. Fall: all October
-              10. White Light: any other day
+              1. Christmas Gift: Christmas 24-26.12 and New Year 31.12-01.01
+              2. Birthday: the two birthdays under Times (26.07, 04.10)
+              3. Polish flag (DIY scene): Independence Day 11.11 and the majówka 01-03.05
+              4. Halloween: 31.10 and 01.11
+              5. Easter: the Saturday before to Easter Monday
+              6. Valentine's Day: 14.02
+              7. Beer Festival: Oktoberfest, the Saturday after 15.09 to the first Sunday of October (at least 03.10)
+              8. Thunderstorm: while met.no shows lightning at home
+              9. Christmas Decor: all December and January
+              10. Fall: all October
+              11. White Light: any other day
               When an event starts or ends while the lights are on, the scene changes only if the events picked the running one
             entity: automation.balcony_lights_event_birthday
             primary: "Birthday"
@@ -3894,6 +3895,19 @@ views:
             secondary: "{{ 'Balcony scene · ' ~ ('On' if is_state(entity, 'on') else 'Off') }}"
             color: *toggle_color
             icon: mdi:gift
+          - <<: *sched_toggle_base
+            tap_action: *toggle_tap_action
+            vertical: *toggle_vertical
+            grid_options: *sched_toggle_grid_options
+            hold_action: *toggle_hold_action
+            type: custom:frog-bar-card
+            bar: null
+            hint: *balcony_events_hint
+            entity: automation.balcony_lights_event_polish_flag
+            primary: "Polish flag"
+            secondary: "{{ 'Balcony scene · ' ~ ('On' if is_state(entity, 'on') else 'Off') }}"
+            color: *toggle_color
+            icon: mdi:flag
           - <<: *sched_toggle_base
             tap_action: *toggle_tap_action
             vertical: *toggle_vertical
