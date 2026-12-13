@@ -38,6 +38,16 @@
           restartUnits = [ "homepage-dashboard.service" ];
         };
       })
+      # HA's secrets.yaml: the stored one plus the keys kept as their own secrets
+      (lib.mkIf config.frogswamp.homeAssistant.enable {
+        "ha-secrets.yaml" = {
+          content = ''
+            ${config.sops.placeholder."home_assistant/secrets_yaml"}
+            govee_api_key: ${config.sops.placeholder."govee/api_key"}
+          '';
+          restartUnits = [ "podman-home-assistant.service" ];
+        };
+      })
     ];
     age.sshKeyPaths = [ "/etc/ssh/ssh_host_ed25519_key" ];
     secrets = lib.mkMerge [
@@ -65,6 +75,7 @@
       })
       (lib.mkIf config.frogswamp.homeAssistant.enable {
         "home_assistant/secrets_yaml" = { };
+        "govee/api_key" = { };
       })
       (lib.mkIf config.frogswamp.samba.enable {
         "samba/password".restartUnits = [ "samba-set-password.service" ];
@@ -187,7 +198,7 @@
       };
     };
     homeAssistant = {
-      secretsFile = lib.mkDefault config.sops.secrets."home_assistant/secrets_yaml".path;
+      secretsFile = lib.mkDefault config.sops.templates."ha-secrets.yaml".path;
       haTokenFile = lib.mkDefault config.sops.secrets."home_assistant/api_token".path;
     };
     monitoring = {

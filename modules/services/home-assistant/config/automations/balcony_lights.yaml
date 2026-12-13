@@ -57,3 +57,66 @@
             entity_id: input_text.balcony_lights_color
           data:
             value: "{{ color | trim }}"
+
+# A Govee scene from input_select.balcony_lights_scene, through the Govee cloud. The lights get power and turn on
+# first. Off picked on the dashboard goes back to the kept brightness and colour over Matter
+- id: repo_balcony_lights_scene
+  alias: "Balcony lights: Govee scene"
+  mode: restart
+  triggers:
+    - trigger: state
+      entity_id: input_select.balcony_lights_scene
+  conditions:
+    - "{{ trigger.to_state.state not in ['unavailable', 'unknown'] }}"
+  actions:
+    - choose:
+        - conditions: "{{ trigger.to_state.state != 'Off' }}"
+          sequence:
+            - if: "{{ not is_state('light.balcony_string_lights', 'on') }}"
+              then:
+                - action: script.balcony_lights_on
+            - variables:
+                scene: "{% from 'govee_scenes.jinja' import govee_scene %}{{ govee_scene(trigger.to_state.state) }}"
+            - if: "{{ scene | string | trim != '' }}"
+              then:
+                - action: rest_command.govee_balcony_lights_scene
+                  continue_on_error: true
+                  data:
+                    scene_id: "{{ (scene | string).split(' ')[0] }}"
+                    param_id: "{{ (scene | string).split(' ')[1] }}"
+        - conditions: >-
+            {{ trigger.to_state.context.user_id is not none
+               and is_state('light.balcony_string_lights', 'on') }}
+          sequence:
+            - action: script.balcony_lights_on
+
+# The scene is over when the lights go off or get a colour or brightness over Matter. Matter doesn't see the scene
+# itself, so only changes after the scene was sent count
+- id: repo_balcony_lights_scene_reset
+  alias: "Balcony lights: scene back to Off"
+  mode: queued
+  triggers:
+    - trigger: state
+      entity_id: light.balcony_string_lights
+      to:
+        - "off"
+        - unavailable
+    - trigger: state
+      entity_id: light.balcony_string_lights
+      attribute: brightness
+    - trigger: state
+      entity_id: light.balcony_string_lights
+      attribute: hs_color
+    - trigger: state
+      entity_id: light.balcony_string_lights
+      attribute: color_temp_kelvin
+  conditions:
+    - "{{ not is_state('input_select.balcony_lights_scene', 'Off') }}"
+    - "{{ state_attr('automation.balcony_lights_govee_scene', 'current') | int(0) == 0 }}"
+    - "{{ now() - states.input_select.balcony_lights_scene.last_changed > timedelta(seconds=5) }}"
+  actions:
+    - action: input_select.select_option
+      target:
+        entity_id: input_select.balcony_lights_scene
+      data:
+        option: "Off"

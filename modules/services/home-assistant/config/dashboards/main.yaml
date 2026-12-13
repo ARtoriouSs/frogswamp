@@ -2630,6 +2630,23 @@ views:
               action: toggle
             hold_action:
               action: more-info
+          # Govee scenes through the Govee cloud (automations/balcony_lights.yaml). Off goes back to the kept colour,
+          # a colour or brightness change and the off end the scene too
+          - &balcony_lights_scene
+            type: custom:mushroom-template-card
+            entity: input_select.balcony_lights_scene
+            primary: Scene
+            secondary: "{{ states(entity) }}"
+            icon: mdi:palette-swatch-variant
+            color: "{{ 'amber' if not is_state(entity, 'Off') else 'disabled' }}"
+            features_position: bottom
+            features:
+              - type: select-options
+            grid_options:
+              columns: 12
+              rows: 2
+            tap_action:
+              action: more-info
           - <<: *toggle_base
             hold_action: *toggle_hold_action
             type: *toggle_type
@@ -8772,6 +8789,7 @@ views:
             heading: Lights
             heading_style: subtitle
           - *balcony_string_lights
+          - *balcony_lights_scene
           # One meter for both sockets, so each button shows the plug's total power
           - type: heading
             heading: Plug
