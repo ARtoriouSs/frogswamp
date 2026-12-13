@@ -87,6 +87,7 @@ frontend:
     - /local/frogswamp/tab-dividers.js?v=2
     - /local/frogswamp/guest-landing.js
     - /local/frogswamp/hint-card.js?v=3
+    - /local/frogswamp/vacation-dialog.js
     - /local/frogswamp/bar-card.js?v=6
     - /local/frogswamp/calendar-resize.js
     - /local/frogswamp/daily-chart.js?v=34

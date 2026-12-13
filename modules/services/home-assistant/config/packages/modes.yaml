@@ -22,7 +22,7 @@ input_select:
       - Office
       - Both
 
-# How many days a mode turned on by hand lasts: 1 is until tomorrow 12:00, 2 until the day after, 0 = no end, until it
+# How many days a mode turned on by hand lasts: 1 is until tomorrow 12:00 (Vacation and Arm mode tonight 00:00), 2 until the day after, 0 = no end, until it
 # is turned off. Set before the start, or while it is on to move its end. Back to 1 when the mode ends, Arm mode back to 0
 # (automations/modes.yaml). Arm mode itself is in packages/security.yaml
 input_number:
@@ -51,7 +51,7 @@ input_number:
     mode: box
     unit_of_measurement: d
 
-# When a mode ends, at 12:00, Vacation at 00:00 (custom_templates/modes.jinja). 1970, a time in the past or another time
+# When a mode ends, at 12:00, Vacation and Arm mode at 00:00 (custom_templates/modes.jinja). 1970, a time in the past or another time
 # of day means no end is set: the mode is off, or only the calendar keeps it on
   mode_days_arm_mode:
     name: Arm mode days
@@ -61,6 +61,45 @@ input_number:
     step: 1
     mode: box
     unit_of_measurement: d
+
+# The Vacation card's dialog (www/vacation-dialog.js). With arm, Arm mode gets Vacation's days, so both end at the
+# same midnight, or both have no end with 0 days. Arm mode that is already on gets Vacation's end
+script:
+  vacation_start:
+    alias: Turn on Vacation
+    icon: mdi:airplane
+    mode: single
+    fields:
+      arm:
+        name: Arm mode too
+        selector:
+          boolean:
+    sequence:
+      - variables:
+          days: "{{ states('input_number.mode_days_vacation') | int(1) }}"
+      - action: input_boolean.turn_on
+        target:
+          entity_id: input_boolean.vacation
+      - if: "{{ arm | default(false) }}"
+        then:
+          - if: "{{ is_state('input_boolean.arm_mode', 'on') }}"
+            then:
+              - action: input_datetime.set_datetime
+                target:
+                  entity_id: input_datetime.mode_end_arm_mode
+                data:
+                  datetime: >-
+                    {% from 'modes.jinja' import mode_end_time %}
+                    {{ ((now().date() + timedelta(days=days)) ~ ' ' ~ mode_end_time('arm_mode')) if days > 0 else '1970-01-01 00:00:00' }}
+            else:
+              - action: input_number.set_value
+                target:
+                  entity_id: input_number.mode_days_arm_mode
+                data:
+                  value: "{{ days }}"
+              - action: input_boolean.turn_on
+                target:
+                  entity_id: input_boolean.arm_mode
 
 input_datetime:
   mode_end_day_off:

@@ -116,7 +116,7 @@
                     target:
                       entity_id: "{{ repeat.item.switch }}"
 
-# A mode turned on by hand ends input_number.mode_days_<mode> days from today, at 12:00 (Vacation at 00:00,
+# A mode turned on by hand ends input_number.mode_days_<mode> days from today, at 12:00 (Vacation and Arm mode at 00:00,
 # custom_templates/modes.jinja), or never with 0 days. One turned on by the calendar gets no end, its event ends it
 - id: repo_modes_days_start
   alias: "Modes: set the end when a mode turns on"
@@ -235,7 +235,7 @@
       data:
         value: "{{ 0 if mode_name == 'arm_mode' else 1 }}"
 
-# At 12:00 and at 00:00 for Vacation, also at HA start for an end that passed while HA was down. An end at another time
+# At 12:00, and at 00:00 for Vacation and Arm mode, also at HA start for an end that passed while HA was down. An end at another time
 # of day, or in 1970, isn't one. During an event the mode stays on, the event ends it.
 # A mode this turns off sends Mode ended (Notifications tab). Turned off by hand it sends nothing
 - id: repo_modes_days_end
