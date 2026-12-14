@@ -471,17 +471,20 @@ script:
                 rgb: "{{ rgb | default(16777215) }}"
             - variables:
                 result: "{{ answer }}"
-            # On and off: the next state read must show it
+            # On and off: the state must show it within 15 s (the cloud is a few seconds behind), read every 3 s
             - if: "{{ result.ok and power_wanted != '' }}"
               then:
-                - delay: "00:00:03"
-                - action: homeassistant.update_entity
-                  target:
-                    entity_id: sensor.balcony_lights_cloud_state
+                - repeat:
+                    sequence:
+                      - delay: "00:00:03"
+                      - action: homeassistant.update_entity
+                        target:
+                          entity_id: sensor.balcony_lights_cloud_state
+                    until: "{{ is_state('light.balcony_string_lights', power_wanted) or repeat.index >= 5 }}"
                 - variables:
                     result: >-
                       {{ result if is_state('light.balcony_string_lights', power_wanted)
-                         else {'ok': false, 'error': 'the state still shows ' ~ states('light.balcony_string_lights')} }}
+                         else {'ok': false, 'error': 'after 15 s the state still shows ' ~ states('light.balcony_string_lights')} }}
           until: "{{ result.ok or power_wanted == '' or repeat.index >= 3 }}"
       - if: "{{ not result.ok }}"
         then:
@@ -513,9 +516,9 @@ script:
       note:
         description: Optional, what HA did instead
     sequence:
-      - variables:
-          last: "{{ as_datetime(states('input_datetime.balcony_lights_failed_at'), none) }}"
-      - condition: "{{ last is none or now() - as_local(last) > timedelta(minutes=30) }}"
+      - condition: >-
+          {% set last = as_datetime(states('input_datetime.balcony_lights_failed_at'), none) %}
+          {{ last is none or now() - as_local(last) > timedelta(minutes=30) }}
       - action: input_datetime.set_datetime
         target:
           entity_id: input_datetime.balcony_lights_failed_at
