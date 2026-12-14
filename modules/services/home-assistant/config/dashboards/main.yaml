@@ -7296,6 +7296,9 @@ views:
           - type: heading
             heading: Batteries
             icon: mdi:battery
+          - type: heading
+            heading: Living room
+            heading_style: subtitle
           - &replaceable_battery
             <<: &replaceable_battery_base
               type: custom:frog-bar-card
@@ -7310,61 +7313,73 @@ views:
                 rows: 1
               tap_action:
                 action: more-info
+            entity: sensor.living_room_temperature_screen_battery
+            primary: Temp. screen
+            icon: mdi:thermometer
+          - <<: *replaceable_battery_base
             entity: sensor.leak_sensor_kitchen_battery
             primary: Leak sensor kitchen
-            icon: &replaceable_battery_icon mdi:water-alert
-          - <<: *replaceable_battery_base
-            icon: *replaceable_battery_icon
-            entity: sensor.leak_sensor_master_bathroom_battery
-            primary: Leak sensor master bathroom
-          - <<: *replaceable_battery_base
-            entity: sensor.living_room_temperature_screen_battery
-            primary: Temp. screen living room
-            icon: mdi:thermometer
-          - <<: *replaceable_battery_base
-            entity: sensor.master_bathroom_temperature_sensor_battery
-            primary: Temp. sensor master bathroom
-            icon: mdi:thermometer
-          - <<: *replaceable_battery_base
-            entity: sensor.balcony_temperature_sensor_battery
-            primary: Temp. sensor balcony
-            icon: mdi:thermometer
-          - <<: *replaceable_battery_base
-            entity: sensor.office_switch_battery
-            primary: Office switch
-            icon: mdi:remote
+            icon: mdi:water-alert
           - <<: *replaceable_battery_base
             entity: sensor.living_room_balcony_window_sensor_battery
-            primary: Window living room balcony
+            primary: Window balcony
             icon: mdi:window-closed-variant
           - <<: *replaceable_battery_base
             entity: sensor.living_room_kitchen_window_sensor_battery
-            primary: Window living room kitchen
-            icon: mdi:window-closed-variant
-          - <<: *replaceable_battery_base
-            entity: sensor.bedroom_window_sensor_battery
-            primary: Window bedroom
-            icon: mdi:window-closed-variant
-          - <<: *replaceable_battery_base
-            entity: sensor.office_window_sensor_battery
-            primary: Window office
+            primary: Window kitchen
             icon: mdi:window-closed-variant
           - <<: *replaceable_battery_base
             entity: sensor.living_room_balcony_trv_battery
-            primary: Radiator living room balcony
+            primary: Radiator balcony
             icon: mdi:radiator
           - <<: *replaceable_battery_base
             entity: sensor.living_room_kitchen_trv_battery
-            primary: Radiator living room kitchen
+            primary: Radiator kitchen
             icon: mdi:radiator
+          - type: heading
+            heading: Bedroom
+            heading_style: subtitle
+          - <<: *replaceable_battery_base
+            entity: sensor.bedroom_window_sensor_battery
+            primary: Window
+            icon: mdi:window-closed-variant
           - <<: *replaceable_battery_base
             entity: sensor.bedroom_trv_battery
-            primary: Radiator bedroom
+            primary: Radiator
             icon: mdi:radiator
+          - type: heading
+            heading: Office
+            heading_style: subtitle
+          - <<: *replaceable_battery_base
+            entity: sensor.office_switch_battery
+            primary: Switch
+            icon: mdi:remote
+          - <<: *replaceable_battery_base
+            entity: sensor.office_window_sensor_battery
+            primary: Window
+            icon: mdi:window-closed-variant
           - <<: *replaceable_battery_base
             entity: sensor.office_trv_battery
-            primary: Radiator office
+            primary: Radiator
             icon: mdi:radiator
+          - type: heading
+            heading: Master bathroom
+            heading_style: subtitle
+          - <<: *replaceable_battery_base
+            entity: sensor.leak_sensor_master_bathroom_battery
+            primary: Leak sensor
+            icon: mdi:water-alert
+          - <<: *replaceable_battery_base
+            entity: sensor.master_bathroom_temperature_sensor_battery
+            primary: Temp. sensor
+            icon: mdi:thermometer
+          - type: heading
+            heading: Balcony
+            heading_style: subtitle
+          - <<: *replaceable_battery_base
+            entity: sensor.balcony_temperature_sensor_battery
+            primary: Temp. sensor
+            icon: mdi:thermometer
       - type: grid
         cards:
           - type: heading
@@ -7476,7 +7491,7 @@ views:
             icon: "{{ 'mdi:washing-machine' if is_state(entity, 'on') else 'mdi:washing-machine-off' }}"
             color: "{{ 'green' if is_state(entity, 'on') else 'disabled' }}"
             grid_options:
-              columns: 12
+              columns: 6
               rows: 1
             tap_action:
               action: more-info
@@ -7493,7 +7508,7 @@ views:
             icon: "{{ 'mdi:tumble-dryer' if is_state(entity, 'on') else 'mdi:tumble-dryer-off' }}"
             color: "{{ 'green' if is_state(entity, 'on') else 'disabled' }}"
             grid_options:
-              columns: 12
+              columns: 6
               rows: 1
             tap_action:
               action: more-info
