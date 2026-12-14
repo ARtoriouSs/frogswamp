@@ -329,7 +329,7 @@ def test_http_api():
     server.shutdown()
 
 
-def test_new_year_fills_a_tenth_more_every_second_then_shines_brighter_then_fireworks():
+def test_new_year_fills_a_tenth_more_every_second_then_pulses_then_fireworks():
     layout = ts.Layout(ts.clean_layout(cone(200)))
     state = {"duration": 75}
     total = ts.FIXED_DURATIONS["new_year"]
@@ -345,14 +345,20 @@ def test_new_year_fills_a_tenth_more_every_second_then_shines_brighter_then_fire
     assert abs(share_lit(frame(0.5)) - 0.1) < 0.05
     assert abs(share_lit(frame(4.5)) - 0.5) < 0.05
     assert share_lit(frame(4.0)) == share_lit(frame(4.9))
-    lit = [i for i, c in enumerate(frame(4.5)) if sum(c) > 0]
-    assert all(layout.height[i] < 0.5 for i in lit)
-    # Glints are brighter than the base white, the full tree's base is brighter than while it fills
-    filling = frame(5.5)
-    assert max(c[0] for c in filling) > min(c[0] for c in filling if sum(c) > 0)
-    shining = frame(12)
-    assert share_lit(shining) == 1 and all(c[0] == c[1] == c[2] for c in shining)
-    assert min(c[0] for c in shining) > min(c[0] for c in filling if sum(c) > 0)
+    assert all(layout.height[i] < 0.5 for i, c in enumerate(frame(4.5)) if sum(c) > 0)
+    # Warm: more red than blue, except the white glints
+    settled = frame(5.8)
+    assert sum(1 for c in settled if sum(c) > 0 and c[0] > c[2]) > 0
+    assert max(c[2] for c in settled) == 255
+    # A new part arrives white
+    assert all(c == (255, 255, 255) for i, c in enumerate(frame(6.0)) if 0.61 <= layout.height[i] < 0.69)
+    # The full tree pulses: darker and brighter moments
+    lows = [sum(c[0] for c in frame(t)) for t in (9.67, 11.0, 12.33)]
+    highs = [sum(c[0] for c in frame(t)) for t in (9.33, 11.33, 12.67)]
+    assert min(highs) > max(lows)
+    # Midnight flashes the whole tree white
+    assert all(c == (255, 255, 255) for c in frame(10.0))
+    assert share_lit(frame(12)) == 1
     assert len(frame(30)) == layout.count
 
 

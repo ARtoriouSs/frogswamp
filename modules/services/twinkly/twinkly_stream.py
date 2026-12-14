@@ -527,18 +527,26 @@ def water_leak(layout, p, color, state):
     return [(255, 0, 0) if red else (0, 40, 255)] * layout.count
 
 
-# New Year: the tree fills from the bottom in 10 parts, one more every second (10 % at 0 s, 100 % at 9 s), then it
-# shines fully for 6 s (midnight is at 10 s, the start of the 10th second), then 60 s of fireworks. Always 75 s,
-# whatever duration is asked. Random LEDs on the white part glint brighter for a moment, more and stronger when
-# the whole tree is white
+# New Year: warm white fills the tree from the bottom in 10 parts, one more every second (10 % at 0 s, 100 % at
+# 9 s), each part arriving with a white flash. Then the whole tree pulses for 6 s, with a big flash at midnight
+# (10 s, the start of the 10th second), then 60 s of fireworks. Always 75 s, whatever duration is asked. Random LEDs
+# on the lit part glint to full white, more and stronger when the whole tree is lit
 NEW_YEAR_FILL = 9
 NEW_YEAR_FULL = 6
 NEW_YEAR_FIREWORKS = 60
 NEW_YEAR_PARTS = 10
 FIXED_DURATIONS = {"new_year": NEW_YEAR_FILL + NEW_YEAR_FULL + NEW_YEAR_FIREWORKS}
-# (base brightness, new glints per frame as a share of the lit LEDs, how fast a glint fades per frame)
-NEW_YEAR_FILLING = (0.45, 0.02, 0.25)
-NEW_YEAR_SHINING = (0.8, 0.05, 0.2)
+NEW_YEAR_WARM = (255, 170, 70)
+NEW_YEAR_WHITE = (255, 255, 255)
+# (new glints per frame as a share of the lit LEDs, how fast a glint fades per frame)
+NEW_YEAR_FILLING = (0.04, 0.2)
+NEW_YEAR_SHINING = (0.08, 0.15)
+# How long a new part's flash and the midnight flash fade, in seconds
+NEW_YEAR_PART_FLASH = 0.35
+NEW_YEAR_MIDNIGHT_FLASH = 0.8
+# The pulse of the full tree, per second, and its lowest brightness
+NEW_YEAR_PULSE = 1.5
+NEW_YEAR_PULSE_LOW = 0.55
 
 
 def new_year(layout, p, color, state):
@@ -546,15 +554,29 @@ def new_year(layout, p, color, state):
     if t >= NEW_YEAR_FILL + NEW_YEAR_FULL:
         return fireworks(layout, t - NEW_YEAR_FILL - NEW_YEAR_FULL, state.setdefault("fireworks", {}))
     full = t >= NEW_YEAR_FILL
-    base, rate, fade = NEW_YEAR_SHINING if full else NEW_YEAR_FILLING
-    edge = 1.0 if full else (int(t) + 1) / NEW_YEAR_PARTS
+    rate, fade = NEW_YEAR_SHINING if full else NEW_YEAR_FILLING
+    if full:
+        edge, part_start = 1.0, NEW_YEAR_FILL
+        pulse = math.sin(math.pi * NEW_YEAR_PULSE * (t - NEW_YEAR_FILL)) ** 2
+        base = NEW_YEAR_PULSE_LOW + (1 - NEW_YEAR_PULSE_LOW) * pulse
+        midnight = max(0.0, 1 - abs(t - (NEW_YEAR_FILL + 1)) / NEW_YEAR_MIDNIGHT_FLASH) if t >= NEW_YEAR_FILL + 1 else 0.0
+        flash_bottom = 0.0
+    else:
+        part = int(t)
+        edge, part_start = (part + 1) / NEW_YEAR_PARTS, part
+        base, midnight = 0.8, 0.0
+        flash_bottom = part / NEW_YEAR_PARTS
+    # The newest part (or the whole tree when it becomes full) starts white and settles to the warm base
+    arrival = max(0.0, 1 - (t - part_start) / NEW_YEAR_PART_FLASH)
     lit = [i for i, h in enumerate(layout.height) if full or h < edge]
     glints = state.setdefault("glints", {})
     for i in random.sample(lit, k=min(len(lit), max(1, round(len(lit) * rate)))) if lit else []:
         glints[i] = 1.0
     out = [(0, 0, 0)] * layout.count
     for i in lit:
-        out[i] = scale((255, 255, 255), base + (1 - base) * glints.get(i, 0.0))
+        new = full or layout.height[i] >= flash_bottom
+        white = max(glints.get(i, 0.0), arrival if new else 0.0, midnight)
+        out[i] = mix(scale(NEW_YEAR_WARM, base), NEW_YEAR_WHITE, white)
     for i in list(glints):
         glints[i] -= fade
         if glints[i] <= 0:
