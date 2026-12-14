@@ -527,6 +527,34 @@ def water_leak(layout, p, color, state):
     return [(255, 0, 0) if red else (0, 40, 255)] * layout.count
 
 
+# New Year: shining white rows fill the tree from the bottom for 9 s, the whole tree shines for 6 s (midnight is
+# at 10 s, the start of the 10th second), then 60 s of fireworks. Always 75 s, whatever duration is asked
+NEW_YEAR_FILL = 9
+NEW_YEAR_FULL = 6
+NEW_YEAR_FIREWORKS = 60
+NEW_YEAR_ROWS = 18
+FIXED_DURATIONS = {"new_year": NEW_YEAR_FILL + NEW_YEAR_FULL + NEW_YEAR_FIREWORKS}
+
+
+def new_year(layout, p, color, state):
+    t = p * state.get("duration", FIXED_DURATIONS["new_year"])
+    if t >= NEW_YEAR_FILL + NEW_YEAR_FULL:
+        return fireworks(layout, t - NEW_YEAR_FILL - NEW_YEAR_FULL, state.setdefault("fireworks", {}))
+    # Each LED shines on its own beat, between 65 % and 100 %
+    phases = state.setdefault("phases", [random.random() for _ in range(layout.count)])
+    shine = [0.825 + 0.175 * math.sin(2 * math.pi * (t * 1.5 + phase)) for phase in phases]
+    if t >= NEW_YEAR_FILL:
+        return [scale((255, 255, 255), s) for s in shine]
+    # The rows light one after the other, the newest one fades in
+    filled = t / NEW_YEAR_FILL * NEW_YEAR_ROWS
+    out = []
+    for h, s in zip(layout.height, shine):
+        row = min(NEW_YEAR_ROWS - 1, int(h * NEW_YEAR_ROWS))
+        level = 1.0 if row < int(filled) else (filled - int(filled) if row == int(filled) else 0.0)
+        out.append(scale((255, 255, 255), s * level))
+    return out
+
+
 EVENTS = {
     "blinds_open": blinds_open,
     "blinds_close": blinds_close,
@@ -543,6 +571,7 @@ EVENTS = {
     "spin": spin,
     "burst": burst,
     "sparkle": sparkle,
+    "new_year": new_year,
 }
 
 
@@ -696,6 +725,7 @@ class Player:
             raise ValueError(f"unknown event {name}")
         # while: until stop_event, an hour at most
         duration = WHILE_LIMIT if str(duration).lower() == "while" else max(0.5, min(120.0, float(duration)))
+        duration = FIXED_DURATIONS.get(name, duration)
         with self.lock:
             self.event = {"name": name, "color": parse_color(color), "duration": duration, "start": time.monotonic(), "state": {"duration": duration}}
         self.wake.set()

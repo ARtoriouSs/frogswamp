@@ -1183,6 +1183,26 @@ views:
               rows: 2
   # NeonPlan 3D model of the flat. It's drawn in NeonPlan's own editor and kept in its .storage, not in the repo
 
+      # TEMPORARY: tries the New Year animation on the tree (twinkly-stream event new_year), remove after the test
+      - type: grid
+        cards:
+          - type: heading
+            heading: Test (temporary)
+            icon: mdi:flask-outline
+          - <<: *remote_base
+            color: amber
+            grid_options: *remote_grid_options
+            vertical: *remote_vertical
+            entity: sensor.twinkly_stream
+            primary: New Year on the tree
+            secondary: 9 s fill · 6 s shine · 60 s fireworks
+            icon: mdi:party-popper
+            tap_action:
+              action: perform-action
+              perform_action: script.twinkly_event
+              data:
+                event: new_year
+                duration: 75
   - title: NeonPlan
     path: neonplan
     visible:

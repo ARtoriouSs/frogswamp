@@ -327,3 +327,30 @@ def test_http_api():
         post("/effect", {"effect": "nope"})
     assert error.value.code == 400
     server.shutdown()
+
+
+def test_new_year_fills_from_the_bottom_then_shines_then_fireworks():
+    layout = ts.Layout(ts.clean_layout(cone(200)))
+    state = {"duration": 75}
+    total = ts.FIXED_DURATIONS["new_year"]
+    assert total == 75
+
+    def frame(t):
+        return ts.new_year(layout, t / total, None, state)
+
+    def lit(colors, rows):
+        return [sum(colors[i]) > 0 for i in rows]
+
+    bottom = [i for i, h in enumerate(layout.height) if h < 0.2]
+    top = [i for i, h in enumerate(layout.height) if h > 0.8]
+    half = frame(4.5)
+    assert all(lit(half, bottom)) and not any(lit(half, top))
+    full = frame(12)
+    assert all(sum(c) > 0 for c in full) and all(c[0] == c[1] == c[2] for c in full)
+    assert len(frame(30)) == layout.count
+
+
+def test_new_year_always_plays_75_seconds():
+    player = ts.Player(FakeDevice())
+    player.play_event("new_year", None, 5)
+    assert player.event["duration"] == 75
