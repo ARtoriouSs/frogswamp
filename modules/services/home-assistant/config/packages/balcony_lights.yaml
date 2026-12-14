@@ -151,6 +151,8 @@ input_select:
       - "A&M"
       # DIY scenes and snapshots from the Govee app (custom_templates/govee_scenes.jinja)
       - "Polish flag"
+      - "Twinkle"
+      - "Equalizer"
       - "White-red-white"
 
 # The balcony scene for each Twinkly tree effect (input_select.twinkly_effect), for automation

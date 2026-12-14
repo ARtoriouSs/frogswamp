@@ -8,7 +8,8 @@
 {# DIY scenes made in the Govee app (device/diy-scenes): name -> id. A new one needs its line here and its option in
    input_select.balcony_lights_scene. govee_diy() gives the id, empty for an unknown name #}
 {% macro govee_diy(name) -%}
-{%- set scenes = {"Polish flag": 27522689} -%}
+{#- Equalizer is "Eualizer" in the app -#}
+{%- set scenes = {"Polish flag": 27522689, "Twinkle": 27572355, "Equalizer": 27571884} -%}
 {{ scenes[name] if name in scenes else '' }}
 {%- endmacro %}
 
