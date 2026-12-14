@@ -2763,7 +2763,8 @@ views:
             bar: null
             hint: |-
               The balcony lights play the scene the table below gives for the Twinkly tree's effect, and the next one when the tree changes it.
-              Only while the tree is online and the lights' schedule runs (Times). An effect without a scene, the tree off or offline: the events pick the scene.
+              Only while the tree is online and the lights' schedule runs (Times), and the blinds are open by their schedule (Times) or the hookah's coals heat or their lease runs.
+              Not on 24-26.12, 31.12 and 01.01: those keep Christmas Gift. An effect without a scene, the tree off or offline, or outside those times: the events pick the scene.
               It replaces only a scene the automations picked, not one picked by hand
             entity: automation.balcony_lights_match_the_tree
             primary: Match the tree

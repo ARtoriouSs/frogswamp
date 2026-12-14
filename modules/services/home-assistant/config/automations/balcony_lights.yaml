@@ -461,7 +461,8 @@
         entity_id: input_boolean.balcony_lights_sign
 
 # The balcony lights follow the Twinkly tree: its effect's scene from the table (Light & media tab), on top of the
-# events (custom_templates/balcony_lights.jinja). Only while the tree is online and the lights' schedule runs.
+# events (custom_templates/balcony_lights.jinja). Only while the tree is online and the lights' schedule runs, the
+# blinds are open by their schedule or the coals heat or their lease runs, and not on the Christmas and New Year days.
 # An effect without a scene, or the tree off or offline, gives the events' scene back. Like the events, it replaces
 # only a scene the automations picked, not one picked by hand
 - id: repo_balcony_lights_tree_match
@@ -494,6 +495,16 @@
     # The on time moves to the next day a minute after the start, the schedule counts as running from then too
     - trigger: state
       entity_id: sensor.time_balcony_lights_on
+      id: change
+    # The blinds' schedule, the coals and their lease
+    - trigger: state
+      entity_id:
+        - binary_sensor.blinds_night
+        - binary_sensor.balcony_coals_heating
+        - input_datetime.balcony_door_lease_until
+      id: change
+    - trigger: time
+      at: input_datetime.balcony_door_lease_until
       id: change
     - trigger: state
       entity_id: light.balcony_string_lights

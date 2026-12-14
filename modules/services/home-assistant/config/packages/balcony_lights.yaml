@@ -153,6 +153,7 @@ input_select:
       - "Polish flag"
       - "Twinkle"
       - "Equalizer"
+      - "Matrix"
       - "White-red-white"
 
 # The balcony scene for each Twinkly tree effect (input_select.twinkly_effect), for automation

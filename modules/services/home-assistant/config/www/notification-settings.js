@@ -76,7 +76,7 @@ const SIGNS = [
       "tension", "romantic", "healing", "warm", "soothing", "care", "mild", "meditation_2", "light", "crazy",
       "fascination", "excited", "release", "fright", "mercury", "venus", "earth", "mars", "jupiter", "saturn",
       "uranus", "neptune", "milky_way", "nebula", "fight", "game", "the_piano", "swing", "spin", "flash", "gary",
-      "judy", "nick", "zdp_duo", "zdp_trio", "halloween_night", "a_m", "polish_flag", "twinkle", "equalizer", "white_red_white",
+      "judy", "nick", "zdp_duo", "zdp_trio", "halloween_night", "a_m", "polish_flag", "twinkle", "equalizer", "matrix", "white_red_white",
     ],
   },
 ];
