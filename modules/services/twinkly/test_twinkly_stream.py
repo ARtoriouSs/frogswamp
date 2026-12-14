@@ -346,18 +346,18 @@ def test_new_year_fills_a_tenth_more_every_second_then_pulses_then_fireworks():
     assert abs(share_lit(frame(4.5)) - 0.5) < 0.05
     assert share_lit(frame(4.0)) == share_lit(frame(4.9))
     assert all(layout.height[i] < 0.5 for i, c in enumerate(frame(4.5)) if sum(c) > 0)
-    # Warm: more red than blue, except the white glints
+    # Dim warm LEDs, the glints cold white at full brightness
     settled = frame(5.8)
-    assert sum(1 for c in settled if sum(c) > 0 and c[0] > c[2]) > 0
-    assert max(c[2] for c in settled) == 255
-    # A new part arrives white
-    assert all(c == (255, 255, 255) for i, c in enumerate(frame(6.0)) if 0.61 <= layout.height[i] < 0.69)
+    assert sum(1 for c in settled if sum(c) > 0 and c[0] > c[2] and c[0] <= 110) > 0
+    assert ts.NEW_YEAR_WHITE in settled and ts.NEW_YEAR_WHITE[2] == 255 > ts.NEW_YEAR_WHITE[0]
+    # A new part arrives cold white
+    assert all(c == ts.NEW_YEAR_WHITE for i, c in enumerate(frame(6.0)) if 0.61 <= layout.height[i] < 0.69)
     # The full tree pulses: darker and brighter moments
     lows = [sum(c[0] for c in frame(t)) for t in (9.67, 11.0, 12.33)]
     highs = [sum(c[0] for c in frame(t)) for t in (9.33, 11.33, 12.67)]
     assert min(highs) > max(lows)
-    # Midnight flashes the whole tree white
-    assert all(c == (255, 255, 255) for c in frame(10.0))
+    # Midnight flashes the whole tree cold white
+    assert all(c == ts.NEW_YEAR_WHITE for c in frame(10.0))
     assert share_lit(frame(12)) == 1
     assert len(frame(30)) == layout.count
 

@@ -210,9 +210,9 @@ script:
           curtains_open (white, sides to the middle), curtains_close (middle to the sides), error (red blinking),
           water_leak (red and blue), fridge_door (cold cyan and white).
           Ones in the picked colour: flash, pulse, wipe_up, wipe_down, rings, spin, burst (a rainbow), sparkle.
-          new_year: warm white fills the tree from the bottom, a tenth more every second for 10 s, each part
-          flashing white, with white glints, then the whole tree pulses for 6 s with a flash at midnight, then 60 s
-          of fireworks (always 75 s)
+          new_year: dim warm white fills the tree from the bottom, a tenth more every second for 10 s, each part
+          flashing cold white, with cold white glints, then the whole tree pulses for 6 s with a flash at midnight,
+          then 60 s of fireworks (always 75 s)
         required: true
         selector:
           select:

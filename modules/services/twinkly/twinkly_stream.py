@@ -527,26 +527,29 @@ def water_leak(layout, p, color, state):
     return [(255, 0, 0) if red else (0, 40, 255)] * layout.count
 
 
-# New Year: warm white fills the tree from the bottom in 10 parts, one more every second (10 % at 0 s, 100 % at
-# 9 s), each part arriving with a white flash. Then the whole tree pulses for 6 s, with a big flash at midnight
+# New Year: dim warm white fills the tree from the bottom in 10 parts, one more every second (10 % at 0 s, 100 % at
+# 9 s), each part arriving with a cold white flash. Then the whole tree pulses for 6 s, with a big flash at midnight
 # (10 s, the start of the 10th second), then 60 s of fireworks. Always 75 s, whatever duration is asked. Random LEDs
-# on the lit part glint to full white, more and stronger when the whole tree is lit
+# on the lit part glint to cold white at full brightness, more and stronger when the whole tree is lit
 NEW_YEAR_FILL = 9
 NEW_YEAR_FULL = 6
 NEW_YEAR_FIREWORKS = 60
 NEW_YEAR_PARTS = 10
 FIXED_DURATIONS = {"new_year": NEW_YEAR_FILL + NEW_YEAR_FULL + NEW_YEAR_FIREWORKS}
-NEW_YEAR_WARM = (255, 170, 70)
-NEW_YEAR_WHITE = (255, 255, 255)
+# The lit part is a dim warm white, glints and flashes are the coldest white at full brightness
+NEW_YEAR_WARM = (255, 140, 40)
+NEW_YEAR_WHITE = (170, 200, 255)
+NEW_YEAR_BASE = 0.4
 # (new glints per frame as a share of the lit LEDs, how fast a glint fades per frame)
 NEW_YEAR_FILLING = (0.04, 0.2)
 NEW_YEAR_SHINING = (0.08, 0.15)
 # How long a new part's flash and the midnight flash fade, in seconds
 NEW_YEAR_PART_FLASH = 0.35
 NEW_YEAR_MIDNIGHT_FLASH = 0.8
-# The pulse of the full tree, per second, and its lowest brightness
+# The pulse of the full tree, per second, and its lowest and highest brightness
 NEW_YEAR_PULSE = 1.5
-NEW_YEAR_PULSE_LOW = 0.55
+NEW_YEAR_PULSE_LOW = 0.1
+NEW_YEAR_PULSE_HIGH = 0.8
 
 
 def new_year(layout, p, color, state):
@@ -558,13 +561,13 @@ def new_year(layout, p, color, state):
     if full:
         edge, part_start = 1.0, NEW_YEAR_FILL
         pulse = math.sin(math.pi * NEW_YEAR_PULSE * (t - NEW_YEAR_FILL)) ** 2
-        base = NEW_YEAR_PULSE_LOW + (1 - NEW_YEAR_PULSE_LOW) * pulse
+        base = NEW_YEAR_PULSE_LOW + (NEW_YEAR_PULSE_HIGH - NEW_YEAR_PULSE_LOW) * pulse
         midnight = max(0.0, 1 - abs(t - (NEW_YEAR_FILL + 1)) / NEW_YEAR_MIDNIGHT_FLASH) if t >= NEW_YEAR_FILL + 1 else 0.0
         flash_bottom = 0.0
     else:
         part = int(t)
         edge, part_start = (part + 1) / NEW_YEAR_PARTS, part
-        base, midnight = 0.8, 0.0
+        base, midnight = NEW_YEAR_BASE, 0.0
         flash_bottom = part / NEW_YEAR_PARTS
     # The newest part (or the whole tree when it becomes full) starts white and settles to the warm base
     arrival = max(0.0, 1 - (t - part_start) / NEW_YEAR_PART_FLASH)
