@@ -2773,6 +2773,22 @@ views:
               {{ 'Off' if is_state(entity, 'off') else 'On · ' ~ states('input_select.twinkly_effect') ~ ' → ' ~ (scene if scene not in ['Off', 'unknown'] else 'no scene') }}
             color: *toggle_color
             icon: mdi:pine-tree
+          - &balcony_auto_new_year
+            <<: *sched_toggle_base
+            tap_action: *toggle_tap_action
+            vertical: *toggle_vertical
+            grid_options: *sched_toggle_grid_options
+            hold_action: *toggle_hold_action
+            type: custom:frog-bar-card
+            bar: null
+            hint: |-
+              With the tree's New Year countdown on 31.12: the New Year DIY scene from 23:59:50 to 00:00:05, Fireworks for 30 s, then the scene from before.
+              Govee commands go out 3 s early, as the cloud takes a few seconds
+            entity: automation.balcony_lights_new_year
+            primary: New Year
+            secondary: "{{ 'Balcony · ' ~ ('On' if is_state(entity, 'on') else 'Off') }}"
+            color: *toggle_color
+            icon: mdi:party-popper
           - &balcony_auto_event_christmas_gift
             <<: *sched_toggle_base
             tap_action: *toggle_tap_action
@@ -4298,6 +4314,7 @@ views:
           - *balcony_auto_on_in_the_evening_off_before_sunrise
           - *balcony_auto_10_on_vacation
           - *balcony_auto_match_the_tree
+          - *balcony_auto_new_year
           - type: heading
             heading: Balcony lights events
             heading_style: subtitle

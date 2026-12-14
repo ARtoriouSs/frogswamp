@@ -154,6 +154,7 @@ input_select:
       - "Twinkle"
       - "Equalizer"
       - "Matrix"
+      - "New Year"
       - "White-red-white"
 
 # The balcony scene for each Twinkly tree effect (input_select.twinkly_effect), for automation
@@ -851,7 +852,22 @@ script:
         else:
           - delay:
               seconds: "{{ 10 if duration | string == 'while' else duration | float(10) }}"
-      # Back to what the lights had
+      - action: script.balcony_lights_restore
+        data:
+          before: "{{ before }}"
+      - action: input_boolean.turn_off
+        target:
+          entity_id: input_boolean.balcony_lights_sign
+  # The lights back to what they had before a sign or New Year: off, the scene, music mode or the colour, and the
+  # brightness
+  balcony_lights_restore:
+    alias: "Balcony lights: back to what they had"
+    icon: mdi:restore
+    mode: queued
+    fields:
+      before:
+        description: "{state, scene, music, brightness, color_mode, rgb, kelvin} as read before"
+    sequence:
       - choose:
           - conditions: "{{ before.state == 'off' }}"
             sequence:
@@ -888,9 +904,54 @@ script:
               type: range
               instance: brightness
               value: "{{ [1, (before.brightness / 2.55) | round] | max }}"
+
+  # New Year on the balcony lights, with the tree's countdown: the New Year DIY scene from 10 s before midnight to
+  # 5 s after it, then Fireworks for 30 s, then back to what they had. A Govee command takes a few seconds through
+  # the cloud (0.3-4 s measured), so each one goes out lead seconds early. No kept colour or event scene meanwhile
+  balcony_lights_new_year:
+    alias: "Balcony lights: New Year"
+    icon: mdi:party-popper
+    mode: single
+    fields:
+      midnight:
+        description: Midnight as a Unix time
+      lead:
+        description: How many seconds early each command goes out, 3 by default
+    sequence:
+      - condition: "{{ not is_state('light.balcony_string_lights', 'unavailable') }}"
+      - variables:
+          early: "{{ lead | default(3) | float(3) }}"
+          before:
+            state: "{{ states('light.balcony_string_lights') }}"
+            scene: "{{ states('input_select.balcony_lights_scene') }}"
+            music: "{{ states('input_select.balcony_lights_music') }}"
+            brightness: "{{ state_attr('light.balcony_string_lights', 'brightness') | int(0) }}"
+            color_mode: "{{ state_attr('light.balcony_string_lights', 'color_mode') }}"
+            rgb: "{{ state_attr('light.balcony_string_lights', 'rgb_color') or [255, 255, 255] }}"
+            kelvin: "{{ state_attr('light.balcony_string_lights', 'color_temp_kelvin') }}"
+      - delay:
+          seconds: "{{ [0, midnight | float - 10 - early - now().timestamp()] | max }}"
+      - action: input_boolean.turn_on
+        target:
+          entity_id: input_boolean.balcony_lights_sign
+      # Fireworks until the New Year DIY scene has its id in custom_templates/govee_scenes.jinja
+      - action: script.balcony_lights_scene_send
+        data:
+          scene: "{% from 'govee_scenes.jinja' import govee_diy %}{{ 'New Year' if govee_diy('New Year') | trim != '' else 'Fireworks' }}"
+      - delay:
+          seconds: "{{ [0, midnight | float + 5 - early - now().timestamp()] | max }}"
+      - action: script.balcony_lights_scene_send
+        data:
+          scene: Fireworks
+      - delay:
+          seconds: "{{ [0, midnight | float + 35 - early - now().timestamp()] | max }}"
+      - action: script.balcony_lights_restore
+        data:
+          before: "{{ before }}"
       - action: input_boolean.turn_off
         target:
           entity_id: input_boolean.balcony_lights_sign
+
   # The brightness the lights should have now (Vacation, night or the kept one), only while they are on
   balcony_lights_brightness_now:
     alias: "Balcony lights: brightness for now"

@@ -547,3 +547,24 @@
     - action: input_boolean.turn_on
       target:
         entity_id: input_boolean.balcony_lights_tree_map_ready
+
+# New Year on the balcony lights with the tree's countdown (script.balcony_lights_new_year): started at 23:59:00 on
+# 31.12, it waits for 23:59:50 itself. A restart of HA in that minute starts it again
+- id: repo_balcony_lights_new_year
+  alias: "Balcony lights: New Year"
+  triggers:
+    - trigger: time
+      at: "23:59:00"
+    - trigger: homeassistant
+      event: start
+    - trigger: event
+      event_type: automation_reloaded
+  conditions:
+    - "{{ now().month == 12 and now().day == 31 and now().hour == 23 and now().minute == 59 and now().second < 40 }}"
+  actions:
+    - action: script.turn_on
+      target:
+        entity_id: script.balcony_lights_new_year
+      data:
+        variables:
+          midnight: "{{ (today_at('00:00') + timedelta(days=1)).timestamp() }}"
