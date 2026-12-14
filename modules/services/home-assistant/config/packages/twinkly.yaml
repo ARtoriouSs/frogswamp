@@ -136,7 +136,7 @@ rest_command:
     url: http://127.0.0.1:8133/event
     method: post
     content_type: application/json
-    payload: '{"event": "{{ event }}", "color": {{ color | to_json }}, "duration": {{ duration | to_json }}}'
+    payload: '{"event": "{{ event }}", "color": {{ color | to_json }}, "duration": {{ duration | to_json }}, "at": {{ at | default(none) | to_json }}}'
   twinkly_event_stop:
     url: http://127.0.0.1:8133/event/stop
     method: post
@@ -230,6 +230,15 @@ script:
             min: 1
             max: 60
             unit_of_measurement: s
+      at:
+        description: >-
+          Optional, when it starts as a Unix time, up to 10 min ahead. The service starts it on its own clock (NTP),
+          so it is on time to a frame. Empty: now
+        selector:
+          number:
+            min: 0
+            max: 9999999999
+            mode: box
     sequence:
       - action: rest_command.twinkly_event
         continue_on_error: true
@@ -237,6 +246,7 @@ script:
           event: "{{ event }}"
           color: "{{ color | default([255, 255, 255]) }}"
           duration: "{{ 'while' if duration | default(5) | string == 'while' else duration | default(5) | float(5) }}"
+          at: "{{ at | default(none) }}"
 
   # A tap on an effect under Every hour (Light & media and Living room tabs): in the rotation or out of it
   twinkly_rotation_toggle:

@@ -38,6 +38,10 @@ FPS = 25
 TOKEN_MARGIN = 300
 # The longest an event with the duration "while" plays without a stop
 WHILE_LIMIT = 3600
+# An event can be asked to start at a set time (at, a Unix time, from the clock kept in step by NTP), at most this
+# far ahead. The stream starts this much before it, so the first frame is on time
+EVENT_AHEAD_LIMIT = 600
+EVENT_LEAD = 2
 # How often the mode is read while streaming. The string has one login at a time: HA's Twinkly integration logs
 # in again on its 30 s poll, and our frames are dropped until we log in again, which this read does on its 401.
 # It also sees the Twinkly app or the Mode picker taking the string back
@@ -752,14 +756,19 @@ class Player:
             self.save()
         self.wake.set()
 
-    def play_event(self, name, color=None, duration=5.0):
+    def play_event(self, name, color=None, duration=5.0, at=None):
         if name not in EVENTS:
             raise ValueError(f"unknown event {name}")
         # while: until stop_event, an hour at most
         duration = WHILE_LIMIT if str(duration).lower() == "while" else max(0.5, min(120.0, float(duration)))
         duration = FIXED_DURATIONS.get(name, duration)
+        # at: the wall clock time it starts. The frames count on the monotonic clock from the same moment
+        ahead = 0.0 if at is None else float(at) - time.time()
+        if ahead > EVENT_AHEAD_LIMIT:
+            raise ValueError(f"at is more than {EVENT_AHEAD_LIMIT} s ahead")
+        start = time.monotonic() + max(0.0, ahead)
         with self.lock:
-            self.event = {"name": name, "color": parse_color(color), "duration": duration, "start": time.monotonic(), "state": {"duration": duration}}
+            self.event = {"name": name, "color": parse_color(color), "duration": duration, "start": start, "state": {"duration": duration}}
         self.wake.set()
 
     def stop_event(self, name=None):
@@ -768,8 +777,10 @@ class Player:
                 self.event = None
         self.wake.set()
 
-    def wanted(self):
-        return self.effect != "off" or self.event is not None
+    # An event that starts later needs the stream only from shortly before it
+    def wanted(self, now=None):
+        now = time.monotonic() if now is None else now
+        return self.effect != "off" or (self.event is not None and now >= self.event["start"] - EVENT_LEAD)
 
     def start_stream(self):
         mode = self.device.mode()
@@ -819,7 +830,7 @@ class Player:
             colors = EFFECTS[effect](self.layout, self.clock, self.effect_state)
         else:
             colors = [(0, 0, 0)] * count
-        if event:
+        if event and now >= event["start"]:
             progress = (now - event["start"]) / event["duration"]
             if progress >= 1:
                 with self.lock:
@@ -832,11 +843,15 @@ class Player:
     def step(self):
         """One loop turn. Returns the seconds to wait before the next one"""
         try:
-            if not self.wanted():
+            now = time.monotonic()
+            if not self.wanted(now):
                 if self.streaming:
                     self.stop_stream()
                 self.error = None
-                return None
+                # An event that starts later wakes the loop shortly before it
+                with self.lock:
+                    event = self.event
+                return max(0.05, event["start"] - EVENT_LEAD - now) if event else None
             if not self.streaming:
                 self.start_stream()
             if not self.check_mode():
@@ -887,7 +902,7 @@ def handler_for(player):
                 if self.path == "/effect":
                     player.set_effect(str(body.get("effect", "off")).lower(), body.get("speed"))
                 elif self.path == "/event":
-                    player.play_event(str(body.get("event", "")).lower(), body.get("color"), body.get("duration", 5))
+                    player.play_event(str(body.get("event", "")).lower(), body.get("color"), body.get("duration", 5), body.get("at"))
                 elif self.path == "/event/stop":
                     player.stop_event(str(body.get("event") or "").lower() or None)
                 else:

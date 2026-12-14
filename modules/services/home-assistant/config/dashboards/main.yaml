@@ -1183,26 +1183,6 @@ views:
               rows: 2
   # NeonPlan 3D model of the flat. It's drawn in NeonPlan's own editor and kept in its .storage, not in the repo
 
-      # TEMPORARY: tries the New Year animation on the tree (twinkly-stream event new_year), remove after the test
-      - type: grid
-        cards:
-          - type: heading
-            heading: Test (temporary)
-            icon: mdi:flask-outline
-          - <<: *remote_base
-            color: amber
-            grid_options: *remote_grid_options
-            vertical: *remote_vertical
-            entity: sensor.twinkly_stream
-            primary: New Year on the tree
-            secondary: 10 parts · 6 s pulse · 60 s fireworks
-            icon: mdi:party-popper
-            tap_action:
-              action: perform-action
-              perform_action: script.twinkly_event
-              data:
-                event: new_year
-                duration: 75
   - title: NeonPlan
     path: neonplan
     visible:
@@ -2623,6 +2603,14 @@ views:
           # The Govee string lights (Govee cloud API, packages/balcony_lights.yaml) and the left socket of the balcony
           # plug, which powers them. The same cards are on the Balcony tab. Hold the light for its colour.
           # A change takes 3-5 s, the state is read every minute
+          - <<: *cube_automation_base
+            entity: automation.tree_new_year_countdown
+            primary: New Year countdown
+            icon: mdi:party-popper
+            secondary: "{{ 'Off' if is_state(entity, 'off') else 'On · 31.12 from 23:59:50' }}"
+            grid_options:
+              columns: 6
+              rows: 1
           - type: heading
             heading: Balcony · Outdoor lights
             icon: mdi:string-lights
@@ -4261,6 +4249,17 @@ views:
             secondary: "{{ 'Twinkly tree · ' ~ ('On' if is_state(entity, 'on') else 'Off') }}"
             color: *toggle_color
             icon: mdi:pine-tree
+          - <<: *sched_toggle_base
+            tap_action: *toggle_tap_action
+            vertical: *toggle_vertical
+            grid_options: *sched_toggle_grid_options
+            hold_action: *toggle_hold_action
+            type: *toggle_type
+            entity: automation.tree_new_year_countdown
+            primary: New Year countdown
+            secondary: "{{ 'Twinkly tree · ' ~ ('On' if is_state(entity, 'on') else 'Off') }}"
+            color: *toggle_color
+            icon: mdi:party-popper
           - *tree_away
           - <<: *sched_toggle_base
             tap_action: *toggle_tap_action

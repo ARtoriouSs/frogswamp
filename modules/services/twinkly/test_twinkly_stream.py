@@ -366,3 +366,23 @@ def test_new_year_always_plays_75_seconds():
     player = ts.Player(FakeDevice())
     player.play_event("new_year", None, 5)
     assert player.event["duration"] == 75
+
+
+def test_an_event_can_start_later_on_the_clock():
+    player = ts.Player(FakeDevice())
+    player.layout = ts.Layout(ts.clean_layout(cone()))
+    now = ts.time.monotonic()
+    player.play_event("flash", None, 5, at=ts.time.time() + 30)
+    # Not streaming until shortly before, the loop wakes then
+    assert not player.wanted(now)
+    assert player.wanted(now + 29)
+    assert 26 < player.step() <= 28.1
+    # Before the start the frame is the effect's (off: dark), from the start the event plays
+    assert player.frame(now + 10) == [(0, 0, 0)] * player.layout.count
+    assert (255, 255, 255) in player.frame(now + 30.05)
+
+
+def test_an_event_too_far_ahead_is_refused():
+    player = ts.Player(FakeDevice())
+    with pytest.raises(ValueError):
+        player.play_event("flash", None, 5, at=ts.time.time() + ts.EVENT_AHEAD_LIMIT + 60)

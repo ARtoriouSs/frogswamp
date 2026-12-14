@@ -112,3 +112,24 @@
                 entity_id: input_number.tree_brightness_before_tv
               data:
                 value: 0
+
+# New Year on the tree (the twinkly-stream event new_year): it fills for 10 s and midnight is at its 10th second,
+# so it starts at 23:59:50. HA sends it a minute early with the start time, the service starts it on its own clock.
+# A restart of HA in that minute sends it again
+- id: repo_tree_new_year
+  alias: "Tree: New Year countdown"
+  triggers:
+    - trigger: time
+      at: "23:59:00"
+    - trigger: homeassistant
+      event: start
+    - trigger: event
+      event_type: automation_reloaded
+  conditions:
+    - "{{ now().month == 12 and now().day == 31 and now().hour == 23 and now().minute == 59 and now().second < 45 }}"
+  actions:
+    - action: script.twinkly_event
+      data:
+        event: new_year
+        duration: 75
+        at: "{{ (today_at('00:00') + timedelta(days=1) - timedelta(seconds=10)).timestamp() }}"
