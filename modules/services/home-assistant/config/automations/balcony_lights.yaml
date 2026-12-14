@@ -434,6 +434,11 @@
       entity_id: light.balcony_string_lights
       to: "on"
       id: "on"
+    # Match the tree switched off: the events' scene comes back at once
+    - trigger: state
+      entity_id: automation.balcony_lights_match_the_tree
+      to: "off"
+      id: change
   conditions:
     # Turned on: from off, or after more than a minute unavailable (a failed state read is shorter)
     - >-
@@ -454,3 +459,80 @@
     - action: input_boolean.turn_off
       target:
         entity_id: input_boolean.balcony_lights_sign
+
+# The balcony lights follow the Twinkly tree: its effect's scene from the table (Light & media tab), on top of the
+# events (custom_templates/balcony_lights.jinja). Only while the tree is online and the lights' schedule runs.
+# An effect without a scene, or the tree off or offline, gives the events' scene back. Like the events, it replaces
+# only a scene the automations picked, not one picked by hand
+- id: repo_balcony_lights_tree_match
+  alias: "Balcony lights: match the tree"
+  mode: queued
+  triggers:
+    - trigger: state
+      entity_id:
+        - input_select.twinkly_effect
+        - binary_sensor.twinkly_online
+      id: change
+    - trigger: state
+      entity_id:
+        - input_select.balcony_lights_tree_red_core
+        - input_select.balcony_lights_tree_rainbow
+        - input_select.balcony_lights_tree_candy_cane
+        - input_select.balcony_lights_tree_fire
+        - input_select.balcony_lights_tree_fire2
+        - input_select.balcony_lights_tree_snow
+        - input_select.balcony_lights_tree_lighthouse
+        - input_select.balcony_lights_tree_twinkle
+        - input_select.balcony_lights_tree_aurora
+        - input_select.balcony_lights_tree_breathe
+        - input_select.balcony_lights_tree_equalizer
+        - input_select.balcony_lights_tree_matrix
+        - input_select.balcony_lights_tree_fireworks
+        - input_select.balcony_lights_tree_lava_lamp
+        - input_select.balcony_lights_tree_scanner
+      id: change
+    # The on time moves to the next day a minute after the start, the schedule counts as running from then too
+    - trigger: state
+      entity_id: sensor.time_balcony_lights_on
+      id: change
+    - trigger: state
+      entity_id: light.balcony_string_lights
+      to: "on"
+      id: "on"
+  conditions:
+    - >-
+      {{ trigger.id != 'on' or (trigger.from_state is not none and (trigger.from_state.state == 'off'
+         or (trigger.from_state.state == 'unavailable' and now() - trigger.from_state.last_changed > timedelta(minutes=1)))) }}
+  actions:
+    - action: script.balcony_lights_event
+      data:
+        reason: "{{ 'on' if trigger.id == 'on' else 'change' }}"
+
+# The table starts with the scenes that have the effect's name, set once
+- id: repo_balcony_lights_tree_map_first_values
+  alias: "Balcony lights: tree table first values"
+  triggers:
+    - trigger: homeassistant
+      event: start
+    - trigger: event
+      event_type: automation_reloaded
+  conditions:
+    - condition: state
+      entity_id: input_boolean.balcony_lights_tree_map_ready
+      state: "off"
+  actions:
+    - repeat:
+        for_each:
+          - {effect: rainbow, scene: Rainbow}
+          - {effect: aurora, scene: Aurora}
+          - {effect: fireworks, scene: Fireworks}
+          - {effect: candy_cane, scene: Candy Cane}
+        sequence:
+          - action: input_select.select_option
+            target:
+              entity_id: "input_select.balcony_lights_tree_{{ repeat.item.effect }}"
+            data:
+              option: "{{ repeat.item.scene }}"
+    - action: input_boolean.turn_on
+      target:
+        entity_id: input_boolean.balcony_lights_tree_map_ready

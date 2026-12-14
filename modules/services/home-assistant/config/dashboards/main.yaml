@@ -2745,6 +2745,25 @@ views:
             color: *toggle_color
             icon: mdi:airplane
           # Event scenes of the balcony lights (automations/balcony_lights.yaml), the list and order are in the hint
+          - &balcony_auto_match_the_tree
+            <<: *sched_toggle_base
+            tap_action: *toggle_tap_action
+            vertical: *toggle_vertical
+            grid_options: *sched_toggle_grid_options
+            hold_action: *toggle_hold_action
+            type: custom:frog-bar-card
+            bar: null
+            hint: |-
+              The balcony lights play the scene the table below gives for the Twinkly tree's effect, and the next one when the tree changes it.
+              Only while the tree is online and the lights' schedule runs (Times). An effect without a scene, the tree off or offline: the events pick the scene.
+              It replaces only a scene the automations picked, not one picked by hand
+            entity: automation.balcony_lights_match_the_tree
+            primary: Match the tree
+            secondary: >-
+              {% set scene = states('input_select.balcony_lights_tree_' ~ (states('input_select.twinkly_effect') | slugify)) %}
+              {{ 'Off' if is_state(entity, 'off') else 'On · ' ~ states('input_select.twinkly_effect') ~ ' → ' ~ (scene if scene not in ['Off', 'unknown'] else 'no scene') }}
+            color: *toggle_color
+            icon: mdi:pine-tree
           - &balcony_auto_event_christmas_gift
             <<: *sched_toggle_base
             tap_action: *toggle_tap_action
@@ -2754,7 +2773,8 @@ views:
             type: custom:frog-bar-card
             bar: null
             hint: &balcony_events_hint |-
-              The balcony lights' event scenes, at every turn on, the first one from the top that applies and has its switch on:
+              The balcony lights' event scenes, at every turn on, the first one from the top that applies and has its switch on.
+              Above all of them: the tree's effect, while Match the tree is on (its table on the Light & media tab):
               1. Christmas Gift: Christmas 24-26.12 and New Year 31.12-01.01
               2. Birthday: the two birthdays under Times (26.07, 04.10)
               3. Polish flag (DIY scene): Independence Day 11.11 and the majówka 01-03.05
@@ -2927,6 +2947,220 @@ views:
             secondary: "{{ 'Balcony scene · ' ~ ('On' if is_state(entity, 'on') else 'Off') }}"
             color: *toggle_color
             icon: mdi:lightbulb-on-outline
+          # The tree effect -> balcony scene table of Match the tree, the current effect is coloured
+          - type: heading
+            heading: Tree effect → balcony scene
+            heading_style: subtitle
+          - type: custom:mushroom-template-card
+            entity: input_select.balcony_lights_tree_red_core
+            primary: "Red core"
+            secondary: "{{ states(entity) if not is_state(entity, 'Off') else 'No scene' }}"
+            icon: mdi:pine-tree
+            color: "{{ 'amber' if is_state('input_select.twinkly_effect', 'Red core') else ('green' if not is_state(entity, 'Off') else 'disabled') }}"
+            features_position: bottom
+            features:
+              - type: select-options
+            grid_options:
+              columns: 6
+              rows: 2
+            tap_action:
+              action: more-info
+          - type: custom:mushroom-template-card
+            entity: input_select.balcony_lights_tree_rainbow
+            primary: "Rainbow"
+            secondary: "{{ states(entity) if not is_state(entity, 'Off') else 'No scene' }}"
+            icon: mdi:pine-tree
+            color: "{{ 'amber' if is_state('input_select.twinkly_effect', 'Rainbow') else ('green' if not is_state(entity, 'Off') else 'disabled') }}"
+            features_position: bottom
+            features:
+              - type: select-options
+            grid_options:
+              columns: 6
+              rows: 2
+            tap_action:
+              action: more-info
+          - type: custom:mushroom-template-card
+            entity: input_select.balcony_lights_tree_candy_cane
+            primary: "Candy cane"
+            secondary: "{{ states(entity) if not is_state(entity, 'Off') else 'No scene' }}"
+            icon: mdi:pine-tree
+            color: "{{ 'amber' if is_state('input_select.twinkly_effect', 'Candy cane') else ('green' if not is_state(entity, 'Off') else 'disabled') }}"
+            features_position: bottom
+            features:
+              - type: select-options
+            grid_options:
+              columns: 6
+              rows: 2
+            tap_action:
+              action: more-info
+          - type: custom:mushroom-template-card
+            entity: input_select.balcony_lights_tree_fire
+            primary: "Fire"
+            secondary: "{{ states(entity) if not is_state(entity, 'Off') else 'No scene' }}"
+            icon: mdi:pine-tree
+            color: "{{ 'amber' if is_state('input_select.twinkly_effect', 'Fire') else ('green' if not is_state(entity, 'Off') else 'disabled') }}"
+            features_position: bottom
+            features:
+              - type: select-options
+            grid_options:
+              columns: 6
+              rows: 2
+            tap_action:
+              action: more-info
+          - type: custom:mushroom-template-card
+            entity: input_select.balcony_lights_tree_fire2
+            primary: "Fire2"
+            secondary: "{{ states(entity) if not is_state(entity, 'Off') else 'No scene' }}"
+            icon: mdi:pine-tree
+            color: "{{ 'amber' if is_state('input_select.twinkly_effect', 'Fire2') else ('green' if not is_state(entity, 'Off') else 'disabled') }}"
+            features_position: bottom
+            features:
+              - type: select-options
+            grid_options:
+              columns: 6
+              rows: 2
+            tap_action:
+              action: more-info
+          - type: custom:mushroom-template-card
+            entity: input_select.balcony_lights_tree_snow
+            primary: "Snow"
+            secondary: "{{ states(entity) if not is_state(entity, 'Off') else 'No scene' }}"
+            icon: mdi:pine-tree
+            color: "{{ 'amber' if is_state('input_select.twinkly_effect', 'Snow') else ('green' if not is_state(entity, 'Off') else 'disabled') }}"
+            features_position: bottom
+            features:
+              - type: select-options
+            grid_options:
+              columns: 6
+              rows: 2
+            tap_action:
+              action: more-info
+          - type: custom:mushroom-template-card
+            entity: input_select.balcony_lights_tree_lighthouse
+            primary: "Lighthouse"
+            secondary: "{{ states(entity) if not is_state(entity, 'Off') else 'No scene' }}"
+            icon: mdi:pine-tree
+            color: "{{ 'amber' if is_state('input_select.twinkly_effect', 'Lighthouse') else ('green' if not is_state(entity, 'Off') else 'disabled') }}"
+            features_position: bottom
+            features:
+              - type: select-options
+            grid_options:
+              columns: 6
+              rows: 2
+            tap_action:
+              action: more-info
+          - type: custom:mushroom-template-card
+            entity: input_select.balcony_lights_tree_twinkle
+            primary: "Twinkle"
+            secondary: "{{ states(entity) if not is_state(entity, 'Off') else 'No scene' }}"
+            icon: mdi:pine-tree
+            color: "{{ 'amber' if is_state('input_select.twinkly_effect', 'Twinkle') else ('green' if not is_state(entity, 'Off') else 'disabled') }}"
+            features_position: bottom
+            features:
+              - type: select-options
+            grid_options:
+              columns: 6
+              rows: 2
+            tap_action:
+              action: more-info
+          - type: custom:mushroom-template-card
+            entity: input_select.balcony_lights_tree_aurora
+            primary: "Aurora"
+            secondary: "{{ states(entity) if not is_state(entity, 'Off') else 'No scene' }}"
+            icon: mdi:pine-tree
+            color: "{{ 'amber' if is_state('input_select.twinkly_effect', 'Aurora') else ('green' if not is_state(entity, 'Off') else 'disabled') }}"
+            features_position: bottom
+            features:
+              - type: select-options
+            grid_options:
+              columns: 6
+              rows: 2
+            tap_action:
+              action: more-info
+          - type: custom:mushroom-template-card
+            entity: input_select.balcony_lights_tree_breathe
+            primary: "Breathe"
+            secondary: "{{ states(entity) if not is_state(entity, 'Off') else 'No scene' }}"
+            icon: mdi:pine-tree
+            color: "{{ 'amber' if is_state('input_select.twinkly_effect', 'Breathe') else ('green' if not is_state(entity, 'Off') else 'disabled') }}"
+            features_position: bottom
+            features:
+              - type: select-options
+            grid_options:
+              columns: 6
+              rows: 2
+            tap_action:
+              action: more-info
+          - type: custom:mushroom-template-card
+            entity: input_select.balcony_lights_tree_equalizer
+            primary: "Equalizer"
+            secondary: "{{ states(entity) if not is_state(entity, 'Off') else 'No scene' }}"
+            icon: mdi:pine-tree
+            color: "{{ 'amber' if is_state('input_select.twinkly_effect', 'Equalizer') else ('green' if not is_state(entity, 'Off') else 'disabled') }}"
+            features_position: bottom
+            features:
+              - type: select-options
+            grid_options:
+              columns: 6
+              rows: 2
+            tap_action:
+              action: more-info
+          - type: custom:mushroom-template-card
+            entity: input_select.balcony_lights_tree_matrix
+            primary: "Matrix"
+            secondary: "{{ states(entity) if not is_state(entity, 'Off') else 'No scene' }}"
+            icon: mdi:pine-tree
+            color: "{{ 'amber' if is_state('input_select.twinkly_effect', 'Matrix') else ('green' if not is_state(entity, 'Off') else 'disabled') }}"
+            features_position: bottom
+            features:
+              - type: select-options
+            grid_options:
+              columns: 6
+              rows: 2
+            tap_action:
+              action: more-info
+          - type: custom:mushroom-template-card
+            entity: input_select.balcony_lights_tree_fireworks
+            primary: "Fireworks"
+            secondary: "{{ states(entity) if not is_state(entity, 'Off') else 'No scene' }}"
+            icon: mdi:pine-tree
+            color: "{{ 'amber' if is_state('input_select.twinkly_effect', 'Fireworks') else ('green' if not is_state(entity, 'Off') else 'disabled') }}"
+            features_position: bottom
+            features:
+              - type: select-options
+            grid_options:
+              columns: 6
+              rows: 2
+            tap_action:
+              action: more-info
+          - type: custom:mushroom-template-card
+            entity: input_select.balcony_lights_tree_lava_lamp
+            primary: "Lava lamp"
+            secondary: "{{ states(entity) if not is_state(entity, 'Off') else 'No scene' }}"
+            icon: mdi:pine-tree
+            color: "{{ 'amber' if is_state('input_select.twinkly_effect', 'Lava lamp') else ('green' if not is_state(entity, 'Off') else 'disabled') }}"
+            features_position: bottom
+            features:
+              - type: select-options
+            grid_options:
+              columns: 6
+              rows: 2
+            tap_action:
+              action: more-info
+          - type: custom:mushroom-template-card
+            entity: input_select.balcony_lights_tree_scanner
+            primary: "Scanner"
+            secondary: "{{ states(entity) if not is_state(entity, 'Off') else 'No scene' }}"
+            icon: mdi:pine-tree
+            color: "{{ 'amber' if is_state('input_select.twinkly_effect', 'Scanner') else ('green' if not is_state(entity, 'Off') else 'disabled') }}"
+            features_position: bottom
+            features:
+              - type: select-options
+            grid_options:
+              columns: 6
+              rows: 2
+            tap_action:
+              action: more-info
 
       - type: grid
         cards:
@@ -4043,6 +4277,7 @@ views:
             icon: mdi:playlist-play
           - *balcony_auto_on_in_the_evening_off_before_sunrise
           - *balcony_auto_10_on_vacation
+          - *balcony_auto_match_the_tree
           - type: heading
             heading: Balcony lights events
             heading_style: subtitle

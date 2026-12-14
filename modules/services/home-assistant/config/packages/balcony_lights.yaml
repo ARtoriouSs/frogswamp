@@ -28,7 +28,7 @@ input_select:
   balcony_lights_scene:
     name: Balcony lights scene
     icon: mdi:palette-swatch-variant
-    options:
+    options: &govee_scene_options
       - "Off"
       - "Rainbow"
       - "Sunrise"
@@ -153,6 +153,68 @@ input_select:
       - "Polish flag"
       - "White-red-white"
 
+# The balcony scene for each Twinkly tree effect (input_select.twinkly_effect), for automation
+# balcony_lights_match_the_tree. Off: no scene, the events pick it. The same list as the Scene card
+  balcony_lights_tree_red_core:
+    name: "Balcony scene for the tree: Red core"
+    icon: mdi:pine-tree
+    options: *govee_scene_options
+  balcony_lights_tree_rainbow:
+    name: "Balcony scene for the tree: Rainbow"
+    icon: mdi:pine-tree
+    options: *govee_scene_options
+  balcony_lights_tree_candy_cane:
+    name: "Balcony scene for the tree: Candy cane"
+    icon: mdi:pine-tree
+    options: *govee_scene_options
+  balcony_lights_tree_fire:
+    name: "Balcony scene for the tree: Fire"
+    icon: mdi:pine-tree
+    options: *govee_scene_options
+  balcony_lights_tree_fire2:
+    name: "Balcony scene for the tree: Fire2"
+    icon: mdi:pine-tree
+    options: *govee_scene_options
+  balcony_lights_tree_snow:
+    name: "Balcony scene for the tree: Snow"
+    icon: mdi:pine-tree
+    options: *govee_scene_options
+  balcony_lights_tree_lighthouse:
+    name: "Balcony scene for the tree: Lighthouse"
+    icon: mdi:pine-tree
+    options: *govee_scene_options
+  balcony_lights_tree_twinkle:
+    name: "Balcony scene for the tree: Twinkle"
+    icon: mdi:pine-tree
+    options: *govee_scene_options
+  balcony_lights_tree_aurora:
+    name: "Balcony scene for the tree: Aurora"
+    icon: mdi:pine-tree
+    options: *govee_scene_options
+  balcony_lights_tree_breathe:
+    name: "Balcony scene for the tree: Breathe"
+    icon: mdi:pine-tree
+    options: *govee_scene_options
+  balcony_lights_tree_equalizer:
+    name: "Balcony scene for the tree: Equalizer"
+    icon: mdi:pine-tree
+    options: *govee_scene_options
+  balcony_lights_tree_matrix:
+    name: "Balcony scene for the tree: Matrix"
+    icon: mdi:pine-tree
+    options: *govee_scene_options
+  balcony_lights_tree_fireworks:
+    name: "Balcony scene for the tree: Fireworks"
+    icon: mdi:pine-tree
+    options: *govee_scene_options
+  balcony_lights_tree_lava_lamp:
+    name: "Balcony scene for the tree: Lava lamp"
+    icon: mdi:pine-tree
+    options: *govee_scene_options
+  balcony_lights_tree_scanner:
+    name: "Balcony scene for the tree: Scanner"
+    icon: mdi:pine-tree
+    options: *govee_scene_options
 # Music mode: the lights react to sound from their own microphone (in the controller on the balcony). Off goes back
 # to the kept colour, like the scene. A scene and music mode end each other
   balcony_lights_music:
@@ -172,6 +234,10 @@ input_select:
       - Separation
 
 input_boolean:
+  # Off only before the first start, when the tree table gets the scenes with the same name
+  balcony_lights_tree_map_ready:
+    name: Balcony tree table set up
+    icon: mdi:check
   # On while a notification sign plays (script.balcony_lights_sign): nothing is kept and no event scene starts
   balcony_lights_sign:
     name: Balcony lights notification sign

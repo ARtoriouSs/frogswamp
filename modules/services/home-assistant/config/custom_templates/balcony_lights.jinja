@@ -17,8 +17,8 @@
    and not (now().hour < 6 and is_state('automation.balcony_lights_on_in_the_evening_off_before_sunrise', 'on')) }}
 {%- endmacro %}
 
-{# The event scene for today, from the event automations that are on (automations/balcony_lights.yaml), the first
-   that applies: Christmas Gift (24-26.12, 31.12 and 01.01), Birthday (input_datetime.date_birthday_mine /
+{# The event scene for now: the tree's effect from the table first (see below), then from the event automations
+   that are on (automations/balcony_lights.yaml) the first that applies: Christmas Gift (24-26.12, 31.12 and 01.01), Birthday (input_datetime.date_birthday_mine /
    _partner), Polish flag (a DIY scene: 11.11 and the majówka 01-03.05), White-red-white (a snapshot:
    25.03), Halloween (31.10 and 01.11), Easter (the day before to the day after), Valentine's Day, Beer Festival
    (Oktoberfest: from the Saturday after 15.09 to the first Sunday of October, at least to 03.10), Thunderstorm
@@ -53,6 +53,17 @@
   ('white_light', 'White Light', true),
 ] -%}
 {%- set ns = namespace(scene='') -%}
+{#- First the tree's effect, while automation.balcony_lights_match_the_tree is on, the tree is online, its effect
+    has a scene in the table and the lights' schedule runs: the next off comes before the next on, or the on has
+    just passed (its time stays for a minute) -#}
+{%- set on_at = as_datetime(states('sensor.time_balcony_lights_on'), none) -%}
+{%- set off_at = as_datetime(states('sensor.time_balcony_lights_off'), none) -%}
+{%- set in_schedule = on_at is not none and off_at is not none and (off_at < on_at or on_at <= now()) -%}
+{%- set tree_scene = states('input_select.balcony_lights_tree_' ~ (states('input_select.twinkly_effect') | slugify)) -%}
+{%- if is_state('automation.balcony_lights_match_the_tree', 'on') and is_state('binary_sensor.twinkly_online', 'on')
+      and in_schedule and tree_scene not in ['Off', 'unknown', 'unavailable', ''] -%}
+  {%- set ns.scene = tree_scene -%}
+{%- endif -%}
 {%- for key, scene, active in rules if ns.scene == '' -%}
   {%- if active and is_state('automation.balcony_lights_event_' ~ key, 'on') -%}{%- set ns.scene = scene -%}{%- endif -%}
 {%- endfor -%}
