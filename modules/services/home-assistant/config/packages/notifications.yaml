@@ -235,6 +235,9 @@ input_text:
   notification_integration_down:
     name: "Notify: Integration down"
     max: 255
+  notification_balcony_lights_failed:
+    name: "Notify: Balcony lights: Govee didn't answer"
+    max: 255
   notification_zigbee_bridge:
     name: "Notify: Zigbee bridge down"
     max: 255
@@ -637,6 +640,9 @@ input_text:
   notification_balcony_integration_down:
     name: "Notify balcony: Integration down"
     max: 255
+  notification_balcony_balcony_lights_failed:
+    name: "Notify balcony: Balcony lights: Govee didn't answer"
+    max: 255
   notification_balcony_zigbee_bridge:
     name: "Notify balcony: Zigbee bridge down"
     max: 255
@@ -830,6 +836,9 @@ input_text:
   notification_tree_integration_down:
     name: "Notify tree: Integration down"
     max: 255
+  notification_tree_balcony_lights_failed:
+    name: "Notify tree: Balcony lights: Govee didn't answer"
+    max: 255
   notification_tree_zigbee_bridge:
     name: "Notify tree: Zigbee bridge down"
     max: 255
@@ -1022,6 +1031,9 @@ input_text:
     max: 255
   notification_cube_integration_down:
     name: "Notify cube: Integration down"
+    max: 255
+  notification_cube_balcony_lights_failed:
+    name: "Notify cube: Balcony lights: Govee didn't answer"
     max: 255
   notification_cube_zigbee_bridge:
     name: "Notify cube: Zigbee bridge down"

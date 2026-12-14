@@ -210,6 +210,8 @@
   {"id": "phone_battery_evening", "group": "Personal", "title": "Phone won't last till the evening", "default": "push_admin", "level": 50, "level_text": "below",
    "time": "input_datetime.time_at_phone_battery_check",
    "hint": "At the time set here (16:00 by default), the phone is below the level set here (50 % by default) and not charging"},
+  {"id": "balcony_lights_failed", "group": "System", "title": "Balcony lights: Govee didn't answer", "default": "push_admin",
+   "hint": "A command to the balcony string lights failed after 3 tries through the Govee cloud, or they didn't show up 3 min after the schedule's start. At most every 30 min. When the schedule's off fails, the left socket of the balcony plug is turned off instead"},
   {"id": "zigbee_bridge", "group": "System", "ongoing": true, "title": "Zigbee bridge down", "default": "push_admin, telegram_admin", "tree": "error:5",
    "hint": "Zigbee2MQTT is disconnected for 10 min"},
   {"id": "internet_down", "group": "System", "title": "Internet was down", "default": "push_admin", "tree": "error:5",

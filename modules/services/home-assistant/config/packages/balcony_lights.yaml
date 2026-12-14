@@ -195,6 +195,12 @@ input_text:
     max: 32
 
 input_datetime:
+  # The last Balcony lights failed notification, so it comes at most every 30 min
+  balcony_lights_failed_at:
+    name: Balcony lights failed at
+    icon: mdi:cloud-alert-outline
+    has_date: true
+    has_time: true
   # The birthdays for the Birthday scene, only the day and month count. On the Schedule tab (Times), the first
   # start sets them (automations/timings.yaml)
   date_birthday_mine:
@@ -343,7 +349,77 @@ template:
                   value: "{{ [1, (brightness / 2.55) | round] | max }}"
 
 script:
-  # One command to the lights, then the state is read again. A change while they are off turns them on first
+  # One request to the Govee API, up to 3 tries (after 5 s and 15 s) when it doesn't answer, answers 429 or 5xx,
+  # or says the lights are offline (they drop off Wi-Fi for a moment). Another error, like a wrong command, isn't
+  # tried again. Gives {"ok": true/false, "error": "..."}
+  balcony_lights_request:
+    alias: "Balcony lights: one Govee request"
+    icon: mdi:cloud-sync-outline
+    mode: parallel
+    max: 10
+    fields:
+      type:
+        description: Govee capability type without the prefix, e.g. on_off, range, color_setting, dynamic_scene
+      instance:
+        description: Govee instance, e.g. powerSwitch, brightness, colorRgb, colorTemperatureK, lightScene
+      value:
+        description: The number to send, not for lightScene
+      scene_id:
+        description: lightScene only
+      param_id:
+        description: lightScene only
+      music_mode:
+        description: musicMode only, 0-9 (Rhythm ... Separation)
+      sensitivity:
+        description: musicMode only, 0-100
+      auto_color:
+        description: musicMode only, 1 or 0
+      rgb:
+        description: musicMode only, the colour as one number when auto_color is 0
+    sequence:
+      - variables:
+          result: {"ok": false, "error": "not sent"}
+          retry: true
+      - repeat:
+          sequence:
+            - if: "{{ repeat.index > 1 }}"
+              then:
+                - delay:
+                    seconds: "{{ 5 if repeat.index == 2 else 15 }}"
+            # A failed call leaves the response of the try before, so it starts empty
+            - variables:
+                response: none
+            - action: rest_command.govee_balcony_lights
+              continue_on_error: true
+              response_variable: response
+              data:
+                type: "{{ type }}"
+                instance: "{{ instance }}"
+                value: "{{ value | default(0) }}"
+                scene_id: "{{ scene_id | default(0) }}"
+                param_id: "{{ param_id | default(0) }}"
+                music_mode: "{{ music_mode | default(0) }}"
+                sensitivity: "{{ sensitivity | default(50) }}"
+                auto_color: "{{ auto_color | default(1) }}"
+                rgb: "{{ rgb | default(16777215) }}"
+            - variables:
+                status: "{{ response.status | int(0) if response is mapping else 0 }}"
+                content: "{{ response.content if response is mapping and response.content is mapping else {} }}"
+                code: "{{ content.code | default(0) | int(0) }}"
+                message: "{{ content.msg | default(content.message | default('')) | string }}"
+                result: >-
+                  {% if status == 200 and code == 200 %}{{ {'ok': true, 'error': ''} }}
+                  {% elif status == 0 %}{{ {'ok': false, 'error': 'no answer'} }}
+                  {% else %}{{ {'ok': false, 'error': ('HTTP ' ~ status ~ ', code ' ~ code ~ ': ' ~ message)[:200]} }}
+                  {% endif %}
+                retry: "{{ status == 0 or status == 429 or status >= 500 or code == 429 or 'offline' in message | lower }}"
+          until: "{{ result.ok or not retry or repeat.index >= 3 }}"
+      - stop: Done
+        response_variable: result
+
+  # One command to the lights, then the state is read again. A change while they are off turns them on first. On
+  # and off are checked in the state read after them and sent again, up to 3 times. A command that still fails
+  # goes to script.balcony_lights_failed. Gives {"ok": ..., "error": ...}
   balcony_lights_send:
     alias: "Balcony lights: send to Govee"
     icon: mdi:cloud-upload-outline
@@ -370,35 +446,91 @@ script:
     sequence:
       - if: "{{ instance != 'powerSwitch' and not is_state('light.balcony_string_lights', 'on') }}"
         then:
-          - action: rest_command.govee_balcony_lights
-            continue_on_error: true
+          - action: script.balcony_lights_request
+            response_variable: power
             data:
               type: on_off
               instance: powerSwitch
               value: 1
-      - action: rest_command.govee_balcony_lights
-        continue_on_error: true
-        response_variable: response
-        data:
-          type: "{{ type }}"
-          instance: "{{ instance }}"
-          value: "{{ value | default(0) }}"
-          scene_id: "{{ scene_id | default(0) }}"
-          param_id: "{{ param_id | default(0) }}"
-          music_mode: "{{ music_mode | default(0) }}"
-          sensitivity: "{{ sensitivity | default(50) }}"
-          auto_color: "{{ auto_color | default(1) }}"
-          rgb: "{{ rgb | default(16777215) }}"
-      - if: "{{ response is not defined or response.status != 200 or (response.content.code | default(0)) != 200 }}"
+      - variables:
+          result: {"ok": false, "error": "not sent"}
+          power_wanted: "{{ ('on' if value | int(0) == 1 else 'off') if instance == 'powerSwitch' else '' }}"
+      - repeat:
+          sequence:
+            - action: script.balcony_lights_request
+              response_variable: answer
+              data:
+                type: "{{ type }}"
+                instance: "{{ instance }}"
+                value: "{{ value | default(0) }}"
+                scene_id: "{{ scene_id | default(0) }}"
+                param_id: "{{ param_id | default(0) }}"
+                music_mode: "{{ music_mode | default(0) }}"
+                sensitivity: "{{ sensitivity | default(50) }}"
+                auto_color: "{{ auto_color | default(1) }}"
+                rgb: "{{ rgb | default(16777215) }}"
+            - variables:
+                result: "{{ answer }}"
+            # On and off: the next state read must show it
+            - if: "{{ result.ok and power_wanted != '' }}"
+              then:
+                - delay: "00:00:03"
+                - action: homeassistant.update_entity
+                  target:
+                    entity_id: sensor.balcony_lights_cloud_state
+                - variables:
+                    result: >-
+                      {{ result if is_state('light.balcony_string_lights', power_wanted)
+                         else {'ok': false, 'error': 'the state still shows ' ~ states('light.balcony_string_lights')} }}
+          until: "{{ result.ok or power_wanted == '' or repeat.index >= 3 }}"
+      - if: "{{ not result.ok }}"
         then:
           - action: system_log.write
             data:
               level: warning
               logger: balcony_lights
-              message: "Govee {{ instance }} failed: {{ response.content if response is defined else 'no answer' }}"
+              message: "Govee {{ instance }} failed: {{ result.error }}"
+          - action: script.balcony_lights_failed
+            data:
+              instance: "{{ instance }}"
+              error: "{{ result.error }}"
       - action: homeassistant.update_entity
         target:
           entity_id: sensor.balcony_lights_cloud_state
+      - stop: Done
+        response_variable: result
+
+  # A command that failed after its tries: the Balcony lights failed notification, at most every 30 min
+  balcony_lights_failed:
+    alias: "Balcony lights: Govee failed"
+    icon: mdi:cloud-alert-outline
+    mode: queued
+    fields:
+      instance:
+        description: The Govee instance that failed, e.g. powerSwitch
+      error:
+        description: What the API said, or no answer
+      note:
+        description: Optional, what HA did instead
+    sequence:
+      - variables:
+          last: "{{ as_datetime(states('input_datetime.balcony_lights_failed_at'), none) }}"
+      - condition: "{{ last is none or now() - as_local(last) > timedelta(minutes=30) }}"
+      - action: input_datetime.set_datetime
+        target:
+          entity_id: input_datetime.balcony_lights_failed_at
+        data:
+          timestamp: "{{ now().timestamp() }}"
+      - action: script.send_notification
+        data:
+          id: balcony_lights_failed
+          title: "Balcony lights: Govee didn't answer"
+          message: >-
+            {{ {'powerSwitch': 'On/off', 'brightness': 'Brightness', 'colorRgb': 'Colour', 'colorTemperatureK': 'White',
+                'lightScene': 'Scene', 'diyScene': 'DIY scene', 'snapshot': 'Snapshot', 'musicMode': 'Music mode'}.get(instance, instance) }}
+            failed after 3 tries: {{ error }}.{{ ' ' ~ note if note is defined and note else '' }}
+          data:
+            tag: balcony-lights-failed
 
   # A colour or brightness change ends the scene and music mode, a scene ends music mode and the other way round.
   # The time tells their automations not to bring the kept colour back
@@ -446,7 +578,13 @@ script:
                 entity_id: sensor.balcony_lights_cloud_state
             - delay: "00:00:10"
           until: "{{ not is_state('light.balcony_string_lights', 'unavailable') or repeat.index >= 18 }}"
-      - condition: "{{ not is_state('light.balcony_string_lights', 'unavailable') }}"
+      - if: "{{ is_state('light.balcony_string_lights', 'unavailable') }}"
+        then:
+          - action: script.balcony_lights_failed
+            data:
+              instance: powerSwitch
+              error: the cloud doesn't see the lights 3 min after the start
+          - stop: The lights don't show up in the cloud
       - variables:
           # 10 % on Vacation, 25 % at night, otherwise the kept one
           brightness: "{% from 'balcony_lights.jinja' import balcony_lights_brightness %}{{ balcony_lights_brightness() | int(0) }}"
@@ -702,11 +840,25 @@ script:
     icon: mdi:string-lights-off
     mode: queued
     sequence:
-      # The socket stays on, so the lights stay in the cloud
-      - if: "{{ is_state('light.balcony_string_lights', 'on') }}"
+      # The socket stays on, so the lights stay in the cloud. If Govee can't turn them off after all tries (or they
+      # are unavailable), the socket goes off instead; the next start turns it on again
+      - if: "{{ not is_state('light.balcony_string_lights', 'off') }}"
         then:
-          - action: script.balcony_lights_send
-            data:
-              type: on_off
-              instance: powerSwitch
-              value: 0
+          - if: "{{ is_state('light.balcony_string_lights', 'on') }}"
+            then:
+              - action: script.balcony_lights_send
+                response_variable: sent
+                data:
+                  type: on_off
+                  instance: powerSwitch
+                  value: 0
+          - if: "{{ (sent is not defined or not sent.ok) and is_state('switch.balcony_plug_1', 'on') }}"
+            then:
+              - action: switch.turn_off
+                target:
+                  entity_id: switch.balcony_plug_1
+              - action: script.balcony_lights_failed
+                data:
+                  instance: powerSwitch
+                  error: "{{ sent.error if sent is defined else 'the lights are unavailable' }}"
+                  note: The left socket of the balcony plug is turned off instead, the next start turns it on
