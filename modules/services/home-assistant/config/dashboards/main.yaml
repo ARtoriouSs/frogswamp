@@ -1195,7 +1195,7 @@ views:
             vertical: *remote_vertical
             entity: sensor.twinkly_stream
             primary: New Year on the tree
-            secondary: 9 s fill · 6 s shine · 60 s fireworks
+            secondary: 10 parts · 6 s shine · 60 s fireworks
             icon: mdi:party-popper
             tap_action:
               action: perform-action

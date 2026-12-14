@@ -329,7 +329,7 @@ def test_http_api():
     server.shutdown()
 
 
-def test_new_year_fills_from_the_bottom_then_shines_then_fireworks():
+def test_new_year_fills_a_tenth_more_every_second_then_shines_brighter_then_fireworks():
     layout = ts.Layout(ts.clean_layout(cone(200)))
     state = {"duration": 75}
     total = ts.FIXED_DURATIONS["new_year"]
@@ -338,15 +338,21 @@ def test_new_year_fills_from_the_bottom_then_shines_then_fireworks():
     def frame(t):
         return ts.new_year(layout, t / total, None, state)
 
-    def lit(colors, rows):
-        return [sum(colors[i]) > 0 for i in rows]
+    def share_lit(colors):
+        return sum(1 for c in colors if sum(c) > 0) / len(colors)
 
-    bottom = [i for i, h in enumerate(layout.height) if h < 0.2]
-    top = [i for i, h in enumerate(layout.height) if h > 0.8]
-    half = frame(4.5)
-    assert all(lit(half, bottom)) and not any(lit(half, top))
-    full = frame(12)
-    assert all(sum(c) > 0 for c in full) and all(c[0] == c[1] == c[2] for c in full)
+    # 10 % at 0 s, 50 % at 4 s, the whole tree at 9 s, in steps of one part per second
+    assert abs(share_lit(frame(0.5)) - 0.1) < 0.05
+    assert abs(share_lit(frame(4.5)) - 0.5) < 0.05
+    assert share_lit(frame(4.0)) == share_lit(frame(4.9))
+    lit = [i for i, c in enumerate(frame(4.5)) if sum(c) > 0]
+    assert all(layout.height[i] < 0.5 for i in lit)
+    # Glints are brighter than the base white, the full tree's base is brighter than while it fills
+    filling = frame(5.5)
+    assert max(c[0] for c in filling) > min(c[0] for c in filling if sum(c) > 0)
+    shining = frame(12)
+    assert share_lit(shining) == 1 and all(c[0] == c[1] == c[2] for c in shining)
+    assert min(c[0] for c in shining) > min(c[0] for c in filling if sum(c) > 0)
     assert len(frame(30)) == layout.count
 
 

@@ -527,31 +527,38 @@ def water_leak(layout, p, color, state):
     return [(255, 0, 0) if red else (0, 40, 255)] * layout.count
 
 
-# New Year: shining white rows fill the tree from the bottom for 9 s, the whole tree shines for 6 s (midnight is
-# at 10 s, the start of the 10th second), then 60 s of fireworks. Always 75 s, whatever duration is asked
+# New Year: the tree fills from the bottom in 10 parts, one more every second (10 % at 0 s, 100 % at 9 s), then it
+# shines fully for 6 s (midnight is at 10 s, the start of the 10th second), then 60 s of fireworks. Always 75 s,
+# whatever duration is asked. Random LEDs on the white part glint brighter for a moment, more and stronger when
+# the whole tree is white
 NEW_YEAR_FILL = 9
 NEW_YEAR_FULL = 6
 NEW_YEAR_FIREWORKS = 60
-NEW_YEAR_ROWS = 18
+NEW_YEAR_PARTS = 10
 FIXED_DURATIONS = {"new_year": NEW_YEAR_FILL + NEW_YEAR_FULL + NEW_YEAR_FIREWORKS}
+# (base brightness, new glints per frame as a share of the lit LEDs, how fast a glint fades per frame)
+NEW_YEAR_FILLING = (0.45, 0.02, 0.25)
+NEW_YEAR_SHINING = (0.8, 0.05, 0.2)
 
 
 def new_year(layout, p, color, state):
     t = p * state.get("duration", FIXED_DURATIONS["new_year"])
     if t >= NEW_YEAR_FILL + NEW_YEAR_FULL:
         return fireworks(layout, t - NEW_YEAR_FILL - NEW_YEAR_FULL, state.setdefault("fireworks", {}))
-    # Each LED shines on its own beat, between 65 % and 100 %
-    phases = state.setdefault("phases", [random.random() for _ in range(layout.count)])
-    shine = [0.825 + 0.175 * math.sin(2 * math.pi * (t * 1.5 + phase)) for phase in phases]
-    if t >= NEW_YEAR_FILL:
-        return [scale((255, 255, 255), s) for s in shine]
-    # The rows light one after the other, the newest one fades in
-    filled = t / NEW_YEAR_FILL * NEW_YEAR_ROWS
-    out = []
-    for h, s in zip(layout.height, shine):
-        row = min(NEW_YEAR_ROWS - 1, int(h * NEW_YEAR_ROWS))
-        level = 1.0 if row < int(filled) else (filled - int(filled) if row == int(filled) else 0.0)
-        out.append(scale((255, 255, 255), s * level))
+    full = t >= NEW_YEAR_FILL
+    base, rate, fade = NEW_YEAR_SHINING if full else NEW_YEAR_FILLING
+    edge = 1.0 if full else (int(t) + 1) / NEW_YEAR_PARTS
+    lit = [i for i, h in enumerate(layout.height) if full or h < edge]
+    glints = state.setdefault("glints", {})
+    for i in random.sample(lit, k=min(len(lit), max(1, round(len(lit) * rate)))) if lit else []:
+        glints[i] = 1.0
+    out = [(0, 0, 0)] * layout.count
+    for i in lit:
+        out[i] = scale((255, 255, 255), base + (1 - base) * glints.get(i, 0.0))
+    for i in list(glints):
+        glints[i] -= fade
+        if glints[i] <= 0:
+            del glints[i]
     return out
 
 
