@@ -462,7 +462,7 @@
 
 # The balcony lights follow the Twinkly tree: its effect's scene from the table (Light & media tab), on top of the
 # events (custom_templates/balcony_lights.jinja). Only while the tree is online and the lights' schedule runs, the
-# blinds are open by their schedule or the coals heat or their lease runs, and not on the Christmas and New Year days.
+# blinds are open by their schedule or the coals heat or their lease runs; on the Christmas and New Year days all the time.
 # An effect without a scene, or the tree off or offline, gives the events' scene back. Like the events, it replaces
 # only a scene the automations picked, not one picked by hand
 - id: repo_balcony_lights_tree_match

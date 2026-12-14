@@ -56,18 +56,18 @@
 {#- First the tree's effect, while automation.balcony_lights_match_the_tree is on, the tree is online, its effect
     has a scene in the table and the lights' schedule runs (the next off comes before the next on, or the on has
     just passed: its time stays for a minute). Only while the blinds are open by their schedule
-    (binary_sensor.blinds_night off) or the hookah's coals heat or their lease runs, and never on the Christmas
-    and New Year days, which keep their scene -#}
+    (binary_sensor.blinds_night off) or the hookah's coals heat or their lease runs; on the Christmas and New Year
+    days all the time -#}
 {%- set on_at = as_datetime(states('sensor.time_balcony_lights_on'), none) -%}
 {%- set off_at = as_datetime(states('sensor.time_balcony_lights_off'), none) -%}
 {%- set in_schedule = on_at is not none and off_at is not none and (off_at < on_at or on_at <= now()) -%}
 {%- set lease_until = as_datetime(states('input_datetime.balcony_door_lease_until'), none) -%}
-{%- set tree_time = is_state('binary_sensor.blinds_night', 'off') or is_state('binary_sensor.balcony_coals_heating', 'on')
-      or (lease_until is not none and as_local(lease_until) > now()) -%}
 {%- set holiday = md in ['12-24', '12-25', '12-26', '12-31', '01-01'] -%}
+{%- set tree_time = holiday or is_state('binary_sensor.blinds_night', 'off') or is_state('binary_sensor.balcony_coals_heating', 'on')
+      or (lease_until is not none and as_local(lease_until) > now()) -%}
 {%- set tree_scene = states('input_select.balcony_lights_tree_' ~ (states('input_select.twinkly_effect') | slugify)) -%}
 {%- if is_state('automation.balcony_lights_match_the_tree', 'on') and is_state('binary_sensor.twinkly_online', 'on')
-      and in_schedule and tree_time and not holiday and tree_scene not in ['Off', 'unknown', 'unavailable', ''] -%}
+      and in_schedule and tree_time and tree_scene not in ['Off', 'unknown', 'unavailable', ''] -%}
   {%- set ns.scene = tree_scene -%}
 {%- endif -%}
 {%- for key, scene, active in rules if ns.scene == '' -%}
