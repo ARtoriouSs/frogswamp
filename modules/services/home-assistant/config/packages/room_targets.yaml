@@ -190,6 +190,20 @@ input_boolean:
   room_target_on_towel_guest:
     name: Guest towel heat on for the target
     icon: mdi:radiator
+  # On while a heater the target turned on runs a 1 h fail-safe lease, because its room temperature is unavailable
+  # (automations/room_targets.yaml)
+  room_target_failsafe_floor_master:
+    name: Master floor fail-safe lease
+    icon: mdi:shield-alert-outline
+  room_target_failsafe_floor_guest:
+    name: Guest floor fail-safe lease
+    icon: mdi:shield-alert-outline
+  room_target_failsafe_towel_master:
+    name: Master towel heat fail-safe lease
+    icon: mdi:shield-alert-outline
+  room_target_failsafe_towel_guest:
+    name: Guest towel heat fail-safe lease
+    icon: mdi:shield-alert-outline
   # A valve room's Boost with no end (hours 0): its valves stay at 30 °C until it is tapped off
   room_boost_no_end_living_room:
     name: Living room Boost with no end

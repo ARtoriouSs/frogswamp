@@ -215,7 +215,10 @@
         value: "{{ ([5, setpoint - extra, 30] | sort)[1] }}"
 
 # A heater in a lease (heat_run on, also while it is being turned off) is left to the lease. When it ends this
-# decides again. Only heaters this turned on are turned off here, one turned on by hand stays on
+# decides again. Only heaters this turned on are turned off here, one turned on by hand stays on.
+# Fail-safe: when the room temperature is unavailable, nothing would turn off a heater this turned on, so it gets
+# a 1 h lease (script.heat_lease) and goes off when it ends. If the temperature comes back during that lease, the
+# lease is cancelled and the heater is the target's again
 - id: repo_room_targets_bathrooms
   alias: "Room targets: bathroom heaters"
   description: Floor warming and towel heat together more than 2 °C under the target, off at the target or when paused
@@ -246,6 +249,8 @@
         sequence:
           - variables:
               flag: "input_boolean.room_target_on_{{ repeat.item.device }}"
+              failsafe: "input_boolean.room_target_failsafe_{{ repeat.item.device }}"
+              timer_id: "timer.heat_{{ repeat.item.device }}"
               temperature: "{{ states(repeat.item.sensor) | float(none) }}"
               target: "{{ states('sensor.room_target_now_' ~ repeat.item.room) | float(none) }}"
               paused: "{{ is_state('input_boolean.room_target_paused_' ~ repeat.item.room, 'on') }}"
@@ -253,6 +258,32 @@
               heating: "{{ is_state('binary_sensor.heat_off_' ~ repeat.item.device, 'off') }}"
               known: "{{ temperature is not none and target is not none }}"
           - choose:
+              # The fail-safe lease ended, or the heater was turned off
+              - conditions: "{{ is_state(failsafe, 'on') and not leased }}"
+                sequence:
+                  - action: input_boolean.turn_off
+                    target:
+                      entity_id: "{{ failsafe }}"
+              # The temperature is back during the fail-safe lease: the heater is the target's again, and the next
+              # run decides by the temperature. A lease someone made longer than 1 h isn't the fail-safe one any more
+              - conditions: "{{ is_state(failsafe, 'on') and known }}"
+                sequence:
+                  - if: >-
+                      {{ is_state(timer_id, 'active')
+                         and (as_datetime(state_attr(timer_id, 'finishes_at')) - now()).total_seconds() <= 3600 }}
+                    then:
+                      - action: input_boolean.turn_on
+                        target:
+                          entity_id: "{{ flag }}"
+                      - action: timer.cancel
+                        target:
+                          entity_id: "{{ timer_id }}"
+                      - action: input_boolean.turn_off
+                        target:
+                          entity_id: "input_boolean.heat_run_{{ repeat.item.device }}"
+                  - action: input_boolean.turn_off
+                    target:
+                      entity_id: "{{ failsafe }}"
               # A lease took it, or someone turned it off: it isn't this automation's any more. A heater just
               # turned on gets 2 min to confirm it
               - conditions: >-
@@ -281,6 +312,15 @@
                     continue_on_error: true
                     target:
                       entity_id: "{{ repeat.item.switch }}"
+              - conditions: "{{ is_state(flag, 'on') and not leased and heating and temperature is none }}"
+                sequence:
+                  - action: input_boolean.turn_on
+                    target:
+                      entity_id: "{{ failsafe }}"
+                  - action: script.heat_lease
+                    data:
+                      device: "{{ repeat.item.device }}"
+                      duration: "01:00:00"
 
 # Vacation puts 18 °C in every room and keeps the old targets. They come back when Vacation ends, and already at the
 # start of its last day (binary_sensor.vacation_last_day, only for days or a calendar event), so the valves and the
