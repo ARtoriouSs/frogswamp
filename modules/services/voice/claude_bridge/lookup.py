@@ -20,6 +20,7 @@ def _words(text):
 
 def resolve(query, candidates):
     """candidates: [{"entity_id", "name", "aliases"}]. {"entity_id"} when one matches, else {"error", "candidates"}"""
+    candidates = [{**c, "aliases": [a for a in c.get("aliases", []) if isinstance(a, str)]} for c in candidates]
     text = query.strip().casefold()
     for candidate in candidates:
         if candidate["entity_id"] == text:

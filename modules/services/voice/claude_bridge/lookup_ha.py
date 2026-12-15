@@ -24,7 +24,7 @@ def _candidates(hass: HomeAssistant) -> list[dict]:
         if not (monitor or async_should_expose(hass, "conversation", entity_id)):
             continue
         entry = registry.async_get(entity_id)
-        aliases = [alias for alias in (entry.aliases if entry else []) if alias]
+        aliases = [alias for alias in (entry.aliases if entry else []) if isinstance(alias, str)]
         found.append({"entity_id": entity_id, "name": state.name, "aliases": aliases})
     return found
 

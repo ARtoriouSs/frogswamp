@@ -75,3 +75,10 @@ def test_summarize_numbers_gives_min_max_mean_not_minutes():
     assert result["numbers"] == {"min": 20.0, "max": 22.0, "mean": 20.7, "last": 22.0}
     assert "minutes_in_state" not in result
     assert result["changes"][-1]["state"] == "unavailable"
+
+
+def test_resolve_skips_aliases_that_are_not_text():
+    # HA keeps the entity's own name in the alias list as an object, not a string
+    candidates = [{"entity_id": "light.desk", "name": "Desk lamp", "aliases": [object(), "Лампа"]}]
+    assert resolve("лампа", candidates) == {"entity_id": "light.desk"}
+    assert resolve("desk", candidates) == {"entity_id": "light.desk"}
