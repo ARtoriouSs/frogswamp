@@ -14,10 +14,10 @@ pkgs.runCommand "test-voice-integration"
     chmod -R u+w claude_bridge
     # these have no HA imports; outside the package pytest doesn't load __init__.py
     mkdir unit
-    for f in history const jobs identity report_digest test_history test_const test_jobs test_identity test_report_digest; do
+    for f in history const jobs identity report_digest lookup test_history test_const test_jobs test_identity test_report_digest test_lookup; do
       cp claude_bridge/$f.py unit/
     done
-    (cd unit && python -m pytest -q -p no:cacheprovider test_history.py test_const.py test_jobs.py test_identity.py test_report_digest.py)
+    (cd unit && python -m pytest -q -p no:cacheprovider test_history.py test_const.py test_jobs.py test_identity.py test_report_digest.py test_lookup.py)
     cd claude_bridge
     python -m py_compile *.py
     for f in manifest.json strings.json translations/en.json; do jq empty "$f"; done

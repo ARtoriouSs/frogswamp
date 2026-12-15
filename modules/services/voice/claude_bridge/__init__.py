@@ -9,6 +9,7 @@ from homeassistant.core import HomeAssistant, ServiceCall, ServiceResponse, Supp
 from homeassistant.helpers import config_validation as cv
 
 from .const import DEFAULT_URL, DOMAIN, OLD_DEFAULT_URL
+from .lookup_ha import history
 from .report import weekly_report
 from .scheduler import JobScheduler
 
@@ -47,6 +48,17 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         return await weekly_report(hass, entry.data[CONF_URL])
 
     hass.services.async_register(DOMAIN, "weekly_report", report, vol.Schema({}), SupportsResponse.ONLY)
+
+    async def history_lookup(call: ServiceCall) -> ServiceResponse:
+        return await history(hass, call.data["entity"], call.data.get("hours", 24))
+
+    hass.services.async_register(
+        DOMAIN,
+        "history",
+        history_lookup,
+        vol.Schema({vol.Required("entity"): cv.string, vol.Optional("hours", default=24): vol.Coerce(float)}),
+        SupportsResponse.ONLY,
+    )
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     return True
 
