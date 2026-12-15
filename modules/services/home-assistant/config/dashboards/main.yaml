@@ -895,7 +895,7 @@ views:
       - user: 06ec04272df9426db1d4322dfc5bda92 # Natallia
     icon: mdi:remote
     type: sections
-    max_columns: 1
+    max_columns: 2
     sections:
       - type: grid
         cards:
@@ -1027,6 +1027,9 @@ views:
           - *coffee_two_cups
           - *coffee_button
           - *coffee_stop
+
+      - type: grid
+        cards:
           # Pick rooms and zones, set the modes, then Start: nothing picked cleans the whole home
           - type: heading
             heading: Robot vacuum
