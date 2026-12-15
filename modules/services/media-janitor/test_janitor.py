@@ -392,3 +392,14 @@ def test_seen_round_trip_and_broken_file(tmp_path):
     (tmp_path / "progress.json").write_text("{")
     assert janitor.load_seen(path) == {}
     assert janitor.load_seen(str(tmp_path / "missing.json")) == {}
+
+
+def test_offline_server_replaces_nothing_and_resets_clocks():
+    # no internet: every download stalls, which says nothing about the releases
+    _, seen = run_replace([dl(downloaded=1000)], NOW)
+    picks, seen = janitor.replace_plan([dl(downloaded=1000)], {"H1"}, seen, NOW + 3 * H, online=False)
+    assert picks == []
+    picks, seen = run_replace([dl(downloaded=1000)], NOW + 3 * H + MIN, seen)
+    assert picks == []  # back online: the 2 h start again
+    picks, _ = run_replace([dl(downloaded=1000)], NOW + 5 * H + MIN, seen)
+    assert [p.reason for p in picks] == ["no new data for 2 h"]

@@ -34,14 +34,11 @@ script:
         response_variable: found
         continue_on_error: true
       - variables:
+          # found is missing when the call failed (Seerr down, timeout)
           result: >-
-            {% if found is not defined or found.status | default(0) != 200 %}
-              {{ {'ok': false, 'error': 'Seerr did not answer: ' ~ (found.status | default('no answer'))} }}
-            {% else %}
-              {% from 'seerr.jinja' import seerr_hits %}
-              {{ dict(seerr_hits(found.content.results | default([]), search_query, now().date() | string) | from_json,
-                      ok=true) }}
-            {% endif %}
+            {% from 'seerr.jinja' import seerr_search_result %}
+            {{ seerr_search_result(found if found is defined else none, search_query, now().date() | string)
+               | from_json }}
       - stop: Done
         response_variable: result
 
@@ -49,7 +46,7 @@ script:
     alias: Request download
     description: >-
       Requests a movie or a show from "Seerr search" by its type and id; Radarr or Sonarr then downloads it. A show
-      gets the named season, or season 1. Returns ok and already true when it was requested before
+      gets the named season, or season 1. Returns ok, and already true when it was requested before or is there
     icon: mdi:download
     mode: parallel
     fields:
@@ -98,13 +95,8 @@ script:
         continue_on_error: true
       - variables:
           result: >-
-            {% set status = answer.status | default(0) if answer is defined else 0 %}
-            {% if status in [200, 201] %}{{ {'ok': true} }}
-            {% elif status == 409 %}{{ {'ok': true, 'already': true} }}
-            {% else %}
-              {% set why = answer.content.message | default('') if answer is defined and answer.content is mapping else '' %}
-              {{ {'ok': false, 'error': ('Seerr refused: ' ~ status ~ ' ' ~ why) | trim} }}
-            {% endif %}
+            {% from 'seerr.jinja' import seerr_request_result %}
+            {{ seerr_request_result(answer if answer is defined else none) | from_json }}
       - stop: Done
         response_variable: result
 

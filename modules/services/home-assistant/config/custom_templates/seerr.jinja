@@ -23,3 +23,30 @@
 {%- endfor -%}
 {{- {'hits': ns.hits, 'best': ns.best if ns.best is not none else ns.first} | to_json -}}
 {%- endmacro -%}
+
+{# The search script's answer. found is the rest_command response, or none when the call failed #}
+{%- macro seerr_search_result(found, query, today) -%}
+{%- if found is none -%}
+  {{- {'ok': false, 'error': 'Seerr did not answer'} | to_json -}}
+{%- elif found.status | default(0) != 200 or found.content is not mapping -%}
+  {{- {'ok': false, 'error': 'Seerr did not answer: ' ~ found.status | default('?')} | to_json -}}
+{%- else -%}
+  {{- dict(seerr_hits(found.content.results | default([]), query, today) | from_json, ok=true) | to_json -}}
+{%- endif -%}
+{%- endmacro -%}
+
+{# The request script's answer. Seerr says 202 "No seasons available to request" when the seasons are already
+   requested or there, and 409 for a movie requested before #}
+{%- macro seerr_request_result(answer) -%}
+{%- set status = answer.status | default(0) if answer is not none else none -%}
+{%- if status is none -%}
+  {{- {'ok': false, 'error': 'Seerr did not answer'} | to_json -}}
+{%- elif status in [200, 201] -%}
+  {{- {'ok': true} | to_json -}}
+{%- elif status in [202, 409] -%}
+  {{- {'ok': true, 'already': true} | to_json -}}
+{%- else -%}
+  {%- set why = answer.content.message | default('') if answer.content is mapping else '' -%}
+  {{- {'ok': false, 'error': ('Seerr refused: ' ~ status ~ ' ' ~ why) | trim} | to_json -}}
+{%- endif -%}
+{%- endmacro -%}

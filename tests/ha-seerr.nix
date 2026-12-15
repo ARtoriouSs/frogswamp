@@ -41,6 +41,19 @@ let
     assert hits([], "x") == {"hits": [], "best": None}
     many = [movie(n, f"M{n}", "2000-01-01", 1) for n in range(9)]
     assert len(hits(many, "m")["hits"]) == 5
+    # the script's answers: Seerr down, refused, found; a request done, already there (202 or 409), refused
+    search = lambda found: json.loads(str(macros.seerr_search_result(found, "dune", "2026-12-15")))
+    assert search(None) == {"ok": False, "error": "Seerr did not answer"}
+    assert search({"status": 500, "content": "boom"}) == {"ok": False, "error": "Seerr did not answer: 500"}
+    ok = search({"status": 200, "content": {"results": dune}})
+    assert ok["ok"] is True and ok["best"] == 1 and len(ok["hits"]) == 4
+    request = lambda answer: json.loads(str(macros.seerr_request_result(answer)))
+    assert request({"status": 201, "content": {}}) == {"ok": True}
+    assert request({"status": 202, "content": {"message": "No seasons available to request"}}) == {"ok": True, "already": True}
+    assert request({"status": 409, "content": {}}) == {"ok": True, "already": True}
+    assert request({"status": 400, "content": {"message": "bad"}}) == {"ok": False, "error": "Seerr refused: 400 bad"}
+    assert request({"status": 500, "content": "text"}) == {"ok": False, "error": "Seerr refused: 500"}
+    assert request(None) == {"ok": False, "error": "Seerr did not answer"}
     no_date = {"mediaType": "movie", "id": 7, "title": "Old"}
     assert hits([no_date], "old")["hits"][0]["year"] is None
   '';

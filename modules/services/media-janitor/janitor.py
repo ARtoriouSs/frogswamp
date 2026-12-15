@@ -174,15 +174,16 @@ def fake_file(names):
     return next((os.path.basename(n) for n in names if n.lower().endswith(FAKE_EXTENSIONS)), None)
 
 
-def replace_plan(torrents, queued, seen, now, start_s=300, stall_s=7200):
+def replace_plan(torrents, queued, seen, now, start_s=300, stall_s=7200, online=True):
     """Downloads to replace, and the new progress memory: hash → downloaded, since (last time it grew)
-    and active_since (first run that saw it active)"""
+    and active_since (first run that saw it active). Offline (qBittorrent has no connection) everything
+    stalls, which says nothing about the releases: nothing is replaced and the clocks start again"""
     picks, memory = [], {}
     for t in torrents:
         if t.complete or t.category not in CATEGORIES:
             continue
         old = seen.get(t.hash) or {}
-        active = t.state not in INACTIVE_STATES
+        active = t.state not in INACTIVE_STATES and online
         if active:
             active_since = old.get("active_since") or now
             grew = t.downloaded > old.get("downloaded", 0)
@@ -443,8 +444,13 @@ def run(cfg, now, dry_run):
             log(f"FAILED {step}: {e}")
     try:
         path = cfg.get("state_file", "/var/lib/media-janitor/progress.json")
+        q = cfg["qbittorrent"]
+        online = (http("GET", q["url"] + "/api/v2/transfer/info", opener=qbit_opener(cfg)) or {}).get(
+            "connection_status") != "disconnected"
+        if not online:
+            log("qBittorrent is offline, replacing nothing")
         picks, seen = replace_plan(state.torrents, state.queued_hashes, load_seen(path), now,
-                                   cfg.get("start_timeout_min", 5) * 60, cfg.get("stall_timeout_h", 2) * 3600)
+                                   cfg.get("start_timeout_min", 5) * 60, cfg.get("stall_timeout_h", 2) * 3600, online)
         save_seen(path, seen)
         apply_replace(cfg, picks, state.queue, dry_run)
     except Exception as e:
