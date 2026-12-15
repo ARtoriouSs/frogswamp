@@ -1,0 +1,125 @@
+# Movies and shows downloaded by voice: Claude finds the title with "Seerr search" and requests it with "Request
+# download". Seerr sends the request to Radarr or Sonarr, and the title shows up in the TV library when it's
+# downloaded. Results are shaped in custom_templates/seerr.jinja (tested by tests/ha-seerr.nix)
+script:
+  seerr_search:
+    alias: Seerr search
+    description: >-
+      Read only. Searches movies and shows to download (Seerr, TMDB) and returns ok, hits (type movie or tv, id, title,
+      year, released, votes, status: in library, partly in library, downloading, requested or not requested) and best,
+      the index of the hit to request. Then request it with "Request download"
+    icon: mdi:movie-search-outline
+    mode: parallel
+    fields:
+      query:
+        description: >-
+          The title as the speaker said it, without words like download or season. With no hit, search once more
+          in the original or English spelling
+        required: true
+        example: Dune
+        selector:
+          text:
+    sequence:
+      - variables:
+          search_query: "{{ (query | default('') | string | trim)[:100] }}"
+      - if: "{{ search_query == '' }}"
+        then:
+          - variables:
+              result: { ok: false, error: query is empty }
+          - stop: Empty query
+            response_variable: result
+      - action: rest_command.seerr_search
+        data:
+          query: "{{ search_query }}"
+        response_variable: found
+        continue_on_error: true
+      - variables:
+          result: >-
+            {% if found is not defined or found.status | default(0) != 200 %}
+              {{ {'ok': false, 'error': 'Seerr did not answer: ' ~ (found.status | default('no answer'))} }}
+            {% else %}
+              {% from 'seerr.jinja' import seerr_hits %}
+              {{ dict(seerr_hits(found.content.results | default([]), search_query, now().date() | string) | from_json,
+                      ok=true) }}
+            {% endif %}
+      - stop: Done
+        response_variable: result
+
+  seerr_request:
+    alias: Request download
+    description: >-
+      Requests a movie or a show from "Seerr search" by its type and id; Radarr or Sonarr then downloads it. A show
+      gets the named season, or season 1. Returns ok and already true when it was requested before
+    icon: mdi:download
+    mode: parallel
+    fields:
+      media_type:
+        description: movie or tv, from "Seerr search"
+        required: true
+        selector:
+          select:
+            options:
+              - movie
+              - tv
+      tmdb_id:
+        description: The id from "Seerr search"
+        required: true
+        selector:
+          number:
+            min: 1
+            max: 100000000
+            mode: box
+      season:
+        description: For a show, the season the speaker named; without it season 1
+        selector:
+          number:
+            min: 1
+            max: 50
+    sequence:
+      - variables:
+          kind: "{{ media_type | default('') | string }}"
+          media_id: "{{ tmdb_id | default(0) | int(0) }}"
+          body: >-
+            {% if kind == 'tv' %}
+              {{ {'mediaType': 'tv', 'mediaId': media_id, 'seasons': [season | default(1) | int(1) or 1]} }}
+            {% else %}
+              {{ {'mediaType': 'movie', 'mediaId': media_id} }}
+            {% endif %}
+      - if: "{{ kind not in ['movie', 'tv'] or media_id < 1 }}"
+        then:
+          - variables:
+              result: { ok: false, error: needs media_type movie or tv and the id from Seerr search }
+          - stop: Bad request
+            response_variable: result
+      - action: rest_command.seerr_request
+        data:
+          body: "{{ body | to_json }}"
+        response_variable: answer
+        continue_on_error: true
+      - variables:
+          result: >-
+            {% set status = answer.status | default(0) if answer is defined else 0 %}
+            {% if status in [200, 201] %}{{ {'ok': true} }}
+            {% elif status == 409 %}{{ {'ok': true, 'already': true} }}
+            {% else %}
+              {% set why = answer.content.message | default('') if answer is defined and answer.content is mapping else '' %}
+              {{ {'ok': false, 'error': ('Seerr refused: ' ~ status ~ ' ' ~ why) | trim} }}
+            {% endif %}
+      - stop: Done
+        response_variable: result
+
+rest_command:
+  seerr_search:
+    url: "http://127.0.0.1:5055/api/v1/search?query={{ query | urlencode }}&page=1"
+    method: get
+    headers:
+      X-Api-Key: !secret seerr_api_key
+    timeout: 15
+  seerr_request:
+    url: http://127.0.0.1:5055/api/v1/request
+    method: post
+    headers:
+      X-Api-Key: !secret seerr_api_key
+    content_type: application/json
+    payload: "{{ body }}"
+    timeout: 15

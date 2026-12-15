@@ -135,6 +135,17 @@ Setup, once:
 
 Setup, once: the HA secret `jellyfin_authorization` (`MediaBrowser Token="<jellyfin/api_key>"` in the `home_assistant/secrets_yaml` block), the Kodi and Android Debug Bridge integrations (README [4. TV set up](../../../README.md#4-tv-set-up)), then expose *TV library search* and *Play on TV* to Assist with aliases (Поиск фильмов, Включить на телевизоре).
 
+## Downloads by voice
+
+"Скачай «Дюна»", "закачай второй сезон «Шерлока»": Claude calls *Seerr search* (`script.seerr_search`, read only), then *Request download* (`script.seerr_request`). Both are in `home-assistant/config/packages/voice_seerr.yaml`, the result shaping in `custom_templates/seerr.jinja`.
+
+- Search: Seerr's `/api/v1/search` on localhost (Seerr asks TMDB). People are left out, at most 5 hits with their status (in library, downloading, requested…). `best` is the first released hit with the asked title, else the first released one, so an unreleased sequel Seerr ranks first isn't picked
+- Request: `POST /api/v1/request` with Seerr's API key (the admin, so it's approved at once), Seerr sends it to Radarr or Sonarr. A show gets the named season or season 1. A title requested before answers ok with already
+- Claude never asks which one; guests may use it
+- Web guard: titles come from TMDB, so after *Seerr search* the only control in that request is *Request download*
+
+Setup, once: the HA secret `seerr_api_key` (the value of `arr/seer_api_key`) in the `home_assistant/secrets_yaml` block, then expose *Seerr search* and *Request download* to Assist with aliases.
+
 ## Who is speaking
 
 The bridge runs as the static user `voice-agent` (group `voice-bridge`). The socket is `/run/voice-agent/bridge.sock` on the host and `/run/voice-bridge/bridge.sock` inside HA's container. `voice-agent-state.service` runs before every start of the bridge and gives the state folder to `voice-agent` (`chown -R`), so it still works after the move off `DynamicUser`.

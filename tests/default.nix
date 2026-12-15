@@ -15,6 +15,7 @@ in
   test-ha-no-device-ids = call ./ha-no-device-ids.nix;
   test-ha-coffee-drinks = call ./ha-coffee-drinks.nix;
   test-ha-tv-library = call ./ha-tv-library.nix;
+  test-ha-seerr = call ./ha-seerr.nix;
   test-ha-custom-sentences = call ./ha-custom-sentences.nix;
   test-jellyfin = call ./jellyfin.nix;
   test-qbittorrent = call ./qbittorrent.nix;
