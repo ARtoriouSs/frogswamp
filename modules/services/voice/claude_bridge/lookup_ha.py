@@ -1,5 +1,6 @@
 """claude_bridge.history: what an entity did in the last hours, from HA's recorder. Only entities exposed to
-Assist and the Monitor tab's online sensors, so the assistant can't read past what it may see"""
+Assist and the Monitor tab's online sensors, so the assistant can't read past what it may see.
+The function is entity_history: history is the package's conversation module history.py"""
 
 from datetime import timedelta
 
@@ -35,7 +36,7 @@ def _read(hass, start, end, entity_id):
     return history_rows(states.get(entity_id, []))
 
 
-async def history(hass: HomeAssistant, entity: str, hours: float) -> dict:
+async def entity_history(hass: HomeAssistant, entity: str, hours: float) -> dict:
     """Never raises: an error comes back as {"error"}, so the script passes it to Claude"""
     found = lookup.resolve(entity, _candidates(hass))
     if "entity_id" not in found:
