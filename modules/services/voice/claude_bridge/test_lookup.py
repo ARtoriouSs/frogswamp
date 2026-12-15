@@ -82,3 +82,12 @@ def test_resolve_skips_aliases_that_are_not_text():
     candidates = [{"entity_id": "light.desk", "name": "Desk lamp", "aliases": [object(), "Лампа"]}]
     assert resolve("лампа", candidates) == {"entity_id": "light.desk"}
     assert resolve("desk", candidates) == {"entity_id": "light.desk"}
+
+
+def test_resolve_prefers_the_entity_over_its_online_monitor():
+    candidates = [
+        {"entity_id": "binary_sensor.office_window_online", "name": "Office window online", "aliases": [], "monitor": True},
+        {"entity_id": "binary_sensor.office_window_sensor_contact", "name": "office_window_sensor Office window", "aliases": []},
+    ]
+    assert resolve("office window", candidates) == {"entity_id": "binary_sensor.office_window_sensor_contact"}
+    assert resolve("office window online", candidates) == {"entity_id": "binary_sensor.office_window_online"}

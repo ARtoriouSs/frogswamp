@@ -19,7 +19,7 @@ def _words(text):
 
 
 def resolve(query, candidates):
-    """candidates: [{"entity_id", "name", "aliases"}]. {"entity_id"} when one matches, else {"error", "candidates"}"""
+    """candidates: [{"entity_id", "name", "aliases", "monitor"}]. {"entity_id"} when one matches, else {"error", "candidates"}"""
     candidates = [{**c, "aliases": [a for a in c.get("aliases", []) if isinstance(a, str)]} for c in candidates]
     text = query.strip().casefold()
     for candidate in candidates:
@@ -33,6 +33,10 @@ def resolve(query, candidates):
         c for c in candidates
         if any(all(word in _words(n) for word in words) for n in [c["name"], c["entity_id"], *c.get("aliases", [])] if n)
     ]
+    if len(matches) > 1 and "online" not in words:
+        # "office window" means the window, not the Monitor tab's "Office window online"
+        devices = [c for c in matches if not c.get("monitor")]
+        matches = devices or matches
     if len(matches) == 1:
         return {"entity_id": matches[0]["entity_id"]}
     names = sorted(c["name"] for c in matches)[:15]
