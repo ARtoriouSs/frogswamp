@@ -239,6 +239,7 @@
     mediaJanitor = {
       qbittorrentPasswordFile = lib.mkDefault config.sops.secrets."arr/ui_password".path;
       jellyfinApiKeyFile = lib.mkDefault config.sops.secrets."jellyfin/api_key".path;
+      haTokenFile = lib.mkDefault config.sops.secrets."home_assistant/api_token".path;
     };
     voice = {
       claudeTokenFile = lib.mkDefault config.sops.secrets."voice/claude_oauth_token".path;

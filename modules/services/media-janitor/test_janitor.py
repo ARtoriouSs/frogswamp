@@ -325,3 +325,70 @@ def test_paused_time_does_not_count():
     assert picks == []
     picks, _ = run_replace([dl(downloaded=1000)], NOW + 5 * H, seen)
     assert [p.reason for p in picks] == ["no new data for 2 h"]
+
+
+# ---------- replacing: API calls ----------
+
+CFG = {
+    "radarr": {"url": "http://r/api/v3", "key_file": "/k"},
+    "sonarr": {"url": "http://s/api/v3", "key_file": "/k"},
+    "ha": {"url": "http://ha", "token_file": "/t"},
+}
+BULK = "/queue/bulk?removeFromClient=true&blocklist=true&skipRedownload=false"
+
+
+def recorder(fail_on=None):
+    calls = []
+
+    def fake_http(method, url, headers=None, body=None, form=None, opener=None):
+        calls.append((method, url, body))
+        if fail_on and fail_on in url:
+            raise OSError("down")
+    return calls, fake_http
+
+
+def test_apply_replace_blocklists_and_researches():
+    calls, fake = recorder()
+    queue = {"H1": {"app": "radarr", "ids": [11], "title": "Dune"}}
+    with mock.patch.object(janitor, "http", fake), mock.patch.object(janitor, "read", lambda p: "x"):
+        janitor.apply_replace(CFG, [janitor.Replace("h1", "Dune.2021", "radarr", "didn't start in 5 min")], queue, False)
+    assert calls[0] == ("DELETE", "http://r/api/v3" + BULK, {"ids": [11]})
+    method, url, body = calls[1]
+    assert (method, url) == ("POST", "http://ha/api/services/script/send_notification")
+    assert body["id"] == "download_replaced" and body["key"] == "radarr"
+    assert "Dune" in body["message"] and "Radarr looks for another release" in body["message"]
+
+
+def test_apply_replace_season_pack_is_one_call():
+    calls, fake = recorder()
+    queue = {"H2": {"app": "sonarr", "ids": [21, 22, 23], "title": "Sherlock"}}
+    with mock.patch.object(janitor, "http", fake), mock.patch.object(janitor, "read", lambda p: "x"):
+        janitor.apply_replace(CFG, [janitor.Replace("h2", "Sherlock.S04", "sonarr", "no new data for 2 h")], queue, False)
+    deletes = [c for c in calls if c[0] == "DELETE"]
+    assert deletes == [("DELETE", "http://s/api/v3" + BULK, {"ids": [21, 22, 23]})]
+
+
+def test_apply_replace_dry_run_calls_nothing():
+    calls, fake = recorder()
+    queue = {"H1": {"app": "radarr", "ids": [11], "title": "Dune"}}
+    with mock.patch.object(janitor, "http", fake), mock.patch.object(janitor, "read", lambda p: "x"):
+        janitor.apply_replace(CFG, [janitor.Replace("h1", "Dune", "radarr", "fake release: a.exe")], queue, True)
+    assert calls == []
+
+
+def test_apply_replace_notification_failure_is_only_logged():
+    calls, fake = recorder(fail_on="send_notification")
+    queue = {"H1": {"app": "radarr", "ids": [11], "title": "Dune"}}
+    with mock.patch.object(janitor, "http", fake), mock.patch.object(janitor, "read", lambda p: "x"):
+        janitor.apply_replace(CFG, [janitor.Replace("h1", "Dune", "radarr", "fake release: a.exe")], queue, False)
+    assert calls[0][0] == "DELETE"
+
+
+def test_seen_round_trip_and_broken_file(tmp_path):
+    path = str(tmp_path / "progress.json")
+    seen = {"h1": {"downloaded": 5, "since": 1.0, "active_since": 1.0}}
+    janitor.save_seen(path, seen)
+    assert janitor.load_seen(path) == seen
+    (tmp_path / "progress.json").write_text("{")
+    assert janitor.load_seen(path) == {}
+    assert janitor.load_seen(str(tmp_path / "missing.json")) == {}

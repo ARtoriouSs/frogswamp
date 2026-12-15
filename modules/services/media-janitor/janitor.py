@@ -84,6 +84,7 @@ class State:
     items: list  # Jellyfin movies and episodes, one per user
     playing_ids: set  # Jellyfin item ids someone is watching now
     queued_hashes: set  # upper-case torrent hashes still in the Radarr/Sonarr queue
+    queue: dict = field(default_factory=dict)  # upper-case hash → {"app", "ids": queue record ids, "title"}
 
 
 @dataclass
@@ -263,13 +264,16 @@ def collect_torrents(cfg):
     q, opener, out = cfg["qbittorrent"], qbit_opener(cfg), []
     for cat in CATEGORIES:
         for t in http("GET", f"{q['url']}/api/v2/torrents/info?category={cat}", opener=opener) or []:
+            listing = http("GET", f"{q['url']}/api/v2/torrents/files?hash={t['hash']}", opener=opener) or []
             files = []
-            for f in http("GET", f"{q['url']}/api/v2/torrents/files?hash={t['hash']}", opener=opener) or []:
+            for f in listing:
                 path = os.path.join(t["save_path"], f["name"])
                 ino = inode(path)
                 if ino is not None:
                     files.append(File(path, ino, path.lower().endswith(VIDEO)))
-            out.append(Torrent(t["hash"], t["name"], t["category"], (t.get("completion_on") or -1) > 0, files))
+            out.append(Torrent(t["hash"], t["name"], t["category"], (t.get("completion_on") or -1) > 0, files,
+                               state=t.get("state", ""), added_on=t.get("added_on") or 0.0,
+                               downloaded=t.get("downloaded") or 0, names=[f["name"] for f in listing]))
     return out
 
 
@@ -301,16 +305,29 @@ def collect_items(cfg):
     return out
 
 
+def collect_queue(cfg):
+    out = {}
+    for name, include in (("radarr", "includeMovie"), ("sonarr", "includeSeries")):
+        page = arr(cfg, name, "GET", f"/queue?pageSize=1000&{include}=true") or {}
+        for r in page.get("records", []):
+            if not r.get("downloadId"):
+                continue
+            entry = out.setdefault(r["downloadId"].upper(), {"app": name, "ids": [], "title": ""})
+            entry["ids"].append(r["id"])
+            entry["title"] = (r.get("movie") or r.get("series") or {}).get("title") or r.get("title", "")
+    return out
+
+
 def collect(cfg):
+    queue = collect_queue(cfg)
     return State(
         torrents=collect_torrents(cfg),
         library=collect_library(cfg),
         items=collect_items(cfg),
         playing_ids={s["NowPlayingItem"]["Id"] for s in jellyfin(cfg, "GET", "/Sessions") or []
                      if s.get("NowPlayingItem")},
-        queued_hashes={r["downloadId"].upper() for name in CATEGORIES
-                       for r in (arr(cfg, name, "GET", "/queue?pageSize=1000") or {}).get("records", [])
-                       if r.get("downloadId")},
+        queued_hashes=set(queue),
+        queue=queue,
     )
 
 
@@ -356,6 +373,49 @@ def apply(cfg, p, dry_run):
         remove_subtitles(f.path, dry_run)
 
 
+def load_seen(path):
+    try:
+        with open(path) as f:
+            seen = json.load(f)
+        return seen if isinstance(seen, dict) else {}
+    except (OSError, ValueError):
+        return {}
+
+
+def save_seen(path, seen):
+    with open(path + ".tmp", "w") as f:
+        json.dump(seen, f)
+    os.replace(path + ".tmp", path)
+
+
+def notify(cfg, key, title, message):
+    ha = cfg.get("ha")
+    if not ha:
+        return
+    try:
+        http("POST", ha["url"] + "/api/services/script/send_notification",
+             {"Authorization": "Bearer " + read(ha["token_file"])},
+             {"id": "download_replaced", "key": key, "title": title, "message": message})
+    except Exception as e:
+        log(f"notification failed: {e}")
+
+
+def apply_replace(cfg, replaces, queue, dry_run):
+    for r in replaces:
+        entry = queue.get(r.hash.upper())
+        if not entry:
+            continue
+        app = entry["app"]
+        log(f"{'would replace' if dry_run else 'replacing'} {r.name} ({app}): {r.reason}")
+        if dry_run:
+            continue
+        # blocklist and no skipRedownload: the app searches again and grabs the next release
+        arr(cfg, app, "DELETE", "/queue/bulk?removeFromClient=true&blocklist=true&skipRedownload=false",
+            {"ids": entry["ids"]})
+        notify(cfg, app, "Download replaced",
+               f"{entry['title'] or r.name}: {r.reason}. {app.capitalize()} looks for another release")
+
+
 def enforce_one_season(cfg, dry_run):
     for series in arr(cfg, "sonarr", "GET", "/series") or []:
         if series.get("monitorNewItems", "none") != "none":
@@ -381,6 +441,14 @@ def run(cfg, now, dry_run):
             fn(*args)
         except Exception as e:
             log(f"FAILED {step}: {e}")
+    try:
+        path = cfg.get("state_file", "/var/lib/media-janitor/progress.json")
+        picks, seen = replace_plan(state.torrents, state.queued_hashes, load_seen(path), now,
+                                   cfg.get("start_timeout_min", 5) * 60, cfg.get("stall_timeout_h", 2) * 3600)
+        save_seen(path, seen)
+        apply_replace(cfg, picks, state.queue, dry_run)
+    except Exception as e:
+        log(f"FAILED replace: {e}")
 
 
 def main():

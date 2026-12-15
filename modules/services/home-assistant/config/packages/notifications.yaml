@@ -178,6 +178,15 @@ input_text:
   notification_tv_cast:
     name: "Notify: TV cast started"
     max: 255
+  notification_download_replaced:
+    name: "Notify: Download replaced"
+    max: 255
+  notification_download_replaced_radarr:
+    name: "Notify: Download replaced, Movies (Radarr)"
+    max: 255
+  notification_download_replaced_sonarr:
+    name: "Notify: Download replaced, Shows (Sonarr)"
+    max: 255
   notification_tv_library_failed:
     name: "Notify: Library title didn't play"
     max: 255
@@ -577,6 +586,9 @@ input_text:
   notification_balcony_tv_cast:
     name: "Notify balcony: TV cast started"
     max: 255
+  notification_balcony_download_replaced:
+    name: "Notify balcony: Download replaced"
+    max: 255
   notification_balcony_tv_library_failed:
     name: "Notify balcony: Library title didn't play"
     max: 255
@@ -773,6 +785,9 @@ input_text:
   notification_tree_tv_cast:
     name: "Notify tree: TV cast started"
     max: 255
+  notification_tree_download_replaced:
+    name: "Notify tree: Download replaced"
+    max: 255
   notification_tree_tv_library_failed:
     name: "Notify tree: Library title didn't play"
     max: 255
@@ -968,6 +983,9 @@ input_text:
     max: 255
   notification_cube_tv_cast:
     name: "Notify cube: TV cast started"
+    max: 255
+  notification_cube_download_replaced:
+    name: "Notify cube: Download replaced"
     max: 255
   notification_cube_tv_library_failed:
     name: "Notify cube: Library title didn't play"

@@ -153,6 +153,11 @@
    "hint": "A timed floor or towel heat run ended but the device isn't off after 30 min of tries, or after a day; also when it confirms late"},
   {"id": "tv_cast", "group": "Light & media", "ongoing": true, "gate": "events", "title": "TV cast started", "default": "none", "cube": "play:5",
    "hint": "Something starts playing through the TV's Chromecast: Jellyfin from the phone, a match from the football page. Not a resume after a pause. The Events switches turn the signs off"},
+  {"id": "download_replaced", "group": "Light & media", "title": "Download replaced", "default": "push_admin", "child_hint": "source",
+   "hint": "A download didn't start within 5 min, got no new data for 2 h, or was a fake (a program or an archive instead of a video). media-janitor blocklisted it and Radarr or Sonarr looks for another release",
+   "children": [
+     {"key": "radarr", "title": "Movies (Radarr)"},
+     {"key": "sonarr", "title": "Shows (Sonarr)"}]},
   {"id": "tv_library_failed", "group": "Light & media", "title": "Library title didn't play", "default": "push_admin",
    "hint": "A movie or an episode asked for by voice didn't start in Kodi: Kodi couldn't be opened, or it didn't start playing within 2 minutes (a Resume question may be waiting on the TV)"},
   {"id": "blinds_opening", "group": "Blinds & curtains", "gate": "events", "title": "Blinds opening", "default": "none", "tree": "blinds_open:5", "cube": "blinds_open:5",
