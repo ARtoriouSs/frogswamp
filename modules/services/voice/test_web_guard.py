@@ -267,3 +267,10 @@ def test_control_blocked_with_an_attachment(tmp_path, monkeypatch):
 def test_device_status_is_a_read(tmp_path):
     entries = user_turn("is the fridge online, and how do I reset it") + search_turn("u1", ["https://w.example"])
     assert home(tmp_path, entries, "script__device_status", {"device": "fridge"})[0] == 0
+
+
+def test_status_scripts_and_history_are_reads(tmp_path):
+    entries = user_turn("how is the car, and what does this error mean") + search_turn("u1", ["https://w.example"])
+    for tool in ("script__car_status", "script__heating_status", "script__robot_status", "script__schedule_status",
+                 "script__history_lookup"):
+        assert home(tmp_path, entries, tool, {})[0] == 0, tool

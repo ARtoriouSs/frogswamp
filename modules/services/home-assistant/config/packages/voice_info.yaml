@@ -68,9 +68,9 @@ script:
   maintenance_status:
     alias: Maintenance status
     description: >-
-      Read only. Car service and parts (oil, filters, gearbox, inspection, brake pads and discs) and the
-      fridge water filter: how many km and days are left, when they were last changed. Call it for any
-      question about car maintenance or the fridge filter
+      Read only. Car service and parts (oil, filters, gearbox, inspection, AdBlue, brake pads and discs), the
+      fridge water filter and the printer ink: how much is left, how many km and days, when they were last
+      changed. Call it for any question about car maintenance, the fridge filter or the printer cartridges
     icon: mdi:wrench-clock
     mode: parallel
     sequence:
@@ -110,6 +110,10 @@ script:
                 'next_oil_change_date': states(car ~ 'oil_change_date'),
                 'inspection_due': states('binary_sensor.garage_audi_a5_sportback_inspection_due'),
               },
+              'adblue': {'percent_left': states('sensor.car_adblue'), 'car_says_range_km': states(car ~ 'adblue_range'),
+                         'last_changed': states('input_datetime.car_adblue_changed')},
+              'printer_ink_percent': {'black': states('sensor.office_hp_tango_black_cartridge'),
+                                      'tri_color': states('sensor.office_printer_tri_color_cartridge')},
               'fridge_filter': {
                 'percent_left': states('sensor.fridge_filter_capacity'),
                 'last_changed': states('input_datetime.fridge_filter_changed'),
@@ -181,14 +185,15 @@ script:
   device_status:
     alias: Device status
     description: >-
-      Read only. Whether home devices are online now, since when, and the % of time each was offline in the last
-      24 hours, 7 days and 30 days. Call it for "is X online", "how long is X offline already", "was X offline
-      last week" or any question about devices being unreachable. Without a device it lists all of them
+      Read only. Whether home devices are online now, since when, the % of time each was offline in the last
+      24 hours, 7 days and 30 days, and the battery % of the battery devices, the phones and the watch. Call it
+      for "is X online", "how long is X offline already", "was X offline last week", "which batteries are low"
+      or any question about devices being unreachable or batteries. Without a device it lists all of them
     icon: mdi:lan-check
     mode: parallel
     fields:
       device:
-        description: Words of the device's English name, like fridge, blinds or office radiator valve. Empty for all
+        description: Words of the device's English name, like fridge, blinds or office radiator valve. battery for only the batteries, lowest first. Empty for all
         example: fridge
         selector:
           text:
@@ -196,8 +201,26 @@ script:
       - variables:
           result: >-
             {% set query = (device | default('') | string | lower | trim) %}
-            {% set words = query.replace('radiator valve', 'trv').split() %}
+            {% set battery_only = query in ['battery', 'batteries'] %}
+            {% set words = [] if battery_only else query.replace('radiator valve', 'trv').split() %}
             {% set started = states('sensor.ha_started') | as_datetime(none) %}
+            {% set batteries = {
+              'leak_sensor_kitchen': 'sensor.leak_sensor_kitchen_battery',
+              'leak_sensor_master_bathroom': 'sensor.leak_sensor_master_bathroom_battery',
+              'living_room_screen': 'sensor.living_room_temperature_screen_battery',
+              'master_bathroom_temp_sensor': 'sensor.master_bathroom_temperature_sensor_battery',
+              'balcony_temp_sensor': 'sensor.balcony_temperature_sensor_battery',
+              'office_switch': 'sensor.office_switch_battery',
+              'living_room_balcony_window': 'sensor.living_room_balcony_window_sensor_battery',
+              'living_room_kitchen_window': 'sensor.living_room_kitchen_window_sensor_battery',
+              'bedroom_window': 'sensor.bedroom_window_sensor_battery',
+              'office_window': 'sensor.office_window_sensor_battery',
+              'living_room_balcony_trv': 'sensor.living_room_balcony_trv_battery',
+              'living_room_kitchen_trv': 'sensor.living_room_kitchen_trv_battery',
+              'bedroom_trv': 'sensor.bedroom_trv_battery',
+              'office_trv': 'sensor.office_trv_battery',
+              'robot_vacuum': 'sensor.roborock_qrevo_5ae_battery',
+            } %}
             {% set ns = namespace(rows=[]) %}
             {% for online in states.binary_sensor | selectattr('attributes.uptime', 'defined') | sort(attribute='name') %}
               {% set key = online.object_id | replace('_online', '') %}
@@ -214,14 +237,265 @@ script:
                     'last_7_days': states('sensor.' ~ key ~ '_offline_week') | float(none),
                     'last_30_days': states('sensor.' ~ key ~ '_offline_month') | float(none),
                   },
+                  'battery_percent': states(batteries[key]) | float(none) if key in batteries else none,
                 }] %}
               {% endif %}
             {% endfor %}
+            {% for name, sensor in [('Phone (Pixel 7)', 'sensor.pixel_7_battery_level'), ('Watch', 'sensor.google_pixel_watch_battery_level'),
+                                    ('iPhone', 'sensor.iphone_battery_level')] %}
+              {% if words | reject('in', name | lower) | list | count == 0 %}
+                {% set ns.rows = ns.rows + [{'device': name, 'battery_percent': states(sensor) | float(none)}] %}
+              {% endif %}
+            {% endfor %}
+            {% set rows = ns.rows | selectattr('battery_percent', 'number') | sort(attribute='battery_percent') | list if battery_only else ns.rows %}
             {{ {
-              'devices': ns.rows if ns.rows else 'no device matches ' ~ query,
+              'devices': rows if rows else 'no device matches ' ~ query,
               'ha_started': started | string,
-              'notes': 'since: when it last went online or offline; with since_ha_restart true it is at least that long. A device that sleeps (laptop, PC, PS5) is offline while off or asleep',
+              'notes': 'since: when it last went online or offline; with since_ha_restart true it is at least that long. A device that sleeps (laptop, PC, PS5) is offline while off or asleep. The phones and the watch have only their battery',
             } }}
+      - stop: Done
+        response_variable: result
+
+  car_status:
+    alias: Car status
+    description: >-
+      Read only. The car (Audi A5 Sportback) now: fuel and range, AdBlue range, odometer and this month's km,
+      oil level, the next service, locks and closures, parking brake and lights, the outside temperature, and
+      how old the data is. Call it for any question about the car except parts and maintenance history
+      (Maintenance status)
+    icon: mdi:car
+    mode: parallel
+    sequence:
+      - variables:
+          result: >-
+            {% set car = 'sensor.garage_audi_a5_sportback_' %}
+            {% set closed = 'binary_sensor.garage_audi_a5_sportback_' %}
+            {{ {
+              'fuel_percent': states(car ~ 'fuel_level'),
+              'range_km': states(car ~ 'range'),
+              'adblue_range_km': states(car ~ 'adblue_range'),
+              'odometer_km': states(car ~ 'odometer'),
+              'km_this_month': states(car ~ 'monthly_mileage'),
+              'oil_level_percent': states(car ~ 'oil_level_percent'),
+              'next_service': {'km': states(car ~ 'next_service'), 'in_days': states(car ~ 'service_in'),
+                               'date': states(car ~ 'service_date'), 'inspection_due': states(closed ~ 'inspection_due')},
+              'all_closures_secured': states(closed ~ 'all_closures_secured'),
+              'doors_locked': states(closed ~ 'doors_locked'),
+              'doors_open': states(closed ~ 'doors_open'),
+              'windows_open': states(closed ~ 'windows_open'),
+              'sunroof_open': states(closed ~ 'sunroof_open'),
+              'trunk_open': states(closed ~ 'trunk_open'),
+              'trunk_locked': states(closed ~ 'trunk_locked'),
+              'hood_open': states(closed ~ 'hood_open'),
+              'parking_brake_on': states(closed ~ 'parking_brake'),
+              'parking_lights': states(car ~ 'parking_lights'),
+              'outside_temperature_c': states(car ~ 'outside_temperature'),
+              'data_from': states(car ~ 'vehicle_last_reported'),
+              'notes': 'The car reports with a delay of hours: data_from says how old it is. on means yes for the open, locked and brake values',
+            } }}
+      - stop: Done
+        response_variable: result
+
+  heating_status:
+    alias: Heating status
+    description: >-
+      Read only. Per room: the temperature, the target and the target right now (with the night and morning
+      changes), paused or not, a Boost running and when it ends, the radiator valves or bathroom floor and
+      towel heat and whether they heat, open windows, and the heating hours today. Call it for any question
+      about the heating, a room's warmth, Boost or why a room is cold or warm. Set targets with Room targets:
+      set a target, Boost with Room targets: start a Boost
+    icon: mdi:radiator
+    mode: parallel
+    sequence:
+      - variables:
+          result: >-
+            {% from 'heating.jinja' import room_valves, room_heaters, heater_switch, boost_running %}
+            {% set windows = {'living_room': ['binary_sensor.living_room_balcony_window_sensor_contact', 'binary_sensor.living_room_kitchen_window_sensor_contact'],
+                              'bedroom': ['binary_sensor.bedroom_window_sensor_contact'], 'office': ['binary_sensor.office_window_sensor_contact']} %}
+            {% set today = {'floor_master': 'master_floor', 'towel_master': 'master_towel', 'floor_guest': 'guest_floor', 'towel_guest': 'guest_towel'} %}
+            {% set ns = namespace(rooms=[]) %}
+            {% for room in ['living_room', 'bedroom', 'office', 'master_bathroom', 'guest_bathroom'] %}
+              {% set nv = namespace(valves=[], heaters=[]) %}
+              {% for valve in room_valves(room) | from_json %}
+                {% set nv.valves = nv.valves + [{
+                  'valve': valve,
+                  'mode': states('climate.' ~ valve),
+                  'set_to_c': state_attr('climate.' ~ valve, 'temperature'),
+                  'heating_now': is_state_attr('climate.' ~ valve, 'hvac_action', 'heating'),
+                  'heating_hours_today': states('sensor.' ~ valve | replace('_trv', '') ~ '_valve_heating_today') | float(0) | round(1),
+                }] %}
+              {% endfor %}
+              {% for device in room_heaters(room) | from_json %}
+                {% set timer = 'timer.heat_' ~ device %}
+                {% set nv.heaters = nv.heaters + [{
+                  'heater': device,
+                  'on': states(heater_switch(device)),
+                  'timed_until': state_attr(timer, 'finishes_at') if is_state(timer, 'active') else none,
+                  'heating_hours_today': states('sensor.' ~ today[device] ~ '_heating_today') | float(0) | round(1),
+                }] %}
+              {% endfor %}
+              {% set boost_timer = 'timer.room_boost_' ~ room %}
+              {% set ns.rooms = ns.rooms + [(room, {
+                'temperature_c': states('sensor.room_temperature_' ~ room),
+                'target_c': states('input_number.room_target_' ~ room),
+                'target_now_c': states('sensor.room_target_now_' ~ room),
+                'paused': is_state('input_boolean.room_target_paused_' ~ room, 'on'),
+                'boost': boost_running(room) | from_json,
+                'boost_until': state_attr(boost_timer, 'finishes_at') if is_state(boost_timer, 'active')
+                               else ('no end' if is_state('input_boolean.room_boost_no_end_' ~ room, 'on') else none),
+                'windows_open': windows.get(room, []) | select('is_state', 'on') | map('state_attr', 'friendly_name') | list,
+                'valves': nv.valves,
+                'heaters': nv.heaters,
+              })] %}
+            {% endfor %}
+            {{ {
+              'rooms': dict(ns.rooms),
+              'hall_temperature_c': states('sensor.room_temperature_hall'),
+              'outside_temperature_c': states('sensor.outside_temperature'),
+              'night_and_morning_change_now_c': states('sensor.room_target_change'),
+              'night_change_paused': is_state('input_boolean.room_target_change_night_paused', 'on'),
+              'morning_change_paused': is_state('input_boolean.room_target_change_morning_paused', 'on'),
+              'notes': 'target_now is the target with the night or morning change on top. The valves are off from May to October. A paused room does not heat',
+            } }}
+      - stop: Done
+        response_variable: result
+
+  robot_status:
+    alias: Robot vacuum status
+    description: >-
+      Read only. The robot vacuum now: state, battery, room, progress of a clean, errors, the water tanks and
+      mop, the last clean, its modes and do-not-disturb hours, and how long its parts last. Call it for any
+      question about the robot vacuum's state; to make it clean or change settings use its other scripts
+    icon: mdi:robot-vacuum
+    mode: parallel
+    sequence:
+      - variables:
+          result: >-
+            {% set r = 'roborock_qrevo_5ae_' %}
+            {% set ns = namespace(parts=[]) %}
+            {% for part in ['main_brush', 'side_brush', 'filter', 'sensors', 'dock_strainer', 'dust_bag'] %}
+              {% set sensor = 'sensor.robot_vacuum_' ~ part ~ '_left' %}
+              {% set ns.parts = ns.parts + [(part, {'percent_left': states(sensor), 'days_left': state_attr(sensor, 'days_left'),
+                                                    'hours_left': state_attr(sensor, 'hours_left')})] %}
+            {% endfor %}
+            {{ {
+              'state': states('vacuum.' ~ r[:-1]),
+              'status': states('sensor.' ~ r ~ 'status'),
+              'battery_percent': states('sensor.' ~ r ~ 'battery'),
+              'current_room': states('sensor.' ~ r ~ 'current_room'),
+              'cleaning': states('binary_sensor.' ~ r ~ 'cleaning'),
+              'cleaning_progress_percent': states('sensor.' ~ r ~ 'cleaning_progress'),
+              'vacuum_error': states('sensor.' ~ r ~ 'vacuum_error'),
+              'dock_error': states('sensor.' ~ r ~ 'dock_dock_error'),
+              'water_shortage': states('binary_sensor.' ~ r ~ 'water_shortage'),
+              'dock_clean_water_box_problem': states('binary_sensor.' ~ r ~ 'dock_clean_water_box'),
+              'dock_dirty_water_box_problem': states('binary_sensor.' ~ r ~ 'dock_dirty_water_box'),
+              'mop_attached': states('binary_sensor.' ~ r ~ 'mop_attached'),
+              'last_clean': {'begin': states('sensor.' ~ r ~ 'last_clean_begin'), 'end': states('sensor.' ~ r ~ 'last_clean_end'),
+                             'area_m2': states('sensor.' ~ r ~ 'cleaning_area'), 'minutes': states('sensor.' ~ r ~ 'cleaning_time')},
+              'modes': {'cleaning': states('select.' ~ r ~ 'cleaning_mode'), 'mop_mode': states('select.' ~ r ~ 'mop_mode'),
+                        'mop_intensity': states('select.' ~ r ~ 'mop_intensity')},
+              'do_not_disturb': {'on': states('switch.' ~ r ~ 'do_not_disturb'), 'from': states('time.' ~ r ~ 'do_not_disturb_begin'),
+                                 'to': states('time.' ~ r ~ 'do_not_disturb_end')},
+              'parts': dict(ns.parts),
+              'cleanings_total': states('sensor.' ~ r ~ 'total_cleaning_count'),
+            } }}
+      - stop: Done
+        response_variable: result
+
+  schedule_status:
+    alias: Schedule status
+    description: >-
+      Read only. The home's schedules: when each one runs next (blinds, curtains, floor and towel heat, the
+      night and morning heating changes, the robot's night clean, the tree, the balcony lights, the cube,
+      the thermostat screens, checks and the weekly report), and whether its automation is on or paused.
+      Call it for "when will the blinds close", "when does the robot clean", "is the floor heating schedule on"
+    icon: mdi:calendar-clock
+    mode: parallel
+    sequence:
+      - variables:
+          result: >-
+            {% set automations = {
+              'balcony_lights_on': 'automation.balcony_lights_on_in_the_evening_off_before_sunrise',
+              'balcony_lights_off': 'automation.balcony_lights_on_in_the_evening_off_before_sunrise',
+              'blinds_open': 'automation.blinds_open_1_h_after_sunrise',
+              'blinds_close': 'automation.blinds_full_close_2_h_after_sunset',
+              'blinds_night_close': 'automation.blinds_full_close_at_02_00',
+              'car_part_check': 'automation.alert_car_part_due_in_a_month',
+              'cube_guests_back': 'automation.cube_green_dot_at_night_and_on_vacation',
+              'cube_guests_quiet': 'automation.cube_green_dot_at_night_and_on_vacation',
+              'cube_night_off': 'automation.cube_green_dot_at_night_and_on_vacation',
+              'cube_night_on': 'automation.cube_green_dot_at_night_and_on_vacation',
+              'curtains_close': 'automation.curtains_close_at_sunset',
+              'floor_guest_morning': 'automation.floor_warming_guest_schedule',
+              'floor_guest_night': 'automation.floor_warming_guest_schedule',
+              'floor_master_morning': 'automation.floor_warming_master_schedule',
+              'floor_master_night': 'automation.floor_warming_master_schedule',
+              'night_clean': 'automation.cleaning_robot_at_night',
+              'night_clean_report': 'automation.cleaning_robot_night_report',
+              'phone_battery_check': 'automation.alert_phone_battery_won_t_last_till_the_evening',
+              'screens_bright': 'automation.thermostat_screens_night_and_day_brightness',
+              'screens_dim': 'automation.thermostat_screens_night_and_day_brightness',
+              'towel_master': 'automation.towel_heat_master_schedule',
+              'tree_off': 'automation.tree_on_at_wakeup_off_at_night',
+              'tree_on': 'automation.tree_on_at_wakeup_off_at_night',
+              'weekly_report': 'automation.weekly_report',
+            } %}
+            {% set paused_by = {'night_target_start': 'input_boolean.room_target_change_night_paused',
+                                'morning_target_start': 'input_boolean.room_target_change_morning_paused',
+                                'morning_target_end': 'input_boolean.room_target_change_morning_paused'} %}
+            {% set ns = namespace(rows=[]) %}
+            {% for sensor in states.sensor | selectattr('entity_id', 'match', 'sensor.time_') | sort(attribute='state') %}
+              {% set key = sensor.object_id[5:] %}
+              {% set on = states(automations[key]) == 'on' if key in automations
+                          else (states(paused_by[key]) == 'off' if key in paused_by else none) %}
+              {% set ns.rows = ns.rows + [{'schedule': sensor.name | replace(' time', ''),
+                                           'next': sensor.state | as_datetime(none) | as_local | string if sensor.state | as_datetime(none) else sensor.state,
+                                           'on': on}] %}
+            {% endfor %}
+            {{ {
+              'schedules': ns.rows,
+              'modes': {'vacation': states('input_boolean.vacation'), 'guests': states('input_boolean.guests'),
+                        'day_off': states('input_boolean.day_off'), 'nobody_home': states('input_boolean.nobody_home')},
+              'notes': 'on false means the automation is turned off or the change is paused; the times already follow sunrise, sunset and the modes',
+            } }}
+      - stop: Done
+        response_variable: result
+
+  # claude_bridge.history reads the recorder (it needs no admin), and only for entities exposed to Assist
+  history_lookup:
+    alias: History lookup
+    description: >-
+      Read only. What one exposed entity did in the last hours, up to 31 days: its state changes with times,
+      the minutes in each state (or min, max and mean for a number) and its state now. Call it for "when did
+      the window last open", "when did the washing machine finish", "how long was the TV on yesterday",
+      "how warm was the bedroom last night", "when was the fridge offline". For whole devices being offline
+      Device status is quicker
+    icon: mdi:history
+    mode: parallel
+    fields:
+      entity:
+        description: The entity's name, an alias or its entity id
+        required: true
+        example: Office window
+        selector:
+          text:
+      hours:
+        description: How many hours back from now, 1 to 744. Take enough for the question, e.g. 48 for "yesterday"
+        example: 24
+        selector:
+          number:
+            min: 1
+            max: 744
+    sequence:
+      - action: claude_bridge.history
+        data:
+          entity: "{{ entity }}"
+          hours: "{{ hours | default(24) }}"
+        response_variable: result
+        continue_on_error: true
+      - variables:
+          result: "{{ result if result is defined else {'error': 'the history action failed'} }}"
       - stop: Done
         response_variable: result
 

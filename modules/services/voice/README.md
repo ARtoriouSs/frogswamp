@@ -51,9 +51,9 @@ The journal has metadata only (language, ok, time). `frogswamp.voice.debugLog = 
 Exposed: all devices and scenes, except "Tuya mode", "Home Assistant mode", automations, schedules, the desk "(copy)" scenes and service entities; read-only sensors as above. Since 2026-12-15 also, read only unless named:
 
 - both people and `sensor.natallia_distance_from_home`
-- the room targets (`input_number.room_target_*`, `sensor.room_target_now_*`) with the scripts *Room targets: set a target*, *Boost* and *start a Boost*; guests can't use these scripts
-- the device monitors: `binary_sensor.*_online` and the battery sensors; history through *Device status*, not the `*_offline_*` sensors
-- heating history (`sensor.*_heating_today`) and the powercalc power sensors; energy and cost through *Energy history*, not the lifetime `*_energy` sensors
+- the scripts *Room targets: set a target*, *Boost* and *start a Boost*; guests can't use them
+
+Read through the tools below instead of exposed sensors, so `GetLiveContext` stays small (about 20k characters on 2026-12-16, 74k before): the device monitors and batteries, the room targets and heating hours, the car, the robot vacuum, car parts and other maintenance, power and energy. What the tools read needn't be exposed.
 
 The wellness sensors are not exposed: *Wellness data* gives the owner the same, and it is blocked for the partner and guests. An exposed sensor can't be blocked per speaker, `GetLiveContext` shows it to everyone. The bulk sensors above have no aliases. Left out to save tokens: the car's door, window, oil copies and integration-status sensors, the robot vacuum's totals and dock switches, most Pixel 7 sensors, the fridge's energy details, qBittorrent's counters, each blind's power and the router speeds.
 
@@ -199,8 +199,24 @@ Once a week, at the day and time of *Weekly report* on the Schedule tab's Times 
 - Home location: the bridge reads HA's `/api/config` (home name, country, coordinates rounded to ~100 m, time zone) with the `voice-agent` token, every hour, and adds it to the end of the system prompt. Change it in *Settings → System → General*. The street address is the UI template helper `sensor.home_address` (exposed, aliases "Домашний адрес", "Адрес дома"); the bridge reads it too. Nothing of it is in the repo, which is public.
 - Wellness: the read-only script *Wellness data* (`script.wellness_data`, field `days` up to 90) returns nutrition-sync's `/wellness` summary per day (food, water, sleep, workouts, heart values, burned calories), today's live values and the goals, through `rest_command.wellness_data`. It has to be exposed to Assist once (*Settings → Voice assistants → Expose*).
 - Food and water: *Log food*, *Correct food*, *Remove food* and the read-only *Recent food entries* (`home-assistant/config/packages/voice_food.yaml`) write to the Notion Nutrition log through nutrition-sync, which checks every value and refuses mass removals. The web guard counts *Recent food entries* and *Wellness data* as reads; the three writes are blocked after a web read in the same request, like any control.
-- Maintenance and energy: two read-only scripts in `home-assistant/config/packages/voice_info.yaml`. *Maintenance status* gives km and days left for car parts and the fridge filter; *Energy history* gives cost or kWh per device per day, week, month or year. `recorder.get_statistics` is admin-only and Assist runs as `voice-agent`, so the trigger sensor `sensor.energy_history_data` reads the statistics every hour without a user and the script reads its attribute (the recorder skips it). The web guard counts both scripts as reads.
-- Devices: the read-only script *Device status* (`script.device_status`, field `device`: words of the name, empty for all) gives the Monitor tab's devices: online now, since when, and % offline in the last 24 h, 7 days and 30 days. After an HA restart every last change is the restart; `sensor.ha_started` lets it say "at least that long". Guests can't use it.
+- Read-only tools: scripts in `home-assistant/config/packages/voice_info.yaml` that return one answer for a whole topic. The web guard counts them as reads (`HA_READ_TOOLS`), so they work after a web search too.
+
+| Script | Gives | Guests |
+|---|---|---|
+| *Wellness data* (`wellness_data`) | Food, water, sleep, workouts, heart values per day, today's live values and the goals | No, nor the partner |
+| *Maintenance status* (`maintenance_status`) | Car parts (km, days and % left, last change), AdBlue, the car's own service dates, the fridge filter, printer ink | No |
+| *Energy history* (`energy_history`) | Cost (zł) or kWh per device per day, week, month or year, and the prices | No |
+| *Device status* (`device_status`, field `device`) | The Monitor tab's devices: online now, since when, % offline in 24 h / 7 / 30 days, battery %; also the phones and the watch. `battery` lists only batteries, lowest first | No |
+| *Car status* (`car_status`) | Fuel, range, AdBlue range, km, oil, next service, locks and closures, parking brake, outside temperature, data age | No |
+| *Heating status* (`heating_status`) | Per room: temperature, target and target now, paused, Boost and its end, valves or bathroom heaters, open windows, heating hours today | Yes |
+| *Robot vacuum status* (`robot_status`) | State, battery, room, progress, errors, tanks, the last clean, modes, do-not-disturb, parts left | No |
+| *Schedule status* (`schedule_status`) | Each `sensor.time_*` with its next run and whether its automation is on, and the modes | No |
+| *History lookup* (`history_lookup`, fields `entity`, `hours` up to 744) | One entity's changes, minutes per state (or min / max / mean for a number) and its state now, through `claude_bridge.history` | No |
+
+- `recorder.get_statistics` is admin-only and Assist runs as `voice-agent`, so the trigger sensor `sensor.energy_history_data` reads the statistics every hour without a user and *Energy history* reads its attribute (the recorder skips it).
+- *Device status*: after an HA restart every last change is the restart; `sensor.ha_started` lets it say "at least that long".
+- *History lookup*: `claude_bridge.history` (`claude_bridge/lookup.py`, `lookup_ha.py`) reads the recorder inside HA, which needs no admin. It finds the entity by id, name, alias or the words of its name, only among entities exposed to Assist and the Monitor tab's online sensors, so it can't read past what the assistant may see. Several matches come back as a list to ask from.
+- *Schedule status* maps each time to its automation by hand: a new timing needs its line there.
 
 - System prompt: `system-prompt.md` (home rules, scenes first, room temperatures, secrets, memory, web).
 - **Memory:** one session per speaker (see *Who is speaking*), forgotten after 6 hours of silence or when `voice-bridge` restarts. The state folder moved off `DynamicUser` to the static user; `voice-agent-state.service` runs `chown -R` on it before every bridge start. Transcripts are kept by Claude Code for 30 days in `/var/lib/voice-agent/claude/projects/` (0700, only `voice-agent` reads it).
