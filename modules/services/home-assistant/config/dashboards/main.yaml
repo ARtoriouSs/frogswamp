@@ -5372,20 +5372,6 @@ views:
             grid_options:
               columns: 6
               rows: 1
-          - &hall_zigbee_pairing
-            <<: *toggle_base
-            secondary: *toggle_secondary
-            tap_action: *toggle_tap_action
-            hold_action: *toggle_hold_action
-            type: *toggle_type
-            entity: switch.zigbee2mqtt_bridge_permit_join
-            primary: Zigbee pairing
-            icon: mdi:zigbee
-            color: "{{ 'amber' if is_state(entity, 'on') else 'disabled' }}"
-            vertical: false
-            grid_options:
-              columns: 6
-              rows: 1
           - &hall_restart_bridge
             type: custom:mushroom-template-card
             entity: button.zigbee2mqtt_bridge_restart
@@ -8179,6 +8165,13 @@ views:
             tap_action:
               action: url
               url_path: http://192.168.101.10:3000/d/frogswamp-home
+          - <<: *link_base
+            grid_options: *link_grid_options
+            primary: Zigbee2MQTT
+            icon: mdi:zigbee
+            tap_action:
+              action: url
+              url_path: http://192.168.101.10:8080
       - type: grid
         cards:
           - type: heading
@@ -8293,7 +8286,7 @@ views:
               <<: *link_base
               grid_options: *link_grid_options
               primary: Telegram BotFather
-              icon: mdi:telegram
+              icon: mdi:send
               tap_action:
                 action: url
                 url_path: https://t.me/BotFather
@@ -9136,7 +9129,6 @@ views:
             heading_style: subtitle
           - *hall_qbittorrent
           - *hall_slow_downloads
-          - *hall_zigbee_pairing
           - *hall_restart_bridge
 
       - type: grid
