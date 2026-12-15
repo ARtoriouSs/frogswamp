@@ -2,8 +2,11 @@
 and each week is kept as a snapshot, so the next report can say what changed since"""
 
 import json
+import logging
 import os
 import re
+
+log = logging.getLogger("voice-bridge")
 
 SNAPSHOTS_IN_PROMPT = 4
 FENCE_RE = re.compile(r"```(?:json)?\s*(\{.*?\})\s*```", re.DOTALL)
@@ -67,11 +70,16 @@ def _first_object(text):
     fenced = FENCE_RE.search(text)
     if fenced:
         return json.loads(fenced.group(1))
-    start = text.find("{")
-    if start < 0:
-        raise ValueError("no JSON in the answer")
-    obj, _ = json.JSONDecoder().raw_decode(text[start:])
-    return obj
+    decoder = json.JSONDecoder()
+    # the first brace that starts the answer object, text before it may have braces too
+    for match in re.finditer(r"\{", text):
+        try:
+            obj, _ = decoder.raw_decode(text[match.start():])
+        except ValueError:
+            continue
+        if isinstance(obj, dict) and "report" in obj:
+            return obj
+    raise ValueError("no JSON in the answer")
 
 
 def parse_report(text):
@@ -91,5 +99,9 @@ def run(backend, store, digest, system_prompt, timeout, now):
     earlier = store.latest(skip=week)
     reply = backend.ask(build_prompt(digest, earlier), system_prompt, None, timeout, no_tools=True)
     parsed = parse_report(reply.text)
-    store.save(week, {"week": week, "digest": digest, **parsed})
+    try:
+        store.save(week, {"week": week, "digest": digest, **parsed})
+    except OSError as e:
+        # the report still goes out, only next week loses this one to compare with
+        log.warning("weekly report snapshot not saved: %s", e)
     return {"report": parsed["report"]}

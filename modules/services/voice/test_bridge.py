@@ -900,3 +900,15 @@ def test_report_bad_answer_502(tmp_path):
 
 def test_report_not_configured_404(server):
     assert post(server + "/report", json.dumps({"digest": {}}).encode())[0] == 404
+
+
+def test_report_save_error_still_answers(tmp_path):
+    backend = FakeBackend(text=json.dumps({"report": "x"}))
+    srv, url = report_server(tmp_path, backend)
+    # a file where the folder should be, so saving the snapshot fails
+    (tmp_path / "reports").write_text("")
+    try:
+        status, body = post(url, json.dumps({"digest": {}}).encode())
+    finally:
+        srv.shutdown()
+    assert status == 200 and json.loads(body) == {"report": "x"}

@@ -223,7 +223,8 @@ def due_soon(states, limit=20):
 
 
 def trim_digest(digest, limit=MAX_DIGEST_CHARS):
-    while len(json.dumps(digest, ensure_ascii=False)) > limit:
+    # measured as the bridge puts it in the prompt
+    while len(json.dumps(digest, ensure_ascii=False, indent=1)) > limit:
         longest = max(TRIMMED, key=lambda key: len(digest.get(key) or []))
         if not digest.get(longest):
             break

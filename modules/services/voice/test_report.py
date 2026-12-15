@@ -98,3 +98,8 @@ def test_run_skips_this_weeks_earlier_snapshot(tmp_path):
     report.run(backend, store, {}, "rules", 600, NOW)
     prompt = backend.calls[0]["prompt"]
     assert "Earlier reports: 1" in prompt and "test run" not in prompt
+
+
+def test_parse_report_brace_in_prose():
+    text = 'Отчёт {кратко}: {"report": "x", "ideas": ["a"]}'
+    assert report.parse_report(text) == {"report": "x", "issues": [], "ideas": ["a"]}

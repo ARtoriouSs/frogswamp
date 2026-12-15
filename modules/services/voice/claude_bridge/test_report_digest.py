@@ -241,3 +241,9 @@ def test_trim_digest():
     trimmed = trim_digest(digest, limit=10_000)
     assert len(json.dumps(trimmed, ensure_ascii=False)) <= 10_000
     assert trimmed["totals"] == digest["totals"]
+
+
+def test_trim_digest_measures_like_the_prompt():
+    log = [{"level": "ERROR", "source": "x", "message": "y", "count": 1, "first": "", "last": ""}] * 200
+    trimmed = trim_digest(empty_digest(log=log), limit=10_000)
+    assert len(json.dumps(trimmed, ensure_ascii=False, indent=1)) <= 10_000
