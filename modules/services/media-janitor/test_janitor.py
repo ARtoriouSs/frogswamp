@@ -239,3 +239,89 @@ def test_subtitles_kept_when_library_delete_fails():
         except RuntimeError:
             pass
     subs.assert_not_called()
+
+
+# ---------- replacing dead torrents ----------
+
+MIN = 60
+
+
+def dl(hash="h1", state="stalledDL", added_min=10, downloaded=0, names=("m.mkv",), category="radarr"):
+    return Torrent(hash=hash, name="Title", category=category, complete=False, files=[], state=state,
+                   added_on=NOW - added_min * MIN, downloaded=downloaded, names=list(names))
+
+
+def run_replace(torrents, at, seen=None, queued=("H1",)):
+    return janitor.replace_plan(torrents, set(queued), seen or {}, at)
+
+
+def test_not_started_after_5_min_is_replaced():
+    picks, seen = run_replace([dl()], NOW)
+    assert picks == []
+    picks, _ = run_replace([dl()], NOW + 5 * MIN, seen)
+    assert [(p.hash, p.reason) for p in picks] == [("h1", "didn't start in 5 min")]
+
+
+def test_started_torrent_is_not_replaced_early():
+    _, seen = run_replace([dl(downloaded=1000)], NOW)
+    picks, _ = run_replace([dl(downloaded=2000)], NOW + H, seen)
+    assert picks == []
+
+
+def test_no_new_data_for_2_h_is_replaced():
+    _, seen = run_replace([dl(downloaded=1000)], NOW)
+    picks, _ = run_replace([dl(downloaded=1000)], NOW + 2 * H - MIN, seen)
+    assert picks == []
+    picks, _ = run_replace([dl(downloaded=1000)], NOW + 2 * H, seen)
+    assert [p.reason for p in picks] == ["no new data for 2 h"]
+
+
+def test_queued_time_does_not_count():
+    # waited an hour in qBittorrent's own queue: the 5 minutes start when it becomes active
+    _, seen = run_replace([dl(state="queuedDL", added_min=60)], NOW)
+    picks, seen = run_replace([dl(state="queuedDL", added_min=120)], NOW + H, seen)
+    assert picks == []
+    picks, seen = run_replace([dl(state="stalledDL", added_min=120)], NOW + H, seen)
+    assert picks == []
+    picks, _ = run_replace([dl(state="stalledDL", added_min=125)], NOW + H + 5 * MIN, seen)
+    assert [p.reason for p in picks] == ["didn't start in 5 min"]
+
+
+def test_paused_and_error_states_are_left_alone():
+    for state in janitor.INACTIVE_STATES:
+        _, seen = run_replace([dl(state=state)], NOW)
+        picks, _ = run_replace([dl(state=state)], NOW + 3 * H, seen)
+        assert picks == [], state
+
+
+def test_fake_release_is_replaced_at_once():
+    picks, _ = run_replace([dl(names=("Movie.2024.exe", "readme.txt"))], NOW)
+    assert [p.reason for p in picks] == ["fake release: Movie.2024.exe"]
+    assert len(run_replace([dl(names=("m.rar", "m.r00"))], NOW)[0]) == 1
+    assert run_replace([dl(names=("m.mkv", "setup.exe"))], NOW)[0] == []
+    assert len(run_replace([dl(names=("sample.mkv", "m.lnk"))], NOW)[0]) == 1  # a sample isn't a video
+    assert run_replace([dl(names=())], NOW)[0] == []  # no metadata yet
+
+
+def test_only_arr_queue_torrents():
+    _, seen = run_replace([dl()], NOW, queued=())
+    assert run_replace([dl()], NOW + H, seen, queued=())[0] == []
+    _, seen = run_replace([dl(category="other")], NOW)
+    assert run_replace([dl(category="other")], NOW + H, seen)[0] == []
+
+
+def test_complete_torrents_are_ignored_and_memory_pruned():
+    done = torrent([video(DL, 1)])
+    picks, seen = run_replace([done], NOW, seen={"gone": {"downloaded": 0, "since": 0, "active_since": 0}},
+                              queued=("H1",))
+    assert picks == [] and seen == {}
+
+
+def test_paused_time_does_not_count():
+    # paused by hand for 3 h halfway: resuming doesn't count the pause as "no new data"
+    _, seen = run_replace([dl(downloaded=1000)], NOW)
+    _, seen = run_replace([dl(state="pausedDL", downloaded=1000)], NOW + 10 * MIN, seen)
+    picks, seen = run_replace([dl(downloaded=1000)], NOW + 3 * H, seen)
+    assert picks == []
+    picks, _ = run_replace([dl(downloaded=1000)], NOW + 5 * H, seen)
+    assert [p.reason for p in picks] == ["no new data for 2 h"]

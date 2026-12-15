@@ -5,6 +5,9 @@
    marks and resume positions move from the download copy to the library copy.
 2. A watched movie or episode is deleted 48 h after it was last played.
 3. Unwatched titles are never deleted, and neither are torrents with videos that weren't imported.
+4. A Radarr/Sonarr download that doesn't start within 5 minutes, gets no new data for 2 hours, or turns out
+   fake (a program or an archive instead of a video) is removed from the queue with blocklist, so the app
+   grabs the next release by itself.
 
 Decisions live in plan(), a pure function. Everything else is thin I/O around
 the qBittorrent, Jellyfin, Radarr and Sonarr APIs. When in
@@ -25,6 +28,12 @@ from http.cookiejar import CookieJar
 CATEGORIES = ("radarr", "sonarr")
 VIDEO = (".mkv", ".mp4", ".avi", ".m4v", ".ts", ".webm", ".mov")
 SUBTITLES = (".srt", ".ass", ".ssa", ".sub", ".vtt", ".idx")
+# a release with one of these and no video is a fake, or something Radarr/Sonarr can't import
+FAKE_EXTENSIONS = (".exe", ".lnk", ".scr", ".bat", ".cmd", ".msi", ".com", ".vbs", ".ps1", ".jar",
+                   ".rar", ".zip", ".7z", ".iso")
+# paused, waiting in qBittorrent's own queue, checking or broken: not a dead swarm
+INACTIVE_STATES = ("pausedDL", "stoppedDL", "queuedDL", "checkingDL", "checkingResumeData", "moving",
+                   "error", "missingFiles")
 
 
 @dataclass
@@ -40,7 +49,11 @@ class Torrent:
     name: str
     category: str
     complete: bool
-    files: list
+    files: list  # on disk now
+    state: str = ""
+    added_on: float = 0.0
+    downloaded: int = 0
+    names: list = field(default_factory=list)  # all file names in the torrent, also before they exist
 
 
 @dataclass
@@ -79,6 +92,14 @@ class Plan:
     user_data: list = field(default_factory=list)  # (user, item id, played, position, last played) for library copies
     delete: list = field(default_factory=list)  # LibFile
     kept: list = field(default_factory=list)  # (path, reason)
+
+
+@dataclass
+class Replace:
+    hash: str
+    name: str
+    category: str
+    reason: str
 
 
 def is_sample(path):
@@ -143,6 +164,45 @@ def plan(s, now, watched_after_h=48):
         else:
             p.delete.append(f)
     return p
+
+
+def fake_file(names):
+    """The first suspicious file of a torrent without a real video, else None"""
+    if any(n.lower().endswith(VIDEO) and not is_sample(n) for n in names):
+        return None
+    return next((os.path.basename(n) for n in names if n.lower().endswith(FAKE_EXTENSIONS)), None)
+
+
+def replace_plan(torrents, queued, seen, now, start_s=300, stall_s=7200):
+    """Downloads to replace, and the new progress memory: hash → downloaded, since (last time it grew)
+    and active_since (first run that saw it active)"""
+    picks, memory = [], {}
+    for t in torrents:
+        if t.complete or t.category not in CATEGORIES:
+            continue
+        old = seen.get(t.hash) or {}
+        active = t.state not in INACTIVE_STATES
+        if active:
+            active_since = old.get("active_since") or now
+            grew = t.downloaded > old.get("downloaded", 0)
+            since = now if grew or old.get("since") is None else max(old["since"], active_since)
+        else:
+            # paused or queued time doesn't count: both clocks start again when it's active
+            active_since, since = None, None
+        memory[t.hash] = {"downloaded": t.downloaded, "since": since, "active_since": active_since}
+        if t.hash.upper() not in queued or not active:
+            continue
+        fake = fake_file(t.names)
+        if fake:
+            reason = f"fake release: {fake}"
+        elif t.downloaded == 0 and now - active_since >= start_s:
+            reason = f"didn't start in {start_s // 60} min"
+        elif t.downloaded > 0 and now - since >= stall_s:
+            reason = f"no new data for {stall_s // 3600} h"
+        else:
+            continue
+        picks.append(Replace(t.hash, t.name, t.category, reason))
+    return picks, memory
 
 
 # ---------- I/O ----------
