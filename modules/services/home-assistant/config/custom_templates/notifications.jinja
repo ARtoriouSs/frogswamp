@@ -7,7 +7,8 @@
    script.balcony_lights_sign); missing is off. seconds can be "while" (while event
    runs) for a notification with "ongoing": its alert passes send_notification an ongoing that says when the event
    ends. gate events: a home event, whose cube and tree signs follow the Events switches; the tree's signs of the
-   others follow its Alerts switch. Every notification has an
+   others follow its Alerts switch. locked: always goes to default, the tab shows it but its checks can't be changed.
+   Every notification has an
    input_text.notification_cube_<id>, input_text.notification_tree_<id> and input_text.notification_balcony_<id> for
    them, the child rows use their parent's #}
 {% macro notification_catalog() -%}
@@ -115,6 +116,8 @@
    "hint": "A leak sensor (kitchen under the sink, master bathroom by the washing machine) reports water. Sent at once, on the alarm channel"},
   {"id": "arm_mode", "group": "Security", "title": "Arm mode alert", "default": "push_admin, telegram_admin, telegram_partner", "balcony": "siren:30",
    "hint": "While Arm mode is on: a fridge or freezer door opens, or a listed device changes state: windows, TV, PS5, PC, laptop, desk, office switch, coffee machine and its drinks, washing machine, dryer, thermostats, guest towel heat, blinds, curtains. The full list is on the Security tab. 2 min after Arm mode starts"},
+  {"id": "arm_mode_off", "group": "Security", "title": "Arm mode off", "default": "push_admin, telegram_admin", "locked": true,
+   "hint": "Arm mode turned off: by hand, by the Vacation event or at the end of its days. Always sent to the owner, it can't be turned off"},
   {"id": "window_tamper", "group": "Security", "ongoing": true, "title": "Window sensor tampered", "default": "push_admin, push_partner, telegram_admin, telegram_partner",
    "hint": "A window sensor's case is opened or it is taken off the frame. Works without Arm mode"},
   {"id": "fridge_door", "group": "Security", "ongoing": true, "title": "Fridge door left open", "default": "push_admin, telegram_admin, telegram_partner", "cube": "fridge_door:while", "tree": "fridge_door:while",
@@ -265,6 +268,8 @@
 {%- set item = notification_catalog() | from_json | selectattr('id', 'eq', id) | first -%}
 {%- if item is not defined or item is none -%}
 {{- ['push_admin', 'telegram_admin'] | to_json -}}
+{%- elif item.locked -%}
+{{- notification_parse('', item.default) -}}
 {%- else -%}
   {%- set child = (item.children or []) | selectattr('key', 'eq', key) | first if key else none -%}
   {%- set own = states('input_text.notification_' ~ id ~ '_' ~ (key | slugify)) if child else '' -%}

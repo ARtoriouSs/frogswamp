@@ -240,3 +240,18 @@ test("a scheduled alert row has a time field with its hours and minutes", () => 
   assert.match(row, /data-part="minute"[^>]*>(?:(?!<\/select>).)*<option selected>00<\/option>/);
   assert.doesNotMatch(card.row({ ...item, time: undefined }, null, ["push_admin"]), /data-time/);
 });
+
+test("a locked row shows its default, every channel check is off for clicks and the label says always", () => {
+  const card = new t.FrogNotificationSettings();
+  card.config = { catalog: "sensor.catalog" };
+  card.open = new Set();
+  card._hass = { states: { "input_text.notification_arm_mode_off": { state: "none" } } };
+  const item = { id: "arm_mode_off", title: "Arm mode off", hint: "h", default: "push_admin, telegram_admin", locked: true };
+  // The stored none is not read: the default applies
+  const row = card.rows(item);
+  const boxes = row.match(/<input type="checkbox" [^>]*data-token="[a-z_]+"[^>]*>/g);
+  assert.equal(boxes.length, t.TOKENS.length);
+  assert.ok(boxes.every((box) => / disabled/.test(box)));
+  assert.deepEqual(boxes.filter((box) => / checked/.test(box)).map((box) => box.match(/data-token="([a-z_]+)"/)[1]), ["push_admin", "telegram_admin"]);
+  assert.match(row, /<span class="default">always<\/span>/);
+});

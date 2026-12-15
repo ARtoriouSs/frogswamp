@@ -370,9 +370,9 @@ class FrogNotificationSettings extends HTMLElement {
     this.owner = null;
   }
 
-  // The parent row, then its children while it is open
+  // The parent row, then its children while it is open. A locked row always goes to its default
   rows(item) {
-    const parentTokens = parseTokens(this.value(this.helper(item.id)), item.default);
+    const parentTokens = parseTokens(item.locked ? "" : this.value(this.helper(item.id)), item.default);
     let html = this.row(item, null, parentTokens);
     if (item.children?.length && this.open.has(item.id))
       html += item.children.map((child) => this.row(item, child, parentTokens)).join("");
@@ -387,7 +387,7 @@ class FrogNotificationSettings extends HTMLElement {
     const title = child ? child.title : item.title;
     const data = `data-helper="${escape(helper)}"`;
     const box = (token, index) => {
-      const off = !own || (token === "satellite_guests" && !tokens.includes("satellite"));
+      const off = item.locked || !own || (token === "satellite_guests" && !tokens.includes("satellite"));
       return `<span class="cell${index === 0 ? " first" : ""}"><input type="checkbox" ${data} data-token="${token}" title="${escape(HINTS[token])}" aria-label="${escape(title)}: ${token.replace("_", " ")}"${
         tokens.includes(token) ? " checked" : ""
       }${off ? " disabled" : ""}></span>`;
@@ -396,7 +396,7 @@ class FrogNotificationSettings extends HTMLElement {
       ? `<button class="toggle" data-action="toggle" data-id="${escape(item.id)}" aria-label="Show the rows of ${escape(title)}">${this.open.has(item.id) ? "▾" : "▸"}</button>`
       : "";
     const ownBox = child ? `<label class="own"><input type="checkbox" ${data} data-own data-parent="${escape(writeValue(parentTokens))}"${own ? " checked" : ""}>Own</label>` : "";
-    const label = child ? "" : usesDefault(value) ? '<span class="default">default</span>' : "";
+    const label = child ? "" : item.locked ? '<span class="default">always</span>' : usesDefault(value) ? '<span class="default">default</span>' : "";
     const hintText = child ? childHint(item.child_hint, child.key, this._hass) : item.hint;
     const hint = hintText ? `<button data-hint="${escape(hintText)}" aria-label="About ${escape(title)}">?</button>` : "";
     const test =

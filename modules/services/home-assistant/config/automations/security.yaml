@@ -167,6 +167,32 @@
           priority: high
           ttl: 0
 
+# Always on, to the owner only (the row is locked on the Notifications tab): whoever or whatever turned it off
+- id: repo_security_arm_mode_off
+  alias: "Security: Arm mode turned off"
+  mode: queued
+  triggers:
+    - trigger: state
+      entity_id: input_boolean.arm_mode
+      from: "on"
+      to: "off"
+  actions:
+    - variables:
+        user: "{{ trigger.to_state.context.user_id }}"
+        who: >-
+          {% set person = states.person | selectattr('attributes.user_id', 'eq', user) | map(attribute='name') | first if user else none %}
+          {{ 'by ' ~ person if person else ('from HA' if user else 'by an automation') }}
+    - action: script.send_notification
+      data:
+        id: arm_mode_off
+        title: "🔓 Arm mode off"
+        message: "Turned off {{ who }} at {{ now().strftime('%H:%M') }}"
+        data:
+          tag: arm-mode-off
+          channel: Arm mode
+          importance: high
+          priority: high
+
 # Works with or without Arm mode, and fires once each time a door stays open
 # Works with or without Arm mode: someone opened a window sensor's case or took it off the frame
 - id: repo_security_window_tamper

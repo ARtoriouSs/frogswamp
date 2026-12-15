@@ -22,6 +22,9 @@ input_text:
   notification_arm_mode:
     name: "Notify: Arm mode alert"
     max: 255
+  notification_arm_mode_off:
+    name: "Notify: Arm mode off"
+    max: 255
   notification_robot_night_report:
     name: "Notify: Robot night clean report"
     max: 255
@@ -493,6 +496,9 @@ input_text:
   notification_balcony_arm_mode:
     name: "Notify balcony: Arm mode alert"
     max: 255
+  notification_balcony_arm_mode_off:
+    name: "Notify balcony: Arm mode off"
+    max: 255
   notification_balcony_window_tamper:
     name: "Notify balcony: Window sensor tampered"
     max: 255
@@ -695,6 +701,9 @@ input_text:
   notification_tree_arm_mode:
     name: "Notify tree: Arm mode alert"
     max: 255
+  notification_tree_arm_mode_off:
+    name: "Notify tree: Arm mode off"
+    max: 255
   notification_tree_window_tamper:
     name: "Notify tree: Window sensor tampered"
     max: 255
@@ -896,6 +905,9 @@ input_text:
     max: 255
   notification_cube_arm_mode:
     name: "Notify cube: Arm mode alert"
+    max: 255
+  notification_cube_arm_mode_off:
+    name: "Notify cube: Arm mode off"
     max: 255
   notification_cube_window_tamper:
     name: "Notify cube: Window sensor tampered"
