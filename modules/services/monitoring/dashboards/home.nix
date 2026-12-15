@@ -161,7 +161,7 @@ let
     })
     (p.timeseries {
       title = "Fridge and freezer";
-      gridPos = p.pos 12 34 6 8;
+      gridPos = p.pos 12 34 12 8;
       unit = "celsius";
       targets = [
         (p.query (ha "sensor_temperature_celsius" (entities "sensor.living_room_refrigerator_.*")) "{{friendly_name}}")
@@ -170,13 +170,6 @@ let
         displayMode = "list";
         placement = "bottom";
       };
-    })
-    (p.timeseries {
-      title = "Air pressure";
-      gridPos = p.pos 18 34 6 8;
-      unit = "pressurehpa";
-      targets = [ (p.query (ha "sensor_atmospheric_pressure_hpa" "") "Pressure") ];
-      extra.options.legend.showLegend = false;
     })
   ];
 
