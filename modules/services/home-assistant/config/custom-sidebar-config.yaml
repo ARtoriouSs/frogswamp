@@ -39,33 +39,45 @@ order:
     match: href
     name: History
     order: 6
+  - item: Logs
+    new_item: true
+    href: /config/logs
+    icon: mdi:math-log
+    order: 7
   - item: /zigbee-map
     match: href
     name: Zigbee map
-    order: 7
+    order: 8
   - item: Bluetooth map
     new_item: true
     href: /config/bluetooth/visualization
     icon: mdi:bluetooth
-    order: 8
+    order: 9
+  # The Home dashboard with HA's charts, see modules/services/monitoring
+  - item: Grafana
+    new_item: true
+    href: http://192.168.101.10:3000/d/frogswamp-home
+    target: _blank
+    icon: mdi:chart-line
+    order: 10
     divider: true
 
   - item: /marketplace
     match: href
     name: Marketplace
-    order: 9
+    order: 11
   - item: /neonplan3d
     match: href
     name: NeonPlan 3D
-    order: 10
+    order: 12
   - item: /media-browser
     match: href
     name: Media
-    order: 11
+    order: 13
   - item: /todo
     match: href
     name: To-do lists
-    order: 12
+    order: 14
 
   # Not in the list above. Main replaces the default dashboard
   - item: /lovelace
