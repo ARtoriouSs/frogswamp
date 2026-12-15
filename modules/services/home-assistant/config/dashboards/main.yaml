@@ -1810,35 +1810,47 @@ views:
               rows: 1
           # Which sensors make each room's temperature: one gives its value, more their average, then the
           # adjustment is added. Every automation uses it (packages/room_temperature.yaml). A room lists the
-          # temperature sensors of its area, the thermostats also go to the bathrooms, the hall and the bedroom
-          - type: custom:frog-room-sensors
-            title: Room temperature sensors
-            rooms:
-              - room: living_room
-                name: Living room
-                area: gostinaia
-                exclude:
-                  - sensor.living_room_refrigerator_fridge_temperature
-                  - sensor.living_room_refrigerator_freezer_temperature
-              - room: bedroom
-                name: Bedroom
-                area: spalnia
-                extra: &thermostats [climate.thermostat_master_local, climate.thermostat_guest_local]
-              - room: office
-                name: Office
-                area: office
-              - room: master_bathroom
-                name: Master bath
-                area: master_bathroom
-                extra: *thermostats
-              - room: guest_bathroom
-                name: Guest bath
-                area: guest_bathroom
-                extra: *thermostats
-              - room: hall
-                name: Hall
-                area: hall
-                extra: *thermostats
+          # temperature sensors of its area, the thermostats also go to the bathrooms, the hall and the bedroom.
+          # The "?" says how the radiator valves use the picks (automations/radiator_valves.yaml)
+          - type: custom:frog-hint-card
+            hint: |-
+              A room's temperature is its picked sensor, or the average of the picked ones, plus the adjustment. All heating automations use it.
+
+              Radiator valves heat by it. A valve whose own sensor isn't picked gets the room temperature sent to it every time it changes and every 15 min (remote temperature). This is the stable way.
+
+              If you pick a valve's own sensor, the valve keeps using its own sensor and HA sets its calibration to the gap (room − own) instead. The average uses the valve's reading without that calibration. The valve sits on the radiator, so its reading jumps while it heats, and each jump makes a new calibration and a spike. Pick it only when the room has no other sensor.
+            card:
+              type: custom:frog-room-sensors
+              title: Room temperature sensors
+              grid_options:
+                columns: full
+                rows: auto
+              rooms:
+                - room: living_room
+                  name: Living room
+                  area: gostinaia
+                  exclude:
+                    - sensor.living_room_refrigerator_fridge_temperature
+                    - sensor.living_room_refrigerator_freezer_temperature
+                - room: bedroom
+                  name: Bedroom
+                  area: spalnia
+                  extra: &thermostats [climate.thermostat_master_local, climate.thermostat_guest_local]
+                - room: office
+                  name: Office
+                  area: office
+                - room: master_bathroom
+                  name: Master bath
+                  area: master_bathroom
+                  extra: *thermostats
+                - room: guest_bathroom
+                  name: Guest bath
+                  area: guest_bathroom
+                  extra: *thermostats
+                - room: hall
+                  name: Hall
+                  area: hall
+                  extra: *thermostats
           # The devices' own correction of what their sensor reads, kept in the device. Only the ones nothing sets by
           # itself: HA sets the radiator valves' one (automations/radiator_valves.yaml), so they aren't here
           - type: custom:frog-hint-card
