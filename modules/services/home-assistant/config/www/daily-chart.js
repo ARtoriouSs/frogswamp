@@ -2115,6 +2115,9 @@ const ROOM_STYLE = `
 //     - key: birthday_mine
 //       name: My birthday
 //       date: true              (a day and month every year, input_datetime.date_<key>, the year is ignored)
+//     - key: weekly_report
+//       name: Weekly report
+//       weekday: true           (once a week, the day is input_select.time_weekday_<key>)
 const OFFSET_MAX = 600;
 
 // Minutes as sign, hours and minutes, and back, kept inside -max..max
@@ -2154,6 +2157,8 @@ class FrogTimePickers extends HTMLElement {
       length: state(`input_number.time_duration_${row.key}`),
       next: state(`sensor.time_${row.key}`),
       day: row.date ? state(`input_datetime.date_${row.key}`) : undefined,
+      weekday: row.weekday ? state(`input_select.time_weekday_${row.key}`) : undefined,
+      weekdays: row.weekday ? hass.states[`input_select.time_weekday_${row.key}`]?.attributes.options || [] : undefined,
     }));
     const key = JSON.stringify(this.rows);
     if (key === this.key || this.shadowRoot.activeElement) return;
@@ -2176,6 +2181,7 @@ class FrogTimePickers extends HTMLElement {
     const part = (name) => box.querySelector(`[data-part="${name}"]`)?.value;
     const name = target.dataset.part;
     if (name === "anchor") this.call("input_select", "select_option", { entity_id: `input_select.time_anchor_${key}`, option: target.value });
+    else if (name === "weekday") this.call("input_select", "select_option", { entity_id: `input_select.time_weekday_${key}`, option: target.value });
     else if (name === "day" || name === "month") {
       // A leap year, so 29.02 can be set too
       const date = `2000-${part("month")}-${part("day")}`;
@@ -2222,6 +2228,7 @@ class FrogTimePickers extends HTMLElement {
         const fixed = row.anchor === "Time";
         const [hour = "00", minute = "00"] = (row.at || "").split(":");
         const anchor = selectHtml("anchor", row.options, row.anchor, false);
+        const weekday = row.weekday === undefined ? "" : selectHtml("weekday", row.weekdays, row.weekday, false);
         const clock = `<span class="group${fixed ? "" : " off"}">${selectHtml("hour", range(0, 23).map(two), hour, !fixed)}:${selectHtml("minute", range(0, 59).map(two), minute, !fixed)}</span>`;
         const offset = `<span class="group${fixed ? " off" : ""}">${selectHtml("sign", [1, -1], fixed ? 1 : parts.sign, fixed, (v) => (v > 0 ? "+" : "−"))}${selectHtml(
           "offset_hours",
@@ -2234,7 +2241,7 @@ class FrogTimePickers extends HTMLElement {
           ? `<span class="group"><span class="unit">for</span>${selectHtml("length", range(1, 12).map((v) => v / 2), Number(row.length), false, (v) => `${Math.floor(v)}:${two((v % 1) * 60)} h`)}</span>`
           : "";
         return `<div class="row" data-key="${row.key}"><div class="head"><span>${escapeHtml(row.name)}</span><b>${next(row.next)}</b></div>
-          <div class="controls">${anchor}${clock}${offset}${length}</div></div>`;
+          <div class="controls">${weekday}${anchor}${clock}${offset}${length}</div></div>`;
       })
       .join("");
     this.shadowRoot.innerHTML = `<style>${STYLE}${TIME_STYLE}</style><ha-card>${this.config.title ? `<div class="title">${escapeHtml(this.config.title)}</div>` : ""}${rows}</ha-card>`;

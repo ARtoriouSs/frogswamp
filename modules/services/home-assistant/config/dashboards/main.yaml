@@ -3793,6 +3793,9 @@ views:
                 name: Robot night clean (kitchen, then the living room and office if due)
               - key: night_clean_report
                 name: Night clean report (a quiet push, Notifications tab)
+              - key: weekly_report
+                name: Weekly report (Notifications tab)
+                weekday: true
               - key: tree_on
                 name: Tree on (not on Vacation or with nobody home)
               - key: tree_off

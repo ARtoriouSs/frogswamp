@@ -119,6 +119,7 @@
       - {key: tree_off, anchor: Bedtime, offset: 120, time: "02:00:00", flag: input_boolean.timings_tree_ready}
       - {key: balcony_lights_on, anchor: Sunset, offset: 120, time: "18:00:00", flag: input_boolean.timings_balcony_lights_ready}
       - {key: balcony_lights_off, anchor: Sunrise, offset: -120, time: "06:00:00", flag: input_boolean.timings_balcony_lights_ready}
+      - {key: weekly_report, weekday: Sunday, time: "19:00:00", flag: input_boolean.timings_weekly_report_ready}
     missing: "{{ pickers | selectattr('flag', 'is_state', 'off') | list }}"
   conditions:
     - "{{ missing | count > 0 }}"
@@ -141,6 +142,13 @@
               entity_id: "input_datetime.time_at_{{ repeat.item.key }}"
             data:
               time: "{{ repeat.item.time }}"
+          - if: "{{ repeat.item.weekday is defined }}"
+            then:
+              - action: input_select.select_option
+                target:
+                  entity_id: "input_select.time_weekday_{{ repeat.item.key }}"
+                data:
+                  option: "{{ repeat.item.weekday }}"
     - action: input_boolean.turn_on
       target:
         entity_id: "{{ missing | map(attribute='flag') | unique | list }}"
@@ -176,6 +184,7 @@
         - input_select.time_anchor_tree_off
         - input_select.time_anchor_balcony_lights_on
         - input_select.time_anchor_balcony_lights_off
+        - input_select.time_anchor_weekly_report
         - input_select.time_anchor_phone_battery_check
         - input_select.time_anchor_car_part_check
       to: Time

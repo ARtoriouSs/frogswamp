@@ -2,7 +2,8 @@
 # bedtime, sunset or sunrise, and an adjustment of -10 h to +10 h in minutes (0 and not used with a set time).
 # Floors and the towel heat also have their run length. sensor.time_<key> is the next time, automations trigger
 # on it (custom_templates/timings.jinja). No initial, so HA keeps what is set; the first start sets the defaults
-# (automations/timings.yaml). The meeting sign has only its minutes before a meeting
+# (automations/timings.yaml). The meeting sign has only its minutes before a meeting. A weekly picker also has
+# input_select.time_weekday_<key>, its next time is on that day
 input_select:
   time_anchor_blinds_close:
     name: Blinds evening close anchor
@@ -185,6 +186,26 @@ input_select:
       - Bedtime
       - Sunset
       - Sunrise
+  time_anchor_weekly_report:
+    name: Weekly report anchor
+    icon: mdi:file-chart-outline
+    options:
+      - Time
+      - Wakeup
+      - Bedtime
+      - Sunset
+      - Sunrise
+  time_weekday_weekly_report:
+    name: Weekly report day
+    icon: mdi:calendar-week
+    options:
+      - Monday
+      - Tuesday
+      - Wednesday
+      - Thursday
+      - Friday
+      - Saturday
+      - Sunday
   time_anchor_tree_on:
     name: Tree on anchor
     icon: mdi:pine-tree
@@ -340,6 +361,11 @@ input_datetime:
   time_at_night_clean_report:
     name: Night clean report set time
     icon: mdi:robot-vacuum
+    has_date: false
+    has_time: true
+  time_at_weekly_report:
+    name: Weekly report set time
+    icon: mdi:file-chart-outline
     has_date: false
     has_time: true
   time_at_tree_on:
@@ -534,6 +560,14 @@ input_number:
     step: 5
     mode: box
     unit_of_measurement: min
+  time_offset_weekly_report:
+    name: Weekly report adjustment
+    icon: mdi:clock-plus-outline
+    min: -600
+    max: 600
+    step: 5
+    mode: box
+    unit_of_measurement: min
   time_offset_tree_on:
     name: Tree on adjustment
     icon: mdi:clock-plus-outline
@@ -648,6 +682,9 @@ input_boolean:
     icon: mdi:check
   timings_night_clean_report_ready:
     name: Night clean report time picker set up
+    icon: mdi:check
+  timings_weekly_report_ready:
+    name: Weekly report time picker set up
     icon: mdi:check
   timings_tree_ready:
     name: Tree time pickers set up
@@ -844,6 +881,13 @@ template:
         icon: mdi:robot-vacuum
         state: "{% from 'timings.jinja' import next_time %}{{ next_time('night_clean_report') or none }}"
         availability: "{% from 'timings.jinja' import next_time %}{{ next_time('night_clean_report') != '' }}"
+      - device_class: timestamp
+        name: Weekly report time
+        unique_id: repo_time_weekly_report
+        default_entity_id: sensor.time_weekly_report
+        icon: mdi:file-chart-outline
+        state: "{% from 'timings.jinja' import next_time %}{{ next_time('weekly_report') or none }}"
+        availability: "{% from 'timings.jinja' import next_time %}{{ next_time('weekly_report') != '' }}"
       - device_class: timestamp
         name: Tree on time
         unique_id: repo_time_tree_on

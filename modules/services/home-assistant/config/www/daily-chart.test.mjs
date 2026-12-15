@@ -52,7 +52,7 @@ const load = () => {
   context.window = { ...context, addEventListener() {}, removeEventListener() {}, dispatchEvent() {} };
   vm.createContext(context);
   vm.runInContext(
-    `${source}\nglobalThis.t = { dropJumps, activityIntervals, healthValue, heartLine, burnedLine, exerciseLine, period, startOfDay, addDays, FrogDailyChart, FrogActivityTimeline, isoDate, nutritionTotal, stepColor, standingTotal, standingColor, formatHours, stateIntervals, barLines, historyPoints, linePeriod, FrogClimateChart, FrogTimeline, onIntervals, risingLine, sumLines, dayBars, roomSensorOptions, pickedSensors, sensorTemperature, offsetParts, offsetMinutes, sleepNights, FrogSleepTimes };`,
+    `${source}\nglobalThis.t = { dropJumps, activityIntervals, healthValue, heartLine, burnedLine, exerciseLine, period, startOfDay, addDays, FrogDailyChart, FrogActivityTimeline, isoDate, nutritionTotal, stepColor, standingTotal, standingColor, formatHours, stateIntervals, barLines, historyPoints, linePeriod, FrogClimateChart, FrogTimeline, onIntervals, risingLine, sumLines, dayBars, roomSensorOptions, pickedSensors, sensorTemperature, offsetParts, offsetMinutes, sleepNights, FrogSleepTimes, FrogTimePickers };`,
     context
   );
   return context.t;
@@ -461,4 +461,44 @@ test("sleep times: a bar per night and the hover tells how much later the bedtim
   const hit = card.hoverAt(card.period.start + 12 * 60 * 60 * 1000);
   assert.match(hit.html, /Bedtime: 01:00, 1 h later/);
   assert.match(hit.html, /Between: 8 h 30 min/);
+});
+
+const timePickers = (rows, states) => {
+  const t = load();
+  const card = new t.FrogTimePickers();
+  card.shadowRoot = { innerHTML: "", addEventListener() {} };
+  const calls = [];
+  card.setConfig({ rows });
+  card.hass = { states, callService: (...args) => calls.push(args) };
+  return { card, calls };
+};
+
+const weeklyStates = {
+  "input_select.time_anchor_weekly_report": { state: "Time", attributes: { options: ["Time", "Wakeup"] } },
+  "input_datetime.time_at_weekly_report": { state: "19:00:00", attributes: {} },
+  "input_number.time_offset_weekly_report": { state: "0", attributes: {} },
+  "input_select.time_weekday_weekly_report": { state: "Sunday", attributes: { options: ["Monday", "Friday", "Sunday"] } },
+  "sensor.time_weekly_report": { state: "unknown", attributes: {} },
+};
+
+test("time pickers: a weekday row shows the weekday select with the picked day", () => {
+  const { card } = timePickers([{ key: "weekly_report", name: "Weekly report", weekday: true }], weeklyStates);
+  const html = card.shadowRoot.innerHTML;
+  assert.match(html, /data-part="weekday"/);
+  assert.match(html, /<option value="Sunday" selected>/);
+  assert.ok(html.indexOf('data-part="weekday"') < html.indexOf('data-part="hour"'));
+});
+
+test("time pickers: a row without weekday has no weekday select", () => {
+  const { card } = timePickers([{ key: "weekly_report", name: "Weekly report" }], weeklyStates);
+  assert.doesNotMatch(card.shadowRoot.innerHTML, /data-part="weekday"/);
+});
+
+test("time pickers: changing the weekday sets its helper", () => {
+  const { card, calls } = timePickers([{ key: "weekly_report", name: "Weekly report", weekday: true }], weeklyStates);
+  const box = { dataset: { key: "weekly_report" }, querySelector: () => null };
+  card.changed({ dataset: { part: "weekday" }, value: "Friday", closest: () => box, blur() {} });
+  assert.deepEqual(JSON.parse(JSON.stringify(calls)), [
+    ["input_select", "select_option", { entity_id: "input_select.time_weekday_weekly_report", option: "Friday" }],
+  ]);
 });

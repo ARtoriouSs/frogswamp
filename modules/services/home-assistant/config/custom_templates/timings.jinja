@@ -6,7 +6,9 @@
    day before is a guess. One day later is a guess for the next one until the sensor moves on.
    Sunset and sunrise today and tomorrow take the time of the next one, a few minutes off at most.
    The keys in actual_bedtime_keys follow the actual bedtime (sensor.actual_bedtime, later while screens are on),
-   the others the planned one #}
+   the others the planned one.
+   A weekly picker (input_select.time_weekday_<key> set) runs only on that weekday: the times above are moved up to
+   7 days on to reach it #}
 {% macro next_time(key) -%}
 {%- set actual_bedtime_keys = ['cube_night_on', 'screens_dim', 'night_target_start'] -%}
 {%- set anchor = states('input_select.time_anchor_' ~ key) -%}
@@ -30,9 +32,13 @@
     {%- set ns.times = [today_at(clock[:5]) - timedelta(days=1), today_at(clock[:5]), today_at(clock[:5]) + timedelta(days=1)] -%}
   {%- endif -%}
 {%- endif -%}
+{%- set weekday = states('input_select.time_weekday_' ~ key) -%}
+{%- set weekly = weekday in ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'] -%}
 {%- for time in ns.times -%}
-  {%- set at = as_local(time) + offset -%}
-  {%- if at > now() - timedelta(minutes=1) and (ns.best is none or at < ns.best) %}{% set ns.best = at %}{% endif -%}
+  {%- for days in (range(8) if weekly else [0]) -%}
+    {%- set at = as_local(time) + timedelta(days=days) + offset -%}
+    {%- if (not weekly or at.strftime('%A') == weekday) and at > now() - timedelta(minutes=1) and (ns.best is none or at < ns.best) %}{% set ns.best = at %}{% endif -%}
+  {%- endfor -%}
 {%- endfor -%}
 {{ ns.best.isoformat() if ns.best is not none else '' }}
 {%- endmacro %}
