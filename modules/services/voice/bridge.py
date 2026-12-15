@@ -25,7 +25,10 @@ import urllib.error
 import urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from socketserver import ThreadingMixIn, UnixStreamServer
+from datetime import datetime, timezone
 from typing import NamedTuple
+
+import report
 
 log = logging.getLogger("voice-bridge")
 
@@ -212,19 +215,24 @@ class ClaudeCodeBackend:
     # `--input-format stream-json` works only with `--output-format stream-json`, and `-p` needs
     # `--verbose` for that output (checked in claude-code 2.1.223, its --help names the first rule only)
     # Input is one JSON line per user turn: {"type":"user","message":{"role":"user","content":[blocks]}}
-    def args(self, system_prompt, session_id, stream=False, deny=()):
+    # no_tools: the weekly report, Claude only reads the text it gets. No MCP config with
+    # --strict-mcp-config means no MCP servers, and --tools "" turns the built-in tools off
+    def args(self, system_prompt, session_id, stream=False, deny=(), no_tools=False):
         c = self.cfg
         formats = ["--input-format", "stream-json", "--output-format", "stream-json", "--verbose"] if stream \
             else ["--output-format", "json"]
+        model = (c.get("report_model") or c["model"]) if no_tools else c["model"]
         args = [
             c["claude"], "-p",
             *formats,
-            "--model", c["model"],
+            "--model", model,
             "--append-system-prompt", system_prompt,
-            "--mcp-config", c["mcp_config"],
+            *([] if no_tools else ["--mcp-config", c["mcp_config"]]),
             "--strict-mcp-config",
             "--settings", c["settings"],
         ]
+        if no_tools:
+            args += ["--tools", ""]
         if deny:
             args += ["--disallowedTools", *deny]
         if session_id:
@@ -276,7 +284,7 @@ class ClaudeCodeBackend:
             raise ValueError("no result line")
         return results[-1]
 
-    def ask(self, prompt, system_prompt, session_id, timeout, attachments=(), deny=()):
+    def ask(self, prompt, system_prompt, session_id, timeout, attachments=(), deny=(), no_tools=False):
         stream = bool(attachments)
         env = self.env()
         if attachments:
@@ -284,7 +292,7 @@ class ClaudeCodeBackend:
             env["VOICE_ATTACHMENT"] = "1"
         try:
             done = self.run(
-                self.args(system_prompt, session_id, stream, deny),
+                self.args(system_prompt, session_id, stream, deny, no_tools),
                 input=self.stream_input(prompt, attachments) if stream else prompt,
                 capture_output=True,
                 text=True,
@@ -395,6 +403,10 @@ def make_handler(cfg, backend, system_prompt, home=None):
     people = cfg.get("people", {})
     scopes = load_scopes(cfg) if "scopes" in cfg else None
     max_timeout = cfg.get("max_timeout", cfg["timeout"])
+    report_prompt = load_text(cfg["report_prompt_file"]) if cfg.get("report_prompt_file") else None
+    snapshots = report.SnapshotStore(cfg["reports_dir"]) if report_prompt else None
+    # one report at a time, a second request gets 409
+    report_lock = threading.Lock()
 
     class Handler(BaseHTTPRequestHandler):
         def reply(self, code, body=None):
@@ -408,7 +420,42 @@ def make_handler(cfg, backend, system_prompt, home=None):
         def do_GET(self):
             self.reply(404)
 
+        def read_json(self):
+            length = int(self.headers.get("Content-Length", 0))
+            if length < 0:
+                return 400, None
+            if length > MAX_BODY:
+                return 413, None
+            return None, json.loads(self.rfile.read(length))
+
+        def do_report(self):
+            if not report_prompt:
+                return self.reply(404)
+            try:
+                error, req = self.read_json()
+            except ValueError:
+                return self.reply(400)
+            if error:
+                return self.reply(error)
+            if not isinstance(req, dict) or not isinstance(req.get("digest"), dict):
+                return self.reply(400)
+            if not report_lock.acquire(blocking=False):
+                return self.reply(409)
+            try:
+                result = report.run(
+                    backend, snapshots, req["digest"], report_prompt, cfg["report_timeout"], datetime.now(timezone.utc)
+                )
+            except (BackendError, ValueError) as e:
+                log.warning("weekly report failed: %s", e)
+                return self.reply(502, {"error": str(e)[:200]})
+            finally:
+                report_lock.release()
+            log.info("weekly report written")
+            self.reply(200, result)
+
         def do_POST(self):
+            if self.path == "/report":
+                return self.do_report()
             if self.path != "/converse":
                 return self.reply(404)
             try:
@@ -462,9 +509,13 @@ def make_server(listen, handler, group=None):
     return ThreadingHTTPServer((host, int(port)), handler)
 
 
-def load_system_prompt(cfg):
-    with open(cfg["system_prompt_file"]) as f:
+def load_text(path):
+    with open(path) as f:
         return f.read()
+
+
+def load_system_prompt(cfg):
+    return load_text(cfg["system_prompt_file"])
 
 
 def describe_home(config):

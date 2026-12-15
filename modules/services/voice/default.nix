@@ -83,6 +83,10 @@ let
       session_ttl = 6 * 3600;
       debug_log = cfg.debugLog;
       system_prompt_file = "${./system-prompt.md}";
+      # the weekly report (report.py), asked for by HA's claude_bridge.weekly_report
+      report_prompt_file = "${./report-prompt.md}";
+      reports_dir = "${stateDir}/reports";
+      report_timeout = 600;
       # the home's name and place come from HA's general settings, the repo is public
       ha_config_url = "http://127.0.0.1:8123/api/config";
       # a template helper made in HA's UI, the street address is kept out of the repo
@@ -91,6 +95,7 @@ let
       claude-code = {
         claude = lib.getExe' cfg.claudePackage "claude";
         inherit (cfg) model;
+        report_model = cfg.reportModel;
         mcp_config = "${mcpConfig}";
         settings = "${claudeSettings}";
         workdir = "${stateDir}/work";
@@ -100,6 +105,13 @@ let
       };
     }
   );
+  bridgeSource = lib.fileset.toSource {
+    root = ./.;
+    fileset = lib.fileset.unions [
+      ./bridge.py
+      ./report.py
+    ];
+  };
   integration = lib.fileset.toSource {
     root = ./claude_bridge;
     fileset = lib.fileset.difference ./claude_bridge (
@@ -159,6 +171,12 @@ in
         default = "aidar";
         description = "Default voice; the Russian pipeline picks aidar itself";
       };
+    };
+    reportModel = lib.mkOption {
+      type = lib.types.str;
+      default = cfg.model;
+      defaultText = lib.literalExpression "config.frogswamp.voice.model";
+      description = "Claude model for the weekly report";
     };
     debugLog = lib.mkOption {
       type = lib.types.bool;
@@ -312,11 +330,11 @@ in
         wants = [ "network-online.target" ];
         requires = [ "voice-agent-state.service" ];
         preStart = ''
-          mkdir -p ${stateDir}/work/.claude ${stateDir}/claude
+          mkdir -p ${stateDir}/work/.claude ${stateDir}/claude ${stateDir}/reports
           ln -sfn ${./skills} ${stateDir}/work/.claude/skills
         '';
         serviceConfig = {
-          ExecStart = "${pkgs.python3}/bin/python3 ${./bridge.py} --config ${bridgeConfig}";
+          ExecStart = "${pkgs.python3}/bin/python3 ${bridgeSource}/bridge.py --config ${bridgeConfig}";
           Restart = "on-failure";
           User = "voice-agent";
           # the group makes the socket folder reachable for the Telegram bot

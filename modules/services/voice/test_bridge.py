@@ -43,7 +43,7 @@ class FakeBackend:
         self.max_active = 0
         self.lock = threading.Lock()
 
-    def ask(self, prompt, system_prompt, session_id, timeout, attachments=(), deny=()):
+    def ask(self, prompt, system_prompt, session_id, timeout, attachments=(), deny=(), no_tools=False):
         with self.lock:
             self.calls.append((prompt, session_id))
             self.system_prompts.append(system_prompt)
@@ -813,3 +813,90 @@ def test_load_scopes_rejects_unknown():
     with pytest.raises(ValueError):
         bridge.load_scopes({"role_scopes": {}, "scopes": {}})
     assert bridge.load_scopes(SCOPES) == SCOPES
+
+
+# ---------- weekly report ----------
+
+def test_args_no_tools(claude_cfg):
+    args = bridge.ClaudeCodeBackend(claude_cfg).args("sys", None, no_tools=True)
+    assert "--mcp-config" not in args and "--strict-mcp-config" in args
+    assert args[args.index("--tools") + 1] == ""
+    assert "--tools" not in bridge.ClaudeCodeBackend(claude_cfg).args("sys", None)
+
+
+def test_args_report_model(claude_cfg):
+    cfg = dict(claude_cfg, report_model="sonnet")
+    args = bridge.ClaudeCodeBackend(cfg).args("sys", None, no_tools=True)
+    assert args[args.index("--model") + 1] == "sonnet"
+    plain = bridge.ClaudeCodeBackend(claude_cfg).args("sys", None, no_tools=True)
+    assert plain[plain.index("--model") + 1] == "haiku"
+    chat = bridge.ClaudeCodeBackend(cfg).args("sys", None)
+    assert chat[chat.index("--model") + 1] == "haiku"
+
+
+def test_ask_no_tools_reaches_args(claude_cfg):
+    run = FakeRun([ok("Hi.")])
+    bridge.ClaudeCodeBackend(claude_cfg, run=run).ask("hi", "sys", None, 10, no_tools=True)
+    assert "--tools" in run.calls[0]["args"]
+
+
+def report_server(tmp_path, backend):
+    prompt = tmp_path / "report-prompt.md"
+    prompt.write_text("Write in Russian.")
+    cfg = {
+        "session_ttl": 300, "timeout": 20, "debug_log": False,
+        "report_prompt_file": str(prompt), "reports_dir": str(tmp_path / "reports"), "report_timeout": 600,
+    }
+    srv = ThreadingHTTPServer(("127.0.0.1", 0), bridge.make_handler(cfg, backend, "Be short."))
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    return srv, "http://127.0.0.1:%d/report" % srv.server_port
+
+
+def test_report_route_ok(tmp_path):
+    backend = FakeBackend(text=json.dumps({"report": "Всё спокойно", "issues": [], "ideas": []}))
+    srv, url = report_server(tmp_path, backend)
+    try:
+        status, body = post(url, json.dumps({"digest": {"restarts": 0}}).encode())
+    finally:
+        srv.shutdown()
+    assert status == 200 and json.loads(body) == {"report": "Всё спокойно"}
+    assert backend.system_prompts[0] == "Write in Russian."
+    assert backend.timeouts[0] == 600
+    assert len(list((tmp_path / "reports").glob("*.json"))) == 1
+
+
+def test_report_busy_409(tmp_path):
+    backend = FakeBackend(text=json.dumps({"report": "x"}), delay=1.0)
+    srv, url = report_server(tmp_path, backend)
+    results = []
+    first = threading.Thread(target=lambda: results.append(post(url, json.dumps({"digest": {}}).encode())[0]))
+    try:
+        first.start()
+        time.sleep(0.3)
+        second = post(url, json.dumps({"digest": {}}).encode())[0]
+        first.join()
+    finally:
+        srv.shutdown()
+    assert second == 409 and results == [200]
+
+
+def test_report_bad_body_400(tmp_path):
+    srv, url = report_server(tmp_path, FakeBackend())
+    try:
+        assert post(url, json.dumps({"text": "x"}).encode())[0] == 400
+        assert post(url, b"{not json")[0] == 400
+    finally:
+        srv.shutdown()
+
+
+def test_report_bad_answer_502(tmp_path):
+    srv, url = report_server(tmp_path, FakeBackend(text="no json here"))
+    try:
+        status, body = post(url, json.dumps({"digest": {}}).encode())
+    finally:
+        srv.shutdown()
+    assert status == 502 and json.loads(body)["error"]
+
+
+def test_report_not_configured_404(server):
+    assert post(server + "/report", json.dumps({"digest": {}}).encode())[0] == 404
