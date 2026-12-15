@@ -4,6 +4,9 @@
 # Bathrooms: floor and towel heat in a lease, or on with no end. A second tap while it runs ends it
 room_boost:
   alias: "Room targets: Boost"
+  description: >-
+    Toggles a room's Boost like the button on its target card: starts it for the room's set hours, or ends it
+    while it runs. Valves open fully, bathrooms run the floor and towel heat
   icon: mdi:fire
   mode: queued
   fields:
@@ -51,14 +54,19 @@ room_boost:
 # Starts a Boost of hours, 0 = no end. Also when the hours change while one runs (automations/room_targets.yaml)
 room_boost_start:
   alias: "Room targets: start a Boost"
+  description: >-
+    Starts a room's Boost for some hours, or sets new hours for one that runs: valves open fully (living room,
+    bedroom, office), bathrooms run the floor and towel heat. Use it to heat a room up fast. To end a Boost use
+    Room targets: Boost
   icon: mdi:fire
   mode: queued
   fields:
     room:
+      description: living_room, bedroom, office, master_bathroom or guest_bathroom
       required: true
       example: living_room
     hours:
-      description: 1-6, 0 for no end
+      description: 1-6. 0 is no end, only when asked for that in words
       required: true
       example: 2
   variables:
@@ -152,3 +160,28 @@ room_boost_valves_stop:
               entity_id: "select.{{ repeat.item }}_temporary_mode_mode"
             data:
               option: disabled
+
+# For the assistant: HA's tools can read an input_number but not set it
+room_target_set:
+  alias: "Room targets: set a target"
+  description: >-
+    Sets a room's heating target in °C. The valves and the bathroom floor and towel heat follow it, with the night
+    and morning changes on top. Use it for "make the bedroom 22", not the valves or thermostats themselves
+  icon: mdi:thermometer
+  mode: queued
+  fields:
+    room:
+      description: living_room, bedroom, office, master_bathroom or guest_bathroom
+      required: true
+      example: bedroom
+    temperature:
+      description: 5-30 °C in steps of 0.5
+      required: true
+      example: 21.5
+  sequence:
+    - condition: "{{ room in ['living_room', 'bedroom', 'office', 'master_bathroom', 'guest_bathroom'] }}"
+    - action: input_number.set_value
+      target:
+        entity_id: "input_number.room_target_{{ room }}"
+      data:
+        value: "{{ ([5, (temperature | float(0) * 2) | round / 2, 30] | sort)[1] }}"

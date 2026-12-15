@@ -48,7 +48,14 @@ The journal has metadata only (language, ok, time). `frogswamp.voice.debugLog = 
 
 ## Exposure and aliases
 
-Exposed: all devices and scenes, except "Tuya mode", "Home Assistant mode", automations, schedules, the desk "(copy)" scenes and service entities; read-only sensors as above. 174 entities on 2026-11-01.
+Exposed: all devices and scenes, except "Tuya mode", "Home Assistant mode", automations, schedules, the desk "(copy)" scenes and service entities; read-only sensors as above. Since 2026-12-15 also, read only unless named:
+
+- both people and `sensor.natallia_distance_from_home`
+- the room targets (`input_number.room_target_*`, `sensor.room_target_now_*`) with the scripts *Room targets: set a target*, *Boost* and *start a Boost*; guests can't use these scripts
+- the device monitors: `binary_sensor.*_online`, `sensor.*_offline_{day,week,month}` (% of the time offline) and the battery sensors
+- heating history (`sensor.*_heating_today`) and the powercalc power and energy sensors
+
+The wellness sensors are not exposed: *Wellness data* gives the owner the same, and it is blocked for the partner and guests. An exposed sensor can't be blocked per speaker, `GetLiveContext` shows it to everyone. The bulk sensors above have no aliases.
 
 Every exposed entity has Russian aliases, often also English ones (*Settings → Voice assistants → Expose*, or the entity's *Voice assistants* tab). Areas have Russian aliases too (Гостиная, Спальня, Прихожая, …).
 
