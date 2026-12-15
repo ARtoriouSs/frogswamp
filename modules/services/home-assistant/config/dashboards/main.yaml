@@ -2185,19 +2185,6 @@ views:
             entity: sensor.air_quality_nitrogen_dioxide
             primary: NO₂
             icon: mdi:car-side
-          - type: custom:mushroom-template-card
-            entity: sensor.air_pressure
-            primary: Pressure · phone / watch
-            secondary: >-
-              {{ 'Unavailable' if states(entity) in ['unavailable', 'unknown'] else
-                 states(entity) ~ ' hPa · where the ' ~ state_attr(entity, 'source') ~ ' is, maybe not home' }}
-            icon: mdi:gauge
-            color: blue
-            grid_options:
-              columns: 12
-              rows: 1
-            tap_action:
-              action: more-info
 
   # Lights and players. The Cube Matrix is the only smart light for now
   - title: Light & media
