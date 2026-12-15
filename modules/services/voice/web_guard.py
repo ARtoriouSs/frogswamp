@@ -33,7 +33,7 @@ HA_READ_TOOLS = {
     # scripts that only return data (packages/voice_info.yaml, voice_food.yaml, voice_jobs.yaml)
     "script__maintenance_status", "script__energy_history", "script__wellness_data", "script__food_recent",
     "script__voice_jobs", "script__youtube_search", "script__tv_library_search",
-    "script__seerr_search",
+    "script__seerr_search", "script__device_status",
 }
 WEB_TOOLS = {"WebSearch", "WebFetch"}
 # Search results are outside text too (video titles, torrent file names): after a search, the request may only

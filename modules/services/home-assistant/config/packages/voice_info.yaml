@@ -176,6 +176,55 @@ script:
       - stop: Done
         response_variable: result
 
+  # The Monitor tab's devices (packages/uptime.yaml): the online sensors with an uptime attribute and their
+  # history_stats. After an HA restart every last change is the restart, so since_ha_restart says "at least"
+  device_status:
+    alias: Device status
+    description: >-
+      Read only. Whether home devices are online now, since when, and the % of time each was offline in the last
+      24 hours, 7 days and 30 days. Call it for "is X online", "how long is X offline already", "was X offline
+      last week" or any question about devices being unreachable. Without a device it lists all of them
+    icon: mdi:lan-check
+    mode: parallel
+    fields:
+      device:
+        description: Words of the device's English name, like fridge, blinds or office radiator valve. Empty for all
+        example: fridge
+        selector:
+          text:
+    sequence:
+      - variables:
+          result: >-
+            {% set query = (device | default('') | string | lower | trim) %}
+            {% set words = query.replace('radiator valve', 'trv').split() %}
+            {% set started = states('sensor.ha_started') | as_datetime(none) %}
+            {% set ns = namespace(rows=[]) %}
+            {% for online in states.binary_sensor | selectattr('attributes.uptime', 'defined') | sort(attribute='name') %}
+              {% set key = online.object_id | replace('_online', '') %}
+              {% set name = online.name | replace(' online', '') %}
+              {% if words | reject('in', name | lower) | list | count == 0 %}
+                {% set at_restart = started is not none and online.last_changed < started + timedelta(minutes=3) %}
+                {% set ns.rows = ns.rows + [{
+                  'device': name,
+                  'online': online.state == 'on',
+                  'since': online.last_changed | as_local | string,
+                  'since_ha_restart': at_restart,
+                  'offline_percent': {
+                    'last_24_hours': states('sensor.' ~ key ~ '_offline_day') | float(none),
+                    'last_7_days': states('sensor.' ~ key ~ '_offline_week') | float(none),
+                    'last_30_days': states('sensor.' ~ key ~ '_offline_month') | float(none),
+                  },
+                }] %}
+              {% endif %}
+            {% endfor %}
+            {{ {
+              'devices': ns.rows if ns.rows else 'no device matches ' ~ query,
+              'ha_started': started | string,
+              'notes': 'since: when it last went online or offline; with since_ha_restart true it is at least that long. A device that sleeps (laptop, PC, PS5) is offline while off or asleep',
+            } }}
+      - stop: Done
+        response_variable: result
+
 # recorder.get_statistics is an admin-only action, and Assist calls the script as the non-admin
 # voice-agent user. A trigger runs without a user, so this sensor reads the statistics every hour
 # and the script above only reads its attribute. The recorder skips it (configuration.yaml)

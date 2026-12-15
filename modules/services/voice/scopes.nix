@@ -53,6 +53,7 @@ in
           "script__robot_control"
           "script__robot_settings"
           "script__energy_history"
+          "script__device_status"
           "script__in_bed"
           "script__cleaning_done"
           "script__laundry_unloaded"

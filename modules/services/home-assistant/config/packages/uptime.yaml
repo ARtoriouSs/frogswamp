@@ -41,6 +41,16 @@ input_select:
     initial: Day
 
 template:
+  # When HA last started: a trigger sensor keeps its state over a restart, so script.device_status can tell a real
+  # last change from the restart
+  - triggers:
+      - trigger: homeassistant
+        event: start
+    sensor:
+      - name: HA started
+        unique_id: repo_ha_started
+        device_class: timestamp
+        state: "{{ now().isoformat() }}"
   - binary_sensor:
       - name: Blinds right online
         unique_id: repo_uptime_blinds_right

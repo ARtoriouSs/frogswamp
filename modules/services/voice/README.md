@@ -52,10 +52,10 @@ Exposed: all devices and scenes, except "Tuya mode", "Home Assistant mode", auto
 
 - both people and `sensor.natallia_distance_from_home`
 - the room targets (`input_number.room_target_*`, `sensor.room_target_now_*`) with the scripts *Room targets: set a target*, *Boost* and *start a Boost*; guests can't use these scripts
-- the device monitors: `binary_sensor.*_online`, `sensor.*_offline_{day,week,month}` (% of the time offline) and the battery sensors
-- heating history (`sensor.*_heating_today`) and the powercalc power and energy sensors
+- the device monitors: `binary_sensor.*_online` and the battery sensors; history through *Device status*, not the `*_offline_*` sensors
+- heating history (`sensor.*_heating_today`) and the powercalc power sensors; energy and cost through *Energy history*, not the lifetime `*_energy` sensors
 
-The wellness sensors are not exposed: *Wellness data* gives the owner the same, and it is blocked for the partner and guests. An exposed sensor can't be blocked per speaker, `GetLiveContext` shows it to everyone. The bulk sensors above have no aliases.
+The wellness sensors are not exposed: *Wellness data* gives the owner the same, and it is blocked for the partner and guests. An exposed sensor can't be blocked per speaker, `GetLiveContext` shows it to everyone. The bulk sensors above have no aliases. Left out to save tokens: the car's door, window, oil copies and integration-status sensors, the robot vacuum's totals and dock switches, most Pixel 7 sensors, the fridge's energy details, qBittorrent's counters, each blind's power and the router speeds.
 
 Every exposed entity has Russian aliases, often also English ones (*Settings → Voice assistants → Expose*, or the entity's *Voice assistants* tab). Areas have Russian aliases too (Гостиная, Спальня, Прихожая, …).
 
@@ -200,6 +200,7 @@ Once a week, at the day and time of *Weekly report* on the Schedule tab's Times 
 - Wellness: the read-only script *Wellness data* (`script.wellness_data`, field `days` up to 90) returns nutrition-sync's `/wellness` summary per day (food, water, sleep, workouts, heart values, burned calories), today's live values and the goals, through `rest_command.wellness_data`. It has to be exposed to Assist once (*Settings → Voice assistants → Expose*).
 - Food and water: *Log food*, *Correct food*, *Remove food* and the read-only *Recent food entries* (`home-assistant/config/packages/voice_food.yaml`) write to the Notion Nutrition log through nutrition-sync, which checks every value and refuses mass removals. The web guard counts *Recent food entries* and *Wellness data* as reads; the three writes are blocked after a web read in the same request, like any control.
 - Maintenance and energy: two read-only scripts in `home-assistant/config/packages/voice_info.yaml`. *Maintenance status* gives km and days left for car parts and the fridge filter; *Energy history* gives cost or kWh per device per day, week, month or year. `recorder.get_statistics` is admin-only and Assist runs as `voice-agent`, so the trigger sensor `sensor.energy_history_data` reads the statistics every hour without a user and the script reads its attribute (the recorder skips it). The web guard counts both scripts as reads.
+- Devices: the read-only script *Device status* (`script.device_status`, field `device`: words of the name, empty for all) gives the Monitor tab's devices: online now, since when, and % offline in the last 24 h, 7 days and 30 days. After an HA restart every last change is the restart; `sensor.ha_started` lets it say "at least that long". Guests can't use it.
 
 - System prompt: `system-prompt.md` (home rules, scenes first, room temperatures, secrets, memory, web).
 - **Memory:** one session per speaker (see *Who is speaking*), forgotten after 6 hours of silence or when `voice-bridge` restarts. The state folder moved off `DynamicUser` to the static user; `voice-agent-state.service` runs `chown -R` on it before every bridge start. Transcripts are kept by Claude Code for 30 days in `/var/lib/voice-agent/claude/projects/` (0700, only `voice-agent` reads it).

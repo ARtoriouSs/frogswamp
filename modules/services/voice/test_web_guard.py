@@ -262,3 +262,8 @@ def test_control_blocked_with_an_attachment(tmp_path, monkeypatch):
     assert "with a file" in reason("script__food_delete")
     assert reason("script__food_log") is None
     assert reason("homeassistant__GetLiveContext") is None
+
+
+def test_device_status_is_a_read(tmp_path):
+    entries = user_turn("is the fridge online, and how do I reset it") + search_turn("u1", ["https://w.example"])
+    assert home(tmp_path, entries, "script__device_status", {"device": "fridge"})[0] == 0
