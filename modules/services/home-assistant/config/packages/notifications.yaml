@@ -253,6 +253,9 @@ input_text:
   notification_internet_down:
     name: "Notify: Internet was down"
     max: 255
+  notification_weekly_report:
+    name: "Notify: Weekly report"
+    max: 255
   notification_backup_old:
     name: "Notify: Backup is old"
     max: 255
@@ -661,6 +664,9 @@ input_text:
   notification_balcony_internet_down:
     name: "Notify balcony: Internet was down"
     max: 255
+  notification_balcony_weekly_report:
+    name: "Notify balcony: Weekly report"
+    max: 255
   notification_balcony_backup_old:
     name: "Notify balcony: Backup is old"
     max: 255
@@ -860,6 +866,9 @@ input_text:
   notification_tree_internet_down:
     name: "Notify tree: Internet was down"
     max: 255
+  notification_tree_weekly_report:
+    name: "Notify tree: Weekly report"
+    max: 255
   notification_tree_backup_old:
     name: "Notify tree: Backup is old"
     max: 255
@@ -1058,6 +1067,9 @@ input_text:
     max: 255
   notification_cube_internet_down:
     name: "Notify cube: Internet was down"
+    max: 255
+  notification_cube_weekly_report:
+    name: "Notify cube: Weekly report"
     max: 255
   notification_cube_backup_old:
     name: "Notify cube: Backup is old"

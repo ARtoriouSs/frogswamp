@@ -235,6 +235,8 @@
    "hint": "nutrition-sync hasn't read Notion for 1 h"},
   {"id": "google_health", "group": "System", "title": "Google Health sync", "default": "push_admin", "tree": "error:5",
    "hint": "nutrition-sync can't write meals to Google Health for 1 h, or can't read wellness data for 30 min"},
+  {"id": "weekly_report", "group": "System", "title": "Weekly report", "default": "telegram_admin",
+   "hint": "Claude's short look at the week: changes against earlier weeks, odd things, automation ideas and maintenance. Day and time on the Schedule tab's Times table"},
   {"id": "problem_integration", "group": "System", "title": "Integration problem", "default": "none", "cube": "integration_down:10",
    "hint": "An integration has failed for 10 min: when it starts, then every hour at :30 while it lasts. Not in the cube's quiet mode. Only while Problem alerts is on (Light & media tab)"},
   {"id": "problem_server", "group": "System", "title": "Server problem", "default": "none", "cube": "server_problem:10",

@@ -4336,6 +4336,25 @@ views:
           - *balcony_auto_event_fall
           - *balcony_auto_event_white_light
           - type: heading
+            heading: Reports
+            heading_style: subtitle
+          - type: custom:frog-hint-card
+            hint: Claude's short look at the week, at the Weekly report day and time (Times above, Sunday 19:00 by default). Who gets it is on the Notifications tab.
+            card:
+              <<: *sched_toggle_base
+              secondary: *toggle_secondary
+              color: *toggle_color
+              tap_action: *toggle_tap_action
+              hold_action: *toggle_hold_action
+              type: *toggle_type
+              vertical: false
+              grid_options:
+                columns: 12
+                rows: 1
+              entity: automation.weekly_report
+              primary: Weekly report
+              icon: mdi:file-chart-outline
+          - type: heading
             heading: Robot vacuum
             heading_style: subtitle
           - type: custom:frog-hint-card

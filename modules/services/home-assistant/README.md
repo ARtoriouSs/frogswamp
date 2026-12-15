@@ -145,6 +145,7 @@ Workdays come from the **Workday** integration (`binary_sensor.workday_sensor_pl
 | Blinds night full close | 02:00 | the blinds' full close at night, not while guests sleep in the living room |
 | Robot night clean | 04:00 | the robot's night clean |
 | Night clean report | wakeup | the robot's morning report |
+| Weekly report | Sunday 19:00 (a weekday and a time, `input_select.time_weekday_weekly_report`) | Claude's weekly report (`automations/weekly_report.yaml`, see `voice/README.md`) |
 | Phone battery check | 16:00 | Charge the phone (set time also on the Notifications tab; setting it there makes the picker a set time) |
 | Car part due check | 18:00 | Car part due in a month (same) |
 | Balcony lights on / off | sunset +2 h / sunrise −2 h | the balcony string lights, see below; 25 % from 00:00 to 06:00 (fixed) |
