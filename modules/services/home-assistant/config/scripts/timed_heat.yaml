@@ -206,7 +206,10 @@ heat_timed_off:
       example: towel_master
   variables:
     heater: "{% from 'heating.jinja' import heater_switch %}{{ heater_switch(device) }}"
-    label: "{% from 'heating.jinja' import heater_label %}{{ heater_label(device) }}"
+    # The notifications are in Russian, heater_label is the English one for the dashboard
+    label: >-
+      {{ {'floor_master': 'Тёплый пол в большой ванной', 'towel_master': 'Полотенцесушитель в большой ванной',
+          'floor_guest': 'Тёплый пол в гостевой ванной', 'towel_guest': 'Полотенцесушитель в гостевой ванной'}.get(device, device) }}
     confirmed: "binary_sensor.heat_off_{{ device }}"
   sequence:
     - repeat:
@@ -229,8 +232,8 @@ heat_timed_off:
                   - action: script.send_notification
                     data:
                       id: timed_heat
-                      title: "{{ label }} is off now"
-                      message: The timed run ended earlier, the device confirmed only now
+                      title: "{{ label }}: выключено"
+                      message: Таймер закончился раньше, устройство подтвердило только сейчас
                       data:
                         tag: "heat-off-{{ device }}"
               - stop: Confirmed off
@@ -239,14 +242,14 @@ heat_timed_off:
               - action: script.send_notification
                 data:
                   id: timed_heat
-                  title: "{{ label }} didn't turn off"
-                  message: "Its timed run ended, but it's {{ 'offline' if states(confirmed) in ['unavailable', 'unknown'] else 'still on' }} after 30 min of tries. Still trying for a day, check it"
+                  title: "{{ label }}: не выключилось"
+                  message: "Таймер закончился, но после 30 минут попыток устройство {{ 'не в сети' if states(confirmed) in ['unavailable', 'unknown'] else 'всё ещё включено' }}. HA пробует ещё сутки, проверь его"
                   data:
                     tag: "heat-off-{{ device }}"
     - action: script.send_notification
       data:
         id: timed_heat
-        title: "{{ label }} still not off"
-        message: A day of tries didn't help, HA stopped trying. Turn it off by hand
+        title: "{{ label }}: всё ещё не выключено"
+        message: Сутки попыток не помогли, HA больше не пытается. Выключи вручную
         data:
           tag: "heat-off-{{ device }}"

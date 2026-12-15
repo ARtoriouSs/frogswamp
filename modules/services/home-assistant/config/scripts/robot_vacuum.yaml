@@ -334,16 +334,16 @@ robot_run_plan:
           area_keys: "{{ areas }}"
     - variables:
         names:
-          whole_home: Whole home
-          living_room: Living room
-          bedroom: Bedroom
-          office: Office
-          hall: Hall
-          master_bathroom: Master bathroom
-          guest_bathroom: Guest bathroom
-          kitchen: Kitchen
-          around_the_table: Around the table
-          couch: Couch
+          whole_home: Весь дом
+          living_room: Гостиная
+          bedroom: Спальня
+          office: Офис
+          hall: Прихожая
+          master_bathroom: Большая ванная
+          guest_bathroom: Гостевая ванная
+          kitchen: Кухня
+          around_the_table: Вокруг стола
+          couch: Диван
         result:
           areas: "{{ areas }}"
           text: "{% for key in areas %}{{ names[key] }}{{ ', ' if not loop.last }}{% endfor %}"

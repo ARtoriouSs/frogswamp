@@ -152,17 +152,17 @@
             - action: script.send_notification
               data:
                 id: balcony_hot_plate
-                title: Hot plate on the balcony
+                title: Плитка на балконе
                 message: >-
-                  {{ 'The coals were done at ' ~ (state_attr('input_datetime.balcony_coals_off_at', 'timestamp') or 0)
-                     | timestamp_custom('%H:%M') ~ '. Take the hot plate in'
-                     ~ ('' if first else ', it is still out there') }}
+                  {{ 'Угли догорели в ' ~ (state_attr('input_datetime.balcony_coals_off_at', 'timestamp') or 0)
+                     | timestamp_custom('%H:%M') ~ '. Занеси плитку домой'
+                     ~ ('' if first else ', она всё ещё на балконе') }}
                 reply_script: script.balcony_hot_plate_taken
                 data:
                   tag: balcony-hot-plate
                   actions:
                     - action: BALCONY_HOT_PLATE_DONE
-                      title: Done
+                      title: Готово
             - if: "{{ first }}"
               then:
                 - action: input_datetime.set_datetime

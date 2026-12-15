@@ -17,9 +17,9 @@
     - "{{ trigger.to_state.state | as_datetime(none) is not none and now() - (trigger.to_state.state | as_datetime) < timedelta(minutes=15) }}"
   variables:
     machine: >-
-      {{ {'washing_machine': {'title': 'Washing machine finished', 'id': 'laundry_finished', 'tag': 'washing-machine-finished',
+      {{ {'washing_machine': {'title': 'Стирка закончилась', 'id': 'laundry_finished', 'tag': 'washing-machine-finished',
                               'running': 'binary_sensor.washing_machine_running'},
-          'dryer': {'title': 'Dryer finished', 'id': 'dryer_finished', 'tag': 'dryer-finished',
+          'dryer': {'title': 'Сушка закончилась', 'id': 'dryer_finished', 'tag': 'dryer-finished',
                     'running': 'binary_sensor.dryer_running'}}[trigger.id] }}
     finished: "{{ as_timestamp(trigger.to_state.state) }}"
   actions:
@@ -31,7 +31,7 @@
               - stop: Already unloaded
           - variables:
               message: >-
-                {{ 'Time to unload it' if repeat.first else 'Still waiting to be unloaded, it finished at '
+                {{ 'Пора разгрузить' if repeat.first else 'Всё ещё ждёт разгрузки, готово с '
                    ~ as_local(as_datetime(trigger.to_state.state)).strftime('%H:%M') }}
           - action: script.send_notification
             data:
@@ -44,7 +44,7 @@
                 tag: "{{ machine.tag }}"
                 actions:
                   - action: LAUNDRY_UNLOADED
-                    title: Unloaded
+                    title: Разгружено
           - if: "{{ repeat.first }}"
             then:
               - wait_template: >-

@@ -1,4 +1,6 @@
-{# Every notification HA sends, in the order of the Notifications tab. A setting is input_text.notification_<id>,
+{# Every notification HA sends, in the order of the Notifications tab. Titles, messages and push buttons are in
+   Russian, except the system ones, which stay in English: device_offline, integration_down, mode_ended, arm_mode,
+   arm_mode_off, download_replaced, mode_on, mode_off and zigbee_bridge. A setting is input_text.notification_<id>,
    a new notification also needs that helper in packages/notifications.yaml. default is who gets it while the
    setting is empty. level is the battery % that triggers it, until another one is set on the tab (notification_level
    below), level_text is the word before the field. It also needs an input_number.notification_level_<id>, and one

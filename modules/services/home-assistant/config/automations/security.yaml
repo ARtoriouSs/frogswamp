@@ -209,12 +209,14 @@
       to: "on"
   actions:
     - variables:
-        window: "{{ trigger.entity_id | replace('binary_sensor.', '') | replace('_window_sensor_tamper', '') | replace('_', ' ') | capitalize }} window"
+        window: >-
+          {{ {'living_room_balcony': 'Окно в гостиной у балкона', 'living_room_kitchen': 'Окно в гостиной у кухни',
+              'bedroom': 'Окно в спальне', 'office': 'Окно в офисе'}[trigger.entity_id | replace('binary_sensor.', '') | replace('_window_sensor_tamper', '')] }}
     - action: script.send_notification
       data:
         id: window_tamper
-        title: "🚨 {{ window }} sensor tampered"
-        message: "Its case was opened or it was taken off the frame at {{ now().strftime('%H:%M') }}"
+        title: "🚨 {{ window }}: датчик вскрыт"
+        message: "Корпус датчика открыли или его сняли с рамы в {{ now().strftime('%H:%M') }}"
         # A cube or tree sign set to "while event runs" plays while this lasts
         ongoing:
           entities: ["{{ trigger.entity_id }}"]
@@ -234,21 +236,23 @@
       to: "on"
       for: "00:03:00"
       variables:
-        door: Fridge
-        minutes: "3 minutes"
+        door: fridge
+        title: Дверь холодильника открыта
+        minutes: "3 минуты"
     - trigger: state
       entity_id: binary_sensor.living_room_refrigerator_freezer_door
       to: "on"
       for: "00:01:00"
       variables:
-        door: Freezer
-        minutes: "1 minute"
+        door: freezer
+        title: Дверь морозилки открыта
+        minutes: "1 минуту"
   actions:
     - action: script.send_notification
       data:
         id: fridge_door
-        title: "{{ door }} door is open"
-        message: "It has been open for {{ minutes }}"
+        title: "{{ title }}"
+        message: "Открыта уже {{ minutes }}"
         # A cube or tree sign set to "while event runs" plays while this lasts
         ongoing:
           entities: ["{{ trigger.entity_id }}"]
@@ -266,20 +270,20 @@
       entity_id: binary_sensor.leak_sensor_kitchen_water_leak
       to: "on"
       variables:
-        place: Kitchen
-        spot: under the sink
+        place: кухня
+        spot: под раковиной
     - trigger: state
       entity_id: binary_sensor.leak_sensor_master_bathroom_water_leak
       to: "on"
       variables:
-        place: Master bathroom
-        spot: by the washing machine
+        place: большая ванная
+        spot: у стиральной машины
   actions:
     - action: script.send_notification
       data:
         id: water_leak
-        title: "💧 Water leak - {{ place }}"
-        message: "The sensor {{ spot }} found water at {{ now().strftime('%H:%M') }}"
+        title: "💧 Протечка: {{ place }}"
+        message: "Датчик {{ spot }} обнаружил воду в {{ now().strftime('%H:%M') }}"
         # A cube or tree sign set to "while event runs" plays until this sensor is dry
         ongoing:
           entities: ["{{ trigger.entity_id }}"]

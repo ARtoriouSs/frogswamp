@@ -57,8 +57,12 @@ blinds_run:
           data:
             variables:
               id: "{{ 'blinds_opening' if opening else 'blinds_closing' }}"
-              title: "{{ 'Blinds opening' if opening else 'Blinds closing' }}"
-              message: "{{ move | replace('_', ' ') | capitalize }}"
+              title: "{{ 'Жалюзи открываются' if opening else 'Жалюзи закрываются' }}"
+              message: >-
+                {{ {'open': 'Открыть', 'full_close': 'Закрыть полностью', 'full_close_open': 'Закрыть полностью и открыть',
+                    'open_door': 'Открыть дверь', 'close_door': 'Закрыть дверь, ламели открыты', 'slats_open': 'Ламели открыть',
+                    'slats_close': 'Ламели закрыть', 'slats_reset': 'Ламели сбросить', 'raise': 'Поднять',
+                    'raise_reset': 'Поднять и сбросить'}.get(move, move | replace('_', ' ')) }}
     # A later move of the door blind replaces the put off close
     - if: "{{ door_deferred or ('left_door' in blinds and move not in ['slats_open', 'slats_close', 'slats_reset', 'stop']
               and states('input_text.balcony_door_pending_close') != '') }}"
@@ -80,8 +84,8 @@ blinds_run:
         - action: script.send_notification
           data:
             id: blinds_window_open
-            title: Balcony blind didn't move
-            message: The balcony window is open. Close it and try again, the slats still turn
+            title: Жалюзи у балкона не поехали
+            message: Окно на балкон открыто. Закрой его и попробуй снова, ламели всё равно поворачиваются
             # A cube or tree sign set to "while event runs" plays while this lasts
             ongoing:
               entities: [binary_sensor.living_room_balcony_window_sensor_contact]

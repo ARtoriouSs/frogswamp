@@ -597,11 +597,11 @@ script:
       - action: script.send_notification
         data:
           id: balcony_lights_failed
-          title: "Balcony lights: Govee didn't answer"
+          title: "Огни на балконе: Govee не ответил"
           message: >-
-            {{ {'powerSwitch': 'On/off', 'brightness': 'Brightness', 'colorRgb': 'Colour', 'colorTemperatureK': 'White',
-                'lightScene': 'Scene', 'diyScene': 'DIY scene', 'snapshot': 'Snapshot', 'musicMode': 'Music mode'}.get(instance, instance) }}
-            failed after 3 tries: {{ error }}.{{ ' ' ~ note if note is defined and note else '' }}
+            {{ {'powerSwitch': 'Вкл/выкл', 'brightness': 'Яркость', 'colorRgb': 'Цвет', 'colorTemperatureK': 'Белый',
+                'lightScene': 'Сцена', 'diyScene': 'DIY-сцена', 'snapshot': 'Снимок', 'musicMode': 'Музыкальный режим'}.get(instance, instance) }}:
+            не вышло после 3 попыток: {{ error }}.{{ ' ' ~ note if note is defined and note else '' }}
           data:
             tag: balcony-lights-failed
 
@@ -994,4 +994,4 @@ script:
                 data:
                   instance: powerSwitch
                   error: "{{ sent.error if sent is defined else 'the lights are unavailable' }}"
-                  note: The left socket of the balcony plug is turned off instead, the next start turns it on
+                  note: Вместо этого выключена левая розетка балкона, следующий запуск её включит

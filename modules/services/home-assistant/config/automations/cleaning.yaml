@@ -141,13 +141,13 @@
         - action: script.send_notification
           data:
             id: robot_auto_clean
-            title: Robot vacuum started
-            message: "Both are out. Cleaning: {{ run.text }}"
+            title: Пылесос начал уборку
+            message: "Вас обоих нет дома. Уборка: {{ run.text }}"
             data:
               tag: robot-auto-clean
               actions:
                 - action: ROBOT_AUTO_CLEAN_CANCEL
-                  title: Cancel and dock
+                  title: Отменить и на базу
 
 - id: repo_cleaning_robot_when_out_cancel
   alias: "Cleaning: cancel the robot from the push"
@@ -163,8 +163,8 @@
     - action: script.send_notification
       data:
         id: robot_auto_clean
-        title: Robot vacuum cancelled
-        message: Going back to the dock
+        title: Уборка отменена
+        message: Пылесос едет на базу
         data:
           tag: robot-auto-clean
 
@@ -216,29 +216,29 @@
       {% set raw = states('input_text.robot_cleaned_overnight') %}
       {{ [] if raw in ['', 'unknown', 'unavailable'] else raw.split(',') }}
     names:
-      living_room: Living room
-      bedroom: Bedroom
-      office: Office
-      hall: Hall
-      master_bathroom: Master bathroom
-      guest_bathroom: Guest bathroom
-      kitchen: Kitchen
-      around_the_table: Around the table
-      couch: Couch
+      living_room: Гостиная
+      bedroom: Спальня
+      office: Офис
+      hall: Прихожая
+      master_bathroom: Большая ванная
+      guest_bathroom: Гостевая ванная
+      kitchen: Кухня
+      around_the_table: Вокруг стола
+      couch: Диван
   conditions:
     - "{{ cleaned | count > 0 }}"
   actions:
     - action: script.send_notification
       data:
         id: robot_night_report
-        title: The robot cleaned tonight
+        title: Пылесос убирал ночью
         message: >-
           {% set rooms = names.items() | selectattr('0', 'in', cleaned) | rejectattr('0', 'in', ['kitchen', 'around_the_table', 'couch'])
              | map(attribute='1') | list %}
           {% set zones = names.items() | selectattr('0', 'in', cleaned) | selectattr('0', 'in', ['kitchen', 'around_the_table', 'couch'])
              | map(attribute='1') | list %}
           {% if 'living_room' in cleaned %}{% set zones = [] %}{% endif %}
-          {{ ((rooms + zones) | join(', ')) ~ ('' if 'living_room' not in cleaned else ' (with the kitchen, table and couch zones)') }}
+          {{ ((rooms + zones) | join(', ')) ~ ('' if 'living_room' not in cleaned else ' (с зонами кухни, стола и дивана)') }}
         data:
           tag: robot-night-report
           importance: low
@@ -273,10 +273,10 @@
     - action: script.send_notification
       data:
         id: robot_vacation_clean
-        title: Robot vacuum started
-        message: "Last day of Vacation. Cleaning: {{ run.text }}"
+        title: Пылесос начал уборку
+        message: "Последний день отпуска. Уборка: {{ run.text }}"
         data:
           tag: robot-auto-clean
           actions:
             - action: ROBOT_AUTO_CLEAN_CANCEL
-              title: Cancel and dock
+              title: Отменить и на базу

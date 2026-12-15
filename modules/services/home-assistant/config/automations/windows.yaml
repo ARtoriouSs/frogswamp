@@ -11,25 +11,25 @@
       entity_id: binary_sensor.living_room_balcony_window_sensor_contact
       to: "on"
       variables:
-        window: Living room balcony window
+        window: Окно в гостиной у балкона
         temperature: sensor.room_temperature_living_room
     - trigger: state
       entity_id: binary_sensor.living_room_kitchen_window_sensor_contact
       to: "on"
       variables:
-        window: Living room kitchen window
+        window: Окно в гостиной у кухни
         temperature: sensor.room_temperature_living_room
     - trigger: state
       entity_id: binary_sensor.bedroom_window_sensor_contact
       to: "on"
       variables:
-        window: Bedroom window
+        window: Окно в спальне
         temperature: sensor.room_temperature_bedroom
     - trigger: state
       entity_id: binary_sensor.office_window_sensor_contact
       to: "on"
       variables:
-        window: Office window
+        window: Окно в офисе
         temperature: sensor.room_temperature_office
   variables:
     sensor: "{{ trigger.entity_id }}"
@@ -51,10 +51,10 @@
     - action: script.send_notification
       data:
         id: window_open_temperature
-        title: "{{ window }} is open"
+        title: "{{ window }} открыто"
         message: >-
-          The room got {{ 'colder' if now_temperature < start else 'warmer' }}: {{ start }} °C → {{ now_temperature }} °C
-          in {{ minutes }} min
+          В комнате стало {{ 'холоднее' if now_temperature < start else 'теплее' }}: {{ start }} °C → {{ now_temperature }} °C
+          за {{ minutes }} мин
         # A cube or tree sign set to "while event runs" plays while this lasts
         ongoing:
           entities: ["{{ sensor }}"]
@@ -72,10 +72,10 @@
       to: "on"
   variables:
     open_windows: >-
-      {{ {'binary_sensor.living_room_balcony_window_sensor_contact': 'Living room balcony',
-          'binary_sensor.living_room_kitchen_window_sensor_contact': 'Living room kitchen',
-          'binary_sensor.bedroom_window_sensor_contact': 'Bedroom',
-          'binary_sensor.office_window_sensor_contact': 'Office'}.items()
+      {{ {'binary_sensor.living_room_balcony_window_sensor_contact': 'гостиная у балкона',
+          'binary_sensor.living_room_kitchen_window_sensor_contact': 'гостиная у кухни',
+          'binary_sensor.bedroom_window_sensor_contact': 'спальня',
+          'binary_sensor.office_window_sensor_contact': 'офис'}.items()
          | selectattr('0', 'is_state', 'on') | map(attribute='1') | list }}
   conditions:
     - "{{ open_windows | count > 0 }}"
@@ -83,8 +83,8 @@
     - action: script.send_notification
       data:
         id: vacation_window_open
-        title: "{{ 'A window is' if open_windows | count == 1 else 'Windows are' }} open, Vacation started"
-        message: "Open: {{ open_windows | join(', ') }}"
+        title: "{{ 'Окно открыто' if open_windows | count == 1 else 'Окна открыты' }}, а отпуск начался"
+        message: "Открыто: {{ open_windows | join(', ') }}"
         # A cube or tree sign set to "while event runs" plays while this lasts
         ongoing:
           entities: >-

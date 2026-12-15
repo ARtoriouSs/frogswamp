@@ -194,8 +194,8 @@ script:
           - action: script.send_notification
             data:
               id: tv_library_failed
-              title: The title didn't play
-              message: Kodi isn't open on the TV and couldn't be opened. Open Kodi and ask again
+              title: Не получилось включить
+              message: Kodi не открыт на телевизоре, и открыть его не вышло. Открой Kodi и попроси ещё раз
           - stop: No Kodi
       # Stop what plays (the last episode's credits, or the same title again), so playing below means the new one
       - if: "{{ states(kodi) in ['playing', 'paused'] }}"
@@ -222,8 +222,8 @@ script:
           - action: script.send_notification
             data:
               id: tv_library_failed
-              title: The title didn't play
-              message: Kodi didn't start it within 2 minutes. If a question is open on the TV, answer it there
+              title: Не получилось включить
+              message: Kodi не запустил его за 2 минуты. Если на телевизоре открыт вопрос, ответь на него там
 
 rest_command:
   jellyfin_items:

@@ -203,14 +203,18 @@
   variables:
     id: "{{ 'mode_' ~ trigger.to_state.state if trigger.id == 'mode' else trigger.id }}"
     title: >-
-      {{ {'desk_up': 'Desk went up', 'desk_down': 'Desk went down', 'curtains_opening': 'Curtains opening', 'curtains_closing': 'Curtains closing',
-          'mode_on': 'Mode turned on', 'mode_off': 'Mode turned off', 'tv_cast': 'TV cast started',
-          'coffee_ready': 'Coffee ready', 'robot_done': 'Robot vacuum finished',
-          'printer_started': 'Printer started'}[id] }}
+      {{ {'desk_up': 'Стол поднялся', 'desk_down': 'Стол опустился', 'curtains_opening': 'Шторы открываются', 'curtains_closing': 'Шторы закрываются',
+          'mode_on': 'Mode turned on', 'mode_off': 'Mode turned off', 'tv_cast': 'Трансляция на телевизор',
+          'coffee_ready': 'Кофе готов', 'robot_done': 'Пылесос закончил',
+          'printer_started': 'Принтер печатает'}[id] }}
+    # The modes are system messages and stay in English
     message: >-
       {% if trigger.id == 'mode' %}{{ state_attr(trigger.entity_id, 'friendly_name') }}
-      {%- elif trigger.id == 'tv_cast' %}{{ state_attr(trigger.entity_id, 'media_title') or 'Cast' }}
-      {%- else %}{{ title }}{% endif %}
+      {%- elif trigger.id == 'tv_cast' %}{{ state_attr(trigger.entity_id, 'media_title') or 'Что-то играет через Chromecast' }}
+      {%- else %}{{ {'desk_up': 'Стол поднялся в положение стоя', 'desk_down': 'Стол опустился в положение сидя',
+                     'curtains_opening': 'Шторы в спальне открываются', 'curtains_closing': 'Шторы в спальне закрываются',
+                     'coffee_ready': 'Напиток готов, можно забирать', 'robot_done': 'Пылесос закончил уборку и вернулся на базу',
+                     'printer_started': 'Принтер начал печать'}[id] }}{% endif %}
     # For a sign set to "while event runs": the printer prints, the cast plays
     ongoing: >-
       {{ {'printer_started': {'entities': ['sensor.office_printer'], 'state': 'printing'},
@@ -255,12 +259,12 @@
         - action: script.send_notification
           data:
             id: problem_integration
-            title: Integration problem
-            message: "{{ states('sensor.failed_integrations') }} integration(s) failed"
+            title: Проблема с интеграциями
+            message: "Не работают интеграции: {{ states('sensor.failed_integrations') }}"
     - if: "{{ server_problem }}"
       then:
         - action: script.send_notification
           data:
             id: problem_server
-            title: Server problem
-            message: A backup is old, the backup disk is missing or Zigbee is down
+            title: Проблема с сервером
+            message: Устарел бэкап, нет диска для бэкапов или не работает Zigbee
