@@ -403,3 +403,51 @@ def test_offline_server_replaces_nothing_and_resets_clocks():
     assert picks == []  # back online: the 2 h start again
     picks, _ = run_replace([dl(downloaded=1000)], NOW + 5 * H + MIN, seen)
     assert [p.reason for p in picks] == ["no new data for 2 h"]
+
+
+# ---------- downloads of deleted titles ----------
+
+def test_queue_splits_off_downloads_of_deleted_titles():
+    pages = {
+        "radarr": {"records": [{"id": 1, "downloadId": "aa", "movieId": 5, "movie": {"title": "Dune"}},
+                               {"id": 2, "downloadId": "bb", "movieId": None, "title": "Violent.Night.2022"}]},
+        "sonarr": {"records": [{"id": 3, "downloadId": "cc", "seriesId": 0, "title": "Show.S01"}]},
+    }
+    seen = []
+
+    def fake_arr(cfg, name, method, path, body=None):
+        seen.append((name, path))
+        return pages[name]
+    with mock.patch.object(janitor, "arr", fake_arr):
+        queue, orphans = janitor.collect_queue({})
+    assert set(queue) == {"AA"}
+    assert orphans == {"BB": {"app": "radarr", "title": "Violent.Night.2022"},
+                       "CC": {"app": "sonarr", "title": "Show.S01"}}
+    # without these flags Radarr/Sonarr hide downloads whose title is gone
+    assert "includeUnknownMovieItems=true" in seen[0][1]
+    assert "includeUnknownSeriesItems=true" in seen[1][1]
+
+
+def test_orphan_plan_picks_only_arr_categories():
+    ts = [torrent([], hash="bb", done=False), torrent([], hash="cc", category="sonarr"),
+          torrent([], hash="dd", category=""), torrent([], hash="aa")]
+    orphans = {"BB": {}, "CC": {}, "DD": {}}
+    assert [t.hash for t in janitor.orphan_plan(ts, orphans)] == ["bb", "cc"]
+
+
+def test_apply_orphans_deletes_torrent_with_files():
+    calls, fake = recorder()
+    cfg = {**CFG, "qbittorrent": {"url": "http://q"}}
+    with mock.patch.object(janitor, "http", lambda *a, **kw: calls.append(kw.get("form")) or fake(*a, **kw)), \
+         mock.patch.object(janitor, "qbit_opener"):
+        janitor.apply_orphans(cfg, [torrent([], hash="bb"), torrent([], hash="cc")], False)
+    assert calls[0] == {"hashes": "bb|cc", "deleteFiles": "true"}
+    assert calls[1][1] == "http://q/api/v2/torrents/delete"
+
+
+def test_apply_orphans_dry_run_calls_nothing():
+    calls, fake = recorder()
+    with mock.patch.object(janitor, "http", fake), mock.patch.object(janitor, "qbit_opener"):
+        janitor.apply_orphans({**CFG, "qbittorrent": {"url": "http://q"}}, [torrent([], hash="bb")], True)
+        janitor.apply_orphans({**CFG, "qbittorrent": {"url": "http://q"}}, [], False)
+    assert calls == []

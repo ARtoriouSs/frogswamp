@@ -8,6 +8,8 @@
 4. A Radarr/Sonarr download that doesn't start within 5 minutes, gets no new data for 2 hours, or turns out
    fake (a program or an archive instead of a video) is removed from the queue with blocklist, so the app
    grabs the next release by itself.
+5. A download whose movie or show was deleted in Radarr/Sonarr (or Seerr) is removed with its files:
+   the apps never stop downloads themselves when a title is deleted.
 
 Decisions live in plan(), a pure function. Everything else is thin I/O around
 the qBittorrent, Jellyfin, Radarr and Sonarr APIs. When in
@@ -85,6 +87,7 @@ class State:
     playing_ids: set  # Jellyfin item ids someone is watching now
     queued_hashes: set  # upper-case torrent hashes still in the Radarr/Sonarr queue
     queue: dict = field(default_factory=dict)  # upper-case hash → {"app", "ids": queue record ids, "title"}
+    orphans: dict = field(default_factory=dict)  # upper-case hash → {"app", "title"}: its title was deleted
 
 
 @dataclass
@@ -207,6 +210,11 @@ def replace_plan(torrents, queued, seen, now, start_s=300, stall_s=7200, online=
     return picks, memory
 
 
+def orphan_plan(torrents, orphans):
+    """Radarr/Sonarr torrents whose movie or show no longer exists"""
+    return [t for t in torrents if t.category in CATEGORIES and t.hash.upper() in orphans]
+
+
 # ---------- I/O ----------
 
 def log(msg):
@@ -307,20 +315,26 @@ def collect_items(cfg):
 
 
 def collect_queue(cfg):
-    out = {}
-    for name, include in (("radarr", "includeMovie"), ("sonarr", "includeSeries")):
-        page = arr(cfg, name, "GET", f"/queue?pageSize=1000&{include}=true") or {}
+    """The queue by hash, and apart from it the downloads whose title was deleted (the apps list those
+    only with includeUnknown…Items)"""
+    out, orphans = {}, {}
+    for name, include, ref in (("radarr", "Movie", "movieId"), ("sonarr", "Series", "seriesId")):
+        page = arr(cfg, name, "GET",
+                   f"/queue?pageSize=1000&include{include}=true&includeUnknown{include}Items=true") or {}
         for r in page.get("records", []):
             if not r.get("downloadId"):
+                continue
+            if not r.get(ref):
+                orphans[r["downloadId"].upper()] = {"app": name, "title": r.get("title", "")}
                 continue
             entry = out.setdefault(r["downloadId"].upper(), {"app": name, "ids": [], "title": ""})
             entry["ids"].append(r["id"])
             entry["title"] = (r.get("movie") or r.get("series") or {}).get("title") or r.get("title", "")
-    return out
+    return out, orphans
 
 
 def collect(cfg):
-    queue = collect_queue(cfg)
+    queue, orphans = collect_queue(cfg)
     return State(
         torrents=collect_torrents(cfg),
         library=collect_library(cfg),
@@ -329,6 +343,7 @@ def collect(cfg):
                      if s.get("NowPlayingItem")},
         queued_hashes=set(queue),
         queue=queue,
+        orphans=orphans,
     )
 
 
@@ -417,6 +432,17 @@ def apply_replace(cfg, replaces, queue, dry_run):
                f"{entry['title'] or r.name}: {r.reason}. {app.capitalize()} looks for another release")
 
 
+def apply_orphans(cfg, torrents, dry_run):
+    if not torrents:
+        return
+    log(f"{'would remove' if dry_run else 'removing'} downloads of deleted titles with their files: "
+        f"{', '.join(t.name for t in torrents)}")
+    if not dry_run:
+        q = cfg["qbittorrent"]
+        http("POST", q["url"] + "/api/v2/torrents/delete", opener=qbit_opener(cfg),
+             form={"hashes": "|".join(t.hash for t in torrents), "deleteFiles": "true"})
+
+
 def enforce_one_season(cfg, dry_run):
     for series in arr(cfg, "sonarr", "GET", "/series") or []:
         if series.get("monitorNewItems", "none") != "none":
@@ -437,7 +463,9 @@ def run(cfg, now, dry_run):
         f"{len(p.delete)} files to delete, {len(p.kept)} kept")
     for path, reason in p.kept:
         log(f"keeping {path}: {reason}")
-    for step, fn, args in (("apply", apply, (cfg, p, dry_run)), ("one season", enforce_one_season, (cfg, dry_run))):
+    orphans = orphan_plan(state.torrents, state.orphans)
+    for step, fn, args in (("apply", apply, (cfg, p, dry_run)), ("deleted titles", apply_orphans, (cfg, orphans, dry_run)),
+                           ("one season", enforce_one_season, (cfg, dry_run))):
         try:
             fn(*args)
         except Exception as e:
