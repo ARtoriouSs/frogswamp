@@ -294,8 +294,8 @@ class FrogNotificationSettings extends HTMLElement {
     root.innerHTML = `<style>
       :host { display: block; }
       ha-card { padding: 12px 16px; }
-      .grid { display: grid; grid-template-columns: minmax(0, 1fr) repeat(3, 48px) 12px repeat(3, 48px) 12px repeat(2, 48px) repeat(${SIGNS.length}, 12px 48px); align-items: stretch; }
-      :host(.narrow) .grid { grid-template-columns: minmax(0, 1fr) repeat(3, 30px) 8px repeat(3, 30px) 8px repeat(2, 30px) repeat(${SIGNS.length}, 8px 30px); }
+      .grid { display: grid; grid-template-columns: minmax(0, 1fr) repeat(3, 48px) 12px repeat(3, 48px) 12px repeat(2, 48px) repeat(${SIGNS.length}, 12px 48px) 12px 32px; align-items: stretch; }
+      :host(.narrow) .grid { grid-template-columns: minmax(0, 1fr) repeat(3, 30px) 8px repeat(3, 30px) 8px repeat(2, 30px) repeat(${SIGNS.length}, 8px 30px) 8px 24px; }
       /* A row's cells sit in the grid, the very thin line runs under all of them */
       .line { display: contents; }
       .line > * { border-bottom: 1px solid color-mix(in srgb, var(--divider-color) 45%, transparent); }
@@ -314,6 +314,8 @@ class FrogNotificationSettings extends HTMLElement {
       :host(.narrow) .channel .label { display: none; }
       .person { all: unset; text-align: center; font-size: 12px; cursor: help; color: var(--secondary-text-color);
         text-decoration: underline dotted; text-underline-offset: 3px; }
+      .text { all: unset; display: flex; align-items: center; justify-content: center; cursor: help; color: var(--secondary-text-color); }
+      .text ha-icon { --mdc-icon-size: 18px; }
       .legend { display: none; font-size: 12px; color: var(--secondary-text-color); padding-bottom: 8px; }
       :host(.narrow) .legend { display: block; }
       .long { display: contents; }
@@ -353,8 +355,8 @@ class FrogNotificationSettings extends HTMLElement {
         border: 1px solid var(--divider-color); box-shadow: 0 4px 16px rgba(0, 0, 0, 0.4);
       }
     </style><ha-card><div class="legend">A admin · P partner · G guest · S say on the Satellite1 · +G also with guests · C cube · T tree · B balcony. Tap a letter for more</div><div class="grid">
-      <span></span>${channels}
-      <span></span>${people}
+      <span></span>${channels}<span></span><span class="channel"><ha-icon icon="mdi:message-text-outline"></ha-icon><span class="label">Text</span></span>
+      <span></span>${people}<span></span><span></span>
       ${rows || `<div class="group">No notifications: ${escape(this.config.catalog)} is not loaded</div>`}
     </div></ha-card><div class="tip" role="tooltip"></div>`;
     root.querySelectorAll("button[data-hint]").forEach((button) => this.wireHint(button));
@@ -407,9 +409,13 @@ class FrogNotificationSettings extends HTMLElement {
           : `<button class="test" data-action="ask" ${data}>Test</button>`;
     const signTitles = child ? "" : SIGNS.map((sign) => this.signFields(sign, item, "title")).join("");
     const signCells = SIGNS.map((sign) => `<span></span>${child ? "<span></span>" : this.signFields(sign, item, "cell")}`).join("");
+    // What the notification says, with <placeholders> for what changes. A child row says what its parent says
+    const text = !child && item.text
+      ? `<button class="text" data-hint="${escape(item.text)}" aria-label="${escape(title)}: text"><ha-icon icon="mdi:message-text-outline"></ha-icon></button>`
+      : "<span></span>";
     return `<div class="line"><span class="title${child ? " child" : ""}">${toggle}${ownBox}${escape(title)}${hint}${this.levelField(item, child)}${this.timeField(item, child)}${signTitles}${label}${test}</span>${CHANNELS.map(([, , columns], channel) =>
       columns.map(([token], index) => box(token, channel + index)).join("")
-    ).join("<span></span>")}${signCells}</div>`;
+    ).join("<span></span>")}${signCells}<span></span>${text}</div>`;
   }
 
   // A change of the check or of a select writes the whole value again

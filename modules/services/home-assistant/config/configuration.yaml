@@ -90,7 +90,7 @@ frontend:
     - /local/frogswamp/bar-card.js?v=6
     - /local/frogswamp/calendar-resize.js
     - /local/frogswamp/daily-chart.js?v=36
-    - /local/frogswamp/notification-settings.js?v=24
+    - /local/frogswamp/notification-settings.js?v=25
     # Installed through the Marketplace, its config is custom-sidebar-config.yaml. The -public file reads that file,
     # the folder's custom-sidebar.js only waits for it
     - /local/community/custom-sidebar/custom-sidebar-plugin-public.js

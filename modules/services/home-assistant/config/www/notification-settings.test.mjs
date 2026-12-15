@@ -255,3 +255,15 @@ test("a locked row shows its default, every channel check is off for clicks and 
   assert.deepEqual(boxes.filter((box) => / checked/.test(box)).map((box) => box.match(/data-token="([a-z_]+)"/)[1]), ["push_admin", "telegram_admin"]);
   assert.match(row, /<span class="default">always<\/span>/);
 });
+
+test("a parent row ends with its notification text button, a child row with an empty cell", () => {
+  const card = new t.FrogNotificationSettings();
+  card.config = { catalog: "sensor.catalog" };
+  card.open = new Set();
+  card._hass = { states: {}, devices: {}, entities: {} };
+  const item = { id: "adblue", title: "AdBlue low", hint: "h", default: "push_admin", text: "Мало AdBlue\nОсталось <km> км", child_hint: "device" };
+  const parent = card.row(item, null, ["push_admin"]);
+  assert.match(parent, /<button class="text" data-hint="Мало AdBlue\nОсталось &lt;km&gt; км" aria-label="AdBlue low: text">[^]*<\/button><\/div>$/);
+  assert.doesNotMatch(card.row(item, { key: "x", title: "X" }, ["push_admin"]), /class="text"/);
+  assert.match(card.row(item, { key: "x", title: "X" }, ["push_admin"]), /<span><\/span><span><\/span><\/div>$/);
+});
