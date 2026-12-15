@@ -169,8 +169,9 @@
         entity_id: input_boolean.room_target_changes_ready
 
 # The knob on a valve sets the room's target, so the other valve in the room follows. Only a change in heat mode
-# counts, none in the 2 min after the target or a Boost changed (that is the valve taking it), and none in a paused
-# room. At night and in the morning the input gets the knob's value without the change
+# counts, none in the 2 min after the target or a Boost changed (that is the valve taking it), none in the 2 min
+# after the valve's own mode changed (a valve that comes back online or is re-paired reports its default setpoint),
+# and none in a paused room. At night and in the morning the input gets the knob's value without the change
 - id: repo_room_targets_valve_knob
   alias: "Room targets: a valve's knob sets the target"
   description: A setpoint turned on the valve becomes the room's target
@@ -199,7 +200,7 @@
     - "{{ is_state('input_boolean.room_boost_no_end_' ~ room, 'off') }}"
     - >-
       {{ now() - [states[now_entity].last_changed, states[target_entity].last_changed,
-                  states[boost_entity].last_changed] | max > timedelta(minutes=2) }}
+                  states[boost_entity].last_changed, trigger.to_state.last_changed] | max > timedelta(minutes=2) }}
   actions:
     # A valve that goes to auto reports its schedule's setpoint about a second before the mode. Only a setpoint that
     # stays, with no change of mode, is the knob
