@@ -9,6 +9,7 @@ from homeassistant.core import HomeAssistant, ServiceCall, ServiceResponse, Supp
 from homeassistant.helpers import config_validation as cv
 
 from .const import DEFAULT_URL, DOMAIN, OLD_DEFAULT_URL
+from .report import weekly_report
 from .scheduler import JobScheduler
 
 PLATFORMS = [Platform.CONVERSATION, Platform.SENSOR]
@@ -41,6 +42,11 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     hass.services.async_register(
         DOMAIN, "cancel_job", cancel_job, vol.Schema({vol.Required("job_id"): cv.string}), SupportsResponse.ONLY
     )
+
+    async def report(call: ServiceCall) -> ServiceResponse:
+        return await weekly_report(hass, entry.data[CONF_URL])
+
+    hass.services.async_register(DOMAIN, "weekly_report", report, vol.Schema({}), SupportsResponse.ONLY)
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     return True
 

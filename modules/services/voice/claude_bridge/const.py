@@ -30,3 +30,7 @@ NOTIFY_IDS = {"owner": "voice_job", "partner": "voice_job_partner"}
 STORE_KEY = "claude_bridge.jobs"
 STORE_VERSION = 1
 SIGNAL_JOBS = "claude_bridge_jobs"
+
+# the weekly report (report.py): collecting and Claude writing take minutes, the bridge gives up first
+REPORT_TIMEOUT = 900
+REPORT_PATH = "/report"

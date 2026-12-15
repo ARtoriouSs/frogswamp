@@ -12,3 +12,4 @@ cancel_job:
       required: true
       selector:
         text:
+weekly_report:
