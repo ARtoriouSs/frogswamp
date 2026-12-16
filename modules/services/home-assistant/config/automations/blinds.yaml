@@ -288,7 +288,7 @@
           {% set ns = namespace(blinds=[]) %}
           {% for blind in ['left_door', 'middle', 'right'] %}
             {% set machine = state_attr('sensor.blind_slats_' ~ blind, 'machine') or {} %}
-            {% if (state_attr('cover.blinds_' ~ blind ~ '_local', 'current_position') | int(100)) <= 2
+            {% if (state_attr('cover.blinds_' ~ blind ~ '_local', 'current_position') | int(100)) <= 3
                   and machine.get('known', false) and machine.get('angle') is not none
                   and machine.angle != target
                   and is_state('input_boolean.blinds_sun_hold_' ~ blind, 'off')
@@ -345,7 +345,7 @@
             - choose:
                 - conditions: >-
                     {{ shut and angle != target and is_state('script.blind_run_' ~ blind, 'off')
-                       and (state_attr('cover.blinds_' ~ blind ~ '_local', 'current_position') | int(100)) <= 2 }}
+                       and (state_attr('cover.blinds_' ~ blind ~ '_local', 'current_position') | int(100)) <= 3 }}
                   sequence:
                     - action: input_boolean.turn_on
                       target:

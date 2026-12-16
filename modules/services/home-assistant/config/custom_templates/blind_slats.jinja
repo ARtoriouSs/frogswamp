@@ -17,6 +17,8 @@
 {%- set DUPLICATE_WINDOW = 0.3 -%}
 {%- set CHAIN_WINDOW = 1.5 -%}
 {%- set POS_TOLERANCE = 2 -%}
+{#- A blind at 0–3 % is down: the motors rarely report 0 when they are -#}
+{%- set DOWN_LIMIT = 3 -%}
 {%- set AWAY_LIMIT = 60 -%}
 {%- set MAX_PRESSES = 40 -%}
 {#- How far from a target angle still counts as there: exact -#}
@@ -178,7 +180,7 @@
 {%- macro slats_plan(state, move, max_presses=MAX_PRESSES, tolerance=ANGLE_TOLERANCE) -%}
 {%- set pos = state.get('pos') -%}
 {%- set known = state.get('known', false) and state.get('angle') is not none -%}
-{%- set down = pos is not none and pos <= POS_TOLERANCE -%}
+{%- set down = pos is not none and pos <= DOWN_LIMIT -%}
 {%- set result = {'action': 'full'} -%}
 {%- if move in ['open', 'open_door'] and pos is not none and pos >= 100 - POS_TOLERANCE -%}
   {%- set result = {'action': 'skip'} -%}
@@ -220,7 +222,7 @@
   {%- else -%}
     {%- set segments = _reach(state.angle, state.get('last_dir'), target, tolerance, tilt) | from_json -%}
     {%- set pressed = _flat(segments) | from_json if segments else none -%}
-    {%- set down = state.get('pos') is not none and state.pos <= POS_TOLERANCE -%}
+    {%- set down = state.get('pos') is not none and state.pos <= DOWN_LIMIT -%}
     {%- if down -%}
       {%- set from_shut = [] if target <= tolerance
           else _flat(_reach(0, 'close', target, tolerance, tilt) | from_json) | from_json -%}

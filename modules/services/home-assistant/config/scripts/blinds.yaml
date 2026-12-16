@@ -136,12 +136,12 @@ blind_run_left_door:
              else {'full_close_open': 9, 'open': 9, 'open_door': 9, 'slats_reset': 9}.get(move) }}
     - choose:
         # Close: always the single position command, quicker than turning the slats step by step.
-        # Open (full_close_open) closes first unless the blind reports 0 % with a known angle: then only its slats
-        # turn. The command also makes an unknown angle known at 0
+        # Open (full_close_open) closes first unless the blind is down (0–3 %, the motors rarely report 0 when
+        # down) with a known angle: then only its slats turn. The command also makes an unknown angle known at 0
         - conditions: "{{ move in ['full_close', 'full_close_open'] }}"
           sequence:
             - if: >-
-                {{ move == 'full_close' or start > 0 or not slats_known }}
+                {{ move == 'full_close' or start > 3 or not slats_known }}
               then:
                 - action: cover.set_cover_position
                   target:
