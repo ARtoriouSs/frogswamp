@@ -19,7 +19,8 @@ input_boolean:
     icon: mdi:stove
 
 # The balcony door lease: the coals were heated for 5 min or more and the plug went below 500 W, so the hot plate
-# cools on the balcony for 2 h and the door must stay open to take it back (automations/blinds.yaml)
+# cools on the balcony and the door must stay open to take it back: until it is taken in, 03:00 at the latest
+# (automations/blinds.yaml)
 input_datetime:
   balcony_door_lease_until:
     name: Balcony door lease until

@@ -67,8 +67,9 @@
     - action: script.blinds_full_close_open
 
 # The balcony door lease (packages/blinds.yaml). The coals heated for 5 min or more and the plug went below 500 W:
-# the door blind stays open for 2 h. A full close in that time, or while the plug is on, skipped the door blind
-# (scripts/blinds.yaml) and is due 2 h later. If the plug is on or the lease still runs then, it moves 2 h more.
+# the door blind stays open until the hot plate is taken in, 03:00 at the latest. A full close in that time, or while
+# the plug is on, skipped the door blind (scripts/blinds.yaml) and is due 2 h later. If the plug is on or the lease
+# still runs then, it moves 2 h more.
 # The hot plate reminder (balcony_hot_plate) comes 1 h 5 min after the drop and once more 2 h later.
 # The balcony window opened 5 min or more after the drop and closed again for 1 min means the hot plate was taken
 # in: the lease ends, a skipped close runs at once (the window check in blinds_run still applies) and the reminders
@@ -90,6 +91,10 @@
     - trigger: time
       at: input_datetime.balcony_door_close_at
       id: close
+    # The lease over at 03:00 with the hot plate still out: a waiting close runs then
+    - trigger: time
+      at: input_datetime.balcony_door_lease_until
+      id: lease_end
     - trigger: homeassistant
       event: start
       id: close
@@ -115,11 +120,14 @@
             - condition: state
               entity_id: input_boolean.balcony_blind_power_hold_paused
               state: "off"
+            # Until the hot plate is taken in, 03:00 at the latest
             - action: input_datetime.set_datetime
               target:
                 entity_id: input_datetime.balcony_door_lease_until
               data:
-                timestamp: "{{ (now() + timedelta(hours=2)).timestamp() }}"
+                timestamp: >-
+                  {% set until = today_at('03:00') %}
+                  {{ (until if until > now() else until + timedelta(days=1)).timestamp() }}
             - action: input_datetime.set_datetime
               target:
                 entity_id: input_datetime.balcony_coals_off_at
@@ -174,11 +182,13 @@
                 - action: input_boolean.turn_off
                   target:
                     entity_id: input_boolean.balcony_hot_plate_out
-        # Due: when it was skipped + 2 h. After a restart that missed it, now
+        # Due: when it was skipped + 2 h, or the lease is over. After a restart that missed it, now
         - conditions: >-
-            {{ trigger.id == 'close' and states('input_text.balcony_door_pending_close') in ['full_close', 'full_close_open']
+            {{ states('input_text.balcony_door_pending_close') in ['full_close', 'full_close_open']
                and is_state('input_boolean.balcony_blind_power_hold_paused', 'off')
-               and (state_attr('input_datetime.balcony_door_close_at', 'timestamp') or 0) <= now().timestamp() + 1 }}
+               and (trigger.id == 'lease_end'
+                    or (trigger.id == 'close'
+                        and (state_attr('input_datetime.balcony_door_close_at', 'timestamp') or 0) <= now().timestamp() + 1)) }}
           sequence:
             - if: >-
                 {{ states('sensor.balcony_plug_power') | float(0) > 500
