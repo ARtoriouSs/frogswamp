@@ -20,6 +20,8 @@ let
           "mcp__homeassistant"
           "WebSearch"
           "WebFetch"
+          # the topic rules in ./skills, loaded only when a request needs them
+          "Skill"
         ];
         deny = [
           "Bash"
