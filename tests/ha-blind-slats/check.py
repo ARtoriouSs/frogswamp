@@ -212,24 +212,25 @@ def test_exact_reset_needs_a_reversal_for_odd_parity():
     assert plan(known_at(4, "open", pos_=0), "full_close_open", tolerance=0) == {"action": "steps", "segments": [["open", 3], ["close", 1]]}
 
 
-def test_reset_stops_one_half_step_off():
-    # 6, 8: one off 9 is close enough, no reversal
-    assert plan(known_at(4, "open", pos_=0), "full_close_open") == {"action": "steps", "segments": [["open", 2]]}
+def test_reset_from_4_needs_a_reversal():
+    # 6, 8, 10 never hits 9; 3 open to 10, then 1 close (slack) to 9
+    assert plan(known_at(4, "open", pos_=0), "full_close_open") == {"action": "steps", "segments": [["open", 3], ["close", 1]]}
 
 
-def test_reset_one_off_default_skips():
-    assert plan(known_at(8, "open", pos_=0), "full_close_open") == {"action": "skip"}
-    assert plan(known_at(10, "close", pos_=0), "full_close_open") == {"action": "skip"}
+def test_reset_one_off_default_goes_exact():
+    # 8 after opening: up to 10, then the slack half step back to 9
+    assert plan(known_at(8, "open", pos_=0), "full_close_open") == {"action": "steps", "segments": [["open", 1], ["close", 1]]}
+    assert plan(known_at(10, "close", pos_=0), "full_close_open") == {"action": "steps", "segments": [["close", 1], ["open", 1]]}
 
 
 def test_full_close_when_down_with_open_slats_only_turns_slats_the_other_way():
-    # 11, 13, 15, 17: one off 18
-    assert plan(known_at(9, "open", pos_=0), "full_close") == {"action": "steps", "segments": [["open", 4]]}
+    # 11, 13, 15, 17, 18
+    assert plan(known_at(9, "open", pos_=0), "full_close") == {"action": "steps", "segments": [["open", 5]]}
 
 
 def test_full_close_when_reversed_skips():
     assert plan(known_at(18, "open", pos_=0), "full_close") == {"action": "skip"}
-    assert plan(known_at(17, "open", pos_=0), "full_close") == {"action": "skip"}
+    assert plan(known_at(17, "open", pos_=0), "full_close") == {"action": "steps", "segments": [["open", 1]]}
 
 
 def slats_to(state, target):
@@ -242,13 +243,13 @@ def test_slats_to_unknown_gives_none():
 
 def test_slats_to_already_there_gives_no_presses():
     assert slats_to(known_at(9, "open", pos_=0), 9) == []
-    assert slats_to(known_at(10, "open", pos_=0), 9) == []
+    assert slats_to(known_at(10, "open", pos_=0), 9) == ["close"]
 
 
 def test_slats_to_after_travel_down():
     assert slats_to(known_at(0, "close", pos_=0), 9) == ["open"] * 5
-    # 1, 3, ..., 17: one off the end
-    assert slats_to(known_at(0, "close", pos_=0), 18) == ["open"] * 9
+    # 1, 3, ..., 17, 18
+    assert slats_to(known_at(0, "close", pos_=0), 18) == ["open"] * 10
 
 
 def test_slats_to_after_travel_up():
@@ -324,8 +325,8 @@ def test_small_steps_need_more_presses_to_saturate():
 
 
 def test_planner_uses_the_step_setting():
-    # setting 2 from 0: 0.5, 1.5, ... 8.5 after 9 presses is within 1 of 9; 8 presses give 7.5
-    assert slats_to(with_tilt(known_at(0, "close", pos_=0), 2), 9) == ["open"] * 9
+    # setting 2 from 0: 0.5, 1.5, ... 9.5 after 10 presses, then the slack half step back to 9
+    assert slats_to(with_tilt(known_at(0, "close", pos_=0), 2), 9) == ["open"] * 10 + ["close"]
 
 
 def test_degrees_between_half_steps():
@@ -333,16 +334,15 @@ def test_degrees_between_half_steps():
 
 
 def test_slats_to_shuts_in_one_go_when_quicker():
-    # 18 down to 2: 8 close presses, or shut (3) and 1 open press
-    assert slats_to(known_at(18, "open", pos_=0), 2) == ["shut", "open"]
-    # 0 is within 1 of 1: shutting alone is enough
-    assert slats_to(known_at(18, "open", pos_=0), 1) == ["shut"]
+    # 18 down to 1: 9 close presses, or shut (3) and 1 open press
+    assert slats_to(known_at(18, "open", pos_=0), 1) == ["shut", "open"]
     assert slats_to(known_at(15, "open", pos_=0), 0) == ["shut"]
 
 
 def test_slats_to_presses_when_quicker_than_shutting():
-    assert slats_to(known_at(9, "open", pos_=0), 18) == ["open"] * 4
-    assert slats_to(known_at(17, "open", pos_=0), 9) == ["close"] * 4
+    assert slats_to(known_at(9, "open", pos_=0), 18) == ["open"] * 5
+    # 17 to 9: up to the end, then down with the slack half step
+    assert slats_to(known_at(17, "open", pos_=0), 9) == ["open"] + ["close"] * 5
 
 
 def test_slats_to_never_shuts_a_raised_blind():

@@ -208,7 +208,7 @@ blind_run_left_door:
             - action: "cover.{{ 'open' if move == 'slats_open' else 'close' }}_cover"
               target:
                 entity_id: "{{ blind }}"
-    # The slats to their target from the angle the slat sensor knows, 1 half-step either side is close enough.
+    # The slats to their target from the angle the slat sensor knows, exactly.
     # With the angle unknown, the fixed presses from before: 5 up from shut give the default open, 10 reach the end
     - if: "{{ slat_target is not none }}"
       then:

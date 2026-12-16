@@ -21,13 +21,6 @@ input_boolean:
     name: Sun hold right
     icon: mdi:sun-off-outline
 
-input_datetime:
-  # The last time the sun turned any blind's slats: it waits 15 min between moves
-  blinds_sun_moved_at:
-    name: Blinds sun moved at
-    has_date: true
-    has_time: true
-
 template:
   - triggers:
       - trigger: state

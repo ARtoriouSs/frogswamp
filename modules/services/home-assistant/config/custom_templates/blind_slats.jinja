@@ -19,8 +19,8 @@
 {%- set POS_TOLERANCE = 2 -%}
 {%- set AWAY_LIMIT = 60 -%}
 {%- set MAX_PRESSES = 40 -%}
-{#- A target angle counts as reached 1 half-step either side: exact would often cost 2 more presses -#}
-{%- set ANGLE_TOLERANCE = 1 -%}
+{#- How far from a target angle still counts as there: exact -#}
+{%- set ANGLE_TOLERANCE = 0 -%}
 {#- A position 0 command on a lowered blind shuts its slats at 0 in one go (about 3 s), counted as 3 presses -#}
 {%- set SHUT_COST = 3 -%}
 
