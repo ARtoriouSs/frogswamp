@@ -464,6 +464,60 @@ script:
       - stop: Done
         response_variable: result
 
+  assistant_usage:
+    alias: Assistant usage
+    description: >-
+      Read only. Your own (the assistant's) token use and its price at API prices per day, week, month or year:
+      in total, per source (assist = HA voice and chat, telegram, report = the weekly report) and per person
+      (owner, partner, guest). Call it for "how many tokens did you use", "how much do you cost", "who talks to
+      you the most"
+    icon: mdi:robot-outline
+    mode: parallel
+    fields:
+      period:
+        description: Length of one row
+        default: day
+        selector:
+          select:
+            options: [day, week, month, year]
+      count:
+        description: How many periods back from now, including the current one (at most 31 days, 12 weeks, 13 months, 3 years)
+        default: 7
+        selector:
+          number:
+            min: 1
+            max: 31
+    sequence:
+      - variables:
+          result: >-
+            {% set use_period = period | default('day') %}
+            {% set tables = (state_attr('sensor.assistant_usage_data', 'tables') or {}).get(use_period, {}) %}
+            {% set ns = namespace(kinds=[], rows=[], values=[]) %}
+            {% for kind, table in tables.items() %}
+              {% set ns.rows = [] %}
+              {% for name, values in table.items() %}
+                {% set ns.values = [] %}
+                {% for label in (values.keys() | sort)[-(count | default(7) | int):] %}
+                  {% set ns.values = ns.values + [(label, values[label])] %}
+                {% endfor %}
+                {% set ns.rows = ns.rows + [(name, dict(ns.values))] %}
+              {% endfor %}
+              {% set ns.kinds = ns.kinds + [(kind, dict(ns.rows))] %}
+            {% endfor %}
+            {{ {
+              'rows_start_on': use_period,
+              'per_series': dict(ns.kinds),
+              'since_counting_started': {
+                'tokens': states('sensor.assistant_tokens'),
+                'cost_usd': states('sensor.assistant_cost'),
+                'requests': state_attr('sensor.assistant_tokens', 'requests'),
+              },
+              'updated': states('sensor.assistant_usage_data'),
+              'notes': 'tokens are input, cache writes, cache reads and output together; cost_usd is what it would cost at API prices, the subscription does not charge it. Counting started on 2026-12-16. The numbers are refreshed every hour, the current period is not over yet',
+            } }}
+      - stop: Done
+        response_variable: result
+
   # claude_bridge.history reads the recorder (it needs no admin), and only for entities exposed to Assist
   history_lookup:
     alias: History lookup
@@ -578,6 +632,79 @@ template:
       - name: Energy history data
         unique_id: energy_history_data
         icon: mdi:chart-bar
+        state: "{{ now().isoformat(timespec='minutes') }}"
+        attributes:
+          tables: "{{ tables }}"
+
+  # The same for the assistant's tokens and API-price cost (claude_bridge sensors), for script.assistant_usage
+  - triggers:
+      - trigger: time_pattern
+        minutes: 10
+      - trigger: homeassistant
+        event: start
+      - trigger: event
+        event_type: event_template_reloaded
+    actions:
+      - variables:
+          series: "{{ ['', '_assist', '_telegram', '_report', '_owner', '_partner', '_guest'] }}"
+          ids: >-
+            {{ series | map('regex_replace', '^(.*)$', 'sensor.assistant_tokens\\1') | list
+               + series | map('regex_replace', '^(.*)$', 'sensor.assistant_cost\\1') | list }}
+      - action: recorder.get_statistics
+        data:
+          statistic_ids: "{{ ids }}"
+          start_time: "{{ today_at() - timedelta(days=30) }}"
+          period: day
+          types: [change]
+        response_variable: day
+      - action: recorder.get_statistics
+        data:
+          statistic_ids: "{{ ids }}"
+          start_time: "{{ today_at() - timedelta(days=now().weekday() + 7 * 11) }}"
+          period: week
+          types: [change]
+        response_variable: week
+      - action: recorder.get_statistics
+        data:
+          statistic_ids: "{{ ids }}"
+          start_time: "{{ (today_at().replace(day=1) - timedelta(days=360)).replace(day=1) }}"
+          period: month
+          types: [change]
+        response_variable: month
+      - action: recorder.get_statistics
+        data:
+          statistic_ids: "{{ ids }}"
+          start_time: "{{ today_at().replace(month=1, day=1, year=now().year - 2) }}"
+          period: year
+          types: [change]
+        response_variable: year
+      - variables:
+          tables: >-
+            {% set labels = {'day': '%Y-%m-%d', 'week': 'week of %Y-%m-%d', 'month': '%Y-%m', 'year': '%Y'} %}
+            {% set ns = namespace(periods=[], tokens=[], cost=[], values=[]) %}
+            {% for period, stats in [('day', day), ('week', week), ('month', month), ('year', year)] %}
+              {% set ns.tokens = [] %}
+              {% set ns.cost = [] %}
+              {% for id, rows in stats.statistics.items() %}
+                {% set ns.values = [] %}
+                {% for row in rows %}
+                  {% set ns.values = ns.values + [((row.start | string | as_datetime | as_local).strftime(labels[period]),
+                                                   row.change | float(0) | round(0 if 'tokens' in id else 3))] %}
+                {% endfor %}
+                {% set name = id | replace('sensor.assistant_tokens', '') | replace('sensor.assistant_cost', '') | replace('_', '') or 'total' %}
+                {% if 'tokens' in id %}
+                  {% set ns.tokens = ns.tokens + [(name, dict(ns.values))] %}
+                {% else %}
+                  {% set ns.cost = ns.cost + [(name, dict(ns.values))] %}
+                {% endif %}
+              {% endfor %}
+              {% set ns.periods = ns.periods + [(period, {'tokens': dict(ns.tokens), 'cost_usd': dict(ns.cost)})] %}
+            {% endfor %}
+            {{ dict(ns.periods) }}
+    sensor:
+      - name: Assistant usage data
+        unique_id: assistant_usage_data
+        icon: mdi:robot-outline
         state: "{{ now().isoformat(timespec='minutes') }}"
         attributes:
           tables: "{{ tables }}"

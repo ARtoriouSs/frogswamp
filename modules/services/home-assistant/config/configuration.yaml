@@ -31,6 +31,7 @@ recorder:
     entities:
       # Big attribute, rebuilt every hour from the statistics
       - sensor.energy_history_data
+      - sensor.assistant_usage_data
       - sensor.notification_catalog
 
 # States for the Home dashboard in Grafana (modules/services/monitoring), read by Prometheus every minute.

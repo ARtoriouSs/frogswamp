@@ -58,6 +58,7 @@ in
           "script__robot_status"
           "script__schedule_status"
           "script__history_lookup"
+          "script__assistant_usage"
           "script__in_bed"
           "script__cleaning_done"
           "script__laundry_unloaded"
