@@ -82,7 +82,8 @@ let
       people = config.frogswamp.people;
       inherit (import ./scopes.nix) role_scopes scopes;
       # one Claude session per person, forgotten after 6 hours of silence
-      session_ttl = 6 * 3600;
+      # HA starts new sessions every morning (claude_bridge.new_session), this only ends one that wasn't reset
+      session_ttl = 30 * 3600;
       debug_log = cfg.debugLog;
       system_prompt_file = "${./system-prompt.md}";
       # the weekly report (report.py), asked for by HA's claude_bridge.weekly_report

@@ -198,6 +198,13 @@ class SessionStore:
         with self.guard:
             self.sessions[conv_id] = (session_id, self.clock())
 
+    def clear(self):
+        """Every speaker starts a new session, HA asks for it each morning (claude_bridge.new_session)"""
+        with self.guard:
+            count = len(self.sessions)
+            self.sessions.clear()
+            return count
+
     def lock(self, conv_id):
         if conv_id is None:
             return threading.Lock()
@@ -468,6 +475,10 @@ def make_handler(cfg, backend, system_prompt, home=None):
         def do_POST(self):
             if self.path == "/report":
                 return self.do_report()
+            if self.path == "/sessions/reset":
+                cleared = store.clear()
+                log.info("sessions reset: %d", cleared)
+                return self.reply(200, {"cleared": cleared})
             if self.path != "/converse":
                 return self.reply(404)
             try:

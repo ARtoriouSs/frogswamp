@@ -148,3 +148,16 @@ async def weekly_report(hass: HomeAssistant, url: str) -> dict:
     if status == 409:
         return {"report": None, "error": "отчёт уже готовится"}
     return {"report": None, "error": f"ошибка Claude: {body.get('error') or status}"}
+
+
+async def reset_sessions(url: str) -> dict:
+    """Every speaker starts a new session with Claude. Never raises, an error comes back as {"error"}"""
+    socket_path, base_url = endpoint(url)
+    connector = aiohttp.UnixConnector(path=socket_path) if socket_path else None
+    try:
+        async with aiohttp.ClientSession(connector=connector) as session:
+            async with session.post(base_url + "/sessions/reset", json={}, timeout=aiohttp.ClientTimeout(total=10)) as resp:
+                body = await resp.json()
+                return body if resp.status == 200 and isinstance(body, dict) else {"error": f"bridge answered {resp.status}"}
+    except (aiohttp.ClientError, TimeoutError, ValueError) as err:
+        return {"error": f"the bridge didn't answer: {err}"}

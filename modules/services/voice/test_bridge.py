@@ -971,3 +971,20 @@ def test_get_usage_returns_the_totals(tmp_path):
     finally:
         srv.shutdown()
     assert body["total"]["tokens"] == 135 and body["person"]["owner"]["requests"] == 1
+
+
+# ---------- the morning's new session ----------
+
+def test_session_store_clear_forgets_every_session():
+    store = bridge.SessionStore(300)
+    store.put("person:owner", "s1")
+    store.put("person:partner", "s2")
+    assert store.clear() == 2
+    assert store.get("person:owner") is None and store.get("person:partner") is None
+
+
+def test_sessions_reset_route_starts_new_sessions(server):
+    post(server + "/converse", json.dumps(request("hi")).encode())
+    status, body = post(server + "/sessions/reset", b"{}")
+    assert status == 200 and json.loads(body) == {"cleared": 1}
+    assert json.loads(post(server + "/sessions/reset", b"{}")[1]) == {"cleared": 0}

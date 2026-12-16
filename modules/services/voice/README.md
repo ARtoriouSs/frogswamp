@@ -166,7 +166,7 @@ The bridge knows who sent a request. The request (`POST /converse`) can carry:
 | `reply` | `speech` (default, short, for TTS) or `text` (chat) |
 | `attachments` | One image or PDF (jpg, png, webp, pdf) as base64 |
 
-- Memory is per person, not per HA conversation: `person:owner`, `person:partner`, `guest:<id>`, and `guest:voice` for an unknown speaker (a guest). Each session is forgotten after 6 hours of silence.
+- Memory is per person, not per HA conversation: `person:owner`, `person:partner`, `guest:<id>`, and `guest:voice` for an unknown speaker (a guest). Each speaker keeps one session for the day: HA starts new ones every morning at the *Assistant new session* time (Wakeup − 2 h by default, Times table), through `claude_bridge.new_session` and the bridge's `POST /sessions/reset`. One that isn't reset ends after 30 hours of silence.
 - The last line of the system prompt is like `Speaking: <name> (<role>), via <channel>`. The role and the name are cleaned to one line.
 - HA sends the person who is speaking. Voice satellites send `channel` = the satellite's name and no known speaker, so they are a guest in the `guest:voice` session.
 - The `Speaking:` line is in the system prompt, built for each request, so a user's own text can't fake it. The user prompt has only `[language: …]`, `[reply: text]` and the text.
@@ -229,7 +229,7 @@ Once a week, at the day and time of *Weekly report* on the Schedule tab's Times 
 - *Schedule status* maps each time to its automation by hand: a new timing needs its line there.
 
 - System prompt: `system-prompt.md` (home rules, scenes first, room temperatures, secrets, memory, web).
-- **Memory:** one session per speaker (see *Who is speaking*), forgotten after 6 hours of silence or when `voice-bridge` restarts. The state folder moved off `DynamicUser` to the static user; `voice-agent-state.service` runs `chown -R` on it before every bridge start. Transcripts are kept by Claude Code for 30 days in `/var/lib/voice-agent/claude/projects/` (0700, only `voice-agent` reads it).
+- **Memory:** one session per speaker (see *Who is speaking*), new every morning (or after 30 hours of silence) or when `voice-bridge` restarts. The state folder moved off `DynamicUser` to the static user; `voice-agent-state.service` runs `chown -R` on it before every bridge start. Transcripts are kept by Claude Code for 30 days in `/var/lib/voice-agent/claude/projects/` (0700, only `voice-agent` reads it).
 - Model: `frogswamp.voice.model` (default `haiku`). Bridge timeout 25 s, HA waits 30 s.
 
 ## Numbers (2026-11-01, N100)
