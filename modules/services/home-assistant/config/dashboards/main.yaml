@@ -939,6 +939,19 @@ card_templates:
       {% from 'room_temperature.jinja' import room_sensor_names %}
       {{- 'Unavailable' if states(entity) in ['unavailable', 'unknown'] else states(entity) ~ ' °C' }}
       {%- if entity.startswith('sensor.room_temperature_') %} · {{ room_sensor_names(entity[24:]) }}{% endif %}
+  # A blind or curtain with open and close buttons, for the Balcony and Bedroom tabs
+  - <<: &cover_base
+      type: custom:mushroom-template-card
+      # Tuya Local only knows open and closed at the end positions, in between it is unknown:
+      # shown as half-open and counted as open
+      secondary: >-
+        {{ 'Half-open' if is_state(entity, 'unknown') else states(entity) | capitalize }}{{ ' · ' ~ state_attr(entity, 'current_position') ~ ' %' if state_attr(entity, 'current_position') is not none }}
+      color: "{{ 'amber' if states(entity) in ['open', 'unknown'] else 'disabled' }}"
+      features_position: inline
+      features:
+        - type: cover-open-close
+      tap_action:
+        action: more-info
 # Views are shown by user ID (Settings → People → the user, or the auth list). Guest sees only the Guest view
 views:
   # Phone remote: the Quick access buttons, big, one column even on a wide screen
@@ -8875,30 +8888,6 @@ views:
           - type: heading
             heading: Blinds
             heading_style: subtitle
-          - &cover
-            <<: &cover_base
-              type: custom:mushroom-template-card
-              # Tuya Local only knows open and closed at the end positions, in between it is unknown:
-              # shown as half-open and counted as open
-              secondary: >-
-                {{ 'Half-open' if is_state(entity, 'unknown') else states(entity) | capitalize }}{{ ' · ' ~ state_attr(entity, 'current_position') ~ ' %' if state_attr(entity, 'current_position') is not none }}
-              color: "{{ 'amber' if states(entity) in ['open', 'unknown'] else 'disabled' }}"
-              features_position: inline
-              features:
-                - type: cover-open-close
-              tap_action:
-                action: more-info
-            entity: &cover_entity cover.blinds_left_door_local
-            primary: Left (door)
-            icon: &cover_icon mdi:blinds
-          - <<: *cover_base
-            icon: *cover_icon
-            entity: cover.blinds_middle_local
-            primary: Middle
-          - <<: *cover_base
-            icon: *cover_icon
-            entity: cover.blinds_right_local
-            primary: Right
           # Drawn from the cover position and the slat sensors (packages/blind_slats.yaml)
           - type: custom:frog-blinds-card
             blinds:
@@ -9733,8 +9722,8 @@ views:
             heading: Door
             heading_style: subtitle
           - <<: *cover_base
-            entity: *cover_entity
-            icon: *cover_icon
+            entity: cover.blinds_left_door_local
+            icon: mdi:blinds
             primary: Door blind
             grid_options:
               columns: 12
