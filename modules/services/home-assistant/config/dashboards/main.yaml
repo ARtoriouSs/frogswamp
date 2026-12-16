@@ -1654,6 +1654,37 @@ views:
             secondary: "{{ states('sensor.living_room_refrigerator_freezer_temperature') }} °C · target {{ states(entity) }} °C"
             icon: mdi:fridge-top
             color: "{{ 'red' if is_state('binary_sensor.living_room_refrigerator_freezer_door', 'on') else 'blue' }}"
+          # Rapid cooling runs at full power and turns itself off: the fridge after about 2.5 h, the freezer after about 50 h
+          - &fridge_rapid_fridge
+            <<: &fridge_switch_base
+              <<: *toggle_base
+              secondary: *toggle_secondary
+              color: *toggle_color
+              hold_action: *toggle_hold_action
+              type: *toggle_type
+              vertical: false
+              grid_options:
+                columns: 12
+                rows: 1
+              tap_action:
+                action: toggle
+            entity: switch.living_room_refrigerator_power_cool
+            primary: Rapid fridge
+            icon: mdi:snowflake-alert
+          - &fridge_rapid_freezing
+            <<: *fridge_switch_base
+            entity: switch.living_room_refrigerator_power_freeze
+            primary: Rapid freezing
+            icon: mdi:snowflake-variant
+          - &fridge_ice_cubes
+            <<: *fridge_switch_base
+            entity: switch.living_room_refrigerator_cubed_ice
+            primary: Ice cubes
+            icon: mdi:cube-outline
+            tap_action:
+              action: toggle
+              confirmation:
+                text: "Switch ice cubes?"
           - type: heading
             heading: Bedroom
             heading_style: subtitle
@@ -2669,6 +2700,15 @@ views:
             grid_options:
               columns: 6
               rows: 1
+          - type: heading
+            heading: Living room · Fridge
+            icon: mdi:fridge
+          # The light inside comes on slowly when a door opens. The same card is on the Living room tab
+          - &fridge_brighten_gradually
+            <<: *fridge_switch_base
+            entity: switch.living_room_refrigerator_brighten_gradually
+            primary: Light brightens gradually
+            icon: mdi:lightbulb-on-50
           - type: heading
             heading: Balcony · Outdoor lights
             icon: mdi:string-lights
@@ -3854,6 +3894,10 @@ views:
                 weekday: true
               - key: assistant_session
                 name: Assistant new session (each speaker starts a new conversation for the day)
+              - key: ice_quiet_start
+                name: Fridge ice maker quiet start
+              - key: ice_quiet_end
+                name: Fridge ice maker quiet end
               - key: tree_on
                 name: Tree on (not on Vacation or with nobody home)
               - key: tree_off
@@ -4450,6 +4494,25 @@ views:
               entity: automation.assistant_new_session
               primary: Assistant new session
               icon: mdi:robot-outline
+          - type: heading
+            heading: Fridge
+            heading_style: subtitle
+          - type: custom:frog-hint-card
+            hint: The fridge's ice maker stays quiet at night, between the Fridge ice maker quiet start and end times (Times above, 23:00 to 08:00 by default). HA writes the times to the fridge. Off turns the fridge's quiet mode off too.
+            card:
+              <<: *sched_toggle_base
+              secondary: *toggle_secondary
+              color: *toggle_color
+              tap_action: *toggle_tap_action
+              hold_action: *toggle_hold_action
+              type: *toggle_type
+              vertical: false
+              grid_options:
+                columns: 12
+                rows: 1
+              entity: automation.fridge_ice_maker_quiet_at_night
+              primary: Ice maker quiet at night
+              icon: mdi:fridge-outline
           - type: heading
             heading: Robot vacuum
             heading_style: subtitle
@@ -6569,6 +6632,11 @@ views:
               rows: 1
             tap_action:
               action: more-info
+          - <<: *remote_robot_setting_base
+            entity: select.living_room_refrigerator_ai_energy_mode_level
+            primary: Fridge AI energy mode
+            icon: mdi:leaf
+            color: green
           - &plug_power
             <<: &plug_power_base
               type: custom:mushroom-template-card
@@ -7717,7 +7785,7 @@ views:
             primary: Samsung filter sensor
             secondary: >-
               {% if states(entity) in ['unavailable', 'unknown'] %}Unavailable
-              {% else %}{{ states(entity) }}% used{{ ' · asks for a change' if is_state('binary_sensor.living_room_refrigerator_filter_status', 'on') }}
+              {% else %}{{ states(entity) }}% used{{ ' · asks for a change' if states('sensor.living_room_refrigerator_filter_status') not in ['normal', 'unavailable', 'unknown'] }}
               {% endif %}
             icon: mdi:fridge-outline
             color: grey
@@ -8866,22 +8934,14 @@ views:
             secondary: "{{ states('sensor.living_room_refrigerator_freezer_temperature') }} °C · target {{ states(entity) }} °C"
             icon: mdi:fridge-top
             color: "{{ 'red' if is_state('binary_sensor.living_room_refrigerator_freezer_door', 'on') else 'blue' }}"
-          - <<: *toggle_base
-            secondary: *toggle_secondary
-            color: *toggle_color
-            hold_action: *toggle_hold_action
-            type: *toggle_type
-            entity: switch.living_room_refrigerator_cubed_ice
-            primary: Ice cubes
-            icon: mdi:cube-outline
-            vertical: false
-            grid_options:
-              columns: 12
-              rows: 1
-            tap_action:
-              action: toggle
-              confirmation:
-                text: "Switch ice cubes?"
+          - *fridge_rapid_fridge
+          - *fridge_rapid_freezing
+          - *fridge_ice_cubes
+          - *fridge_brighten_gradually
+          - <<: *remote_robot_setting_base
+            entity: select.living_room_refrigerator_door_alarm
+            primary: Door alarm
+            icon: mdi:bell-alert
 
       - type: grid
         cards:

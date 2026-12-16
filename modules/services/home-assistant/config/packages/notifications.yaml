@@ -417,6 +417,9 @@ input_text:
   notification_integration_down_kodi:
     name: "Notify: Integration down: Kodi"
     max: 255
+  notification_integration_down_localthings:
+    name: "Notify: Integration down: LocalThings (fridge)"
+    max: 255
   notification_integration_down_marketplace:
     name: "Notify: Integration down: Marketplace"
     max: 255
@@ -449,9 +452,6 @@ input_text:
     max: 255
   notification_integration_down_shopping_list:
     name: "Notify: Integration down: Shopping list"
-    max: 255
-  notification_integration_down_smartthings:
-    name: "Notify: Integration down: SmartThings"
     max: 255
   notification_integration_down_sonarr:
     name: "Notify: Integration down: Sonarr"

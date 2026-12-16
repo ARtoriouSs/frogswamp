@@ -215,6 +215,24 @@ input_select:
       - Bedtime
       - Sunset
       - Sunrise
+  time_anchor_ice_quiet_start:
+    name: Fridge ice maker quiet start anchor
+    icon: mdi:fridge-outline
+    options:
+      - Time
+      - Wakeup
+      - Bedtime
+      - Sunset
+      - Sunrise
+  time_anchor_ice_quiet_end:
+    name: Fridge ice maker quiet end anchor
+    icon: mdi:fridge-outline
+    options:
+      - Time
+      - Wakeup
+      - Bedtime
+      - Sunset
+      - Sunrise
   time_anchor_tree_on:
     name: Tree on anchor
     icon: mdi:pine-tree
@@ -380,6 +398,16 @@ input_datetime:
   time_at_assistant_session:
     name: Assistant new session set time
     icon: mdi:robot-outline
+    has_date: false
+    has_time: true
+  time_at_ice_quiet_start:
+    name: Fridge ice maker quiet start set time
+    icon: mdi:fridge-outline
+    has_date: false
+    has_time: true
+  time_at_ice_quiet_end:
+    name: Fridge ice maker quiet end set time
+    icon: mdi:fridge-outline
     has_date: false
     has_time: true
   time_at_tree_on:
@@ -582,6 +610,22 @@ input_number:
     step: 5
     mode: box
     unit_of_measurement: min
+  time_offset_ice_quiet_start:
+    name: Fridge ice maker quiet start adjustment
+    icon: mdi:clock-plus-outline
+    min: -600
+    max: 600
+    step: 5
+    mode: box
+    unit_of_measurement: min
+  time_offset_ice_quiet_end:
+    name: Fridge ice maker quiet end adjustment
+    icon: mdi:clock-plus-outline
+    min: -600
+    max: 600
+    step: 5
+    mode: box
+    unit_of_measurement: min
   time_offset_weekly_report:
     name: Weekly report adjustment
     icon: mdi:clock-plus-outline
@@ -710,6 +754,9 @@ input_boolean:
     icon: mdi:check
   timings_assistant_session_ready:
     name: Assistant new session time picker set up
+    icon: mdi:check
+  timings_ice_quiet_ready:
+    name: Fridge ice maker quiet time pickers set up
     icon: mdi:check
   timings_tree_ready:
     name: Tree time pickers set up
@@ -927,6 +974,20 @@ template:
         icon: mdi:robot-outline
         state: "{% from 'timings.jinja' import next_time %}{{ next_time('assistant_session') or none }}"
         availability: "{% from 'timings.jinja' import next_time %}{{ next_time('assistant_session') != '' }}"
+      - device_class: timestamp
+        name: Fridge ice maker quiet start time
+        unique_id: repo_time_ice_quiet_start
+        default_entity_id: sensor.time_ice_quiet_start
+        icon: mdi:fridge-outline
+        state: "{% from 'timings.jinja' import next_time %}{{ next_time('ice_quiet_start') or none }}"
+        availability: "{% from 'timings.jinja' import next_time %}{{ next_time('ice_quiet_start') != '' }}"
+      - device_class: timestamp
+        name: Fridge ice maker quiet end time
+        unique_id: repo_time_ice_quiet_end
+        default_entity_id: sensor.time_ice_quiet_end
+        icon: mdi:fridge-outline
+        state: "{% from 'timings.jinja' import next_time %}{{ next_time('ice_quiet_end') or none }}"
+        availability: "{% from 'timings.jinja' import next_time %}{{ next_time('ice_quiet_end') != '' }}"
       - device_class: timestamp
         name: Tree on time
         unique_id: repo_time_tree_on
