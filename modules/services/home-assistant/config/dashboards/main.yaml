@@ -2363,6 +2363,11 @@ views:
             icon: mdi:cube-outline
             grid_options:
               columns: full
+          # Live pixels from the integration's own card (v0.2.0+), it loads by itself
+          - type: custom:cubematrix-card
+            entity: light.cube_matrix_192_168_101_121
+            grid_options:
+              columns: 12
           - &cube_slider
             <<: *bubble_slider_base
             entity: light.cube_matrix_192_168_101_121
