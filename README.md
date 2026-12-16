@@ -45,25 +45,27 @@ Fixed addresses below `.100`: the server (`.10`) and the TV (`.20`, static IP se
 
 DHCP reservations (router → DHCP → static leases), so HA finds these devices at the same address: the Tuya devices for Tuya Local, the cube and the Twinkly lights, which their integrations reach by IP, the management PC and the laptop, which HA pings for the Monitor tab, and the printer, which the server's print queue reaches by IP. They are inside the pool, the reservation keeps them there:
 
-| Device | IP | MAC | Tuya protocol |
-|---|---|---|---|
-| Yeelight Cube Matrix (office) | `192.168.101.121` | `c0:4e:30:ee:72:54` | not Tuya |
-| Twinkly lights (living room) | `192.168.101.143` | `90:38:0c:65:4f:58` | not Tuya |
-| Management PC (wired) | `192.168.101.127` | `9c:6b:00:b7:6a:6a` | not Tuya |
-| Laptop (Wi-Fi) | `192.168.101.118` | `ac:12:03:2d:5c:a3` | not Tuya |
-| PS5 (cable; its Wi-Fi MAC is `c8:4a:a0:23:99:3c`, so on Wi-Fi update this row and the reservation) | `192.168.101.132` | `c8:4a:a0:e6:ad:83` | not Tuya |
-| HP Tango X printer (office, Wi-Fi), CUPS prints to it for the Telegram bot | `192.168.101.103` | `3c:52:82:ff:84:8a` | not Tuya |
-| NOUS A4T plug (Tasmota, MQTT on port 1884, web UI on its IP) | `192.168.101.144` | `9c:9c:1f:ae:03:67` | not Tuya |
-| Siemens EQ coffee machine (Home Connect Local reaches it by IP) | `192.168.101.137` | `48:26:4c:cd:5a:4e` | not Tuya |
-| Samsung fridge RS70F64KEFEO (living room, Wi-Fi; no reservation yet, the router takes only 16) | `192.168.101.114` | `34:55:e5:da:dd:89` | not Tuya |
-| Curtains | `192.168.101.101` | `bc:35:1e:d1:ff:80` | 3.5 |
-| Blinds - middle | `192.168.101.104` | `80:64:7c:be:b6:fa` | 3.5 |
-| Thermostat - Guest | `192.168.101.110` | `bc:35:1e:19:dc:f5` | 3.5 |
-| Thermostat - Master | `192.168.101.111` | `bc:35:1e:19:d5:46` | 3.5 |
-| Blinds - left / door | `192.168.101.112` | `80:64:7c:be:d5:16` | 3.5 |
-| Blinds - right | `192.168.101.113` | `80:64:7c:be:d0:dd` | 3.5 |
-| Desk | `192.168.101.117` | `38:2c:e5:80:ba:33` | 3.4 |
-| Towel heat - guest | `192.168.101.108` | `80:64:7c:46:81:20` | 3.5 |
+| Device | IP | MAC | Tuya protocol | Reservation |
+|---|---|---|---|---|
+| Yeelight Cube Matrix (office) | `192.168.101.121` | `c0:4e:30:ee:72:54` | not Tuya | Needed: the integration reaches it by IP, and the lamp has no static IP setting |
+| Twinkly lights (living room) | `192.168.101.143` | `90:38:0c:65:4f:58` | not Tuya | Needed: the integration reaches it by IP, and the Twinkly app has no static IP setting |
+| Management PC (wired) | `192.168.101.127` | `9c:6b:00:b7:6a:6a` | not Tuya | Can move: a static IP on the PC (e.g. `.27`), then the ping in `packages/uptime.yaml` |
+| Laptop (Wi-Fi) | `192.168.101.118` | `ac:12:03:2d:5c:a3` | not Tuya | Can move: a static IP in NetworkManager for this Wi-Fi only (e.g. `.18`), then the ping in `packages/uptime.yaml` |
+| PS5 (cable; its Wi-Fi MAC is `c8:4a:a0:23:99:3c`, so on Wi-Fi update this row and the reservation) | `192.168.101.132` | `c8:4a:a0:e6:ad:83` | not Tuya | Can move: Settings → Network → Set Up Internet Connection → Advanced → IP Address Manual (e.g. `.32`), then `ps5-mqtt/default.nix` |
+| HP Tango X printer (office, Wi-Fi), CUPS prints to it for the Telegram bot | `192.168.101.103` | `3c:52:82:ff:84:8a` | not Tuya | Can move: a manual IPv4 in the printer's web page (e.g. `.30`), then `hosts/frogswamp/default.nix` and `homepage.nix` |
+| NOUS A4T plug (Tasmota, MQTT on port 1884, web UI on its IP) | `192.168.101.144` | `9c:9c:1f:ae:03:67` | not Tuya | Can move: HA talks to it only over MQTT, which the plug opens itself. Only the web UI link uses the IP. Tasmota can set it: `IPAddress1 192.168.101.44`, `IPAddress2 192.168.101.1`, `IPAddress3 255.255.255.0`, `IPAddress4 192.168.101.1`, then `homepage.nix` |
+| Siemens EQ coffee machine (Home Connect Local reaches it by IP) | `192.168.101.137` | `48:26:4c:cd:5a:4e` | not Tuya | Needed: no static IP setting on the machine |
+| Samsung fridge RS70F64KEFEO (living room, Wi-Fi; no reservation yet, the router takes only 16) | `192.168.101.114` | `34:55:e5:da:dd:89` | not Tuya | Needed: LocalThings reaches it by IP, and the fridge has no static IP setting |
+| Curtains | `192.168.101.101` | `bc:35:1e:d1:ff:80` | 3.5 | Needed: Tuya Local reaches it by IP, no static IP setting on Tuya devices |
+| Blinds - middle | `192.168.101.104` | `80:64:7c:be:b6:fa` | 3.5 | Needed, as above |
+| Thermostat - Guest | `192.168.101.110` | `bc:35:1e:19:dc:f5` | 3.5 | Needed, as above |
+| Thermostat - Master | `192.168.101.111` | `bc:35:1e:19:d5:46` | 3.5 | Needed, as above |
+| Blinds - left / door | `192.168.101.112` | `80:64:7c:be:d5:16` | 3.5 | Needed, as above |
+| Blinds - right | `192.168.101.113` | `80:64:7c:be:d0:dd` | 3.5 | Needed, as above |
+| Desk | `192.168.101.117` | `38:2c:e5:80:ba:33` | 3.4 | Needed, as above |
+| Towel heat - guest | `192.168.101.108` | `80:64:7c:46:81:20` | 3.5 | Needed, as above |
+
+The router takes only 16 reservations. 12 devices need one: they have no static IP setting, and an integration reaches them by IP. The other 5 can take a static IP on the device itself, below `.100` like the TV, and free their reservation. The NOUS plug is the easiest: HA doesn't need its IP at all. Moving it frees the slot for the fridge. Moving one more device (the printer or the PS5) leaves a spare slot. A static IP must stay outside the pool (`.100–.254`) and unique, and the files in the Reservation column need the new IP
 
 A device that gets a new Wi-Fi module (repair) gets a new MAC: update its row and the reservation.
 

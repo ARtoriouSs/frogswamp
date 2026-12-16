@@ -6637,6 +6637,21 @@ views:
             primary: Fridge AI energy mode
             icon: mdi:leaf
             color: green
+          # From the fridge's own total, which only grows. HA's statistics treat a drop to 0 as a new count,
+          # so a reset never gives a negative value, only that period counts from 0
+          - type: custom:frog-daily-chart
+            range: input_select.energy_range
+            title: Fridge AI energy saved
+            series:
+              - entity: sensor.living_room_refrigerator_energy_saved
+                stat: change
+                bar: true
+                name: Saved
+                unit: kWh
+                decimals: 2
+                color: "#22c55e"
+            grid_options:
+              columns: full
           - &plug_power
             <<: &plug_power_base
               type: custom:mushroom-template-card
@@ -7774,10 +7789,10 @@ views:
               target:
                 entity_id: script.fridge_filter_reset
               confirmation:
-                text: Filter changed? This sets the capacity back to 100%.
+                text: Filter changed? This sets the capacity back to 100% and resets the fridge's own filter counter.
             hold_action:
               action: more-info
-          # Counts for a Samsung filter, so it's only for comparison with the card above
+          # Counts for a Samsung filter, so it's only for comparison with the card above. Filter changed above resets it too
           - type: custom:frog-bar-card
             bar:
               color: grey
@@ -7785,7 +7800,8 @@ views:
             primary: Samsung filter sensor
             secondary: >-
               {% if states(entity) in ['unavailable', 'unknown'] %}Unavailable
-              {% else %}{{ states(entity) }}% used{{ ' · asks for a change' if states('sensor.living_room_refrigerator_filter_status') not in ['normal', 'unavailable', 'unknown'] }}
+              {% else %}{% set status = states('sensor.living_room_refrigerator_filter_status') %}
+                {{- states(entity) }}% used{{ ' · asks for a change' if status == 'replace' else (' · asks for a wash' if status == 'wash') }}
               {% endif %}
             icon: mdi:fridge-outline
             color: grey

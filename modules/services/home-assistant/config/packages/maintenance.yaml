@@ -200,6 +200,11 @@ script:
           entity_id: input_datetime.fridge_filter_changed
         data:
           date: "{{ now().date() }}"
+      # The fridge's own counter too, when the fridge is online
+      - action: button.press
+        target:
+          entity_id: button.living_room_refrigerator_reset_water_filter
+        continue_on_error: true
   # With no odometer value (or for the inspection, which has no km) only the date is saved
   car_part_reset:
     alias: Car part changed
