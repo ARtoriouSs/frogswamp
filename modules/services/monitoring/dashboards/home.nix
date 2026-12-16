@@ -341,6 +341,36 @@ let
       targets = [ (p.query (ha "sensor_battery_percent" "") "{{friendly_name}}") ];
       extra.timeFrom = "90d";
     })
+    # The voice bridge's running totals (sensor.assistant_tokens_*, sensor.assistant_cost_*), whatever metric name
+    # HA gives their units. Cost is at API prices, the subscription doesn't charge it
+    (p.timeseries {
+      title = "Assistant tokens per day";
+      gridPos = p.pos 0 94 24 8;
+      unit = "short";
+      custom = {
+        drawStyle = "bars";
+        fillOpacity = 80;
+        stacking.mode = "normal";
+      };
+      targets = [
+        (p.query ''max(increase({__name__=~"homeassistant_sensor_.*", entity=~"sensor.assistant_tokens_(assist|telegram|report)"}[$__interval])) by (friendly_name)'' "{{friendly_name}}")
+        (p.query ''max(increase({__name__=~"homeassistant_sensor_.*", entity="sensor.assistant_cost"}[$__interval]))'' "Cost, USD")
+      ];
+      overrides = [
+        (p.byName "Cost, USD" {
+          unit = "currencyUSD";
+          "custom.axisPlacement" = "right";
+          "custom.drawStyle" = "line";
+          "custom.stacking" = {
+            mode = "none";
+          };
+        })
+      ];
+      extra = {
+        interval = "1d";
+        timeFrom = "30d";
+      };
+    })
   ];
 in
 p.dashboard {
