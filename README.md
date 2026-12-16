@@ -160,6 +160,12 @@ The dashboard's **Backups** tile shows whether the A400 is mounted (and how full
    To start Tailscale with the phone (Android): *Settings → Network & internet → VPN → Tailscale ⚙ → Always-on VPN* on.
    Leave *Block connections without VPN* off, or the phone has no internet while Tailscale is down.
    Then *Apps → Tailscale → Battery → Unrestricted*, so Android doesn't stop it.
+   HA Companion app location, so home and the Gym zone (both 30 m, 97 m apart) don't mix up. In *Settings → Companion app → Manage sensors*:
+   - *Background location*: on, *Minimum accuracy* 50 m (stricter loses indoor updates, which are often 20–40 m), *High accuracy mode* off.
+   - *Zone based tracking*: on, *Minimum accuracy* 50 m.
+   - *Single accurate location*: on, *Minimum accuracy* 30 m, *Minimum time between updates* 60 s, *Include in sensor update* on (one GPS fix about every 15 min).
+   - *Apps → Home Assistant → Battery → Unrestricted*, and *Location → Google Location Accuracy* on.
+   If the history of `device_tracker.pixel_7` still shows false Gym stays, turn on *High accuracy mode* only in the home and Gym zones, every 30 s.
 8. **TV:** see [4. TV set up](#4-tv-set-up).
 9. `just backup-now`, so the backup contains all of the above.
 
