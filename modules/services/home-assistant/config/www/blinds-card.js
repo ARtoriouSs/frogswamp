@@ -7,7 +7,6 @@
 //       slats: sensor.blind_slats_left_door
 // The slat sensor counts half-steps (packages/blind_slats.yaml): 0 shut with the room-side edge up,
 // 9 default open (about level, the room-side edge a little down), 18 shut with the room-side edge down
-const SLAT_RANGE = 18;
 const DEFAULT_OPEN = 9;
 // Degrees per half-step, and how far below level the default open position is
 const DEGREES_PER_STEP = 9.5;
@@ -22,12 +21,11 @@ function slatDegrees(angle) {
   return Math.max(-85, Math.min(85, (angle - DEFAULT_OPEN) * DEGREES_PER_STEP + OPEN_TILT));
 }
 
-function slatLabel(angle) {
+// The tilt in degrees (room-side edge down positive), then the half-step
+function slatLabel(angle, degrees) {
   if (angle === null) return "Slats unknown";
-  if (angle === 0) return "Shut, room side up · 0";
-  if (angle === SLAT_RANGE) return `Shut, room side down · ${SLAT_RANGE}`;
-  if (angle === DEFAULT_OPEN) return `Open · ${DEFAULT_OPEN}`;
-  return angle < DEFAULT_OPEN ? `Room side up · ${angle}` : `Room side down · ${angle}`;
+  const rounded = Math.round(degrees);
+  return `${rounded > 0 ? "+" : ""}${rounded}° · ${angle}`;
 }
 
 class FrogBlindsCard extends HTMLElement {
@@ -121,7 +119,7 @@ class FrogBlindsCard extends HTMLElement {
         </svg>
       </div>
       <div class="info">${positionText}</div>
-      <div class="info">${slatLabel(angle)}</div>
+      <div class="info">${slatLabel(angle, tilt)}</div>
     </div>`;
   }
 

@@ -281,14 +281,14 @@ def test_profile_angle_grows_off_axis():
 
 
 def test_tv_slats_cross_the_rays_without_shutting():
-    # across the rays: -56, nearest -60
-    assert sun(34, 255, "tv")["target"] == 2
+    # across the rays: -56, nearest -58
+    assert sun(34, 255, "tv")["target"] == 1
     # low sun: as far as it goes short of shut
     assert sun(2, 255, "tv")["target"] == 1
 
 
 def test_slat_degrees():
-    assert str(macros.slat_degrees(9)) == "6"
+    assert str(macros.slat_degrees(9)) == "10"
     assert str(macros.slat_degrees(None)) == "None"
 
 
@@ -329,7 +329,7 @@ def test_planner_uses_the_step_setting():
 
 
 def test_degrees_between_half_steps():
-    assert str(macros.slat_degrees(8.5)) == "1"
+    assert str(macros.slat_degrees(8.5)) == "5"
 
 
 def test_slats_to_shuts_in_one_go_when_quicker():

@@ -235,9 +235,10 @@
 {{- result.presses | to_json -}}
 {%- endmacro -%}
 
-{#- Slat tilt in degrees for each half-step, room-side edge down positive. An estimate until measured at the window:
-    the blinds card draws from it through the slat sensors' `degrees` attribute -#}
-{%- set SLAT_DEGREES = [-80, -70, -60, -51, -42, -32, -22, -13, -4, 6, 16, 25, 34, 44, 54, 63, 72, 82, 90] -%}
+{#- Slat tilt in degrees for each half-step, room-side edge down positive, the blinds card draws from it through the
+    slat sensors' `degrees` attribute. Measured with a phone level on 16.12 from shut at 0, pressing up: 0, 1, 3, 5,
+    7, 9, 11, 15 and 18; the half-steps between are in proportion, 13 and 17 still to measure -#}
+{%- set SLAT_DEGREES = [-63, -58, -46, -34, -28, -21, -16, -10, 0, 10, 18, 25, 36, 48, 59, 70, 71, 72, 73] -%}
 {#- The living room window looks out 15° left of west -#}
 {%- set WINDOW_AZIMUTH = 255 -%}
 
