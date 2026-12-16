@@ -1,0 +1,11 @@
+# Energy
+
+Part of the [Home Assistant README](../README.md).
+
+## Energy costs
+
+The Energy tab shows the cost of each device, Climate (floors + towel heaters), all devices and the fixed charge, from the 1st of the month. It's an estimate: only the devices in HA's Energy list, most of them calculated by Powercalc, not measured. The fridge reports its own kWh, the washing machine and the dryer are measured by their SONOFF S60 plugs in the master bathroom (`sensor.washing_machine_energy` and `sensor.dryer_energy` copy the plugs' totals), and the balcony plug measures itself (`sensor.balcony_plug_energy`, both sockets together, see [Tasmota plugs](devices.md#tasmota-plugs)). Measured devices don't go to Powercalc, it only estimates. The months stay in long-term statistics, the graphs under Compare devices read them.
+
+The Energy tab has the same range buttons as the Wellness tab (`input_select.energy_range`, its own period, kept apart from Wellness). They also move HA's own energy graphs (`energy: true` on the nav card sets the period of the dashboard's energy collection). Power sensors shows the fridge and the three plugs: Day is the highest power of each 5 minutes, the longer ranges the highest of each day; the select picks one device or all. Compare devices draws daily kWh and cost bars for the picked range. **Fridge AI energy saved** draws `sensor.living_room_refrigerator_energy_saved` (the fridge's own total) as kWh per period from the statistics; a reset of the fridge's counter starts a new count there and never gives a negative value.
+
+The Per kWh and Fixed fields on that tab are the prices. Enter gross prices, from the invoice. HA restores them after a restart, and they are in the backup with the rest of `/var/lib/home-assistant`. A new Per kWh price counts from that moment on, a new Fixed amount from the next month, and neither changes what was already counted. The whole Fixed amount is added on the 1st. It works only with one flat price (G11), not with day/night tariffs. A new device goes to `packages/energy_cost.yaml`, `dashboards/main.yaml`, the device list in `packages/voice_info.yaml` and HA's Energy list (Settings → Dashboards → Energy → Individual devices).

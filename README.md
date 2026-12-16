@@ -67,10 +67,10 @@ DHCP reservations (router → DHCP → static leases), so HA finds these devices
 | Thermostat - Master | `192.168.101.111` | `bc:35:1e:19:d5:46` | 3.5 | Needed, as above |
 | Blinds - left / door | `192.168.101.112` | `80:64:7c:be:d5:16` | 3.5 | Needed, as above |
 | Blinds - right | `192.168.101.113` | `80:64:7c:be:d0:dd` | 3.5 | Needed, as above |
-| Desk | `192.168.101.117` | `38:2c:e5:80:ba:33` | 3.4 | Needed, as above |
-| Towel heat - guest | `192.168.101.108` | `80:64:7c:46:81:20` | 3.5 | Needed, as above |
+| Desk | `192.168.101.117` | `38:2c:e5:80:ba:33` | 3.4 | Not needed now: HA uses the Tuya cloud integration for it, not Tuya Local. Needed again if it moves to Tuya Local |
+| Towel heat - guest | `192.168.101.108` | `80:64:7c:46:81:20` | 3.5 | Not needed now: on the Tuya cloud integration, like the desk |
 
-The router takes only 16 reservations, all used now. 12 devices need one: they have no static IP setting, and an integration reaches them by IP. The other 4 can take a static IP on the device itself, like the plug above, and free a reservation when one is needed. The files in the Reservation column need the new IP
+The router takes only 16 reservations, all used now. 10 devices need one: they have no static IP setting, and an integration reaches them by IP. The desk and the guest towel heat don't need theirs while they are on the Tuya cloud integration, so their slots are the first to free. The other 4 can take a static IP on the device itself, like the plug above. The files in the Reservation column need the new IP
 
 A device that gets a new Wi-Fi module (repair) gets a new MAC: update its row and the reservation.
 
@@ -260,6 +260,15 @@ Notes:
 - **Govee lights local** isn't used, so UDP `4002` is closed. It finds Govee lights with a multicast scan to `239.255.255.250:4001`, and they answer on UDP `4002`, so using it needs that port opened in the HA module. The balcony string lights (H702A) use the Govee cloud API instead
 - mDNS (`5353`) is opened by Avahi in `base`, so integrations that find devices with zeroconf need nothing more
 - Port forwarding on the router is a different thing, see [1.1](#11-router-dhcp-pool)
+
+## 6. Network
+
+- **Router:** Huawei EchoLife (the provider's fibre box) at `http://192.168.101.1`, it also does Wi-Fi and DHCP. The admin login is on its label unless it was changed. Its client list is under **Terminal management** ("terminal" is Huawei's word for a connected device), with each device's name, IP, MAC and band. HA reads its WAN state over UPnP (the *Internet was down* alert).
+- **Wi-Fi:** `pupsich-network-2G` is 2.4 GHz. The Tasmota plugs, Tuya devices and most small devices have no 5 GHz, so they join the 2G network.
+- **Addresses:** `192.168.101.0/24`. `.2–.99` are fixed IPs set on the devices, `.100–.254` the DHCP pool. See [1.1](#11-router-dhcp-pool) for both tables.
+- **Reservations:** the router takes only **16**, and all are used. Before adding a device that needs one, free a slot: the desk or the guest towel heat (not needed on the Tuya cloud), or move a device that can take a static IP to `.2–.99` (the Reservation column says how).
+- **More reservations:** with DHCP off on the Huawei, another router behind it, or the server, could hand out addresses with no such limit. On the server it would be dnsmasq or Kea in the NixOS config, so the reservations would live in the repo instead of the router, but devices couldn't renew a lease while the server is down (leases last hours, so a reboot is fine). Not done.
+- **Finding a device:** the router's client list, or from the PC `nmap -sn 192.168.101.0/24` and the MAC vendor. Some devices don't answer ping from Wi-Fi clients but do from the server (the fridge did).
 
 ## Troubleshooting
 
