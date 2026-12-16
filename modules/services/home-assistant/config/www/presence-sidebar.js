@@ -1,10 +1,10 @@
 // Home/away status of each person, under Map in the sidebar. Loaded by frontend.extra_module_url in configuration.yaml
 // Custom Sidebar items have only an icon and a name, so this is its own element
-const PEOPLE = ["person.aleksander_cieslowski", "person.natallia_radziuk"];
+const PEOPLE = ["person.alexander", "person.natallia"];
 // Each person's distance from home in km (packages/presence.yaml)
 const DISTANCES = {
-  "person.aleksander_cieslowski": "sensor.aleksander_distance_from_home",
-  "person.natallia_radziuk": "sensor.natallia_distance_from_home",
+  "person.alexander": "sensor.aleksander_distance_from_home",
+  "person.natallia": "sensor.natallia_distance_from_home",
 };
 const FAR_KM = 1;
 const HIDDEN_FOR_USERS = ["Guest"];

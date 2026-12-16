@@ -87,8 +87,8 @@ def claude_cfg(tmp_path):
 
 
 PEOPLE = {
-    "owner": {"name": "Aleksander", "person": "person.aleksander_cieslowski"},
-    "partner": {"name": "Natallia", "person": "person.natallia_radziuk"},
+    "owner": {"name": "Aleksander", "person": "person.alexander"},
+    "partner": {"name": "Natallia", "person": "person.natallia"},
 }
 OWNER = {"role": "owner", "id": "1", "name": "x"}
 PARTNER = {"role": "partner", "id": "2", "name": "y"}
@@ -409,7 +409,7 @@ def test_same_conversation_serialized():
 
     other = [
         threading.Thread(target=converse, args=(backend, dict(request(), speaker=who), store))
-        for who in ({"person": "person.aleksander_cieslowski"}, {"person": "person.natallia_radziuk"})
+        for who in ({"person": "person.alexander"}, {"person": "person.natallia"})
     ]
     for t in other:
         t.start()
@@ -419,7 +419,7 @@ def test_same_conversation_serialized():
 
 
 def test_resolve_speaker_from_person():
-    assert bridge.resolve_speaker({"person": "person.natallia_radziuk"}, PEOPLE) == {
+    assert bridge.resolve_speaker({"person": "person.natallia"}, PEOPLE) == {
         "role": "partner", "name": "Natallia", "key": "person:partner",
     }
 
@@ -454,7 +454,7 @@ def test_sessions_are_per_person():
 
 def test_prompt_names_speaker_and_channel():
     backend = FakeBackend()
-    converse(backend, dict(request(), speaker={"person": "person.natallia_radziuk"}, channel="telegram"))
+    converse(backend, dict(request(), speaker={"person": "person.natallia"}, channel="telegram"))
     assert backend.system_prompts[0].endswith("\n\nSpeaking: Natallia (partner), via telegram")
     assert "Speaking:" not in backend.calls[0][0]
     converse(backend, dict(request(), channel="satellite1"))

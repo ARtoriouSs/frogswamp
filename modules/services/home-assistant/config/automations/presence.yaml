@@ -11,7 +11,7 @@
       value_template: >-
         {{ is_state('input_boolean.guests', 'off')
            and is_state('input_boolean.location_paused', 'off')
-           and [states('person.aleksander_cieslowski'), states('person.natallia_radziuk')]
+           and [states('person.alexander'), states('person.natallia')]
            | reject('in', ['home', 'unknown', 'unavailable']) | list | count == 2 }}
       for: "00:10:00"
   conditions:
@@ -36,7 +36,7 @@
     - trigger: template
       value_template: >-
         {{ is_state('input_boolean.location_paused', 'off')
-           and [states('person.aleksander_cieslowski'), states('person.natallia_radziuk')]
+           and [states('person.alexander'), states('person.natallia')]
            | reject('in', ['home', 'unknown', 'unavailable']) | list | count == 2 }}
       for: "00:10:00"
   conditions:
@@ -56,8 +56,8 @@
   triggers:
     - trigger: state
       entity_id:
-        - person.aleksander_cieslowski
-        - person.natallia_radziuk
+        - person.alexander
+        - person.natallia
       to: home
       for: "00:05:00"
     - trigger: homeassistant
@@ -65,8 +65,8 @@
   conditions:
     - condition: state
       entity_id:
-        - person.aleksander_cieslowski
-        - person.natallia_radziuk
+        - person.alexander
+        - person.natallia
       match: any
       state: home
   actions:

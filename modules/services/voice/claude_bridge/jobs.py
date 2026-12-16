@@ -10,7 +10,7 @@ from dataclasses import asdict, dataclass
 from datetime import datetime, time, timedelta
 from typing import Callable, Protocol
 
-PEOPLE = {"owner": "person.aleksander_cieslowski", "partner": "person.natallia_radziuk"}
+PEOPLE = {"owner": "person.alexander", "partner": "person.natallia"}
 WHO = ("owner", "partner", "anyone", "everyone")
 # who gets the job's messages, through the Notifications tab in HA
 ASKED_BY = ("owner", "partner")

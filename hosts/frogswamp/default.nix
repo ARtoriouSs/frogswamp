@@ -44,12 +44,12 @@
     disk = "/dev/nvme0n1";
     people = {
       owner = {
-        name = "Aleksander";
-        person = "person.aleksander_cieslowski";
+        name = "Alexander";
+        person = "person.alexander";
       };
       partner = {
         name = "Natallia";
-        person = "person.natallia_radziuk";
+        person = "person.natallia";
       };
     };
     lan = {

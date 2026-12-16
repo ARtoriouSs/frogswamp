@@ -1311,7 +1311,7 @@ script:
       - variables:
           picked: "{% from 'notifications.jinja' import notification_tokens %}{{ notification_tokens(id, key | default('')) }}"
           away: >-
-            {% set people = {'admin': 'person.aleksander_cieslowski', 'partner': 'person.natallia_radziuk'} %}
+            {% set people = {'admin': 'person.alexander', 'partner': 'person.natallia'} %}
             {% set home = people.items() | selectattr('1', 'is_state', 'home') | map(attribute='0') | list %}
             {{ people.keys() | reject('in', home) | list if home_only | default(false) and home | count > 0 else [] }}
           present: "{{ picked | reject('match', '.*_(' ~ away | join('|') ~ ')$') | list if away | count > 0 else picked }}"

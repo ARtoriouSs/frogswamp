@@ -191,8 +191,8 @@ def test_condition_entity_must_exist():
 
 from jobs import EntityState, advance, check, entities_of  # noqa: E402
 
-OWNER = "person.aleksander_cieslowski"
-PARTNER = "person.natallia_radziuk"
+OWNER = "person.alexander"
+PARTNER = "person.natallia"
 
 
 def st(state, minutes_ago=60, attributes=None):
