@@ -37,7 +37,9 @@
 {%- set oct1 = as_datetime('%04d-10-01' | format(y)).date() -%}
 {%- set fest_start = sep16 + timedelta(days=(5 - sep16.weekday()) % 7) -%}
 {%- set fest_end = [oct1 + timedelta(days=(6 - oct1.weekday()) % 7), as_datetime('%04d-10-03' | format(y)).date()] | max -%}
-{%- set birthdays = [states('input_datetime.date_birthday_mine')[5:10], states('input_datetime.date_birthday_partner')[5:10]] -%}
+{#- An empty birthday (no date set) counts for no day -#}
+{%- set birthdays = ['input_datetime.date_birthday_mine', 'input_datetime.date_birthday_partner'] | map('states')
+      | select('match', '\\d{4}-\\d{2}-\\d{2}') | map('regex_replace', '^\\d{4}-(\\d{2}-\\d{2}).*$', '\\1') | list -%}
 {%- set rules = [
   ('christmas_gift', 'Christmas Gift', md in ['12-24', '12-25', '12-26', '12-31', '01-01']),
   ('birthday', 'Birthday', md in birthdays),

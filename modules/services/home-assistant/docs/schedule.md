@@ -39,7 +39,7 @@ Workdays come from the **Workday** integration (`binary_sensor.workday_sensor_pl
 | Phone battery check | 16:00 | Charge the phone (set time also on the Notifications tab; setting it there makes the picker a set time) |
 | Car part due check | 18:00 | Car part due in a month (same) |
 | Balcony lights on / off | sunset +2 h / sunrise −2 h | the balcony string lights, see [Lights](lights.md); 25 % from 00:00 to 06:00 (fixed) |
-| My birthday / Partner's birthday | 26.07 / 04.10 (a day and month) | the Birthday scene of the balcony lights |
+| My birthday / Partner's birthday | none in the repo: set on the Times table (a day and month), kept in HA's storage and the backups. Empty means no Birthday day | the Birthday scene of the balcony lights |
 
 The curtains also open at a set 15:00 (`automations/blinds.yaml`, its own toggle under Curtains and blinds), only on days the close above comes after it. While the robot cleans the bedroom both moves wait for it: the curtains open or close when it is done, in place of going back where they were.
 

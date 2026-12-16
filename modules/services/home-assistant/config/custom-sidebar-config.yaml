@@ -118,7 +118,7 @@ order:
 # Matched by the user's name, not the username
 exceptions:
   # The usual sidebar without To-do lists and Marketplace
-  - user: Natallia Radziuk
+  - user: Natallia
     extend_from: base
     order:
       - item: /todo

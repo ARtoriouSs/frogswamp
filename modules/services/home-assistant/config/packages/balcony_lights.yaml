@@ -271,8 +271,8 @@ input_datetime:
     icon: mdi:cloud-alert-outline
     has_date: true
     has_time: true
-  # The birthdays for the Birthday scene, only the day and month count. On the Schedule tab (Times), the first
-  # start sets them (automations/timings.yaml)
+  # The birthdays for the Birthday scene, only the day and month count. Set on the Schedule tab (Times), kept
+  # only in HA's storage (and so in the backups), not in the repo. Empty means no Birthday day
   date_birthday_mine:
     name: My birthday
     icon: mdi:cake-variant

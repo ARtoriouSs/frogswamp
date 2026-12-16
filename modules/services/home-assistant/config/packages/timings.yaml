@@ -761,9 +761,6 @@ input_boolean:
   timings_tree_ready:
     name: Tree time pickers set up
     icon: mdi:check
-  timings_birthdays_ready:
-    name: Birthdays set up
-    icon: mdi:check
   timings_balcony_lights_ready:
     name: Balcony lights time pickers set up
     icon: mdi:check

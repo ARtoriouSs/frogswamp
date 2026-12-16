@@ -2212,13 +2212,15 @@ class FrogTimePickers extends HTMLElement {
     const rows = this.rows
       .map((row) => {
         if (row.date) {
-          const [, month = "01", day = "01"] = (row.day || "").split("-");
+          // An empty or unknown date shows "–" and the pickers start at 01.01
+          const set = /^\d{4}-\d{2}-\d{2}/.test(row.day || "");
+          const [, month = "01", day = "01"] = set ? row.day.split("-") : [];
           const months = range(1, 12).map(two);
           const monthName = (m) => new Date(2000, Number(m) - 1, 1).toLocaleDateString("en-GB", { month: "short" });
           const today = new Date(startOfDay(Date.now()));
           let coming = new Date(today.getFullYear(), Number(month) - 1, Number(day));
           if (coming < today) coming = new Date(today.getFullYear() + 1, Number(month) - 1, Number(day));
-          const label = row.day ? coming.toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" }) : "–";
+          const label = set ? coming.toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" }) : "–";
           return `<div class="row" data-key="${row.key}"><div class="head"><span>${escapeHtml(row.name)}</span><b>${label}</b></div>
             <div class="controls">${selectHtml("day", range(1, 31).map(two), day, false)}${selectHtml("month", months, month, false, monthName)}</div></div>`;
         }
