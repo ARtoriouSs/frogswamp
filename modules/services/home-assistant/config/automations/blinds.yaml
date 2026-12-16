@@ -263,7 +263,7 @@
             - action: script.balcony_hot_plate_taken
 
 # The slats of every lowered blind follow sensor.blinds_sun_slats (packages/blind_slats.yaml): as much sun as they
-# let in by blinds day, as little without shutting while the TV is on, shut the other way at blinds night.
+# let in by blinds day, as little without shutting in TV mode, shut the other way at blinds night.
 # Only when that target changes, or when a blind's move ends, so slats turned by hand stay until the sun moves a step.
 # Raised blinds, a blind still moving and an unknown angle are left alone; 1 half-step off counts as there
 - id: repo_blinds_follow_the_sun

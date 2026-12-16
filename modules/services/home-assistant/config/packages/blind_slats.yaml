@@ -4,6 +4,12 @@
 # 9 = default open, 18 = shut by `open` presses (room-side edge down), unknown until a travel or 10 presses one way.
 # The machine itself is custom_templates/blind_slats.jinja. Nothing uses these sensors yet: script.blind_move_planned
 # is a manual test of the move planner
+input_boolean:
+  # Turned on and off by hand only (the Living room tab): the slats let in as little sun as they can
+  tv_mode:
+    name: TV mode
+    icon: mdi:television-shimmer
+
 template:
   - triggers:
       - trigger: state
@@ -168,7 +174,7 @@ template:
         attributes: *slat_attributes
 
   # Where the sun wants the slats: as much sun as they let in by blinds day, as little as they let in without
-  # shutting while the TV is on, shut the other way at blinds night (sun_slats in blind_slats.jinja)
+  # shutting in TV mode, shut the other way at blinds night (sun_slats in blind_slats.jinja)
   - sensor:
       - name: Blinds sun slats
         unique_id: repo_blinds_sun_slats
@@ -178,13 +184,13 @@ template:
         state: >-
           {% from 'blind_slats.jinja' import sun_slats %}
           {% set mode = 'night' if is_state('binary_sensor.blinds_night', 'on')
-             else 'tv' if is_state('remote.living_room_philips_tv', 'on') else 'day' %}
+             else 'tv' if is_state('input_boolean.tv_mode', 'on') else 'day' %}
           {{ (sun_slats(state_attr('sun.sun', 'elevation') | float(0), state_attr('sun.sun', 'azimuth') | float(0),
               mode) | from_json).target }}
         attributes:
           mode: >-
             {{ 'night' if is_state('binary_sensor.blinds_night', 'on')
-               else 'tv' if is_state('remote.living_room_philips_tv', 'on') else 'day' }}
+               else 'tv' if is_state('input_boolean.tv_mode', 'on') else 'day' }}
           profile: >-
             {% from 'blind_slats.jinja' import sun_slats %}
             {{ (sun_slats(state_attr('sun.sun', 'elevation') | float(0), state_attr('sun.sun', 'azimuth') | float(0),
