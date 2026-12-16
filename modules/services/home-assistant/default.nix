@@ -151,6 +151,13 @@ in
         # Files from the Nix store are always dated 1970, so Watchman thinks they never change.
         # Without its scan cache it reads them again after each deploy. Its settings are not in this file
         "rm -f ${stateDir}/.storage/watchman_v2.db*"
+        # Our blinds profile adds the motor command event. A HACS update of Tuya Local puts the stock file back,
+        # so this restores ours before every start
+        ''
+          if [ -d ${stateDir}/custom_components/tuya_local/devices ]; then
+            install -m 0644 ${./tuya-local/zemismart_am25_rollerblind.yaml} ${stateDir}/custom_components/tuya_local/devices/zemismart_am25_rollerblind.yaml
+          fi
+        ''
       ];
       home-assistant-bluetooth-recover = lib.mkIf cfg.recoverBluetooth {
         description = "Reload Home Assistant's Bluetooth integration after the adapter re-appears";

@@ -1,0 +1,231 @@
+# Slat angle of each living room blind, from the motor's own commands (the Motor command event that our
+# Tuya Local profile adds, tuya-local/zemismart_am25_rollerblind.yaml) and from HA's set_cover_position calls,
+# which the motor never reports. State: the angle in half-steps, 0 = shut by `close` presses (room-side edge up),
+# 9 = default open, 18 = shut by `open` presses (room-side edge down), unknown until a travel or 10 presses one way.
+# The machine itself is custom_templates/blind_slats.jinja. Nothing uses these sensors yet: script.blind_move_planned
+# is a manual test of the move planner
+template:
+  - triggers:
+      - trigger: state
+        entity_id: event.blinds_left_door_local_motor_command
+        not_from: [unavailable, unknown]
+        not_to: [unavailable, unknown]
+        id: event
+      # No stop within the step window after a command: that was travel
+      - trigger: state
+        entity_id: event.blinds_left_door_local_motor_command
+        not_to: [unavailable, unknown]
+        for:
+          milliseconds: 1200
+        id: settle
+      - trigger: event
+        event_type: call_service
+        event_data:
+          domain: cover
+          service: set_cover_position
+        id: set_position
+      - trigger: state
+        entity_id: cover.blinds_left_door_local
+        attribute: current_position
+        id: position
+      - trigger: state
+        entity_id: [cover.blinds_left_door_local, event.blinds_left_door_local_motor_command]
+        to: unavailable
+        id: unavailable
+      - trigger: state
+        entity_id: [cover.blinds_left_door_local, event.blinds_left_door_local_motor_command]
+        from: unavailable
+        id: available
+    actions:
+      - variables:
+          cover: cover.blinds_left_door_local
+          slat_sensor: sensor.blind_slats_left_door
+      - &slat_step
+        variables:
+          # `this` isn't there in a trigger block's actions, so the sensor's last state is read by its id
+          machine: "{{ state_attr(slat_sensor, 'machine') or {'angle': none, 'last_dir': none, 'known': false, 'run_len': 0} }}"
+          slat_input: >-
+            {% set kind = trigger.id %}
+            {% set ts = as_timestamp(now()) %}
+            {% set pos = state_attr(cover, 'current_position') %}
+            {% if kind == 'event' %}
+              {{ {'kind': 'event', 'type': trigger.to_state.attributes.event_type,
+                  'ts': as_timestamp(trigger.to_state.state, ts), 'pos': pos} }}
+            {% elif kind == 'set_position' %}
+              {% set data = trigger.event.data.service_data %}
+              {% set ids = data.get('entity_id', []) %}
+              {% set ids = [ids] if ids is string else ids %}
+              {% if cover in ids and data.get('position') is not none %}
+                {{ {'kind': 'set_position', 'target': data.position | int, 'pos': pos, 'ts': ts} }}
+              {% else %}
+                {{ none }}
+              {% endif %}
+            {% elif kind == 'position' %}
+              {{ {'kind': 'position', 'pos': trigger.to_state.attributes.get('current_position'), 'ts': ts} }}
+            {% else %}
+              {{ {'kind': kind, 'ts': ts} }}
+            {% endif %}
+          next: >-
+            {% from 'blind_slats.jinja' import slats_next %}
+            {{ slats_next(machine, slat_input) | from_json if slat_input is mapping else machine }}
+    sensor:
+      - name: Blind slats left / door
+        unique_id: repo_blind_slats_left_door
+        default_entity_id: sensor.blind_slats_left_door
+        icon: mdi:blinds-horizontal-closed
+        state: &slat_state "{{ next.angle if next.known else 'unknown' }}"
+        attributes: &slat_attributes
+          machine: "{{ next }}"
+
+  - triggers:
+      - trigger: state
+        entity_id: event.blinds_middle_local_motor_command
+        not_from: [unavailable, unknown]
+        not_to: [unavailable, unknown]
+        id: event
+      - trigger: state
+        entity_id: event.blinds_middle_local_motor_command
+        not_to: [unavailable, unknown]
+        for:
+          milliseconds: 1200
+        id: settle
+      - trigger: event
+        event_type: call_service
+        event_data:
+          domain: cover
+          service: set_cover_position
+        id: set_position
+      - trigger: state
+        entity_id: cover.blinds_middle_local
+        attribute: current_position
+        id: position
+      - trigger: state
+        entity_id: [cover.blinds_middle_local, event.blinds_middle_local_motor_command]
+        to: unavailable
+        id: unavailable
+      - trigger: state
+        entity_id: [cover.blinds_middle_local, event.blinds_middle_local_motor_command]
+        from: unavailable
+        id: available
+    actions:
+      - variables:
+          cover: cover.blinds_middle_local
+          slat_sensor: sensor.blind_slats_middle
+      - *slat_step
+    sensor:
+      - name: Blind slats middle
+        unique_id: repo_blind_slats_middle
+        default_entity_id: sensor.blind_slats_middle
+        icon: mdi:blinds-horizontal-closed
+        state: *slat_state
+        attributes: *slat_attributes
+
+  - triggers:
+      - trigger: state
+        entity_id: event.blinds_right_local_motor_command
+        not_from: [unavailable, unknown]
+        not_to: [unavailable, unknown]
+        id: event
+      - trigger: state
+        entity_id: event.blinds_right_local_motor_command
+        not_to: [unavailable, unknown]
+        for:
+          milliseconds: 1200
+        id: settle
+      - trigger: event
+        event_type: call_service
+        event_data:
+          domain: cover
+          service: set_cover_position
+        id: set_position
+      - trigger: state
+        entity_id: cover.blinds_right_local
+        attribute: current_position
+        id: position
+      - trigger: state
+        entity_id: [cover.blinds_right_local, event.blinds_right_local_motor_command]
+        to: unavailable
+        id: unavailable
+      - trigger: state
+        entity_id: [cover.blinds_right_local, event.blinds_right_local_motor_command]
+        from: unavailable
+        id: available
+    actions:
+      - variables:
+          cover: cover.blinds_right_local
+          slat_sensor: sensor.blind_slats_right
+      - *slat_step
+    sensor:
+      - name: Blind slats right
+        unique_id: repo_blind_slats_right
+        default_entity_id: sensor.blind_slats_right
+        icon: mdi:blinds-horizontal-closed
+        state: *slat_state
+        attributes: *slat_attributes
+
+script:
+  # A manual test of the move planner, nothing calls it: skips the move, only turns the slats, or runs the
+  # blind's usual move (scripts/blinds.yaml)
+  blind_move_planned:
+    alias: "Blinds: planned move (test)"
+    icon: mdi:blinds-horizontal
+    mode: parallel
+    fields:
+      blind:
+        description: left_door, middle or right
+        required: true
+        example: left_door
+      move:
+        description: full_close, full_close_open, open or open_door; other moves always run in full
+        required: true
+        example: full_close_open
+      max_presses:
+        description: Most slat presses this move may send (for testing the limit)
+        example: 40
+      plan_override:
+        description: 'A plan to run instead of the planner''s, for testing, e.g. {"action": "steps", "segments": [["open", 5]]}'
+    sequence:
+      - variables:
+          cover: "cover.blinds_{{ blind }}_local"
+          limit: "{{ max_presses | default(40) | int(40) }}"
+          plan: >-
+            {% from 'blind_slats.jinja' import slats_plan %}
+            {% if plan_override is defined and plan_override %}
+              {{ plan_override }}
+            {% else %}
+              {{ slats_plan(state_attr('sensor.blind_slats_' ~ blind, 'machine') or {}, move, limit) | from_json }}
+            {% endif %}
+          presses: >-
+            {% set ns = namespace(list=[]) %}
+            {% for segment in plan.get('segments', []) %}
+              {% set ns.list = ns.list + [segment[0]] * (segment[1] | int(0)) %}
+            {% endfor %}
+            {{ ns.list }}
+      - choose:
+          - conditions: "{{ plan.action == 'skip' }}"
+            sequence:
+              - action: logbook.log
+                data:
+                  name: "Blind slats {{ blind }}"
+                  message: "{{ move }} skipped, the blind is already there"
+          - conditions: "{{ plan.action == 'steps' }}"
+            sequence:
+              # The cap holds whatever the plan says, so a bug can't keep the motor pressing
+              - repeat:
+                  for_each: "{{ presses[:limit] }}"
+                  sequence:
+                    - delay: "00:00:01"
+                    - action: "cover.{{ repeat.item }}_cover"
+                      target:
+                        entity_id: "{{ cover }}"
+              - if: "{{ presses | length > limit }}"
+                then:
+                  - action: system_log.write
+                    data:
+                      level: warning
+                      logger: blind_move_planned
+                      message: "{{ blind }} stopped at {{ limit }} presses, the plan had {{ presses | length }}"
+        default:
+          - action: "script.blind_run_{{ blind }}"
+            data:
+              move: "{{ move }}"

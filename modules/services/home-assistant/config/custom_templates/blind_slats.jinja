@@ -1,0 +1,153 @@
+{# Slat angle state machine for the living room blinds (packages/blind_slats.yaml).
+   The angle counts half-steps: 0 = shut by `close` presses (room-side edge up), 9 = default open,
+   18 = shut by `open` presses (room-side edge down). A press turns 2, the first press after a change of
+   direction turns 1 (the cord takes up its slack), and the ends clamp. The motor reports each press as an
+   `open`/`close` then `stop` on dp 1 about 0.1 s later. Travel has no quick `stop`, and HA's own
+   set_cover_position sends nothing at all, so that comes in as its own input #}
+{%- set SLAT_RANGE = 18 -%}
+{%- set FULL_STEP = 2 -%}
+{%- set SLACK_STEP = 1 -%}
+{%- set DEFAULT_OPEN = 9 -%}
+{%- set SATURATE_PRESSES = 10 -%}
+{%- set STEP_WINDOW = 1.0 -%}
+{%- set POS_TOLERANCE = 2 -%}
+{%- set AWAY_LIMIT = 60 -%}
+{%- set MAX_PRESSES = 40 -%}
+
+{%- macro _travel(ns, dir) -%}
+  {%- set ns.angle = 0 if dir == 'close' else SLAT_RANGE -%}
+  {%- set ns.last_dir = dir -%}
+  {%- set ns.known = true -%}
+  {%- set ns.run_dir = none -%}
+  {%- set ns.run_len = 0 -%}
+{%- endmacro -%}
+
+{%- macro _press(ns, dir) -%}
+  {%- set step = FULL_STEP if dir == ns.last_dir else SLACK_STEP -%}
+  {%- if ns.known -%}
+    {%- set moved = ns.angle + step if dir == 'open' else ns.angle - step -%}
+    {%- set ns.angle = [0, [moved, SLAT_RANGE] | min] | max -%}
+  {%- endif -%}
+  {%- set ns.last_dir = dir -%}
+  {%- if ns.run_dir == dir -%}
+    {%- set ns.run_len = ns.run_len + 1 -%}
+  {%- else -%}
+    {%- set ns.run_dir = dir -%}
+    {%- set ns.run_len = 1 -%}
+  {%- endif -%}
+  {#- That many presses one way reach the end from any angle -#}
+  {%- if ns.run_len >= SATURATE_PRESSES -%}
+    {%- set ns.angle = 0 if dir == 'close' else SLAT_RANGE -%}
+    {%- set ns.known = true -%}
+  {%- endif -%}
+{%- endmacro -%}
+
+{%- macro _state(ns) -%}
+{{- {'angle': ns.angle, 'last_dir': ns.last_dir, 'known': ns.known, 'pos': ns.pos, 'cmd': ns.cmd,
+     'cmd_ts': ns.cmd_ts, 'cmd_pos': ns.cmd_pos, 'run_dir': ns.run_dir, 'run_len': ns.run_len,
+     'away_ts': ns.away_ts} | to_json -}}
+{%- endmacro -%}
+
+{%- macro slats_next(state, input) -%}
+{%- set ns = namespace(angle=state.get('angle'), last_dir=state.get('last_dir'), known=state.get('known', false),
+    pos=state.get('pos'), cmd=state.get('cmd'), cmd_ts=state.get('cmd_ts'), cmd_pos=state.get('cmd_pos'),
+    run_dir=state.get('run_dir'), run_len=state.get('run_len', 0), away_ts=state.get('away_ts')) -%}
+{%- set kind = input.kind -%}
+{%- set ts = input.ts -%}
+{%- if kind == 'event' and input.type in ['open', 'close'] -%}
+  {#- A command still open from before never got a quick stop, so it was travel -#}
+  {%- if ns.cmd and ts - ns.cmd_ts > STEP_WINDOW -%}
+    {%- set _ = _travel(ns, ns.cmd) -%}
+  {%- endif -%}
+  {%- set ns.cmd = input.type -%}
+  {%- set ns.cmd_ts = ts -%}
+  {%- set ns.cmd_pos = input.get('pos') -%}
+{%- elif kind == 'event' and input.type == 'stop' -%}
+  {%- if ns.cmd -%}
+    {#- Only the time tells a press from travel: the position the cover shows at a stop can be a late
+        report of an earlier move -#}
+    {%- if ts - ns.cmd_ts <= STEP_WINDOW -%}
+      {%- set _ = _press(ns, ns.cmd) -%}
+    {%- else -%}
+      {%- set _ = _travel(ns, ns.cmd) -%}
+    {%- endif -%}
+    {%- set ns.cmd = none -%}
+  {%- endif -%}
+{%- elif kind == 'settle' -%}
+  {%- if ns.cmd and ts - ns.cmd_ts >= STEP_WINDOW -%}
+    {%- set _ = _travel(ns, ns.cmd) -%}
+    {%- set ns.cmd = none -%}
+  {%- endif -%}
+{%- elif kind == 'set_position' -%}
+  {#- Down to the current position or lower shuts the slats even on a blind that is already down -#}
+  {%- set _ = _travel(ns, 'close' if input.pos is none or input.target <= input.pos else 'open') -%}
+  {#- The motor may never report this move, so the target stands in for the next report -#}
+  {%- set ns.pos = input.target -%}
+{%- elif kind == 'position' -%}
+  {#- Fallback for travel whose dp 1 was missed. Each report is compared with the last one, since presses
+      past the end creep about 1 % each -#}
+  {%- if ns.pos is not none and input.pos is not none and (input.pos - ns.pos) | abs > POS_TOLERANCE -%}
+    {%- set _ = _travel(ns, 'close' if input.pos < ns.pos else 'open') -%}
+  {%- endif -%}
+  {%- set ns.pos = input.pos -%}
+{%- elif kind == 'unavailable' -%}
+  {%- set ns.away_ts = ns.away_ts if ns.away_ts is not none else ts -%}
+{%- elif kind == 'available' -%}
+  {%- if ns.away_ts is not none and ts - ns.away_ts > AWAY_LIMIT -%}
+    {%- set ns.known = false -%}
+    {%- set ns.angle = none -%}
+    {%- set ns.run_dir = none -%}
+    {%- set ns.run_len = 0 -%}
+  {%- endif -%}
+  {%- set ns.away_ts = none -%}
+{%- endif -%}
+{{- _state(ns) -}}
+{%- endmacro -%}
+
+{#- Presses that take `angle` (last press `last_dir`) to `target`, as at most 2 segments; none when no plan fits -#}
+{%- macro _reach(angle, last_dir, target) -%}
+{%- set best = namespace(total=99, segments=none) -%}
+{%- for first in ['open', 'close'] -%}
+  {%- for k1 in range(1, SATURATE_PRESSES + 1) -%}
+    {%- set ns = namespace(angle=angle, last_dir=last_dir, known=true, run_dir=none, run_len=0) -%}
+    {%- for i in range(k1) -%}{%- set _ = _press(ns, first) -%}{%- endfor -%}
+    {%- if ns.angle == target and k1 < best.total -%}
+      {%- set best.total = k1 -%}
+      {%- set best.segments = [[first, k1]] -%}
+    {%- endif -%}
+    {%- set second = 'close' if first == 'open' else 'open' -%}
+    {%- set after_first = namespace(angle=ns.angle, last_dir=ns.last_dir) -%}
+    {%- for k2 in range(1, SATURATE_PRESSES + 1) -%}
+      {%- set ns2 = namespace(angle=after_first.angle, last_dir=after_first.last_dir, known=true, run_dir=none, run_len=0) -%}
+      {%- for i in range(k2) -%}{%- set _ = _press(ns2, second) -%}{%- endfor -%}
+      {%- if ns2.angle == target and k1 + k2 < best.total -%}
+        {%- set best.total = k1 + k2 -%}
+        {%- set best.segments = [[first, k1], [second, k2]] -%}
+      {%- endif -%}
+    {%- endfor -%}
+  {%- endfor -%}
+{%- endfor -%}
+{{- best.segments | to_json -}}
+{%- endmacro -%}
+
+{#- Plan a blinds_run move from the slat state: skip it, only turn the slats, or run the full move -#}
+{%- macro slats_plan(state, move, max_presses=MAX_PRESSES) -%}
+{%- set pos = state.get('pos') -%}
+{%- set known = state.get('known', false) and state.get('angle') is not none -%}
+{%- set down = pos is not none and pos <= POS_TOLERANCE -%}
+{%- set result = {'action': 'full'} -%}
+{%- if move in ['open', 'open_door'] and pos is not none and pos >= 100 - POS_TOLERANCE -%}
+  {%- set result = {'action': 'skip'} -%}
+{%- elif move in ['full_close', 'full_close_open'] and known and down -%}
+  {%- set target = 0 if move == 'full_close' else DEFAULT_OPEN -%}
+  {%- if state.angle == target -%}
+    {%- set result = {'action': 'skip'} -%}
+  {%- else -%}
+    {%- set segments = _reach(state.angle, state.get('last_dir'), target) | from_json -%}
+    {%- if segments and segments | map(attribute=1) | sum <= max_presses -%}
+      {%- set result = {'action': 'steps', 'segments': segments} -%}
+    {%- endif -%}
+  {%- endif -%}
+{%- endif -%}
+{{- result | to_json -}}
+{%- endmacro -%}
