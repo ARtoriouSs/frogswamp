@@ -136,12 +136,12 @@ blind_run_left_door:
              else {'full_close_open': 9, 'open': 9, 'open_door': 9, 'slats_reset': 9}.get(move) }}
     - choose:
         # Close: always the single position command, quicker than turning the slats step by step.
-        # Open (full_close_open) travels down only from fully up, or when the angle of a lowered blind is unknown
-        # (the command makes it known at 0). A blind part-way up or down with a known angle only turns its slats
+        # Open (full_close_open) closes first unless the blind reports 0 % with a known angle: then only its slats
+        # turn. The command also makes an unknown angle known at 0
         - conditions: "{{ move in ['full_close', 'full_close_open'] }}"
           sequence:
             - if: >-
-                {{ move == 'full_close' or start >= 98 or (start <= 2 and not slats_known) }}
+                {{ move == 'full_close' or start > 0 or not slats_known }}
               then:
                 - action: cover.set_cover_position
                   target:
@@ -217,8 +217,7 @@ blind_run_left_door:
               target:
                 entity_id: "{{ blind }}"
     # The slats to their target from the angle the slat sensor knows, exactly.
-    # With the angle unknown, the fixed presses from before: 5 up from shut give the default open, 10 reach the end.
-    # A blind part-way up with an unknown angle first gets 10 presses down to shut them at 0
+    # With the angle unknown, the fixed presses from before: 5 up from shut give the default open, 10 reach the end
     - if: "{{ slat_target is not none }}"
       then:
         - delay: "00:00:01"
@@ -226,10 +225,7 @@ blind_run_left_door:
             planned: >-
               {% from 'blind_slats.jinja' import slats_to %}
               {{ slats_to(state_attr(slat_sensor, 'machine') or {}, slat_target) | from_json }}
-            presses: >-
-              {{ planned if planned is not none
-                 else (['close'] * 10 if 2 < start < 98 and move == 'full_close_open' else [])
-                      + ['open'] * (10 if slat_target == 18 else 5) }}
+            presses: "{{ planned if planned is not none else ['open'] * (10 if slat_target == 18 else 5) }}"
         # At most 40 steps (blind_slats.jinja's MAX_PRESSES), whatever the plan says. `shut` is a position 0
         # command: on a lowered blind it shuts the slats at 0 in one go, quicker than pressing all the way
         - repeat:
