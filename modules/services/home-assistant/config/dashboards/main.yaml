@@ -8899,6 +8899,18 @@ views:
             icon: *cover_icon
             entity: cover.blinds_right_local
             primary: Right
+          # Drawn from the cover position and the slat sensors (packages/blind_slats.yaml)
+          - type: custom:frog-blinds-card
+            blinds:
+              - name: Left (door)
+                cover: cover.blinds_left_door_local
+                slats: sensor.blind_slats_left_door
+              - name: Middle
+                cover: cover.blinds_middle_local
+                slats: sensor.blind_slats_middle
+              - name: Right
+                cover: cover.blinds_right_local
+                slats: sensor.blind_slats_right
           - &scene
             <<: &scene_base
               type: custom:mushroom-template-card
