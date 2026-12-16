@@ -6311,6 +6311,163 @@ views:
               rows: 1
             tap_action:
               action: more-info
+      # Tokens per day or hour, and their price at API prices (the subscription doesn't charge it) on the right
+      # scale and in the hover. From the voice bridge's totals (claude_bridge sensor.py), one chart per choice
+      - type: grid
+        column_span: 2
+        cards:
+          - type: heading
+            heading: Assistant
+            icon: mdi:robot-outline
+          - type: tile
+            entity: input_select.assistant_usage_view
+            name: Show
+            features:
+              - type: select-options
+            grid_options:
+              columns: full
+          - &assistant_chart
+            type: custom:frog-daily-chart
+            title: "Assistant tokens"
+            range: input_select.uptime_range
+            visibility:
+              - condition: state
+                entity: input_select.assistant_usage_view
+                state: Total
+            series:
+              - entity: sensor.assistant_tokens
+                stat: change
+                name: Tokens
+                color: "#3b82f6"
+                bar: true
+              - entity: sensor.assistant_cost
+                stat: change
+                name: Price
+                unit: USD
+                color: "#22c55e"
+                axis: right
+                hidden: true
+                decimals: 2
+          - <<: *assistant_chart
+            title: "Assistant tokens: Assist"
+            visibility:
+              - condition: state
+                entity: input_select.assistant_usage_view
+                state: Assist
+            series:
+              - entity: sensor.assistant_tokens_assist
+                stat: change
+                name: Tokens
+                color: "#3b82f6"
+                bar: true
+              - entity: sensor.assistant_cost_assist
+                stat: change
+                name: Price
+                unit: USD
+                color: "#22c55e"
+                axis: right
+                hidden: true
+                decimals: 2
+          - <<: *assistant_chart
+            title: "Assistant tokens: Telegram"
+            visibility:
+              - condition: state
+                entity: input_select.assistant_usage_view
+                state: Telegram
+            series:
+              - entity: sensor.assistant_tokens_telegram
+                stat: change
+                name: Tokens
+                color: "#3b82f6"
+                bar: true
+              - entity: sensor.assistant_cost_telegram
+                stat: change
+                name: Price
+                unit: USD
+                color: "#22c55e"
+                axis: right
+                hidden: true
+                decimals: 2
+          - <<: *assistant_chart
+            title: "Assistant tokens: Weekly report"
+            visibility:
+              - condition: state
+                entity: input_select.assistant_usage_view
+                state: Weekly report
+            series:
+              - entity: sensor.assistant_tokens_report
+                stat: change
+                name: Tokens
+                color: "#3b82f6"
+                bar: true
+              - entity: sensor.assistant_cost_report
+                stat: change
+                name: Price
+                unit: USD
+                color: "#22c55e"
+                axis: right
+                hidden: true
+                decimals: 2
+          - <<: *assistant_chart
+            title: "Assistant tokens: Owner"
+            visibility:
+              - condition: state
+                entity: input_select.assistant_usage_view
+                state: Owner
+            series:
+              - entity: sensor.assistant_tokens_owner
+                stat: change
+                name: Tokens
+                color: "#3b82f6"
+                bar: true
+              - entity: sensor.assistant_cost_owner
+                stat: change
+                name: Price
+                unit: USD
+                color: "#22c55e"
+                axis: right
+                hidden: true
+                decimals: 2
+          - <<: *assistant_chart
+            title: "Assistant tokens: Partner"
+            visibility:
+              - condition: state
+                entity: input_select.assistant_usage_view
+                state: Partner
+            series:
+              - entity: sensor.assistant_tokens_partner
+                stat: change
+                name: Tokens
+                color: "#3b82f6"
+                bar: true
+              - entity: sensor.assistant_cost_partner
+                stat: change
+                name: Price
+                unit: USD
+                color: "#22c55e"
+                axis: right
+                hidden: true
+                decimals: 2
+          - <<: *assistant_chart
+            title: "Assistant tokens: Guest"
+            visibility:
+              - condition: state
+                entity: input_select.assistant_usage_view
+                state: Guest
+            series:
+              - entity: sensor.assistant_tokens_guest
+                stat: change
+                name: Tokens
+                color: "#3b82f6"
+                bar: true
+              - entity: sensor.assistant_cost_guest
+                stat: change
+                name: Price
+                unit: USD
+                color: "#22c55e"
+                axis: right
+                hidden: true
+                decimals: 2
 
   # The usage cards are the same as on the built-in Energy page. Devices are set up there
   # (Settings → Dashboards → Energy). Costs and prices: packages/energy_cost.yaml

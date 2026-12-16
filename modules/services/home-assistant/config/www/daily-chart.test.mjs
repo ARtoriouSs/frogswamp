@@ -502,3 +502,22 @@ test("time pickers: changing the weekday sets its helper", () => {
     ["input_select", "select_option", { entity_id: "input_select.time_weekday_weekly_report", option: "Friday" }],
   ]);
 });
+
+test("daily chart: a hidden series draws nothing but keeps its right axis and its value in the hover", () => {
+  const card = new t.FrogDailyChart();
+  card.setConfig({ series: [
+    { entity: "sensor.tokens", stat: "change", name: "Tokens", color: "#3b82f6", bar: true },
+    { entity: "sensor.cost", stat: "change", name: "Price", unit: "USD", color: "#22c55e", axis: "right", hidden: true, decimals: 2 },
+  ] });
+  const p = t.period("Week", 1);
+  card.period = p;
+  card.lines = [[{ time: p.start, value: 52000 }], [{ time: p.start, value: 0.137 }]];
+  const svg = card.chart(600, p, card.lines);
+  assert.ok(svg.includes('fill="#3b82f6"'));
+  assert.ok(!svg.includes("#22c55e"));
+  // the right axis starts at 0 like the bars, with the price's decimals
+  assert.match(svg, /text-anchor="start">0\.00</);
+  const html = card.hoverAt(p.start + 3600000).html;
+  assert.match(html, /Tokens: 52000/);
+  assert.match(html, /Price: 0\.14 USD/);
+});

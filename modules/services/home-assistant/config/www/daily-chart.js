@@ -69,6 +69,8 @@
 //     - entity: sensor.pixel_7_total_calories_burned
 //       stat: change                      (change for daily totals, or mean / min / max)
 //       axis: right                       (optional, a second scale on the right)
+//       hidden: true                      (optional, not drawn: only its scale, from 0, and its value in the hover)
+//       decimals: 2                       (optional, digits after the point in the hover and on its scale)
 //       skip_today: true                  (optional, today is not over yet)
 //     - entity: [sensor.phone_steps, sensor.watch_steps]
 //       stat: change                      (a list of entities draws the highest value of each day)
@@ -960,7 +962,7 @@ class FrogDailyChart extends WellnessCard {
     const low = Math.min(...values);
     const high = Math.max(...values);
     const margin = (high - low) * 0.1 || Math.abs(high) * 0.1 || 1;
-    const fromZero = lines.some((_, index) => onAxis(index) && this.isBar(index));
+    const fromZero = lines.some((_, index) => onAxis(index) && (this.isBar(index) || series[index].hidden));
     return { low: fromZero ? 0 : Math.max(0, low - margin), high: high + margin };
   }
 
@@ -987,13 +989,14 @@ class FrogDailyChart extends WellnessCard {
         const scale = scales[axis];
         if (!scale) continue;
         const value = scale.low + ((scale.high - scale.low) * i) / 4;
-        svg += `<text x="${position}" y="${top + 4}" text-anchor="${anchor}">${formatValue(value)}</text>`;
+        const decimals = series.find((line) => (line.axis || "left") === axis && line.decimals !== undefined)?.decimals;
+        svg += `<text x="${position}" y="${top + 4}" text-anchor="${anchor}">${decimals === undefined ? formatValue(value) : value.toFixed(decimals)}</text>`;
       }
     }
     svg += tickLabels(p, x, plotWidth, HEIGHT - 6);
 
     // Bars side by side in each day, or one stacked column
-    const bars = series.map((_, index) => index).filter((index) => this.isBar(index));
+    const bars = series.map((_, index) => index).filter((index) => this.isBar(index) && !series[index].hidden);
     if (bars.length) {
       const slot = x(p.start + DAY_MS) - x(p.start);
       const columns = stack ? 1 : bars.length;
@@ -1013,7 +1016,7 @@ class FrogDailyChart extends WellnessCard {
 
     // Lines join every point, also over days without a value. Dots for daily lines with few points, on Day where a value came in
     lines.forEach((line, index) => {
-      if (this.isBar(index) || !line.length) return;
+      if (this.isBar(index) || !line.length || series[index].hidden) return;
       const { color, axis = "left", dashed, width: lineWidth = 2 } = series[index];
       const path = line.map((point, i) => `${i ? "L" : "M"}${at(point.time)},${y(point.value, axis)}`).join("");
       svg += `<path d="${path}" fill="none" stroke="${color}" stroke-width="${lineWidth}" stroke-linejoin="round"${dashed ? ' stroke-dasharray="6 4"' : ""}/>`;
@@ -1039,7 +1042,8 @@ class FrogDailyChart extends WellnessCard {
         if (p.isDay && line.day === false) return "";
         const points = this.lines[index];
         const value = p.isDay ? valueAt(points, time) : points.find((point) => point.time === day)?.value;
-        const text = value === null || value === undefined ? "–" : `${formatValue(value)}${line.unit ? ` ${line.unit}` : ""}`;
+        const shown = line.decimals === undefined ? formatValue(value) : Number(value).toFixed(line.decimals);
+        const text = value === null || value === undefined ? "–" : `${shown}${line.unit ? ` ${line.unit}` : ""}`;
         return `<div><i style="background:${line.color}"></i>${line.name}: ${text}</div>`;
       })
       .join("");
