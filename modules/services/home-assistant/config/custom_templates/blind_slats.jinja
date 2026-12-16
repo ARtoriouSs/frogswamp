@@ -16,6 +16,8 @@
 {%- set POS_TOLERANCE = 2 -%}
 {%- set AWAY_LIMIT = 60 -%}
 {%- set MAX_PRESSES = 40 -%}
+{#- A target angle counts as reached 1 half-step either side: exact would often cost 2 more presses -#}
+{%- set ANGLE_TOLERANCE = 1 -%}
 
 {%- macro _travel(ns, dir) -%}
   {%- set ns.angle = 0 if dir == 'close' else SLAT_RANGE -%}
@@ -116,15 +118,17 @@
 {{- _state(ns) -}}
 {%- endmacro -%}
 
-{#- Presses that take `angle` (last press `last_dir`) to `target`, as at most 2 segments; none when no plan fits -#}
-{%- macro _reach(angle, last_dir, target) -%}
-{%- set best = namespace(total=99, segments=none) -%}
+{#- Presses that take `angle` (last press `last_dir`) to within `tolerance` of `target`, as at most 2 segments:
+    the fewest presses, then the smallest miss. None when no plan fits -#}
+{%- macro _reach(angle, last_dir, target, tolerance=0) -%}
+{%- set best = namespace(score=9999, segments=none) -%}
 {%- for first in ['open', 'close'] -%}
   {%- for k1 in range(1, SATURATE_PRESSES + 1) -%}
     {%- set ns = namespace(angle=angle, last_dir=last_dir, known=true, run_dir=none, run_len=0) -%}
     {%- for i in range(k1) -%}{%- set _ = _press(ns, first) -%}{%- endfor -%}
-    {%- if ns.angle == target and k1 < best.total -%}
-      {%- set best.total = k1 -%}
+    {%- set score = k1 * 10 + (ns.angle - target) | abs -%}
+    {%- if (ns.angle - target) | abs <= tolerance and score < best.score -%}
+      {%- set best.score = score -%}
       {%- set best.segments = [[first, k1]] -%}
     {%- endif -%}
     {%- set second = 'close' if first == 'open' else 'open' -%}
@@ -132,8 +136,9 @@
     {%- for k2 in range(1, SATURATE_PRESSES + 1) -%}
       {%- set ns2 = namespace(angle=after_first.angle, last_dir=after_first.last_dir, known=true, run_dir=none, run_len=0) -%}
       {%- for i in range(k2) -%}{%- set _ = _press(ns2, second) -%}{%- endfor -%}
-      {%- if ns2.angle == target and k1 + k2 < best.total -%}
-        {%- set best.total = k1 + k2 -%}
+      {%- set score = (k1 + k2) * 10 + (ns2.angle - target) | abs -%}
+      {%- if (ns2.angle - target) | abs <= tolerance and score < best.score -%}
+        {%- set best.score = score -%}
         {%- set best.segments = [[first, k1], [second, k2]] -%}
       {%- endif -%}
     {%- endfor -%}
@@ -143,7 +148,7 @@
 {%- endmacro -%}
 
 {#- Plan a blinds_run move from the slat state: skip it, only turn the slats, or run the full move -#}
-{%- macro slats_plan(state, move, max_presses=MAX_PRESSES) -%}
+{%- macro slats_plan(state, move, max_presses=MAX_PRESSES, tolerance=ANGLE_TOLERANCE) -%}
 {%- set pos = state.get('pos') -%}
 {%- set known = state.get('known', false) and state.get('angle') is not none -%}
 {%- set down = pos is not none and pos <= POS_TOLERANCE -%}
@@ -151,15 +156,37 @@
 {%- if move in ['open', 'open_door'] and pos is not none and pos >= 100 - POS_TOLERANCE -%}
   {%- set result = {'action': 'skip'} -%}
 {%- elif move in ['full_close', 'full_close_open'] and known and down -%}
-  {%- set target = 0 if move == 'full_close' else DEFAULT_OPEN -%}
-  {%- if state.angle == target -%}
+  {#- Full close ends with the slats shut the other way, room-side edge down -#}
+  {%- set target = SLAT_RANGE if move == 'full_close' else DEFAULT_OPEN -%}
+  {%- if (state.angle - target) | abs <= tolerance -%}
     {%- set result = {'action': 'skip'} -%}
   {%- else -%}
-    {%- set segments = _reach(state.angle, state.get('last_dir'), target) | from_json -%}
+    {%- set segments = _reach(state.angle, state.get('last_dir'), target, tolerance) | from_json -%}
     {%- if segments and segments | map(attribute=1) | sum <= max_presses -%}
       {%- set result = {'action': 'steps', 'segments': segments} -%}
     {%- endif -%}
   {%- endif -%}
 {%- endif -%}
 {{- result | to_json -}}
+{%- endmacro -%}
+
+{#- The slat presses, one direction per press, that take the slats to within `tolerance` of `target`: [] when they
+    are there already, none when the angle is unknown or no plan fits in MAX_PRESSES. Used by scripts/blinds.yaml -#}
+{%- macro slats_to(state, target, tolerance=ANGLE_TOLERANCE) -%}
+{%- set result = namespace(presses=none) -%}
+{%- if state.get('known', false) and state.get('angle') is not none -%}
+  {%- if (state.angle - target) | abs <= tolerance -%}
+    {%- set result.presses = [] -%}
+  {%- else -%}
+    {%- set segments = _reach(state.angle, state.get('last_dir'), target, tolerance) | from_json -%}
+    {%- if segments -%}
+      {%- set flat = namespace(list=[]) -%}
+      {%- for segment in segments -%}
+        {%- for i in range(segment[1]) -%}{%- set flat.list = flat.list + [segment[0]] -%}{%- endfor -%}
+      {%- endfor -%}
+      {%- if flat.list | length <= MAX_PRESSES -%}{%- set result.presses = flat.list -%}{%- endif -%}
+    {%- endif -%}
+  {%- endif -%}
+{%- endif -%}
+{{- result.presses | to_json -}}
 {%- endmacro -%}

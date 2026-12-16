@@ -40,6 +40,8 @@ blinds_run:
              and (states('sensor.balcony_plug_power') | float(0) > 500
                   or (state_attr('input_datetime.balcony_door_lease_until', 'timestamp') or 0) > now().timestamp()) }}
         blinds: "{{ base_blinds | reject('eq', 'left_door') | list if door_deferred else base_blinds }}"
+        # The balcony button closes the door like "Жалюзи" by voice: Full close at blinds night, Reset by day
+        door_close_move: "{{ 'full_close' if is_state('binary_sensor.blinds_night', 'on') else 'full_close_open' }}"
         # The balcony window open: the door blind could catch on it, so it only turns its slats and stops
         door_held: >-
           {{ 'left_door' in blinds and move not in ['slats_open', 'slats_close', 'slats_reset', 'stop']
@@ -60,7 +62,8 @@ blinds_run:
               title: "{{ 'Жалюзи открываются' if opening else 'Жалюзи закрываются' }}"
               message: >-
                 {{ {'open': 'Открыть', 'full_close': 'Закрыть полностью', 'full_close_open': 'Закрыть полностью и открыть',
-                    'open_door': 'Открыть дверь', 'close_door': 'Закрыть дверь, ламели открыты', 'slats_open': 'Ламели открыть',
+                    'open_door': 'Открыть дверь',
+                    'close_door': 'Закрыть дверь' if door_close_move == 'full_close' else 'Закрыть дверь, ламели открыты', 'slats_open': 'Ламели открыть',
                     'slats_close': 'Ламели закрыть', 'slats_reset': 'Ламели сбросить', 'raise': 'Поднять',
                     'raise_reset': 'Поднять и сбросить'}.get(move, move | replace('_', ' ')) }}
     # A later move of the door blind replaces the put off close
@@ -100,7 +103,7 @@ blinds_run:
               entity_id: "script.blind_run_{{ repeat.item }}"
             data:
               variables:
-                move: "{{ 'full_close_open' if move == 'close_door' else move }}"
+                move: "{{ door_close_move if move == 'close_door' else move }}"
 
 blind_run_left_door:
   alias: "Blinds: run a move on left / door"
@@ -113,31 +116,47 @@ blind_run_left_door:
   variables:
     blind: cover.blinds_left_door_local
   sequence: &blind_sequence
+    - variables:
+        slat_sensor: "{{ blind | replace('cover.blinds_', 'sensor.blind_slats_') | replace('_local', '') }}"
+        # Read before the command: the position data point is also the target, so it can jump to 0 at once
+        start: "{{ state_attr(blind, 'current_position') | int(100) }}"
+        slats_known: "{{ (state_attr(slat_sensor, 'machine') or {}).get('known', false) }}"
+        # Where the slats end (packages/blind_slats.yaml): a full close shuts them the other way, room-side edge
+        # down (18), the other moves leave them at the default open (9)
+        slat_target: >-
+          {{ {'full_close': 18, 'full_close_open': 9, 'open': 9, 'open_door': 9, 'slats_reset': 9}.get(move) }}
     - choose:
-        - conditions: "{{ move in ['full_close', 'open', 'full_close_open'] }}"
+        - conditions: "{{ move in ['full_close', 'full_close_open'] }}"
           sequence:
-            # Read before the command: the position data point is also the target, so it can jump to 0 at once
-            - variables:
-                start: "{{ state_attr(blind, 'current_position') | int(100) }}"
-            - action: cover.set_cover_position
-              target:
-                entity_id: "{{ blind }}"
-              data:
-                position: 0
-            # One slat step after arriving: a blind that was already down barely moves, so its slats
-            # stop a step short. The step stops a blind still on its way, and the motors can't tell when
-            # they stop (the position can jump to the target at once), so this waits the time the run
-            # needs: 3 s for the slats to turn before it travels, then 0.47 s per percent
-            - if: "{{ move in ['full_close', 'full_close_open'] }}"
+            # Already down with a known slat angle: no travel, only the slats turn below
+            - if: "{{ not (start <= 2 and slats_known) }}"
               then:
+                - action: cover.set_cover_position
+                  target:
+                    entity_id: "{{ blind }}"
+                  data:
+                    position: 0
+                # One slat step after arriving: a blind that was already down barely moves, so its slats
+                # stop a step short. The step stops a blind still on its way, and the motors can't tell when
+                # they stop (the position can jump to the target at once), so this waits the time the run
+                # needs: 3 s for the slats to turn before it travels, then 0.47 s per percent
                 - delay:
                     milliseconds: "{{ 3000 + start * 470 }}"
                 - delay: "00:00:01"
                 - action: cover.close_cover
                   target:
                     entity_id: "{{ blind }}"
-        # A bit off the floor for the robot vacuum: 20 here is 80% in the Tuya app. A blind that is higher stays there.
-        # The slat step first is for the same reason as in open_door
+        - conditions: "{{ move == 'open' }}"
+          sequence:
+            - if: "{{ start < 98 }}"
+              then:
+                - action: cover.set_cover_position
+                  target:
+                    entity_id: "{{ blind }}"
+                  data:
+                    position: 100
+                - delay:
+                    milliseconds: "{{ 3000 + (100 - start) * 470 }}"
         - conditions: "{{ move in ['raise', 'raise_reset'] }}"
           sequence:
             - variables:
@@ -185,8 +204,26 @@ blind_run_left_door:
             - action: "cover.{{ 'open' if move == 'slats_open' else 'close' }}_cover"
               target:
                 entity_id: "{{ blind }}"
-    # Slats reset: five slat steps, 1 s apart. On its own, or as the end of a move that leaves the slats open
-    - if: "{{ move in ['slats_reset', 'open', 'full_close_open', 'raise_reset'] }}"
+    # The slats to their target from the angle the slat sensor knows, 1 half-step either side is close enough.
+    # With the angle unknown, the fixed presses from before: 5 up from shut give the default open, 10 reach the end
+    - if: "{{ slat_target is not none }}"
+      then:
+        - delay: "00:00:01"
+        - variables:
+            planned: >-
+              {% from 'blind_slats.jinja' import slats_to %}
+              {{ slats_to(state_attr(slat_sensor, 'machine') or {}, slat_target) | from_json }}
+            presses: "{{ planned if planned is not none else ['open'] * (10 if slat_target == 18 else 5) }}"
+        # At most 40 presses (blind_slats.jinja's MAX_PRESSES), whatever the plan says
+        - repeat:
+            for_each: "{{ presses[:40] }}"
+            sequence:
+              - delay: "00:00:01"
+              - action: "cover.{{ repeat.item }}_cover"
+                target:
+                  entity_id: "{{ blind }}"
+    # After a raise for the robot vacuum, five slat steps up as before
+    - if: "{{ move == 'raise_reset' }}"
       then:
         - repeat:
             count: 5
@@ -220,7 +257,7 @@ blind_run_right:
     blind: cover.blinds_right_local
   sequence: *blind_sequence
 
-# The balcony button: an open door blind gets a Reset of its own (closes, then the slats open),
+# The balcony button: an open door blind closes (Full close at blinds night, Reset by day, see blinds_run),
 # otherwise it opens fully, also from the middle
 blinds_balcony_toggle:
   alias: "Blinds: toggle balcony"
@@ -233,7 +270,7 @@ blinds_balcony_toggle:
         - action: script.blinds_open_door
 
 blinds_close_door:
-  alias: "Blinds: close door, slats open"
+  alias: "Blinds: close door"
   icon: mdi:door-closed
   sequence:
     - action: script.turn_on

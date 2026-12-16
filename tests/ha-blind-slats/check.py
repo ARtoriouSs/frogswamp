@@ -176,19 +176,6 @@ def test_reset_from_the_other_end():
     assert plan(known_at(18, "open", pos_=0), "full_close_open") == {"action": "steps", "segments": [["close", 5]]}
 
 
-def test_reset_needs_a_reversal_for_odd_parity():
-    # 4 open: 6, 8, 10 never hits 9; 3 open to 10, then 1 close (slack) to 9
-    assert plan(known_at(4, "open", pos_=0), "full_close_open") == {"action": "steps", "segments": [["open", 3], ["close", 1]]}
-
-
-def test_full_close_when_down_with_open_slats_only_turns_slats():
-    assert plan(known_at(9, "open", pos_=0), "full_close") == {"action": "steps", "segments": [["close", 5]]}
-
-
-def test_full_close_when_closed_skips():
-    assert plan(known_at(0, "close", pos_=0), "full_close") == {"action": "skip"}
-
-
 def test_open_when_gathered_skips():
     assert plan(known_at(18, "open", pos_=99), "open") == {"action": "skip"}
 
@@ -214,6 +201,54 @@ def test_every_angle_can_reach_default_open():
     for angle in range(0, 19):
         for last in ("open", "close", None):
             assert plan(known_at(angle, last, pos_=0), "full_close_open")["action"] in ("skip", "steps"), (angle, last)
+
+
+def test_exact_reset_needs_a_reversal_for_odd_parity():
+    # 4 open: 6, 8, 10 never hits 9; 3 open to 10, then 1 close (slack) to 9
+    assert plan(known_at(4, "open", pos_=0), "full_close_open", tolerance=0) == {"action": "steps", "segments": [["open", 3], ["close", 1]]}
+
+
+def test_reset_stops_one_half_step_off():
+    # 6, 8: one off 9 is close enough, no reversal
+    assert plan(known_at(4, "open", pos_=0), "full_close_open") == {"action": "steps", "segments": [["open", 2]]}
+
+
+def test_reset_one_off_default_skips():
+    assert plan(known_at(8, "open", pos_=0), "full_close_open") == {"action": "skip"}
+    assert plan(known_at(10, "close", pos_=0), "full_close_open") == {"action": "skip"}
+
+
+def test_full_close_when_down_with_open_slats_only_turns_slats_the_other_way():
+    # 11, 13, 15, 17: one off 18
+    assert plan(known_at(9, "open", pos_=0), "full_close") == {"action": "steps", "segments": [["open", 4]]}
+
+
+def test_full_close_when_reversed_skips():
+    assert plan(known_at(18, "open", pos_=0), "full_close") == {"action": "skip"}
+    assert plan(known_at(17, "open", pos_=0), "full_close") == {"action": "skip"}
+
+
+def slats_to(state, target):
+    return json.loads(str(macros.slats_to(state, target)))
+
+
+def test_slats_to_unknown_gives_none():
+    assert slats_to(UNKNOWN_AT(0), 9) is None
+
+
+def test_slats_to_already_there_gives_no_presses():
+    assert slats_to(known_at(9, "open", pos_=0), 9) == []
+    assert slats_to(known_at(10, "open", pos_=0), 9) == []
+
+
+def test_slats_to_after_travel_down():
+    assert slats_to(known_at(0, "close", pos_=0), 9) == ["open"] * 5
+    # 1, 3, ..., 17: one off the end
+    assert slats_to(known_at(0, "close", pos_=0), 18) == ["open"] * 9
+
+
+def test_slats_to_after_travel_up():
+    assert slats_to(known_at(18, "open", pos_=100), 9) == ["close"] * 5
 
 
 def test_oversized_plan_runs_full_move():
