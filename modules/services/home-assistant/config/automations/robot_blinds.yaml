@@ -68,6 +68,8 @@
                 variables:
                   move: "{{ 'full_close' if night else 'full_close_open' }}"
                   keep_open_door: true
+                  # Automatic, so the balcony door lease holds the door blind back as for a scheduled Close
+                  scheduled: true
         - conditions: "{{ raised and not is_state('timer.robot_blinds_close', 'active') }}"
           sequence:
             - action: timer.start

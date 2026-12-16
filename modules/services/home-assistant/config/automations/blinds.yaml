@@ -77,6 +77,8 @@
       state: "off"
   actions:
     - action: script.blinds_full_close
+      data:
+        scheduled: true
 
 # Again at night, in case they were opened in the evening. The time is on the Schedule tab (02:00 by default)
 - id: repo_blinds_close_night
@@ -93,6 +95,8 @@
       state: "off"
   actions:
     - action: script.blinds_full_close
+      data:
+        scheduled: true
 
 - id: repo_blinds_open_morning
   alias: "Blinds: morning open"
@@ -263,7 +267,7 @@
             - action: script.balcony_hot_plate_taken
 
 # The slats of every lowered blind follow sensor.blinds_sun_slats (packages/blind_slats.yaml): as much sun as they
-# let in by blinds day, as little without shutting in TV mode, shut the other way at blinds night.
+# let in by blinds day, as little without shutting in TV mode, shut at 0 at blinds night like Close.
 # Only when that target changes: a Reset or slats turned by hand stay until the sun moves a step. Raised blinds (also
 # the door blind left open for the coals), a blind on sun hold (below), a blind still moving and an unknown angle are
 # left alone

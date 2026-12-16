@@ -25,6 +25,10 @@ blinds_run:
       description: Runs the move on the door blind alone (the close the balcony door lease put off)
       selector:
         boolean:
+    scheduled:
+      description: A Close from a schedule, which the balcony door lease holds back for the door blind like Open
+      selector:
+        boolean:
   sequence:
     - variables:
         door_open: "{{ state_attr('cover.blinds_left_door_local', 'current_position') | int(0) >= 95 }}"
@@ -32,10 +36,11 @@ blinds_run:
           {{ ['left_door'] if move in ['open_door', 'close_door'] or door_only | default(false)
              else (['middle', 'right'] if keep_open_door | default(false) and door_open else ['left_door', 'middle', 'right']) }}
         # The balcony plug over 500 W (coals for the hookah) or the balcony door lease running (the hot plate cools
-        # outside): a close leaves the door blind open and keeps the move for later. The door's own buttons
-        # still close it
+        # outside): Open, or a Close from a schedule, leaves the door blind open and keeps the move for later.
+        # The Close button and the door's own buttons still close it
         door_deferred: >-
-          {{ 'left_door' in base_blinds and move in ['full_close', 'full_close_open'] and not door_only | default(false)
+          {{ 'left_door' in base_blinds and not door_only | default(false)
+             and (move == 'full_close_open' or (move == 'full_close' and scheduled | default(false)))
              and is_state('input_boolean.balcony_blind_power_hold_paused', 'off')
              and (states('sensor.balcony_plug_power') | float(0) > 500
                   or (state_attr('input_datetime.balcony_door_lease_until', 'timestamp') or 0) > now().timestamp()) }}
@@ -124,16 +129,19 @@ blind_run_left_door:
         # Read before the command: the position data point is also the target, so it can jump to 0 at once
         start: "{{ state_attr(blind, 'current_position') | int(100) }}"
         slats_known: "{{ (state_attr(slat_sensor, 'machine') or {}).get('known', false) }}"
-        # Where the slats end (packages/blind_slats.yaml): a close shuts them the other way, room-side edge
-        # down (18), the other moves leave them at the default open (9)
+        # Where the slats end (packages/blind_slats.yaml): Open, Open door and Slats reset leave them at the default
+        # open (9). Close has no target: its single position command shuts them at 0
         slat_target: >-
           {{ target | int if move == 'slats_target'
-             else {'full_close': 18, 'full_close_open': 9, 'open': 9, 'open_door': 9, 'slats_reset': 9}.get(move) }}
+             else {'full_close_open': 9, 'open': 9, 'open_door': 9, 'slats_reset': 9}.get(move) }}
     - choose:
+        # Close: always the single position command, quicker than turning the slats step by step.
+        # Open (full_close_open) travels down only from fully up, or when the angle of a lowered blind is unknown
+        # (the command makes it known at 0). A blind part-way up or down with a known angle only turns its slats
         - conditions: "{{ move in ['full_close', 'full_close_open'] }}"
           sequence:
-            # Already down with a known slat angle: no travel, only the slats turn below
-            - if: "{{ not (start <= 2 and slats_known) }}"
+            - if: >-
+                {{ move == 'full_close' or start >= 98 or (start <= 2 and not slats_known) }}
               then:
                 - action: cover.set_cover_position
                   target:
@@ -209,7 +217,8 @@ blind_run_left_door:
               target:
                 entity_id: "{{ blind }}"
     # The slats to their target from the angle the slat sensor knows, exactly.
-    # With the angle unknown, the fixed presses from before: 5 up from shut give the default open, 10 reach the end
+    # With the angle unknown, the fixed presses from before: 5 up from shut give the default open, 10 reach the end.
+    # A blind part-way up with an unknown angle first gets 10 presses down to shut them at 0
     - if: "{{ slat_target is not none }}"
       then:
         - delay: "00:00:01"
@@ -217,7 +226,10 @@ blind_run_left_door:
             planned: >-
               {% from 'blind_slats.jinja' import slats_to %}
               {{ slats_to(state_attr(slat_sensor, 'machine') or {}, slat_target) | from_json }}
-            presses: "{{ planned if planned is not none else ['open'] * (10 if slat_target == 18 else 5) }}"
+            presses: >-
+              {{ planned if planned is not none
+                 else (['close'] * 10 if 2 < start < 98 and move == 'full_close_open' else [])
+                      + ['open'] * (10 if slat_target == 18 else 5) }}
         # At most 40 steps (blind_slats.jinja's MAX_PRESSES), whatever the plan says. `shut` is a position 0
         # command: on a lowered blind it shuts the slats at 0 in one go, quicker than pressing all the way
         - repeat:
@@ -303,6 +315,11 @@ blinds_close_door:
 blinds_full_close:
   alias: "Blinds: close"
   icon: mdi:roller-shade-closed
+  fields:
+    scheduled:
+      description: "From a schedule: the balcony door lease holds the door blind back"
+      selector:
+        boolean:
   sequence:
     - action: script.turn_on
       target:
@@ -310,6 +327,7 @@ blinds_full_close:
       data:
         variables:
           move: full_close
+          scheduled: "{{ scheduled | default(false) }}"
 
 blinds_open:
   alias: "Blinds: open"

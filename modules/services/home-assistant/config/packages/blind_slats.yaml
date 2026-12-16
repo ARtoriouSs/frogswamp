@@ -188,7 +188,7 @@ template:
         attributes: *slat_attributes
 
   # Where the sun wants the slats: as much sun as they let in by blinds day, as little as they let in without
-  # shutting in TV mode, shut the other way at blinds night (sun_slats in blind_slats.jinja)
+  # shutting in TV mode, shut at 0 at blinds night like Close (sun_slats in blind_slats.jinja)
   - sensor:
       - name: Blinds sun slats
         unique_id: repo_blinds_sun_slats

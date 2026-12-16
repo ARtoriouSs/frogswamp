@@ -223,14 +223,13 @@ def test_reset_one_off_default_goes_exact():
     assert plan(known_at(10, "close", pos_=0), "full_close_open") == {"action": "steps", "segments": [["close", 1], ["open", 1]]}
 
 
-def test_full_close_when_down_with_open_slats_only_turns_slats_the_other_way():
-    # 11, 13, 15, 17, 18
-    assert plan(known_at(9, "open", pos_=0), "full_close") == {"action": "steps", "segments": [["open", 5]]}
+def test_full_close_when_down_with_open_slats_only_turns_slats():
+    # 8, 6, 4, 2, 0
+    assert plan(known_at(9, "open", pos_=0), "full_close") == {"action": "steps", "segments": [["close", 5]]}
 
 
-def test_full_close_when_reversed_skips():
-    assert plan(known_at(18, "open", pos_=0), "full_close") == {"action": "skip"}
-    assert plan(known_at(17, "open", pos_=0), "full_close") == {"action": "steps", "segments": [["open", 1]]}
+def test_full_close_when_shut_skips():
+    assert plan(known_at(0, "close", pos_=0), "full_close") == {"action": "skip"}
 
 
 def slats_to(state, target):
@@ -260,8 +259,8 @@ def sun(elevation, azimuth, mode):
     return json.loads(str(macros.sun_slats(elevation, azimuth, mode)))
 
 
-def test_night_shuts_the_other_way():
-    assert sun(30, 255, "night")["target"] == 18
+def test_night_shuts_like_close():
+    assert sun(30, 255, "night")["target"] == 0
 
 
 def test_no_direct_sun_gives_default_open():
