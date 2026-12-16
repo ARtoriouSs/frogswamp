@@ -30,7 +30,8 @@ class FakeRun:
 
 
 class FakeBackend:
-    def __init__(self, fail_on_resume=False, delay=0.0, text="Hello.", fail_with=None):
+    def __init__(self, fail_on_resume=False, delay=0.0, text="Hello.", fail_with=None, used=None):
+        self.used = used
         self.fail_on_resume = fail_on_resume
         self.fail_with = fail_with
         self.delay = delay
@@ -57,7 +58,7 @@ class FakeBackend:
                 raise bridge.SessionLost("No conversation found")
             if self.fail_with:
                 raise self.fail_with
-            return bridge.Reply(self.text, "sess-%d" % len(self.calls))
+            return bridge.Reply(self.text, "sess-%d" % len(self.calls), self.used)
         finally:
             with self.lock:
                 self.active -= 1
@@ -840,12 +841,12 @@ def test_ask_no_tools_reaches_args(claude_cfg):
     assert "--tools" in run.calls[0]["args"]
 
 
-def report_server(tmp_path, backend):
+def report_server(tmp_path, backend, **extra):
     prompt = tmp_path / "report-prompt.md"
     prompt.write_text("Write in Russian.")
     cfg = {
         "session_ttl": 300, "timeout": 20, "debug_log": False,
-        "report_prompt_file": str(prompt), "reports_dir": str(tmp_path / "reports"), "report_timeout": 600,
+        "report_prompt_file": str(prompt), "reports_dir": str(tmp_path / "reports"), "report_timeout": 600, **extra,
     }
     srv = ThreadingHTTPServer(("127.0.0.1", 0), bridge.make_handler(cfg, backend, "Be short."))
     threading.Thread(target=srv.serve_forever, daemon=True).start()
@@ -912,3 +913,61 @@ def test_report_save_error_still_answers(tmp_path):
     finally:
         srv.shutdown()
     assert status == 200 and json.loads(body) == {"report": "x"}
+
+
+# ---------- token use ----------
+
+USED = {"input": 5, "cache_write": 10, "cache_read": 100, "output": 20, "cost_usd": 0.01, "turns": 2}
+RESULT_USAGE = {"usage": {"input_tokens": 5, "cache_creation_input_tokens": 10, "cache_read_input_tokens": 100,
+                          "output_tokens": 20}, "total_cost_usd": 0.01, "num_turns": 2}
+
+
+def test_claude_backend_reads_usage(claude_cfg):
+    run = FakeRun([dict(ok("Hello.", "sess-1"), **RESULT_USAGE)])
+    reply = bridge.ClaudeCodeBackend(claude_cfg, run=run).ask("hi", "sys", None, 20)
+    assert reply.usage == USED
+
+
+def test_claude_backend_error_keeps_its_usage(claude_cfg):
+    run = FakeRun([dict({"type": "result", "is_error": True, "subtype": "error_max_turns"}, **RESULT_USAGE)])
+    with pytest.raises(bridge.BackendError) as caught:
+        bridge.ClaudeCodeBackend(claude_cfg, run=run).ask("hi", "sys", None, 20)
+    assert caught.value.usage == USED
+
+
+def test_converse_records_source_and_person(tmp_path):
+    import usage
+    store = usage.UsageStore(str(tmp_path / "u.json"))
+    backend = FakeBackend(used=USED)
+    bridge.converse(backend, bridge.SessionStore(300), dict(request(), speaker=PARTNER, channel="telegram"),
+                    "Be short.", 20, people=PEOPLE, usage_store=store)
+    bridge.converse(backend, bridge.SessionStore(300), request(), "Be short.", 20, people=PEOPLE, usage_store=store)
+    totals = store.snapshot()
+    assert totals["source"]["telegram"]["requests"] == 1 and totals["source"]["assist"]["requests"] == 1
+    assert totals["person"]["partner"]["tokens"] == 135 and totals["total"]["requests"] == 2
+
+
+def test_report_counts_as_the_report_source(tmp_path):
+    import usage
+    backend = FakeBackend(text=json.dumps({"report": "ok"}), used=USED)
+    srv, url = report_server(tmp_path, backend, usage_file=str(tmp_path / "u.json"))
+    try:
+        post(url, json.dumps({"digest": {}}).encode())
+    finally:
+        srv.shutdown()
+    totals = usage.UsageStore(str(tmp_path / "u.json")).snapshot()
+    assert totals["source"]["report"]["requests"] == 1 and "person" not in totals
+
+
+def test_get_usage_returns_the_totals(tmp_path):
+    import usage
+    usage.UsageStore(str(tmp_path / "u.json")).record("assist", "owner", USED)
+    cfg = {"session_ttl": 300, "timeout": 20, "debug_log": False, "usage_file": str(tmp_path / "u.json")}
+    srv = ThreadingHTTPServer(("127.0.0.1", 0), bridge.make_handler(cfg, FakeBackend(), "Be short."))
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    try:
+        with urllib.request.urlopen("http://127.0.0.1:%d/usage" % srv.server_port, timeout=5) as resp:
+            body = json.loads(resp.read())
+    finally:
+        srv.shutdown()
+    assert body["total"]["tokens"] == 135 and body["person"]["owner"]["requests"] == 1

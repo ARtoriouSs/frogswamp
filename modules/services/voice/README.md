@@ -189,6 +189,15 @@ How: the scope's rules go into the system prompt as `Rules for this speaker:`, j
 - Voice ID later: a recognised voice makes HA send the person, and the person picks the scope.
 - Guests get the home's address and town in the prompt like everyone else, on purpose.
 
+## Token use
+
+Every `claude` run ends with a result that has its tokens (input, cache write, cache read, output), turns and `total_cost_usd`, what it would cost at API prices; the subscription doesn't charge it, but it compares requests. The bridge (`usage.py`) adds each one to running totals in `/var/lib/voice-agent/usage.json`: in total, per source (`assist`: HA voice and chat, `telegram`, `report`: the weekly report) and per person (`owner`, `partner`, `guest`; the report has none). A failed run counts too. Each run also logs one line, `usage source=… person=… in=… cache_write=… cache_read=… out=… turns=… cost=…`, without the text.
+
+- `GET /usage` on the bridge's socket returns the totals.
+- `claude_bridge` reads it every minute into `sensor.assistant_tokens` and `sensor.assistant_cost`, and the same with `_assist`, `_telegram`, `_report`, `_owner`, `_partner`, `_guest`. Tokens are all four kinds together; the parts are attributes of the token sensors. HA's statistics give them per hour, day and month.
+- The Monitor tab's Assistant chart shows tokens per day (or through the day) as bars and the price on the right scale and in the hover, for the range at the top of the tab; *Show* picks the total, a source or a person. Grafana's Home dashboard has *Assistant tokens per day* per source with the price.
+- The subscription's own 5-hour and weekly limits aren't in the result; they are at claude.ai → Settings → Usage.
+
 ## Weekly report
 
 Once a week, at the day and time of *Weekly report* on the Schedule tab's Times table, `automation.weekly_report` calls `claude_bridge.weekly_report`. The integration reads the week from HA's recorder inside HA (`claude_bridge/report.py`): long-term statistics of the heating, window, energy and cost totals and the room temperatures for the last 5 weeks, the week's battery jumps, maintenance dates, offline devices, automation runs, repeated manual actions, and `system_log`. `claude_bridge/report_digest.py` makes a compact digest of it and posts it to the bridge's `/report`. The bridge (`report.py`) runs Claude with `report-prompt.md`, no tools and no MCP, with the digest and the 4 newest snapshots, and keeps the week in `/var/lib/voice-agent/reports/<ISO week>.json` (the last 12). The short Russian text goes out as the `weekly_report` notification (Notifications tab, `telegram_admin` by default); when something fails, the same notification says what. One report at a time, a second request gets 409. The model is `frogswamp.voice.reportModel`, the voice `model` by default. To run it by hand: Developer tools → Actions → `claude_bridge.weekly_report`.

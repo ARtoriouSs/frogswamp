@@ -86,6 +86,8 @@ let
       # the weekly report (report.py), asked for by HA's claude_bridge.weekly_report
       report_prompt_file = "${./report-prompt.md}";
       reports_dir = "${stateDir}/reports";
+      # token use per source and person, GET /usage serves it to HA's sensors
+      usage_file = "${stateDir}/usage.json";
       report_timeout = 600;
       # the home's name and place come from HA's general settings, the repo is public
       ha_config_url = "http://127.0.0.1:8123/api/config";
@@ -110,6 +112,7 @@ let
     fileset = lib.fileset.unions [
       ./bridge.py
       ./report.py
+      ./usage.py
     ];
   };
   integration = lib.fileset.toSource {

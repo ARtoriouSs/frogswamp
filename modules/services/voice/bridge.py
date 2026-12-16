@@ -29,6 +29,7 @@ from datetime import datetime, timezone
 from typing import NamedTuple
 
 import report
+import usage
 
 log = logging.getLogger("voice-bridge")
 
@@ -59,6 +60,8 @@ SESSION_LOST = "No conversation found"
 class Reply(NamedTuple):
     text: str
     session_id: str | None
+    # the tokens it used (usage.from_result), None when the result had no usage
+    usage: dict | None = None
 
 
 class BackendError(Exception):
@@ -308,9 +311,13 @@ class ClaudeCodeBackend:
             out = self.parse_output(done.stdout, stream)
         except ValueError:
             raise BackendError(f"exit {done.returncode}, no JSON")
+        used = usage.from_result(out)
         if out.get("is_error") or not out.get("result"):
-            raise BackendError(out.get("subtype") or "error result")
-        return Reply(out["result"], out.get("session_id"))
+            error = BackendError(out.get("subtype") or "error result")
+            # a failed run used tokens too, usage.Counted records them
+            error.usage = used
+            raise error
+        return Reply(out["result"], out.get("session_id"), used)
 
 
 BACKENDS = {"claude-code": ClaudeCodeBackend}
@@ -323,11 +330,13 @@ def make_backend(cfg):
     return BACKENDS[name](cfg[name])
 
 
-def converse(backend, store, req, system_prompt, timeout, debug_log=False, people=None, scopes=None):
+def converse(backend, store, req, system_prompt, timeout, debug_log=False, people=None, scopes=None, usage_store=None):
     """`timeout` is the whole budget: waiting for a busy session counts too, so HA gets an answer in time"""
     language = normalize_language(req.get("language"))
     speaker = resolve_speaker(req.get("speaker"), people or {})
     conv_id = session_key(speaker)
+    source = "telegram" if req.get("channel") == "telegram" else "assist"
+    backend = usage.Counted(backend, usage_store, source, speaker["role"])
     as_text = req.get("reply") == "text"
     attachments = req.get("attachments") or ()
     prompt = build_prompt(req["text"], language, req.get("earlier") or [], req.get("reply", "speech"))
@@ -407,6 +416,7 @@ def make_handler(cfg, backend, system_prompt, home=None):
     snapshots = report.SnapshotStore(cfg["reports_dir"]) if report_prompt else None
     # one report at a time, a second request gets 409
     report_lock = threading.Lock()
+    usage_store = usage.UsageStore(cfg["usage_file"]) if cfg.get("usage_file") else None
 
     class Handler(BaseHTTPRequestHandler):
         def reply(self, code, body=None):
@@ -418,6 +428,8 @@ def make_handler(cfg, backend, system_prompt, home=None):
             self.wfile.write(data)
 
         def do_GET(self):
+            if self.path == "/usage":
+                return self.reply(200, usage_store.snapshot() if usage_store else {})
             self.reply(404)
 
         def read_json(self):
@@ -443,7 +455,7 @@ def make_handler(cfg, backend, system_prompt, home=None):
                 return self.reply(409)
             try:
                 result = report.run(
-                    backend, snapshots, req["digest"], report_prompt, cfg["report_timeout"], datetime.now(timezone.utc)
+                    usage.Counted(backend, usage_store, "report", None), snapshots, req["digest"], report_prompt, cfg["report_timeout"], datetime.now(timezone.utc)
                 )
             except (BackendError, ValueError) as e:
                 log.warning("weekly report failed: %s", e)
@@ -474,7 +486,7 @@ def make_handler(cfg, backend, system_prompt, home=None):
             if not isinstance(timeout, (int, float)) or isinstance(timeout, bool) or not 0 < timeout <= max_timeout:
                 timeout = cfg["timeout"]
             self.reply(200, converse(
-                backend, store, req, prompt, timeout, cfg["debug_log"], people, scopes
+                backend, store, req, prompt, timeout, cfg["debug_log"], people, scopes, usage_store
             ))
 
         def log_message(self, *args):
