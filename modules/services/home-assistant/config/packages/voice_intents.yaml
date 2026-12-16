@@ -103,8 +103,8 @@ intent_script:
           steps: 10
     speech:
       text: >-
-        {% if lang == 'en' %}{{ 'Much quieter' if volume_direction == 'down' else 'Much louder' }}
-        {%- else %}{{ 'Сделал сильно тише' if volume_direction == 'down' else 'Сделал сильно громче' }}{% endif %}
+        {% if lang == 'en' %}{{ 'Quieter' if volume_direction == 'down' else 'Louder' }}
+        {%- else %}{{ 'Сделал тише' if volume_direction == 'down' else 'Сделал громче' }}{% endif %}
   FrogTowelHeatOff:
     action:
       - action: homeassistant.turn_off

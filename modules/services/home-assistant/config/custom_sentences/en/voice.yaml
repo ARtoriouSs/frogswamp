@@ -4,7 +4,7 @@ intents:
   FrogTvVolumeBig:
     data:
       - sentences:
-          - "(make it|turn it) (much|way|a lot) {volume_direction}"
+          - "(make it|turn it) [much|way|a lot] {volume_direction}"
         slots:
           lang: en
   FrogBlindsOpen:

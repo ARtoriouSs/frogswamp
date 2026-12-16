@@ -144,7 +144,7 @@ intents:
   FrogTvVolumeBig:
     data:
       - sentences:
-          - "[сделай] (сильно|намного|гораздо|очень) {volume_direction} [на телевизоре]"
+          - "[сделай] [(сильно|намного|гораздо|очень|потише|погромче)] {volume_direction} [на телевизоре]"
         slots:
           lang: ru
   FrogLaundryUnloaded:
