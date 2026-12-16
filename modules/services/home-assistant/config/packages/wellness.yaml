@@ -409,4 +409,4 @@ rest_command:
 # The charts' files, only for the user who sees the Wellness tab (modules/services/nutrition/frogswamp_files)
 frogswamp_files:
   users:
-    - 276c6c52cb474dd9bdf6dac5ca4fad31 # Aleksander
+    - 276c6c52cb474dd9bdf6dac5ca4fad31 # Alexander

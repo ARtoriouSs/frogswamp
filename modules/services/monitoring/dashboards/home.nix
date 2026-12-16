@@ -282,7 +282,7 @@ let
         ];
       };
       overrides = [
-        (p.byRegexp "^(Aleksander|Natallia).*" {
+        (p.byRegexp "^(Alexander|Natallia).*" {
           mappings = p.valueMap {
             "0" = [
               "away"

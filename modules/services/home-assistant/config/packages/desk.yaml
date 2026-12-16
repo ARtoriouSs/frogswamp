@@ -7,7 +7,7 @@ timer:
 
 input_boolean:
   # On from the start of a lease until the desk is sent down, so a lease can end later:
-  # after a restart, or when Aleksander is back home
+  # after a restart, or when Alexander is back home
   desk_lease_run:
     name: Desk lease run
     icon: mdi:timer-outline
@@ -88,7 +88,7 @@ input_datetime:
     has_date: false
     has_time: true
 
-# Only Aleksander's location counts, nobody else uses the desk. binary_sensor.aleksander_away waits 5 min on a
+# Only Alexander's location counts, nobody else uses the desk. binary_sensor.alexander_away waits 5 min on a
 # zone change, and unknown and unavailable don't count as away
 template:
   - binary_sensor:
@@ -97,4 +97,4 @@ template:
         icon: mdi:desk
         state: >-
           {{ is_state('input_boolean.desk_location_paused', 'on')
-             or not is_state('binary_sensor.aleksander_away', 'on') }}
+             or not is_state('binary_sensor.alexander_away', 'on') }}

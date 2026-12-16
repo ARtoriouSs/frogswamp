@@ -106,7 +106,7 @@
     position: "{{ state_attr('cover.bedroom_curtains_local', 'current_position') }}"
     sleeping: >-
       {{ is_state('binary_sensor.sleep_time', 'on')
-         and not (is_state('binary_sensor.aleksander_away', 'on') and is_state('binary_sensor.natallia_away', 'on')) }}
+         and not (is_state('binary_sensor.alexander_away', 'on') and is_state('binary_sensor.natallia_away', 'on')) }}
   actions:
     - choose:
         - conditions: "{{ cleaning }}"

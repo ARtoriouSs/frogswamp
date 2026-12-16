@@ -1,6 +1,6 @@
 # Work calendar
 
-`work-calendar.service` (`work_calendar.py`) reads the work Google Calendar from its secret iCal link and gives HA only what it needs: the start, end and title of the meetings Aleksander accepted, and the Out of Office days. The link never reaches the logs. HA uses it to raise the desk before a meeting and for the meeting sign on the cube (see [Modes, Arm mode and routines](../home-assistant/docs/modes.md), *Work meetings*).
+`work-calendar.service` (`work_calendar.py`) reads the work Google Calendar from its secret iCal link and gives HA only what it needs: the start, end and title of the meetings Alexander accepted, and the Out of Office days. The link never reaches the logs. HA uses it to raise the desk before a meeting and for the meeting sign on the cube (see [Modes, Arm mode and routines](../home-assistant/docs/modes.md), *Work meetings*).
 
 - **Secrets:** sops `work_calendar/ical_url` (the calendar's *Secret address in iCal format*) and `work_calendar/email` (to find my replies). Changing either restarts the service.
 - **API:** HTTP on `127.0.0.1:8129`: `GET /work-meetings.ics` (HA's Remote Calendar *Work meetings*) and `GET /status` (HA's rest sensor in `packages/work_meetings.yaml`).

@@ -3,7 +3,7 @@
 const PEOPLE = ["person.alexander", "person.natallia"];
 // Each person's distance from home in km (packages/presence.yaml)
 const DISTANCES = {
-  "person.alexander": "sensor.aleksander_distance_from_home",
+  "person.alexander": "sensor.alexander_distance_from_home",
   "person.natallia": "sensor.natallia_distance_from_home",
 };
 const FAR_KM = 1;

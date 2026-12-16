@@ -945,7 +945,7 @@ views:
   - title: Remote
     path: remote
     visible:
-      - user: 276c6c52cb474dd9bdf6dac5ca4fad31 # Aleksander
+      - user: 276c6c52cb474dd9bdf6dac5ca4fad31 # Alexander
       - user: 06ec04272df9426db1d4322dfc5bda92 # Natallia
     icon: mdi:remote
     type: sections
@@ -1245,7 +1245,7 @@ views:
   - title: NeonPlan
     path: neonplan
     visible:
-      - user: 276c6c52cb474dd9bdf6dac5ca4fad31 # Aleksander
+      - user: 276c6c52cb474dd9bdf6dac5ca4fad31 # Alexander
       - user: 06ec04272df9426db1d4322dfc5bda92 # Natallia
     icon: mdi:home-floor-3
     type: panel
@@ -1260,7 +1260,7 @@ views:
   - title: Climate
     path: climate
     visible:
-      - user: 276c6c52cb474dd9bdf6dac5ca4fad31 # Aleksander
+      - user: 276c6c52cb474dd9bdf6dac5ca4fad31 # Alexander
       - user: 06ec04272df9426db1d4322dfc5bda92 # Natallia
     icon: mdi:thermometer
     type: sections
@@ -2277,7 +2277,7 @@ views:
   - title: Light & media
     path: light-media
     visible:
-      - user: 276c6c52cb474dd9bdf6dac5ca4fad31 # Aleksander
+      - user: 276c6c52cb474dd9bdf6dac5ca4fad31 # Alexander
       - user: 06ec04272df9426db1d4322dfc5bda92 # Natallia
     icon: mdi:lightbulb-group
     type: sections
@@ -3482,7 +3482,7 @@ views:
   - title: Schedules and Automations
     path: schedule
     visible:
-      - user: 276c6c52cb474dd9bdf6dac5ca4fad31 # Aleksander
+      - user: 276c6c52cb474dd9bdf6dac5ca4fad31 # Alexander
       - user: 06ec04272df9426db1d4322dfc5bda92 # Natallia
     icon: mdi:calendar-clock
     type: sections
@@ -5139,7 +5139,7 @@ views:
   - title: Security
     path: security
     visible:
-      - user: 276c6c52cb474dd9bdf6dac5ca4fad31 # Aleksander
+      - user: 276c6c52cb474dd9bdf6dac5ca4fad31 # Alexander
       - user: 06ec04272df9426db1d4322dfc5bda92 # Natallia
     icon: mdi:shield-home
     type: sections
@@ -5308,7 +5308,7 @@ views:
   - title: Notifications
     path: notifications
     visible:
-      - user: 276c6c52cb474dd9bdf6dac5ca4fad31 # Aleksander
+      - user: 276c6c52cb474dd9bdf6dac5ca4fad31 # Alexander
     icon: mdi:bell-cog
     type: sections
     max_columns: 2
@@ -5348,7 +5348,7 @@ views:
   - title: Monitor
     path: monitor
     visible:
-      - user: 276c6c52cb474dd9bdf6dac5ca4fad31 # Aleksander
+      - user: 276c6c52cb474dd9bdf6dac5ca4fad31 # Alexander
       - user: 06ec04272df9426db1d4322dfc5bda92 # Natallia
     icon: mdi:lan-connect
     type: sections
@@ -6566,7 +6566,7 @@ views:
   - title: Energy
     path: energy
     visible:
-      - user: 276c6c52cb474dd9bdf6dac5ca4fad31 # Aleksander
+      - user: 276c6c52cb474dd9bdf6dac5ca4fad31 # Alexander
       - user: 06ec04272df9426db1d4322dfc5bda92 # Natallia
     icon: mdi:lightning-bolt
     type: sections
@@ -7575,7 +7575,7 @@ views:
   - title: Maintenance
     path: maintenance
     visible:
-      - user: 276c6c52cb474dd9bdf6dac5ca4fad31 # Aleksander
+      - user: 276c6c52cb474dd9bdf6dac5ca4fad31 # Alexander
       - user: 06ec04272df9426db1d4322dfc5bda92 # Natallia
     icon: mdi:wrench
     type: sections
@@ -8423,7 +8423,7 @@ views:
     subview: true
     back_path: /main-yaml/maintenance
     visible:
-      - user: 276c6c52cb474dd9bdf6dac5ca4fad31 # Aleksander
+      - user: 276c6c52cb474dd9bdf6dac5ca4fad31 # Alexander
       - user: 06ec04272df9426db1d4322dfc5bda92 # Natallia
     icon: mdi:pencil
     type: sections
@@ -8468,7 +8468,7 @@ views:
   - title: Links
     path: links
     visible:
-      - user: 276c6c52cb474dd9bdf6dac5ca4fad31 # Aleksander
+      - user: 276c6c52cb474dd9bdf6dac5ca4fad31 # Alexander
       - user: 06ec04272df9426db1d4322dfc5bda92 # Natallia
     icon: mdi:link-variant
     type: sections
@@ -8755,7 +8755,7 @@ views:
   - title: Living room
     path: living-room
     visible:
-      - user: 276c6c52cb474dd9bdf6dac5ca4fad31 # Aleksander
+      - user: 276c6c52cb474dd9bdf6dac5ca4fad31 # Alexander
       - user: 06ec04272df9426db1d4322dfc5bda92 # Natallia
     icon: mdi:sofa
     type: sections
@@ -9071,7 +9071,7 @@ views:
   - title: Bedroom
     path: bedroom
     visible:
-      - user: 276c6c52cb474dd9bdf6dac5ca4fad31 # Aleksander
+      - user: 276c6c52cb474dd9bdf6dac5ca4fad31 # Alexander
       - user: 06ec04272df9426db1d4322dfc5bda92 # Natallia
     icon: mdi:bed
     type: sections
@@ -9130,7 +9130,7 @@ views:
   - title: Office
     path: office
     visible:
-      - user: 276c6c52cb474dd9bdf6dac5ca4fad31 # Aleksander
+      - user: 276c6c52cb474dd9bdf6dac5ca4fad31 # Alexander
       - user: 06ec04272df9426db1d4322dfc5bda92 # Natallia
     icon: mdi:desk
     type: sections
@@ -9312,7 +9312,7 @@ views:
   - title: Master bathroom
     path: master-bathroom
     visible:
-      - user: 276c6c52cb474dd9bdf6dac5ca4fad31 # Aleksander
+      - user: 276c6c52cb474dd9bdf6dac5ca4fad31 # Alexander
       - user: 06ec04272df9426db1d4322dfc5bda92 # Natallia
     icon: mdi:shower-head
     type: sections
@@ -9430,7 +9430,7 @@ views:
   - title: Guest bathroom
     path: guest-bathroom
     visible:
-      - user: 276c6c52cb474dd9bdf6dac5ca4fad31 # Aleksander
+      - user: 276c6c52cb474dd9bdf6dac5ca4fad31 # Alexander
       - user: 06ec04272df9426db1d4322dfc5bda92 # Natallia
     icon: mdi:shower
     type: sections
@@ -9503,7 +9503,7 @@ views:
   - title: Hall
     path: hall
     visible:
-      - user: 276c6c52cb474dd9bdf6dac5ca4fad31 # Aleksander
+      - user: 276c6c52cb474dd9bdf6dac5ca4fad31 # Alexander
       - user: 06ec04272df9426db1d4322dfc5bda92 # Natallia
     icon: mdi:door-open
     type: sections
@@ -9692,7 +9692,7 @@ views:
   - title: Balcony
     path: balcony
     visible:
-      - user: 276c6c52cb474dd9bdf6dac5ca4fad31 # Aleksander
+      - user: 276c6c52cb474dd9bdf6dac5ca4fad31 # Alexander
       - user: 06ec04272df9426db1d4322dfc5bda92 # Natallia
     icon: mdi:balcony
     type: sections
@@ -9799,7 +9799,7 @@ views:
   - title: Garage
     path: garage
     visible:
-      - user: 276c6c52cb474dd9bdf6dac5ca4fad31 # Aleksander
+      - user: 276c6c52cb474dd9bdf6dac5ca4fad31 # Alexander
       - user: 06ec04272df9426db1d4322dfc5bda92 # Natallia
     icon: mdi:garage
     type: sections
@@ -9878,7 +9878,7 @@ views:
   - title: Wellness
     path: wellness
     visible:
-      - user: 276c6c52cb474dd9bdf6dac5ca4fad31 # Aleksander
+      - user: 276c6c52cb474dd9bdf6dac5ca4fad31 # Alexander
     icon: mdi:heart-pulse
     type: sections
     max_columns: 2
@@ -10392,7 +10392,7 @@ views:
     max_columns: 3
     visible:
       - user: 5333ed0a26804633b953d9786352922d # Guest
-      - user: 276c6c52cb474dd9bdf6dac5ca4fad31 # Aleksander
+      - user: 276c6c52cb474dd9bdf6dac5ca4fad31 # Alexander
     sections:
       - type: grid
         cards:

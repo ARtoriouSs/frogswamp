@@ -18,7 +18,7 @@
 # A lease for each meeting. It runs 1 minute past the end, so the next meeting of a back-to-back pair can extend it
 # before the desk goes down. Only a new meeting asks: the same one doesn't, so Desk down during a meeting stays down.
 # A lease is 1 hour at most, and meetings over midnight don't count (all-day ones never do).
-# script.desk_lease skips it while Aleksander is away
+# script.desk_lease skips it while Alexander is away
 - id: repo_work_meetings_desk
   alias: "Work meetings: desk up"
   mode: queued

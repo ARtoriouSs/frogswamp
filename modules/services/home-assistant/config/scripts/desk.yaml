@@ -31,7 +31,7 @@ desk_move_with_unlock:
         entity_id: switch.desk_child_lock
 
 # For automations. Raises the desk for a time and lowers it when the time ends. A running lease is extended if
-# this one ends later, never shortened, and the desk isn't sent up again. Does nothing while Aleksander is away
+# this one ends later, never shortened, and the desk isn't sent up again. Does nothing while Alexander is away
 desk_lease:
   alias: "Desk: ask for a lease"
   icon: mdi:timer-plus-outline
