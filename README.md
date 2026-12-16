@@ -51,9 +51,11 @@ DHCP reservations (router → DHCP → static leases), so HA finds these devices
 | Twinkly lights (living room) | `192.168.101.143` | `90:38:0c:65:4f:58` | not Tuya |
 | Management PC (wired) | `192.168.101.127` | `9c:6b:00:b7:6a:6a` | not Tuya |
 | Laptop (Wi-Fi) | `192.168.101.118` | `ac:12:03:2d:5c:a3` | not Tuya |
-| PS5 (Wi-Fi, a cable has another MAC, so update this row and the reservation) | `192.168.101.132` | `c8:4a:a0:23:99:3c` | not Tuya |
+| PS5 (cable; its Wi-Fi MAC is `c8:4a:a0:23:99:3c`, so on Wi-Fi update this row and the reservation) | `192.168.101.132` | `c8:4a:a0:e6:ad:83` | not Tuya |
 | HP Tango X printer (office, Wi-Fi), CUPS prints to it for the Telegram bot | `192.168.101.103` | `3c:52:82:ff:84:8a` | not Tuya |
 | NOUS A4T plug (Tasmota, MQTT on port 1884, web UI on its IP) | `192.168.101.144` | `9c:9c:1f:ae:03:67` | not Tuya |
+| Siemens EQ coffee machine (Home Connect Local reaches it by IP) | `192.168.101.137` | `48:26:4c:cd:5a:4e` | not Tuya |
+| Samsung fridge RS70F64KEFEO (living room, Wi-Fi; no reservation yet, the router takes only 16) | `192.168.101.114` | `34:55:e5:da:dd:89` | not Tuya |
 | Curtains | `192.168.101.101` | `bc:35:1e:d1:ff:80` | 3.5 |
 | Blinds - middle | `192.168.101.104` | `80:64:7c:be:b6:fa` | 3.5 |
 | Thermostat - Guest | `192.168.101.110` | `bc:35:1e:19:dc:f5` | 3.5 |
