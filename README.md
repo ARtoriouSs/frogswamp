@@ -157,6 +157,9 @@ The dashboard's **Backups** tile shows whether the A400 is mounted (and how full
 5. **Prowlarr** (`:9696`): add indexers (*Indexers → Add*). They are synced to Radarr and Sonarr by themselves. Download clients, the `frogswamp` quality profile, folders and Bazarr were already set up by the server.
 6. **Radarr / Sonarr:** optional, *Settings → Indexers → (each) → Minimum Seeders* = 3.
 7. **Phone:** Tailscale app (always-on VPN), HA Companion app (`http://192.168.101.10:8123`), Jellyfin app.
+   To start Tailscale with the phone (Android): *Settings → Network & internet → VPN → Tailscale ⚙ → Always-on VPN* on.
+   Leave *Block connections without VPN* off, or the phone has no internet while Tailscale is down.
+   Then *Apps → Tailscale → Battery → Unrestricted*, so Android doesn't stop it.
 8. **TV:** see [4. TV set up](#4-tv-set-up).
 9. `just backup-now`, so the backup contains all of the above.
 
