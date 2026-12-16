@@ -141,6 +141,12 @@ intents:
           lang: ru
           clean_area: all
   # "Стиралка разгружена": marks the washing machine and the dryer as unloaded (script.laundry_unloaded)
+  FrogTvVolumeBig:
+    data:
+      - sentences:
+          - "[сделай] (сильно|намного|гораздо|очень) {volume_direction} [на телевизоре]"
+        slots:
+          lang: ru
   FrogLaundryUnloaded:
     data:
       - sentences:
@@ -151,6 +157,12 @@ intents:
         slots:
           lang: ru
 lists:
+  volume_direction:
+    values:
+      - in: тише
+        out: down
+      - in: громче
+        out: up
   clean_area:
     values:
       - in: "(во (всём|всем) доме|во всей квартире|везде)"

@@ -1,6 +1,12 @@
 # English versions of custom_sentences/ru/voice.yaml, same intents and actions (packages/voice_intents.yaml)
 language: en
 intents:
+  FrogTvVolumeBig:
+    data:
+      - sentences:
+          - "(make it|turn it) (much|way|a lot) {volume_direction}"
+        slots:
+          lang: en
   FrogBlindsOpen:
     data:
       - sentences:
@@ -143,6 +149,12 @@ intents:
         slots:
           lang: en
 lists:
+  volume_direction:
+    values:
+      - in: "(quieter|down)"
+        out: down
+      - in: "(louder|up)"
+        out: up
   clean_area:
     values:
       - in: "(whole (home|house|apartment|flat)|everywhere)"
