@@ -7,13 +7,13 @@
 template:
   - triggers:
       - trigger: state
-        entity_id: event.blinds_left_door_local_motor_command
+        entity_id: event.living_room_blinds_left_door_local_motor_command
         not_from: [unavailable, unknown]
         not_to: [unavailable, unknown]
         id: event
       # No stop within the step window after a command: that was travel
       - trigger: state
-        entity_id: event.blinds_left_door_local_motor_command
+        entity_id: event.living_room_blinds_left_door_local_motor_command
         not_to: [unavailable, unknown]
         for:
           milliseconds: 1200
@@ -29,11 +29,11 @@ template:
         attribute: current_position
         id: position
       - trigger: state
-        entity_id: [cover.blinds_left_door_local, event.blinds_left_door_local_motor_command]
+        entity_id: [cover.blinds_left_door_local, event.living_room_blinds_left_door_local_motor_command]
         to: unavailable
         id: unavailable
       - trigger: state
-        entity_id: [cover.blinds_left_door_local, event.blinds_left_door_local_motor_command]
+        entity_id: [cover.blinds_left_door_local, event.living_room_blinds_left_door_local_motor_command]
         from: unavailable
         id: available
     actions:
@@ -79,12 +79,12 @@ template:
 
   - triggers:
       - trigger: state
-        entity_id: event.blinds_middle_local_motor_command
+        entity_id: event.living_room_blinds_middle_local_motor_command
         not_from: [unavailable, unknown]
         not_to: [unavailable, unknown]
         id: event
       - trigger: state
-        entity_id: event.blinds_middle_local_motor_command
+        entity_id: event.living_room_blinds_middle_local_motor_command
         not_to: [unavailable, unknown]
         for:
           milliseconds: 1200
@@ -100,11 +100,11 @@ template:
         attribute: current_position
         id: position
       - trigger: state
-        entity_id: [cover.blinds_middle_local, event.blinds_middle_local_motor_command]
+        entity_id: [cover.blinds_middle_local, event.living_room_blinds_middle_local_motor_command]
         to: unavailable
         id: unavailable
       - trigger: state
-        entity_id: [cover.blinds_middle_local, event.blinds_middle_local_motor_command]
+        entity_id: [cover.blinds_middle_local, event.living_room_blinds_middle_local_motor_command]
         from: unavailable
         id: available
     actions:
@@ -122,12 +122,12 @@ template:
 
   - triggers:
       - trigger: state
-        entity_id: event.blinds_right_local_motor_command
+        entity_id: event.living_room_blinds_right_local_motor_command
         not_from: [unavailable, unknown]
         not_to: [unavailable, unknown]
         id: event
       - trigger: state
-        entity_id: event.blinds_right_local_motor_command
+        entity_id: event.living_room_blinds_right_local_motor_command
         not_to: [unavailable, unknown]
         for:
           milliseconds: 1200
@@ -143,11 +143,11 @@ template:
         attribute: current_position
         id: position
       - trigger: state
-        entity_id: [cover.blinds_right_local, event.blinds_right_local_motor_command]
+        entity_id: [cover.blinds_right_local, event.living_room_blinds_right_local_motor_command]
         to: unavailable
         id: unavailable
       - trigger: state
-        entity_id: [cover.blinds_right_local, event.blinds_right_local_motor_command]
+        entity_id: [cover.blinds_right_local, event.living_room_blinds_right_local_motor_command]
         from: unavailable
         id: available
     actions:

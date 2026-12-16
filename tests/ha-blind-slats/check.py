@@ -246,7 +246,7 @@ def test_every_blind_has_a_slat_sensor():
 
 
 def test_unavailable_event_entity_makes_unknown():
-    assert "event.blinds_left_door_local_motor_command" in unavailable_triggers("sensor.blind_slats_left_door")
+    assert "event.living_room_blinds_left_door_local_motor_command" in unavailable_triggers("sensor.blind_slats_left_door")
 
 
 failed = 0
