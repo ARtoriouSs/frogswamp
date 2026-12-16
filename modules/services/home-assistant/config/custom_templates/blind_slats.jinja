@@ -21,6 +21,8 @@
 {%- set MAX_PRESSES = 40 -%}
 {#- A target angle counts as reached 1 half-step either side: exact would often cost 2 more presses -#}
 {%- set ANGLE_TOLERANCE = 1 -%}
+{#- A position 0 command on a lowered blind shuts its slats at 0 in one go (about 3 s), counted as 3 presses -#}
+{%- set SHUT_COST = 3 -%}
 
 {%- macro _travel(ns, dir) -%}
   {%- set ns.angle = 0 if dir == 'close' else SLAT_RANGE -%}
@@ -197,20 +199,37 @@
 
 {#- The slat presses, one direction per press, that take the slats to within `tolerance` of `target`: [] when they
     are there already, none when the angle is unknown or no plan fits in MAX_PRESSES. Used by scripts/blinds.yaml -#}
+{%- macro _flat(segments) -%}
+{%- set flat = namespace(list=[]) -%}
+{%- for segment in segments or [] -%}
+  {%- for i in range(segment[1]) -%}{%- set flat.list = flat.list + [segment[0]] -%}{%- endfor -%}
+{%- endfor -%}
+{{- flat.list | to_json -}}
+{%- endmacro -%}
+
+{#- The steps that take the slats to within `tolerance` of `target`: slat presses (`open`/`close`), on a lowered
+    blind maybe first `shut`, a position 0 command that shuts them at 0 in one go, when that is quicker than
+    pressing all the way. [] when they are there already, none when the angle is unknown or no plan fits in
+    MAX_PRESSES. Used by scripts/blinds.yaml -#}
 {%- macro slats_to(state, target, tolerance=ANGLE_TOLERANCE) -%}
 {%- set result = namespace(presses=none) -%}
+{%- set tilt = state.get('tilt') or STEP_SETTING -%}
 {%- if state.get('known', false) and state.get('angle') is not none -%}
   {%- if (state.angle - target) | abs <= tolerance -%}
     {%- set result.presses = [] -%}
   {%- else -%}
-    {%- set segments = _reach(state.angle, state.get('last_dir'), target, tolerance, state.get('tilt') or STEP_SETTING) | from_json -%}
-    {%- if segments -%}
-      {%- set flat = namespace(list=[]) -%}
-      {%- for segment in segments -%}
-        {%- for i in range(segment[1]) -%}{%- set flat.list = flat.list + [segment[0]] -%}{%- endfor -%}
-      {%- endfor -%}
-      {%- if flat.list | length <= MAX_PRESSES -%}{%- set result.presses = flat.list -%}{%- endif -%}
+    {%- set segments = _reach(state.angle, state.get('last_dir'), target, tolerance, tilt) | from_json -%}
+    {%- set pressed = _flat(segments) | from_json if segments else none -%}
+    {%- set down = state.get('pos') is not none and state.pos <= POS_TOLERANCE -%}
+    {%- if down -%}
+      {%- set from_shut = [] if target <= tolerance
+          else _flat(_reach(0, 'close', target, tolerance, tilt) | from_json) | from_json -%}
+      {%- if (from_shut or target <= tolerance)
+             and (pressed is none or from_shut | length + SHUT_COST < pressed | length) -%}
+        {%- set pressed = ['shut'] + from_shut -%}
+      {%- endif -%}
     {%- endif -%}
+    {%- if pressed is not none and pressed | length <= MAX_PRESSES -%}{%- set result.presses = pressed -%}{%- endif -%}
   {%- endif -%}
 {%- endif -%}
 {{- result.presses | to_json -}}

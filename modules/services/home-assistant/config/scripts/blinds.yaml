@@ -218,14 +218,24 @@ blind_run_left_door:
               {% from 'blind_slats.jinja' import slats_to %}
               {{ slats_to(state_attr(slat_sensor, 'machine') or {}, slat_target) | from_json }}
             presses: "{{ planned if planned is not none else ['open'] * (10 if slat_target == 18 else 5) }}"
-        # At most 40 presses (blind_slats.jinja's MAX_PRESSES), whatever the plan says
+        # At most 40 steps (blind_slats.jinja's MAX_PRESSES), whatever the plan says. `shut` is a position 0
+        # command: on a lowered blind it shuts the slats at 0 in one go, quicker than pressing all the way
         - repeat:
             for_each: "{{ presses[:40] }}"
             sequence:
               - delay: "00:00:01"
-              - action: "cover.{{ repeat.item }}_cover"
-                target:
-                  entity_id: "{{ blind }}"
+              - if: "{{ repeat.item == 'shut' }}"
+                then:
+                  - action: cover.set_cover_position
+                    target:
+                      entity_id: "{{ blind }}"
+                    data:
+                      position: 0
+                  - delay: "00:00:03"
+                else:
+                  - action: "cover.{{ repeat.item }}_cover"
+                    target:
+                      entity_id: "{{ blind }}"
     # After a raise for the robot vacuum, five slat steps up as before
     - if: "{{ move == 'raise_reset' }}"
       then:

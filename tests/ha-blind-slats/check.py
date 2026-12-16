@@ -332,6 +332,24 @@ def test_degrees_between_half_steps():
     assert str(macros.slat_degrees(8.5)) == "1"
 
 
+def test_slats_to_shuts_in_one_go_when_quicker():
+    # 18 down to 2: 8 close presses, or shut (3) and 1 open press
+    assert slats_to(known_at(18, "open", pos_=0), 2) == ["shut", "open"]
+    # 0 is within 1 of 1: shutting alone is enough
+    assert slats_to(known_at(18, "open", pos_=0), 1) == ["shut"]
+    assert slats_to(known_at(15, "open", pos_=0), 0) == ["shut"]
+
+
+def test_slats_to_presses_when_quicker_than_shutting():
+    assert slats_to(known_at(9, "open", pos_=0), 18) == ["open"] * 4
+    assert slats_to(known_at(17, "open", pos_=0), 9) == ["close"] * 4
+
+
+def test_slats_to_never_shuts_a_raised_blind():
+    # a position 0 command would lower it
+    assert slats_to(known_at(18, "open", pos_=100), 1) == ["close"] * 9
+
+
 def test_oversized_plan_runs_full_move():
     # max_presses is a test-only override of MAX_PRESSES
     assert plan(known_at(0, "close", pos_=1), "full_close_open", max_presses=4) == {"action": "full"}
