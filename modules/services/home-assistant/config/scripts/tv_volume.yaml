@@ -1,10 +1,11 @@
 # The living room TV's volume by steps: the TV takes only up and down, not a level.
-# "Тише" / "громче" is always 10 steps, one is too little to hear (custom_sentences, FrogTvVolumeBig), Claude uses it too
+# "Тише" / "громче" is 7 steps, "сильно тише / громче" 15; one is too little to hear (custom_sentences, FrogTvVolumeBig).
+# Claude uses it too
 tv_volume_steps:
   alias: TV volume steps
   description: >-
-    Makes the living room TV quieter or louder by steps, the TV takes no exact level. "Тише" / "громче" is 10
-    steps, or the number of steps the speaker says. This is the TV's sound, also while Kodi, YouTube or music plays
+    Makes the living room TV quieter or louder by steps, the TV takes no exact level. "Тише" / "громче" is 7
+    steps, "сильно", "намного" or "очень" тише / громче 15, or the number of steps the speaker says. This is the TV's sound, also while Kodi, YouTube or music plays
     on the TV
   icon: mdi:volume-high
   mode: restart
@@ -16,7 +17,7 @@ tv_volume_steps:
         select:
           options: [down, up]
     steps:
-      description: 1 to 20, 10 by default
+      description: 1 to 20, 7 by default
       example: 10
       selector:
         number:
@@ -24,7 +25,7 @@ tv_volume_steps:
           max: 20
   sequence:
     - repeat:
-        count: "{{ [[steps | default(10) | int(10), 1] | max, 20] | min }}"
+        count: "{{ [[steps | default(7) | int(7), 1] | max, 20] | min }}"
         sequence:
           - action: "media_player.volume_{{ 'up' if direction == 'up' else 'down' }}"
             target:

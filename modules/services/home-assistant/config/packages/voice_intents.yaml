@@ -100,7 +100,7 @@ intent_script:
       - action: script.tv_volume_steps
         data:
           direction: "{{ volume_direction }}"
-          steps: 10
+          steps: "{{ steps | default(7) }}"
     speech:
       text: >-
         {% if lang == 'en' %}{{ 'Quieter' if volume_direction == 'down' else 'Louder' }}

@@ -144,9 +144,15 @@ intents:
   FrogTvVolumeBig:
     data:
       - sentences:
-          - "[сделай] [(сильно|намного|гораздо|очень|потише|погромче)] {volume_direction} [на телевизоре]"
+          - "[сделай] [(потише|погромче)] {volume_direction} [на телевизоре]"
         slots:
           lang: ru
+          steps: 7
+      - sentences:
+          - "[сделай] (сильно|намного|гораздо|очень) {volume_direction} [на телевизоре]"
+        slots:
+          lang: ru
+          steps: 15
   FrogLaundryUnloaded:
     data:
       - sentences:

@@ -75,7 +75,7 @@ Every exposed entity has Russian aliases, often also English ones (*Settings →
 | жалюзи | blinds | script *Blinds: full close at night, Reset by day*: Full close at night (`binary_sensor.blinds_night`: 2 h after sunset to 1 h after sunrise), Reset (full close + open) the rest of the day |
 | открой / закрой шторы | open / close the curtains | scenes *Curtains - open / close* |
 | включи / выключи тёплый пол в гостевом санузле … | turn on / off the floor heating in the guest bathroom … | on: `script.heat_by_voice`, off: the guest or master thermostat |
-| [сделай] [сильно / намного / очень] тише (громче) | make it [much] quieter (louder) | script *TV volume steps*, always 10 steps of 0.5 s on the living room TV; one step is too little to hear |
+| [сделай] [сильно / намного / очень] тише (громче) | make it [much] quieter (louder) | script *TV volume steps* on the living room TV, 0.5 s apart: 7 steps, with сильно / намного / очень 15; one step is too little to hear |
 | включи / выключи полотенцесушитель в … | turn on / off the towel heater in the … | on: `script.heat_by_voice`, off: guest towel heat or master relay |
 | стиралка / сушилка разгружена, я разгрузил стиралку, достала бельё | the washing machine is unloaded, I unloaded the dryer | script *Laundry: unloaded*: both machines, no second reminder |
 | какая температура в спальне / прихожей | what's the temperature in the bedroom / hall | answers from `sensor.room_temperature_bedroom` / `sensor.room_temperature_hall` |
