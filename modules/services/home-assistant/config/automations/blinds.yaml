@@ -264,38 +264,50 @@
 
 # The slats of every lowered blind follow sensor.blinds_sun_slats (packages/blind_slats.yaml): as much sun as they
 # let in by blinds day, as little without shutting in TV mode, shut the other way at blinds night.
-# Only when that target changes, or when a blind's move ends, so slats turned by hand stay until the sun moves a step.
-# Raised blinds, a blind still moving and an unknown angle are left alone; 1 half-step off counts as there
+# Only when that target changes: a Reset or slats turned by hand stay until the sun moves a step. At most one move
+# every 15 min: a target that changes sooner waits, and a newer one replaces it. Raised blinds (also the door blind
+# left open for the coals), a blind on sun hold (below), a blind still moving and an unknown angle are left alone;
+# 1 half-step off counts as there
 - id: repo_blinds_follow_the_sun
   alias: "Blinds: follow the sun"
   description: Turns the slats of the lowered blinds to the sun target
-  mode: queued
-  max: 5
+  mode: restart
   triggers:
     - trigger: state
       entity_id: sensor.blinds_sun_slats
       not_to: [unavailable, unknown]
-    - trigger: state
-      entity_id: [script.blind_run_left_door, script.blind_run_middle, script.blind_run_right]
-      from: "on"
-      to: "off"
   conditions:
     - "{{ has_value('sensor.blinds_sun_slats') }}"
   actions:
+    - delay:
+        seconds: >-
+          {{ [0, (state_attr('input_datetime.blinds_sun_moved_at', 'timestamp') or 0) + 900 - now().timestamp()]
+             | max | int }}
     - variables:
         target: "{{ states('sensor.blinds_sun_slats') | int }}"
-    - repeat:
-        for_each: [left_door, middle, right]
-        sequence:
-          - variables:
-              cover: "cover.blinds_{{ repeat.item }}_local"
-              machine: "{{ state_attr('sensor.blind_slats_' ~ repeat.item, 'machine') or {} }}"
-          - if: >-
-              {{ (state_attr(cover, 'current_position') | int(100)) <= 2
-                 and machine.get('known', false) and machine.get('angle') is not none
-                 and (machine.angle - target) | abs > 1
-                 and is_state('script.blind_run_' ~ repeat.item, 'off') }}
-            then:
+        moving: >-
+          {% set ns = namespace(blinds=[]) %}
+          {% for blind in ['left_door', 'middle', 'right'] %}
+            {% set machine = state_attr('sensor.blind_slats_' ~ blind, 'machine') or {} %}
+            {% if (state_attr('cover.blinds_' ~ blind ~ '_local', 'current_position') | int(100)) <= 2
+                  and machine.get('known', false) and machine.get('angle') is not none
+                  and (machine.angle - target) | abs > 1
+                  and is_state('input_boolean.blinds_sun_hold_' ~ blind, 'off')
+                  and is_state('script.blind_run_' ~ blind, 'off') %}
+              {% set ns.blinds = ns.blinds + [blind] %}
+            {% endif %}
+          {% endfor %}
+          {{ ns.blinds }}
+    - if: "{{ moving | length > 0 }}"
+      then:
+        - action: input_datetime.set_datetime
+          target:
+            entity_id: input_datetime.blinds_sun_moved_at
+          data:
+            timestamp: "{{ now().timestamp() }}"
+        - repeat:
+            for_each: "{{ moving }}"
+            sequence:
               - action: script.turn_on
                 target:
                   entity_id: "script.blind_run_{{ repeat.item }}"
@@ -303,3 +315,51 @@
                   variables:
                     move: slats_target
                     target: "{{ target }}"
+
+# Sun hold: a lowered blind whose slats end shut (1 half-step from either end) when the sun wants them elsewhere was
+# shut by hand (Full close, the remote): the sun leaves it alone until its slats open again (Reset, Open, a few
+# presses up) or the night close, after which it follows the sun again
+- id: repo_blinds_sun_hold
+  alias: "Blinds: sun hold after a shut by hand"
+  description: Keeps the sun off a blind shut by hand until it opens again or the night close
+  mode: queued
+  triggers:
+    - trigger: state
+      entity_id: [sensor.blind_slats_left_door, sensor.blind_slats_middle, sensor.blind_slats_right]
+      not_to: [unavailable, unknown]
+      for:
+        seconds: 5
+      id: slats
+    - trigger: time
+      at: sensor.time_blinds_night_close
+      id: night
+  actions:
+    - choose:
+        - conditions: "{{ trigger.id == 'night' }}"
+          sequence:
+            - action: input_boolean.turn_off
+              target:
+                entity_id:
+                  - input_boolean.blinds_sun_hold_left_door
+                  - input_boolean.blinds_sun_hold_middle
+                  - input_boolean.blinds_sun_hold_right
+        - conditions: "{{ trigger.id == 'slats' }}"
+          sequence:
+            - variables:
+                blind: "{{ trigger.entity_id | replace('sensor.blind_slats_', '') }}"
+                angle: "{{ trigger.to_state.state | float(9) }}"
+                target: "{{ states('sensor.blinds_sun_slats') | int(9) }}"
+                shut: "{{ angle <= 1 or angle >= 17 }}"
+            - choose:
+                - conditions: >-
+                    {{ shut and (angle - target) | abs > 1 and is_state('script.blind_run_' ~ blind, 'off')
+                       and (state_attr('cover.blinds_' ~ blind ~ '_local', 'current_position') | int(100)) <= 2 }}
+                  sequence:
+                    - action: input_boolean.turn_on
+                      target:
+                        entity_id: "input_boolean.blinds_sun_hold_{{ blind }}"
+                - conditions: "{{ not shut }}"
+                  sequence:
+                    - action: input_boolean.turn_off
+                      target:
+                        entity_id: "input_boolean.blinds_sun_hold_{{ blind }}"

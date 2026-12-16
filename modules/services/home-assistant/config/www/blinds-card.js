@@ -21,11 +21,11 @@ function slatDegrees(angle) {
   return Math.max(-85, Math.min(85, (angle - DEFAULT_OPEN) * DEGREES_PER_STEP + OPEN_TILT));
 }
 
-// The tilt in degrees (room-side edge down positive), then the half-step
+// The tilt in degrees, room-side edge down positive
 function slatLabel(angle, degrees) {
   if (angle === null) return "Slats unknown";
   const rounded = Math.round(degrees);
-  return `${rounded > 0 ? "+" : ""}${rounded}° · ${angle}`;
+  return `${rounded > 0 ? "+" : ""}${rounded}°`;
 }
 
 class FrogBlindsCard extends HTMLElement {
