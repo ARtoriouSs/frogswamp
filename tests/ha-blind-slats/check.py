@@ -103,6 +103,14 @@ def test_slat_pairs_without_travel_count_as_presses():
     assert s["angle"] == 3
 
 
+def test_lost_stops_and_a_duplicate_still_count_presses():
+    # The door blind's Reset on 16.12 18:57: a close sent twice, then 5 open presses with 3 stops lost
+    s = run(known_at(0, "close", pos_=0), ev("close", 39.777, 0), ev("close", 39.914, 0), ev("stop", 40.022, 0),
+            ev("open", 40.932, 0), ev("open", 41.699, 0), ev("open", 42.717, 0), ev("open", 43.738, 0),
+            ev("stop", 44.713, 0), ev("open", 45.003, 0), ev("stop", 45.211, 0))
+    assert s["angle"] == 9
+
+
 def test_ha_set_position_on_lowered_blind_closes_slats():
     s = run(known_at(9, "open", pos_=0), {"kind": "set_position", "target": 0, "pos": 0, "ts": 0.0})
     assert (s["angle"], s["last_dir"], s["known"]) == (0, "close", True)

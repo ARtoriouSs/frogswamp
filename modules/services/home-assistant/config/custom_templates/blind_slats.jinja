@@ -10,6 +10,9 @@
 {%- set DEFAULT_OPEN = 9 -%}
 {%- set SATURATE_PRESSES = 10 -%}
 {%- set STEP_WINDOW = 1.0 -%}
+{#- The motor sometimes drops the stop of a press, and sometimes sends a command twice -#}
+{%- set DUPLICATE_WINDOW = 0.3 -%}
+{%- set CHAIN_WINDOW = 1.5 -%}
 {%- set POS_TOLERANCE = 2 -%}
 {%- set AWAY_LIMIT = 60 -%}
 {%- set MAX_PRESSES = 40 -%}
@@ -55,13 +58,22 @@
 {%- set kind = input.kind -%}
 {%- set ts = input.ts -%}
 {%- if kind == 'event' and input.type in ['open', 'close'] -%}
-  {#- A command still open from before never got a quick stop, so it was travel -#}
-  {%- if ns.cmd and ts - ns.cmd_ts > STEP_WINDOW -%}
-    {%- set _ = _travel(ns, ns.cmd) -%}
+  {%- if ns.cmd and input.type == ns.cmd and ts - ns.cmd_ts < DUPLICATE_WINDOW -%}
+    {#- The same command sent twice: keep the first -#}
+  {%- else -%}
+    {%- if ns.cmd -%}
+      {#- A command still open from before: a press whose stop got lost when the next one came soon,
+          travel otherwise -#}
+      {%- if ts - ns.cmd_ts <= CHAIN_WINDOW -%}
+        {%- set _ = _press(ns, ns.cmd) -%}
+      {%- else -%}
+        {%- set _ = _travel(ns, ns.cmd) -%}
+      {%- endif -%}
+    {%- endif -%}
+    {%- set ns.cmd = input.type -%}
+    {%- set ns.cmd_ts = ts -%}
+    {%- set ns.cmd_pos = input.get('pos') -%}
   {%- endif -%}
-  {%- set ns.cmd = input.type -%}
-  {%- set ns.cmd_ts = ts -%}
-  {%- set ns.cmd_pos = input.get('pos') -%}
 {%- elif kind == 'event' and input.type == 'stop' -%}
   {%- if ns.cmd -%}
     {#- Only the time tells a press from travel: the position the cover shows at a stop can be a late

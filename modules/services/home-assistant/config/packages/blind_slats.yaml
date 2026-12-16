@@ -11,12 +11,12 @@ template:
         not_from: [unavailable, unknown]
         not_to: [unavailable, unknown]
         id: event
-      # No stop within the step window after a command: that was travel
+      # Nothing for 3 s after a command: that was travel (a lost stop of a press is caught by the next command)
       - trigger: state
         entity_id: event.living_room_blinds_left_door_local_motor_command
         not_to: [unavailable, unknown]
         for:
-          milliseconds: 1200
+          seconds: 3
         id: settle
       - trigger: event
         event_type: call_service
@@ -87,7 +87,7 @@ template:
         entity_id: event.living_room_blinds_middle_local_motor_command
         not_to: [unavailable, unknown]
         for:
-          milliseconds: 1200
+          seconds: 3
         id: settle
       - trigger: event
         event_type: call_service
@@ -130,7 +130,7 @@ template:
         entity_id: event.living_room_blinds_right_local_motor_command
         not_to: [unavailable, unknown]
         for:
-          milliseconds: 1200
+          seconds: 3
         id: settle
       - trigger: event
         event_type: call_service
