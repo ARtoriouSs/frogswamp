@@ -49,20 +49,20 @@ order:
     href: /config/logs
     icon: mdi:math-log
     order: 8
+  - item: Bluetooth map
+    new_item: true
+    href: /config/bluetooth/visualization
+    icon: mdi:bluetooth
+    order: 9
   - item: /zigbee-map
     match: href
     name: Zigbee map
-    order: 9
+    order: 10
   - item: Zigbee2MQTT
     new_item: true
     href: http://192.168.101.10:8080
     target: _blank
     icon: mdi:zigbee
-    order: 10
-  - item: Bluetooth map
-    new_item: true
-    href: /config/bluetooth/visualization
-    icon: mdi:bluetooth
     order: 11
   # The Home dashboard with HA's charts, see modules/services/monitoring
   - item: Grafana
@@ -71,12 +71,14 @@ order:
     target: _blank
     icon: mdi:chart-line
     order: 12
+  # HA's Marketplace panel has show_in_sidebar off, so HA never adds it and it needs its own link
+  - item: Marketplace
+    new_item: true
+    href: /marketplace
+    icon: mdi:store
+    order: 13
     divider: true
 
-  - item: /marketplace
-    match: href
-    name: Marketplace
-    order: 13
   - item: /neonplan3d
     match: href
     name: NeonPlan 3D
@@ -115,12 +117,15 @@ order:
 # Guest sees only Main, and inside it only the Guest view (see dashboards/main.yaml).
 # Matched by the user's name, not the username
 exceptions:
-  # The usual sidebar without To-do lists
+  # The usual sidebar without To-do lists and Marketplace
   - user: Natallia Radziuk
     extend_from: base
     order:
       - item: /todo
         match: href
+        hide: true
+      # Admins only, the link would open an empty page
+      - item: Marketplace
         hide: true
 
   - user: Guest
@@ -166,9 +171,6 @@ exceptions:
         match: href
         hide: true
       - item: /history
-        match: href
-        hide: true
-      - item: /marketplace
         match: href
         hide: true
       - item: /neonplan3d
