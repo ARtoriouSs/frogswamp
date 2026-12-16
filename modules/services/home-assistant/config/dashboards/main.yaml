@@ -2339,19 +2339,6 @@ views:
               action: toggle
             hold_action:
               action: more-info
-          - <<: *toggle_base
-            vertical: *toggle_vertical
-            tap_action: *toggle_tap_action
-            hold_action: *toggle_hold_action
-            type: *toggle_type
-            entity: switch.cube_bright
-            primary: Bright
-            secondary: ""
-            icon: mdi:brightness-7
-            color: "{{ 'amber' if is_state(entity, 'on') else 'disabled' }}"
-            grid_options:
-              columns: 3
-              rows: 2
           - type: custom:mushroom-template-card
             entity: select.cube_matrix_192_168_101_121_background
             primary: Background
@@ -2782,7 +2769,7 @@ views:
             icon: mdi:party-popper
             secondary: "{{ 'Off' if is_state(entity, 'off') else 'On · 31.12 from 23:59:50' }}"
             grid_options:
-              columns: 6
+              columns: 12
               rows: 1
           - type: heading
             heading: Living room · Fridge
@@ -2917,8 +2904,6 @@ views:
           - &balcony_auto_on_in_the_evening_off_before_sunrise
             <<: *sched_toggle_base
             tap_action: *toggle_tap_action
-            vertical: *toggle_vertical
-            grid_options: *sched_toggle_grid_options
             hold_action: *toggle_hold_action
             type: *toggle_type
             entity: automation.balcony_lights_on_in_the_evening_off_before_sunrise
@@ -2928,11 +2913,13 @@ views:
                  ~ '–' ~ as_timestamp(states('sensor.time_balcony_lights_off'), 0) | timestamp_custom('%H:%M')) }}
             color: *toggle_color
             icon: mdi:string-lights
+            vertical: false
+            grid_options:
+              columns: 6
+              rows: 1
           - &balcony_auto_10_on_vacation
             <<: *sched_toggle_base
             tap_action: *toggle_tap_action
-            vertical: *toggle_vertical
-            grid_options: *sched_toggle_grid_options
             hold_action: *toggle_hold_action
             type: *toggle_type
             entity: automation.balcony_lights_10_on_vacation
@@ -2940,12 +2927,14 @@ views:
             secondary: "{{ 'Balcony · ' ~ ('On' if is_state(entity, 'on') else 'Off') }}"
             color: *toggle_color
             icon: mdi:airplane
+            vertical: false
+            grid_options:
+              columns: 6
+              rows: 1
           # Event scenes of the balcony lights (automations/balcony_lights.yaml), the list and order are in the hint
           - &balcony_auto_match_the_tree
             <<: *sched_toggle_base
             tap_action: *toggle_tap_action
-            vertical: *toggle_vertical
-            grid_options: *sched_toggle_grid_options
             hold_action: *toggle_hold_action
             type: custom:frog-bar-card
             bar: null
@@ -2961,11 +2950,13 @@ views:
               {{ 'Off' if is_state(entity, 'off') else 'On · ' ~ states('input_select.twinkly_effect') ~ ' → ' ~ (scene if scene not in ['Off', 'unknown'] else 'no scene') }}
             color: *toggle_color
             icon: mdi:pine-tree
+            vertical: false
+            grid_options:
+              columns: 6
+              rows: 1
           - &balcony_auto_new_year
             <<: *sched_toggle_base
             tap_action: *toggle_tap_action
-            vertical: *toggle_vertical
-            grid_options: *sched_toggle_grid_options
             hold_action: *toggle_hold_action
             type: custom:frog-bar-card
             bar: null
@@ -2977,11 +2968,13 @@ views:
             secondary: "{{ 'Balcony · ' ~ ('On' if is_state(entity, 'on') else 'Off') }}"
             color: *toggle_color
             icon: mdi:party-popper
+            vertical: false
+            grid_options:
+              columns: 6
+              rows: 1
           - &balcony_auto_event_christmas_gift
             <<: *sched_toggle_base
             tap_action: *toggle_tap_action
-            vertical: *toggle_vertical
-            grid_options: *sched_toggle_grid_options
             hold_action: *toggle_hold_action
             type: custom:frog-bar-card
             bar: null
@@ -3006,11 +2999,13 @@ views:
             secondary: "{{ 'Balcony scene · ' ~ ('On' if is_state(entity, 'on') else 'Off') }}"
             color: *toggle_color
             icon: mdi:gift
+            vertical: false
+            grid_options:
+              columns: 6
+              rows: 1
           - &balcony_auto_event_birthday
             <<: *sched_toggle_base
             tap_action: *toggle_tap_action
-            vertical: *toggle_vertical
-            grid_options: *sched_toggle_grid_options
             hold_action: *toggle_hold_action
             type: custom:frog-bar-card
             bar: null
@@ -3020,11 +3015,13 @@ views:
             secondary: "{{ 'Balcony scene · ' ~ ('On' if is_state(entity, 'on') else 'Off') }}"
             color: *toggle_color
             icon: mdi:cake-variant
+            vertical: false
+            grid_options:
+              columns: 6
+              rows: 1
           - &balcony_auto_event_polish_flag
             <<: *sched_toggle_base
             tap_action: *toggle_tap_action
-            vertical: *toggle_vertical
-            grid_options: *sched_toggle_grid_options
             hold_action: *toggle_hold_action
             type: custom:frog-bar-card
             bar: null
@@ -3034,11 +3031,13 @@ views:
             secondary: "{{ 'Balcony scene · ' ~ ('On' if is_state(entity, 'on') else 'Off') }}"
             color: *toggle_color
             icon: mdi:flag
+            vertical: false
+            grid_options:
+              columns: 6
+              rows: 1
           - &balcony_auto_event_march_25
             <<: *sched_toggle_base
             tap_action: *toggle_tap_action
-            vertical: *toggle_vertical
-            grid_options: *sched_toggle_grid_options
             hold_action: *toggle_hold_action
             type: custom:frog-bar-card
             bar: null
@@ -3048,11 +3047,13 @@ views:
             secondary: "{{ 'Balcony scene · ' ~ ('On' if is_state(entity, 'on') else 'Off') }}"
             color: *toggle_color
             icon: mdi:flag-variant
+            vertical: false
+            grid_options:
+              columns: 6
+              rows: 1
           - &balcony_auto_event_halloween
             <<: *sched_toggle_base
             tap_action: *toggle_tap_action
-            vertical: *toggle_vertical
-            grid_options: *sched_toggle_grid_options
             hold_action: *toggle_hold_action
             type: custom:frog-bar-card
             bar: null
@@ -3062,11 +3063,13 @@ views:
             secondary: "{{ 'Balcony scene · ' ~ ('On' if is_state(entity, 'on') else 'Off') }}"
             color: *toggle_color
             icon: mdi:halloween
+            vertical: false
+            grid_options:
+              columns: 6
+              rows: 1
           - &balcony_auto_event_easter
             <<: *sched_toggle_base
             tap_action: *toggle_tap_action
-            vertical: *toggle_vertical
-            grid_options: *sched_toggle_grid_options
             hold_action: *toggle_hold_action
             type: custom:frog-bar-card
             bar: null
@@ -3076,11 +3079,13 @@ views:
             secondary: "{{ 'Balcony scene · ' ~ ('On' if is_state(entity, 'on') else 'Off') }}"
             color: *toggle_color
             icon: mdi:egg-easter
+            vertical: false
+            grid_options:
+              columns: 6
+              rows: 1
           - &balcony_auto_event_valentine
             <<: *sched_toggle_base
             tap_action: *toggle_tap_action
-            vertical: *toggle_vertical
-            grid_options: *sched_toggle_grid_options
             hold_action: *toggle_hold_action
             type: custom:frog-bar-card
             bar: null
@@ -3090,11 +3095,13 @@ views:
             secondary: "{{ 'Balcony scene · ' ~ ('On' if is_state(entity, 'on') else 'Off') }}"
             color: *toggle_color
             icon: mdi:heart
+            vertical: false
+            grid_options:
+              columns: 6
+              rows: 1
           - &balcony_auto_event_oktoberfest
             <<: *sched_toggle_base
             tap_action: *toggle_tap_action
-            vertical: *toggle_vertical
-            grid_options: *sched_toggle_grid_options
             hold_action: *toggle_hold_action
             type: custom:frog-bar-card
             bar: null
@@ -3104,11 +3111,13 @@ views:
             secondary: "{{ 'Balcony scene · ' ~ ('On' if is_state(entity, 'on') else 'Off') }}"
             color: *toggle_color
             icon: mdi:glass-mug-variant
+            vertical: false
+            grid_options:
+              columns: 6
+              rows: 1
           - &balcony_auto_event_thunderstorm
             <<: *sched_toggle_base
             tap_action: *toggle_tap_action
-            vertical: *toggle_vertical
-            grid_options: *sched_toggle_grid_options
             hold_action: *toggle_hold_action
             type: custom:frog-bar-card
             bar: null
@@ -3118,11 +3127,13 @@ views:
             secondary: "{{ 'Balcony scene · ' ~ ('On' if is_state(entity, 'on') else 'Off') }}"
             color: *toggle_color
             icon: mdi:weather-lightning
+            vertical: false
+            grid_options:
+              columns: 6
+              rows: 1
           - &balcony_auto_event_christmas_decor
             <<: *sched_toggle_base
             tap_action: *toggle_tap_action
-            vertical: *toggle_vertical
-            grid_options: *sched_toggle_grid_options
             hold_action: *toggle_hold_action
             type: custom:frog-bar-card
             bar: null
@@ -3132,11 +3143,13 @@ views:
             secondary: "{{ 'Balcony scene · ' ~ ('On' if is_state(entity, 'on') else 'Off') }}"
             color: *toggle_color
             icon: mdi:pine-tree
+            vertical: false
+            grid_options:
+              columns: 6
+              rows: 1
           - &balcony_auto_event_fall
             <<: *sched_toggle_base
             tap_action: *toggle_tap_action
-            vertical: *toggle_vertical
-            grid_options: *sched_toggle_grid_options
             hold_action: *toggle_hold_action
             type: custom:frog-bar-card
             bar: null
@@ -3146,11 +3159,13 @@ views:
             secondary: "{{ 'Balcony scene · ' ~ ('On' if is_state(entity, 'on') else 'Off') }}"
             color: *toggle_color
             icon: mdi:leaf-maple
+            vertical: false
+            grid_options:
+              columns: 6
+              rows: 1
           - &balcony_auto_event_white_light
             <<: *sched_toggle_base
             tap_action: *toggle_tap_action
-            vertical: *toggle_vertical
-            grid_options: *sched_toggle_grid_options
             hold_action: *toggle_hold_action
             type: custom:frog-bar-card
             bar: null
@@ -3160,6 +3175,10 @@ views:
             secondary: "{{ 'Balcony scene · ' ~ ('On' if is_state(entity, 'on') else 'Off') }}"
             color: *toggle_color
             icon: mdi:lightbulb-on-outline
+            vertical: false
+            grid_options:
+              columns: 6
+              rows: 1
           # The tree effect -> balcony scene table of Match the tree, the current effect is coloured
           - type: heading
             heading: Tree effect → balcony scene
@@ -9388,19 +9407,6 @@ views:
             heading: Cube Matrix
             heading_style: subtitle
           - *cube_slider
-          - <<: *toggle_base
-            vertical: *toggle_vertical
-            tap_action: *toggle_tap_action
-            hold_action: *toggle_hold_action
-            type: *toggle_type
-            entity: switch.cube_bright
-            primary: Bright
-            secondary: ""
-            icon: mdi:brightness-7
-            color: "{{ 'amber' if is_state(entity, 'on') else 'disabled' }}"
-            grid_options:
-              columns: 3
-              rows: 2
           - type: custom:mushroom-template-card
             entity: select.cube_matrix_192_168_101_121_background
             primary: Background
