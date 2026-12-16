@@ -1079,14 +1079,31 @@ views:
             grid_options:
               columns: 6
               rows: 2
-          # The coffee machine's state, a tap opens its controls in the Bubble Card pop-up below
-          - <<: *coffee_power_base
-            grid_options:
-              columns: 12
-              rows: 1
+          # Pop-up openers: no state on them, so they don't look like on/off buttons
+          - type: heading
+            heading: Controls
+            icon: mdi:open-in-app
+          - &remote_popup_button
+            <<: &remote_popup_button_base
+              type: custom:mushroom-template-card
+              secondary: Open controls
+              badge_icon: mdi:open-in-app
+              grid_options:
+                columns: 6
+                rows: 1
+            primary: Coffee machine
+            icon: mdi:coffee-maker
+            color: brown
             tap_action:
               action: navigate
               navigation_path: "#coffee"
+          - <<: *remote_popup_button_base
+            primary: Robot vacuum
+            icon: mdi:robot-vacuum
+            color: blue
+            tap_action:
+              action: navigate
+              navigation_path: "#robot"
           - type: custom:bubble-card
             card_type: pop-up
             hash: "#coffee"
@@ -1113,20 +1130,11 @@ views:
                 cards:
                   - *coffee_button
                   - *coffee_stop
-
-      - type: grid
-        cards:
-          # Folded by default, Expander Card keeps it open or shut per browser
-          - type: custom:expander-card
-            storage-id: remote_robot_vacuum
-            expanded: false
-            title-card-clickable: true
-            grid_options:
-              columns: full
-            title-card:
-              type: heading
-              heading: Robot vacuum
-              icon: mdi:robot-vacuum
+          - type: custom:bubble-card
+            card_type: pop-up
+            hash: "#robot"
+            name: Robot vacuum
+            icon: mdi:robot-vacuum
             cards:
               # Pick rooms and zones, set the modes, then Start: nothing picked cleans the whole home
               - type: grid
@@ -1230,6 +1238,9 @@ views:
               - *robot_start
               - *robot_pause
               - *robot_resume
+
+      - type: grid
+        cards:
           # Boosts and towel heat only, the targets are on the Climate and room tabs. Rooms, bathrooms, towels a line each
           - type: heading
             heading: Heating
