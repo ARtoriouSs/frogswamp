@@ -417,10 +417,10 @@ in
             {
               # the web UI asks for its password (just secret tasmota_balcony_plug_web_ui/password)
               "Balcony plug" = {
-                href = "http://192.168.101.144";
+                href = "http://192.168.101.44";
                 icon = "tasmota.png";
-                description = "NOUS A4T, Tasmota (192.168.101.144)";
-                siteMonitor = "http://192.168.101.144";
+                description = "NOUS A4T, Tasmota (192.168.101.44)";
+                siteMonitor = "http://192.168.101.44";
               };
             }
             {

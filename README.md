@@ -41,7 +41,13 @@ If you replace the router or reset it to factory settings, do this again. A pool
 
 Port forwarding (51413 for torrents, 8621 for Ace Stream) only helps with a public IPv4 address. The current provider uses CGNAT (the router's WAN address isn't public and changes), so it's not set up; downloads and streams still work, with fewer peers.
 
-Fixed addresses below `.100`: the server (`.10`) and the TV (`.20`, static IP set on the TV, see the [football README](modules/services/football/README.md#one-time-setup)).
+Fixed addresses below `.100`, set on the device itself and outside the pool, so they need no reservation. A new one must be free and below `.100`:
+
+| Device | IP | MAC | How it's set |
+|---|---|---|---|
+| Server | `192.168.101.10` | `e0:51:d8:13:36:12` | NixOS config (`hosts/frogswamp`) |
+| TV | `192.168.101.20` | `9c:95:61:90:4c:9a` | On the TV, see the [football README](modules/services/football/README.md#one-time-setup) |
+| NOUS A4T plug (Tasmota, balcony; HA talks to it only over MQTT, the IP is for its web UI) | `192.168.101.44` | `9c:9c:1f:ae:03:67` | Tasmota console (web UI → Tools → Console): `Backlog IPAddress1 192.168.101.44; IPAddress2 192.168.101.1; IPAddress3 255.255.255.0; IPAddress4 192.168.101.1; Restart 1` (its IP, the gateway, the mask, the DNS). `IPAddress1 0.0.0.0` and `Restart 1` go back to DHCP |
 
 DHCP reservations (router → DHCP → static leases), so HA finds these devices at the same address: the Tuya devices for Tuya Local, the cube and the Twinkly lights, which their integrations reach by IP, the management PC and the laptop, which HA pings for the Monitor tab, and the printer, which the server's print queue reaches by IP. They are inside the pool, the reservation keeps them there:
 
@@ -53,9 +59,8 @@ DHCP reservations (router → DHCP → static leases), so HA finds these devices
 | Laptop (Wi-Fi) | `192.168.101.118` | `ac:12:03:2d:5c:a3` | not Tuya | Can move: a static IP in NetworkManager for this Wi-Fi only (e.g. `.18`), then the ping in `packages/uptime.yaml` |
 | PS5 (cable; its Wi-Fi MAC is `c8:4a:a0:23:99:3c`, so on Wi-Fi update this row and the reservation) | `192.168.101.132` | `c8:4a:a0:e6:ad:83` | not Tuya | Can move: Settings → Network → Set Up Internet Connection → Advanced → IP Address Manual (e.g. `.32`), then `ps5-mqtt/default.nix` |
 | HP Tango X printer (office, Wi-Fi), CUPS prints to it for the Telegram bot | `192.168.101.103` | `3c:52:82:ff:84:8a` | not Tuya | Can move: a manual IPv4 in the printer's web page (e.g. `.30`), then `hosts/frogswamp/default.nix` and `homepage.nix` |
-| NOUS A4T plug (Tasmota, MQTT on port 1884, web UI on its IP) | `192.168.101.144` | `9c:9c:1f:ae:03:67` | not Tuya | Can move: HA talks to it only over MQTT, which the plug opens itself. Only the web UI link uses the IP. Tasmota can set it: `IPAddress1 192.168.101.44`, `IPAddress2 192.168.101.1`, `IPAddress3 255.255.255.0`, `IPAddress4 192.168.101.1`, then `homepage.nix` |
 | Siemens EQ coffee machine (Home Connect Local reaches it by IP) | `192.168.101.137` | `48:26:4c:cd:5a:4e` | not Tuya | Needed: no static IP setting on the machine |
-| Samsung fridge RS70F64KEFEO (living room, Wi-Fi; no reservation yet, the router takes only 16) | `192.168.101.114` | `34:55:e5:da:dd:89` | not Tuya | Needed: LocalThings reaches it by IP, and the fridge has no static IP setting |
+| Samsung fridge RS70F64KEFEO (living room, Wi-Fi) | `192.168.101.114` | `34:55:e5:da:dd:89` | not Tuya | Needed: LocalThings reaches it by IP, and the fridge has no static IP setting |
 | Curtains | `192.168.101.101` | `bc:35:1e:d1:ff:80` | 3.5 | Needed: Tuya Local reaches it by IP, no static IP setting on Tuya devices |
 | Blinds - middle | `192.168.101.104` | `80:64:7c:be:b6:fa` | 3.5 | Needed, as above |
 | Thermostat - Guest | `192.168.101.110` | `bc:35:1e:19:dc:f5` | 3.5 | Needed, as above |
@@ -65,7 +70,7 @@ DHCP reservations (router → DHCP → static leases), so HA finds these devices
 | Desk | `192.168.101.117` | `38:2c:e5:80:ba:33` | 3.4 | Needed, as above |
 | Towel heat - guest | `192.168.101.108` | `80:64:7c:46:81:20` | 3.5 | Needed, as above |
 
-The router takes only 16 reservations. 12 devices need one: they have no static IP setting, and an integration reaches them by IP. The other 5 can take a static IP on the device itself, below `.100` like the TV, and free their reservation. The NOUS plug is the easiest: HA doesn't need its IP at all. Moving it frees the slot for the fridge. Moving one more device (the printer or the PS5) leaves a spare slot. A static IP must stay outside the pool (`.100–.254`) and unique, and the files in the Reservation column need the new IP
+The router takes only 16 reservations, all used now. 12 devices need one: they have no static IP setting, and an integration reaches them by IP. The other 4 can take a static IP on the device itself, like the plug above, and free a reservation when one is needed. The files in the Reservation column need the new IP
 
 A device that gets a new Wi-Fi module (repair) gets a new MAC: update its row and the reservation.
 

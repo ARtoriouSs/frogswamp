@@ -8474,6 +8474,8 @@ views:
     type: sections
     max_columns: 2
     sections:
+      # Left column: Home, Car and Nutrition. Right column: Devices and Integrations. One section each,
+      # so the sections can't move between the columns
       - type: grid
         cards:
           - type: heading
@@ -8521,8 +8523,42 @@ views:
             tap_action:
               action: url
               url_path: http://192.168.101.10:8080
-      - type: grid
-        cards:
+          - <<: *link_base
+            grid_options: *link_grid_options
+            primary: Seerr
+            icon: mdi:movie-search
+            tap_action:
+              action: url
+              url_path: http://192.168.101.10:5055
+          - <<: *link_base
+            grid_options: *link_grid_options
+            primary: Sonarr
+            icon: mdi:television-classic
+            tap_action:
+              action: url
+              url_path: http://192.168.101.10:8989
+          - <<: *link_base
+            grid_options: *link_grid_options
+            primary: Radarr
+            icon: mdi:filmstrip
+            tap_action:
+              action: url
+              url_path: http://192.168.101.10:7878
+          - <<: *link_base
+            grid_options: *link_grid_options
+            primary: qBittorrent
+            icon: mdi:download
+            tap_action:
+              action: url
+              url_path: http://192.168.101.10:8090
+          - type: heading
+            heading: Car
+            icon: mdi:car
+          - <<: *link_base
+            icon: *link_icon
+            tap_action: *link_tap_action
+            grid_options: *link_grid_options
+            primary: Service
           - type: heading
             heading: Nutrition
             icon: mdi:food-apple
@@ -8535,17 +8571,32 @@ views:
               url_path: https://app.notion.com/p/Nutrition-Log-41b659e3027580e6a131fb17668e86a4
       - type: grid
         cards:
+          # Web pages of devices on the LAN. The plug's IP is set on the plug, see DHCP in the root README
           - type: heading
-            heading: Car
-            icon: mdi:car
+            heading: Devices
+            icon: mdi:lan
           - <<: *link_base
-            icon: *link_icon
-            tap_action: *link_tap_action
             grid_options: *link_grid_options
-            primary: Service
-      # Developer sites where an integration's key or app lives, see "Keys made on the provider side" in the HA README
-      - type: grid
-        cards:
+            primary: Router
+            icon: mdi:router-wireless
+            tap_action:
+              action: url
+              url_path: http://192.168.101.1
+          - <<: *link_base
+            grid_options: *link_grid_options
+            primary: Printer
+            icon: mdi:printer
+            tap_action:
+              action: url
+              url_path: http://192.168.101.103
+          - <<: *link_base
+            grid_options: *link_grid_options
+            primary: Balcony plug (Tasmota)
+            icon: mdi:power-socket-eu
+            tap_action:
+              action: url
+              url_path: http://192.168.101.44
+          # Developer sites where an integration's key or app lives, see "Keys made on the provider side" in the HA README
           - type: heading
             heading: Integrations
             icon: mdi:key-chain
@@ -8684,6 +8735,21 @@ views:
               tap_action:
                 action: url
                 url_path: https://eu-data-act.vwgroup-datahub.com/pl/pl/user.html
+          - type: custom:frog-hint-card
+            hint: |-
+              Fridge. Not used for HA: the SmartThings API needs a paid plan since 15.12.2026, so HA reads the fridge
+              over the LAN with LocalThings. Keep the fridge in the SmartThings app, LocalThings needs it registered there
+            grid_options:
+              columns: 12
+              rows: 1
+            card:
+              <<: *link_base
+              grid_options: *link_grid_options
+              primary: SmartThings
+              icon: mdi:fridge
+              tap_action:
+                action: url
+                url_path: https://my.smartthings.com
 
   # One tab per room. Printer and Hall cards are defined in Monitor and shown there too
   - title: Living room
