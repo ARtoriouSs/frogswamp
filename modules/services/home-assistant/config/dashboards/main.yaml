@@ -1079,125 +1079,157 @@ views:
             grid_options:
               columns: 6
               rows: 2
-          - type: heading
-            heading: Coffee machine
+          # The coffee machine's state, a tap opens its controls in the Bubble Card pop-up below
+          - <<: *coffee_power_base
+            grid_options:
+              columns: 12
+              rows: 1
+            tap_action:
+              action: navigate
+              navigation_path: "#coffee"
+          - type: custom:bubble-card
+            card_type: pop-up
+            hash: "#coffee"
+            name: Coffee machine
             icon: mdi:coffee-maker
-          - *coffee_power
-          - *coffee_power_on
-          - *coffee_make
-          - *coffee_drink
-          - *coffee_strength
-          - *coffee_aroma
-          - *coffee_taste
-          - *coffee_amount
-          - *coffee_milk
-          - *coffee_two_cups
-          - *coffee_button
-          - *coffee_stop
+            cards:
+              - type: grid
+                columns: 2
+                square: false
+                cards:
+                  - *coffee_power
+                  - *coffee_power_on
+                  - *coffee_make
+              - *coffee_drink
+              - *coffee_strength
+              - *coffee_aroma
+              - *coffee_taste
+              - *coffee_amount
+              - *coffee_milk
+              - *coffee_two_cups
+              - type: grid
+                columns: 2
+                square: false
+                cards:
+                  - *coffee_button
+                  - *coffee_stop
 
       - type: grid
         cards:
-          # Pick rooms and zones, set the modes, then Start: nothing picked cleans the whole home
-          - type: heading
-            heading: Robot vacuum
-            icon: mdi:robot-vacuum
-          - <<: *robot_area_base
-            entity: input_boolean.robot_area_living_room
-            primary: Living room
-            icon: mdi:sofa
+          # Folded by default, Expander Card keeps it open or shut per browser
+          - type: custom:expander-card
+            storage-id: remote_robot_vacuum
+            expanded: false
+            title-card-clickable: true
             grid_options:
-              columns: 4
-              rows: 1
-          - <<: *robot_area_base
-            entity: input_boolean.robot_area_bedroom
-            primary: Bedroom
-            icon: mdi:bed
-            grid_options:
-              columns: 4
-              rows: 1
-          - <<: *robot_area_base
-            entity: input_boolean.robot_area_office
-            primary: Office
-            icon: mdi:chair-rolling
-            grid_options:
-              columns: 4
-              rows: 1
-          - <<: *robot_area_base
-            entity: input_boolean.robot_area_hall
-            primary: Hall
-            icon: mdi:wardrobe-outline
-            grid_options:
-              columns: 4
-              rows: 1
-          - <<: *robot_area_base
-            entity: input_boolean.robot_area_master_bathroom
-            primary: Master bath
-            icon: mdi:shower-head
-            grid_options:
-              columns: 4
-              rows: 1
-          - <<: *robot_area_base
-            entity: input_boolean.robot_area_guest_bathroom
-            primary: Guest bath
-            icon: mdi:shower
-            grid_options:
-              columns: 4
-              rows: 1
-          - <<: *robot_area_base
-            entity: input_boolean.robot_area_kitchen
-            primary: Kitchen
-            secondary: Zone
-            icon: mdi:countertop
-            grid_options:
-              columns: 4
-              rows: 1
-          - <<: *robot_area_base
-            entity: input_boolean.robot_area_around_the_table
-            primary: Table
-            secondary: Zone
-            icon: mdi:table-chair
-            grid_options:
-              columns: 4
-              rows: 1
-          - <<: *robot_area_base
-            entity: input_boolean.robot_area_couch
-            primary: Couch
-            secondary: Zone
-            icon: mdi:sofa-outline
-            grid_options:
-              columns: 4
-              rows: 1
-          # One line each, the dropdown shows the current value so there is no secondary line
-          - &remote_robot_setting
-            <<: &remote_robot_setting_base
-              type: custom:mushroom-template-card
-              color: blue
-              features_position: inline
-              features:
-                - type: select-options
-              grid_options:
-                columns: 12
-                rows: 1
-              tap_action:
-                action: more-info
-            entity: select.robot_vacuum_suction
-            primary: Suction
-            icon: mdi:fan
-          - <<: *remote_robot_setting_base
-            entity: select.roborock_qrevo_5ae_cleaning_mode
-            primary: Cleaning
-            icon: mdi:broom
-          - <<: *remote_robot_setting_base
-            entity: select.roborock_qrevo_5ae_mop_intensity
-            primary: Mop water
-            icon: mdi:water
-          - <<: *remote_robot_setting_base
-            entity: select.roborock_qrevo_5ae_mop_mode
-            primary: Mop route
-            icon: mdi:vector-polyline
-          - *robot_start
-          - *robot_pause
-          - *robot_resume
+              columns: full
+            title-card:
+              type: heading
+              heading: Robot vacuum
+              icon: mdi:robot-vacuum
+            cards:
+              # Pick rooms and zones, set the modes, then Start: nothing picked cleans the whole home
+              - type: grid
+                columns: 3
+                square: false
+                cards:
+                  - <<: *robot_area_base
+                    entity: input_boolean.robot_area_living_room
+                    primary: Living room
+                    icon: mdi:sofa
+                    grid_options:
+                      columns: 4
+                      rows: 1
+                  - <<: *robot_area_base
+                    entity: input_boolean.robot_area_bedroom
+                    primary: Bedroom
+                    icon: mdi:bed
+                    grid_options:
+                      columns: 4
+                      rows: 1
+                  - <<: *robot_area_base
+                    entity: input_boolean.robot_area_office
+                    primary: Office
+                    icon: mdi:chair-rolling
+                    grid_options:
+                      columns: 4
+                      rows: 1
+                  - <<: *robot_area_base
+                    entity: input_boolean.robot_area_hall
+                    primary: Hall
+                    icon: mdi:wardrobe-outline
+                    grid_options:
+                      columns: 4
+                      rows: 1
+                  - <<: *robot_area_base
+                    entity: input_boolean.robot_area_master_bathroom
+                    primary: Master bath
+                    icon: mdi:shower-head
+                    grid_options:
+                      columns: 4
+                      rows: 1
+                  - <<: *robot_area_base
+                    entity: input_boolean.robot_area_guest_bathroom
+                    primary: Guest bath
+                    icon: mdi:shower
+                    grid_options:
+                      columns: 4
+                      rows: 1
+                  - <<: *robot_area_base
+                    entity: input_boolean.robot_area_kitchen
+                    primary: Kitchen
+                    secondary: Zone
+                    icon: mdi:countertop
+                    grid_options:
+                      columns: 4
+                      rows: 1
+                  - <<: *robot_area_base
+                    entity: input_boolean.robot_area_around_the_table
+                    primary: Table
+                    secondary: Zone
+                    icon: mdi:table-chair
+                    grid_options:
+                      columns: 4
+                      rows: 1
+                  - <<: *robot_area_base
+                    entity: input_boolean.robot_area_couch
+                    primary: Couch
+                    secondary: Zone
+                    icon: mdi:sofa-outline
+                    grid_options:
+                      columns: 4
+                      rows: 1
+              # One line each, the dropdown shows the current value so there is no secondary line
+              - &remote_robot_setting
+                <<: &remote_robot_setting_base
+                  type: custom:mushroom-template-card
+                  color: blue
+                  features_position: inline
+                  features:
+                    - type: select-options
+                  grid_options:
+                    columns: 12
+                    rows: 1
+                  tap_action:
+                    action: more-info
+                entity: select.robot_vacuum_suction
+                primary: Suction
+                icon: mdi:fan
+              - <<: *remote_robot_setting_base
+                entity: select.roborock_qrevo_5ae_cleaning_mode
+                primary: Cleaning
+                icon: mdi:broom
+              - <<: *remote_robot_setting_base
+                entity: select.roborock_qrevo_5ae_mop_intensity
+                primary: Mop water
+                icon: mdi:water
+              - <<: *remote_robot_setting_base
+                entity: select.roborock_qrevo_5ae_mop_mode
+                primary: Mop route
+                icon: mdi:vector-polyline
+              - *robot_start
+              - *robot_pause
+              - *robot_resume
           # Boosts and towel heat only, the targets are on the Climate and room tabs. Rooms, bathrooms, towels a line each
           - type: heading
             heading: Heating
