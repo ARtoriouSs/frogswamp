@@ -133,11 +133,11 @@ script:
               {% if not (unwatched_only | default(false) and watched) %}
                 {% set ns.items = ns.items + [{
                   'title': item.Name,
-                  'year': item.ProductionYear,
+                  'year': item.ProductionYear | default(none),
                   'type': 'movie' if item.Type == 'Movie' else 'show',
                   'added': (item.DateCreated or '')[:10],
                   'watched': watched,
-                  'unwatched_episodes': data.UnplayedItemCount if item.Type == 'Series' else none,
+                  'unwatched_episodes': data.UnplayedItemCount | default(none) if item.Type == 'Series' else none,
                 }] %}
               {% endif %}
             {% endfor %}

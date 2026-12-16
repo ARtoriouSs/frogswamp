@@ -139,14 +139,15 @@ script:
             {% set ns = namespace(rows=[]) %}
             {% for entry, list in (torrents if torrents is defined else {}).items() %}
               {% for name, t in list.items() %}
-                {% set ns.rows = ns.rows + [{'name': name, 'percent_done': t.percent_done, 'status': t.status,
-                                             'eta': t.eta, 'added': t.added_date}] %}
+                {# the response holds datetimes, which a result can't: everything as text #}
+                {% set ns.rows = ns.rows + [{'name': name, 'percent_done': t.percent_done | string, 'status': t.status | string,
+                                             'eta': t.eta | string, 'added': (t.added_date | string)[:16]}] %}
               {% endfor %}
             {% endfor %}
             {{ {
               'torrents': ns.rows if torrents is defined else 'qBittorrent did not answer',
-              'radarr_queue': radarr.movies if radarr is defined else 'Radarr did not answer',
-              'sonarr_queue': sonarr.shows if sonarr is defined else 'Sonarr did not answer',
+              'radarr_queue': radarr.movies | to_json | from_json if radarr is defined else 'Radarr did not answer',
+              'sonarr_queue': sonarr.shows | to_json | from_json if sonarr is defined else 'Sonarr did not answer',
               'download_speed': states('sensor.qbittorrent_download_speed') ~ ' ' ~ (state_attr('sensor.qbittorrent_download_speed', 'unit_of_measurement') or ''),
               'notes': 'eta None means finished or stopped; stalledDL is waiting for peers, its eta is unknown',
             } }}
