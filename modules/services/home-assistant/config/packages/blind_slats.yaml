@@ -65,9 +65,8 @@ template:
             {% set kind = trigger.id %}
             {% set ts = as_timestamp(now()) %}
             {% set pos = state_attr(cover, 'current_position') %}
-            {# The motor's step setting (dp 109, 1–10), shown by the cover as 10–100 % #}
-            {% set tilt = state_attr(cover, 'current_tilt_position') %}
-            {% set tilt = tilt / 10 if tilt is number else none %}
+            {# The motor's step setting (dp 109, 1–10), its own number entity in our Tuya Local profile #}
+            {% set tilt = states(cover | replace('cover.blinds_', 'number.living_room_blinds_') ~ '_slat_step') | float(none) %}
             {% if kind == 'event' %}
               {{ {'kind': 'event', 'type': trigger.to_state.attributes.event_type,
                   'ts': as_timestamp(trigger.to_state.state, ts), 'pos': pos, 'tilt': tilt} }}
@@ -100,6 +99,10 @@ template:
           degrees: >-
             {% from 'blind_slats.jinja' import slat_degrees %}
             {{ slat_degrees(next.angle) if next.known else none }}
+          # Degrees for each half-step 0–18, for the blinds card's angle slider
+          degree_table: >-
+            {% from 'blind_slats.jinja' import slat_degree_table %}
+            {{ slat_degree_table() | from_json }}
 
   - triggers:
       - trigger: state

@@ -1,5 +1,7 @@
 # Tuya Local 2026.11.2's devices/zemismart_am25_rollerblind.yaml plus the Motor command event on dp 1,
-# so remote presses reach HA (the slat state machine reads it). Compare with upstream after a Tuya Local update
+# so remote presses reach HA (the slat state machine reads it), and dp 109 moved off the cover into its own
+# Slat step setting: it is how far one slat press turns, not an angle, so the cover's dialog must not offer it as tilt.
+# Compare with upstream after a Tuya Local update
 name: Roller blind
 products:
   - id: 7qcsglvoqkrdduk6
@@ -42,12 +44,6 @@ entities:
         name: work_state
         type: string
         optional: true
-      - id: 109
-        type: integer
-        name: tilt_position
-        range:
-          min: 1
-          max: 10
   - entity: binary_sensor
     class: problem
     category: diagnostic
@@ -105,6 +101,17 @@ entities:
         type: boolean
         name: button
         optional: true
+  - entity: number
+    name: Slat step
+    icon: "mdi:angle-acute"
+    category: config
+    dps:
+      - id: 109
+        type: integer
+        name: value
+        range:
+          min: 1
+          max: 10
   - entity: event
     name: Motor command
     category: diagnostic

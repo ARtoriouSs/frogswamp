@@ -2,7 +2,7 @@
    The angle counts half-steps: 0 = shut by `close` presses (room-side edge up), 9 = default open,
    18 = shut by `open` presses (room-side edge down). A press turns 2, the first press after a change of
    direction turns 1 (the cord takes up its slack), and the ends clamp. Those steps are for the motor's step
-   setting 4 (dp 109, `current_tilt_position` 40 %); another setting scales them in proportion. The motor reports each press as an
+   setting 4 (dp 109, `number.living_room_blinds_<blind>_local_slat_step`); another setting scales them in proportion. The motor reports each press as an
    `open`/`close` then `stop` on dp 1 about 0.1 s later. Travel has no quick `stop`, and HA's own
    set_cover_position sends nothing at all, so that comes in as its own input #}
 {%- set SLAT_RANGE = 18 -%}
@@ -241,6 +241,8 @@
 {%- set SLAT_DEGREES = [-63, -58, -46, -34, -28, -21, -16, -10, 0, 10, 18, 25, 36, 48, 59, 70, 71, 72, 73] -%}
 {#- The living room window looks out 15° left of west -#}
 {%- set WINDOW_AZIMUTH = 255 -%}
+
+{%- macro slat_degree_table() -%}{{- SLAT_DEGREES | to_json -}}{%- endmacro -%}
 
 {%- macro slat_degrees(angle) -%}
 {%- if angle is not none and 0 <= angle <= SLAT_RANGE -%}
