@@ -991,7 +991,7 @@ views:
             grid_options: *remote_grid_options
             vertical: *remote_vertical
             entity: script.blinds_full_close_open
-            primary: Open/Reset
+            primary: Open
             icon: mdi:roller-shade
             tap_action:
               action: perform-action
@@ -8983,7 +8983,7 @@ views:
           - <<: *scene_base
             color: *scene_color
             entity: script.blinds_full_close_open
-            primary: Open/Reset
+            primary: Open
             icon: mdi:roller-shade
             tap_action:
               action: perform-action
@@ -10492,7 +10492,7 @@ views:
           - <<: *scene_base
             color: *scene_color
             entity: script.blinds_full_close_open
-            primary: Open/Reset
+            primary: Open
             icon: mdi:roller-shade
             tap_action:
               action: perform-action
