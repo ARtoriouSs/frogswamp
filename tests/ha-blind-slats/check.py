@@ -292,6 +292,46 @@ def test_slat_degrees():
     assert str(macros.slat_degrees(None)) == "None"
 
 
+def with_tilt(state, tilt):
+    return dict(state, tilt=tilt)
+
+
+def test_step_setting_4_keeps_whole_numbers():
+    s = run(known_at(0, "close", pos_=0), *presses("open", 2))
+    assert s["angle"] == 3 and isinstance(s["angle"], int)
+
+
+def test_smaller_step_setting_turns_less():
+    # setting 2: half the steps, 1 and 0.5
+    s = run(with_tilt(known_at(0, "close", pos_=0), 2), *presses("open", 3))
+    assert s["angle"] == 2.5
+
+
+def test_bigger_step_setting_turns_more():
+    s = run(with_tilt(known_at(0, "close", pos_=0), 8), *presses("open", 2))
+    assert s["angle"] == 6
+
+
+def test_step_setting_comes_with_the_inputs():
+    s = run(known_at(0, "close", pos_=0), dict(ev("open", 0.0, 0), tilt=2.0), dict(ev("stop", 0.1, 0), tilt=2.0))
+    assert (s["angle"], s["tilt"]) == (0.5, 2)
+
+
+def test_small_steps_need_more_presses_to_saturate():
+    # setting 2: 1 + ceil(17.5 / 1) = 19 presses reach the end
+    assert not run(with_tilt(UNKNOWN_AT(0), 2), *presses("close", 18))["known"]
+    assert run(with_tilt(UNKNOWN_AT(0), 2), *presses("close", 19))["known"]
+
+
+def test_planner_uses_the_step_setting():
+    # setting 2 from 0: 0.5, 1.5, ... 8.5 after 9 presses is within 1 of 9; 8 presses give 7.5
+    assert slats_to(with_tilt(known_at(0, "close", pos_=0), 2), 9) == ["open"] * 9
+
+
+def test_degrees_between_half_steps():
+    assert str(macros.slat_degrees(8.5)) == "1"
+
+
 def test_oversized_plan_runs_full_move():
     # max_presses is a test-only override of MAX_PRESSES
     assert plan(known_at(0, "close", pos_=1), "full_close_open", max_presses=4) == {"action": "full"}

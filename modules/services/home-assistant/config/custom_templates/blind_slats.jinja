@@ -1,7 +1,8 @@
 {# Slat angle state machine for the living room blinds (packages/blind_slats.yaml).
    The angle counts half-steps: 0 = shut by `close` presses (room-side edge up), 9 = default open,
    18 = shut by `open` presses (room-side edge down). A press turns 2, the first press after a change of
-   direction turns 1 (the cord takes up its slack), and the ends clamp. The motor reports each press as an
+   direction turns 1 (the cord takes up its slack), and the ends clamp. Those steps are for the motor's step
+   setting 4 (dp 109, `current_tilt_position` 40 %); another setting scales them in proportion. The motor reports each press as an
    `open`/`close` then `stop` on dp 1 about 0.1 s later. Travel has no quick `stop`, and HA's own
    set_cover_position sends nothing at all, so that comes in as its own input #}
 {%- set SLAT_RANGE = 18 -%}
@@ -9,6 +10,8 @@
 {%- set SLACK_STEP = 1 -%}
 {%- set DEFAULT_OPEN = 9 -%}
 {%- set SATURATE_PRESSES = 10 -%}
+{#- The motor's step setting (dp 109, 1–10) FULL_STEP and SLACK_STEP were measured at -#}
+{%- set STEP_SETTING = 4 -%}
 {%- set STEP_WINDOW = 1.0 -%}
 {#- The motor sometimes drops the stop of a press, and sometimes sends a command twice -#}
 {%- set DUPLICATE_WINDOW = 0.3 -%}
@@ -27,11 +30,27 @@
   {%- set ns.run_len = 0 -%}
 {%- endmacro -%}
 
+{#- A whole number stays an int, so the step setting 4 gives the same states as before -#}
+{%- macro _num(value) -%}
+{%- set rounded = value | round(3) -%}
+{{- rounded | int if rounded == rounded | int else rounded -}}
+{%- endmacro -%}
+
+{%- macro _full_step(tilt) -%}{{- _num(FULL_STEP * tilt / STEP_SETTING) -}}{%- endmacro -%}
+{%- macro _slack_step(tilt) -%}{{- _num(SLACK_STEP * tilt / STEP_SETTING) -}}{%- endmacro -%}
+{#- Presses one way that reach the end from any angle: 10 at the step setting 4 -#}
+{%- macro _saturate(tilt) -%}
+{%- set full = _full_step(tilt) | float -%}
+{{- 1 + ((SLAT_RANGE - _slack_step(tilt) | float) / full) | round(0, 'ceil') | int -}}
+{%- endmacro -%}
+
 {%- macro _press(ns, dir) -%}
-  {%- set step = FULL_STEP if dir == ns.last_dir else SLACK_STEP -%}
+  {%- set tilt = ns.tilt if ns.tilt else STEP_SETTING -%}
+  {%- set step = (_full_step(tilt) if dir == ns.last_dir else _slack_step(tilt)) | float -%}
   {%- if ns.known -%}
     {%- set moved = ns.angle + step if dir == 'open' else ns.angle - step -%}
-    {%- set ns.angle = [0, [moved, SLAT_RANGE] | min] | max -%}
+    {%- set ns.angle = _num([0, [moved, SLAT_RANGE] | min] | max) | float -%}
+    {%- set ns.angle = ns.angle | int if ns.angle == ns.angle | int else ns.angle -%}
   {%- endif -%}
   {%- set ns.last_dir = dir -%}
   {%- if ns.run_dir == dir -%}
@@ -41,7 +60,7 @@
     {%- set ns.run_len = 1 -%}
   {%- endif -%}
   {#- That many presses one way reach the end from any angle -#}
-  {%- if ns.run_len >= SATURATE_PRESSES -%}
+  {%- if ns.run_len >= _saturate(tilt) | int -%}
     {%- set ns.angle = 0 if dir == 'close' else SLAT_RANGE -%}
     {%- set ns.known = true -%}
   {%- endif -%}
@@ -50,13 +69,18 @@
 {%- macro _state(ns) -%}
 {{- {'angle': ns.angle, 'last_dir': ns.last_dir, 'known': ns.known, 'pos': ns.pos, 'cmd': ns.cmd,
      'cmd_ts': ns.cmd_ts, 'cmd_pos': ns.cmd_pos, 'run_dir': ns.run_dir, 'run_len': ns.run_len,
-     'away_ts': ns.away_ts} | to_json -}}
+     'away_ts': ns.away_ts, 'tilt': ns.tilt} | to_json -}}
 {%- endmacro -%}
 
 {%- macro slats_next(state, input) -%}
 {%- set ns = namespace(angle=state.get('angle'), last_dir=state.get('last_dir'), known=state.get('known', false),
     pos=state.get('pos'), cmd=state.get('cmd'), cmd_ts=state.get('cmd_ts'), cmd_pos=state.get('cmd_pos'),
-    run_dir=state.get('run_dir'), run_len=state.get('run_len', 0), away_ts=state.get('away_ts')) -%}
+    run_dir=state.get('run_dir'), run_len=state.get('run_len', 0), away_ts=state.get('away_ts'),
+    tilt=state.get('tilt', STEP_SETTING)) -%}
+{%- if input.get('tilt') is number and 1 <= input.tilt <= 10 -%}
+  {%- set ns.tilt = _num(input.tilt) | float -%}
+  {%- set ns.tilt = ns.tilt | int if ns.tilt == ns.tilt | int else ns.tilt -%}
+{%- endif -%}
 {%- set kind = input.kind -%}
 {%- set ts = input.ts -%}
 {%- if kind == 'event' and input.type in ['open', 'close'] -%}
@@ -120,22 +144,23 @@
 
 {#- Presses that take `angle` (last press `last_dir`) to within `tolerance` of `target`, as at most 2 segments:
     the fewest presses, then the smallest miss. None when no plan fits -#}
-{%- macro _reach(angle, last_dir, target, tolerance=0) -%}
+{%- macro _reach(angle, last_dir, target, tolerance=0, tilt=STEP_SETTING) -%}
 {%- set best = namespace(score=9999, segments=none) -%}
+{%- set limit = _saturate(tilt) | int -%}
 {%- for first in ['open', 'close'] -%}
-  {%- for k1 in range(1, SATURATE_PRESSES + 1) -%}
-    {%- set ns = namespace(angle=angle, last_dir=last_dir, known=true, run_dir=none, run_len=0) -%}
-    {%- for i in range(k1) -%}{%- set _ = _press(ns, first) -%}{%- endfor -%}
+  {%- set ns = namespace(angle=angle, last_dir=last_dir, known=true, run_dir=none, run_len=0, tilt=tilt) -%}
+  {%- for k1 in range(1, limit + 1) -%}
+    {#- One more press each round, so the search stays quick with small steps -#}
+    {%- set _ = _press(ns, first) -%}
     {%- set score = k1 * 10 + (ns.angle - target) | abs -%}
     {%- if (ns.angle - target) | abs <= tolerance and score < best.score -%}
       {%- set best.score = score -%}
       {%- set best.segments = [[first, k1]] -%}
     {%- endif -%}
     {%- set second = 'close' if first == 'open' else 'open' -%}
-    {%- set after_first = namespace(angle=ns.angle, last_dir=ns.last_dir) -%}
-    {%- for k2 in range(1, SATURATE_PRESSES + 1) -%}
-      {%- set ns2 = namespace(angle=after_first.angle, last_dir=after_first.last_dir, known=true, run_dir=none, run_len=0) -%}
-      {%- for i in range(k2) -%}{%- set _ = _press(ns2, second) -%}{%- endfor -%}
+    {%- set ns2 = namespace(angle=ns.angle, last_dir=ns.last_dir, known=true, run_dir=none, run_len=0, tilt=tilt) -%}
+    {%- for k2 in range(1, limit + 1) -%}
+      {%- set _ = _press(ns2, second) -%}
       {%- set score = (k1 + k2) * 10 + (ns2.angle - target) | abs -%}
       {%- if (ns2.angle - target) | abs <= tolerance and score < best.score -%}
         {%- set best.score = score -%}
@@ -161,7 +186,7 @@
   {%- if (state.angle - target) | abs <= tolerance -%}
     {%- set result = {'action': 'skip'} -%}
   {%- else -%}
-    {%- set segments = _reach(state.angle, state.get('last_dir'), target, tolerance) | from_json -%}
+    {%- set segments = _reach(state.angle, state.get('last_dir'), target, tolerance, state.get('tilt') or STEP_SETTING) | from_json -%}
     {%- if segments and segments | map(attribute=1) | sum <= max_presses -%}
       {%- set result = {'action': 'steps', 'segments': segments} -%}
     {%- endif -%}
@@ -178,7 +203,7 @@
   {%- if (state.angle - target) | abs <= tolerance -%}
     {%- set result.presses = [] -%}
   {%- else -%}
-    {%- set segments = _reach(state.angle, state.get('last_dir'), target, tolerance) | from_json -%}
+    {%- set segments = _reach(state.angle, state.get('last_dir'), target, tolerance, state.get('tilt') or STEP_SETTING) | from_json -%}
     {%- if segments -%}
       {%- set flat = namespace(list=[]) -%}
       {%- for segment in segments -%}
@@ -198,7 +223,14 @@
 {%- set WINDOW_AZIMUTH = 255 -%}
 
 {%- macro slat_degrees(angle) -%}
-{{- SLAT_DEGREES[angle] if angle is not none and 0 <= angle <= SLAT_RANGE else none -}}
+{%- if angle is not none and 0 <= angle <= SLAT_RANGE -%}
+  {#- Between two half-steps (a step setting other than 4): in proportion -#}
+  {%- set low = angle | int -%}
+  {%- set high = [low + 1, SLAT_RANGE] | min -%}
+  {{- _num(SLAT_DEGREES[low] + (SLAT_DEGREES[high] - SLAT_DEGREES[low]) * (angle - low)) -}}
+{%- else -%}
+  {{- none -}}
+{%- endif -%}
 {%- endmacro -%}
 
 {#- The half-step whose tilt is nearest `degrees`, never shut at either end -#}

@@ -65,7 +65,8 @@ class FrogBlindsCard extends HTMLElement {
     const cover = this._hass.states[blind.cover];
     const slatsEntity = this._hass.states[blind.slats];
     const slatsState = slatsEntity?.state;
-    const angle = /^\d+$/.test(slatsState ?? "") ? Number(slatsState) : null;
+    // Whole half-steps, or fractions of one with a step setting other than 4
+    const angle = /^\d+(\.\d+)?$/.test(slatsState ?? "") ? Number(slatsState) : null;
     const position = cover?.attributes.current_position;
     const offline = !cover || cover.state === "unavailable";
     // 0 = drawn across the window, 100 = gathered at the top
