@@ -857,29 +857,83 @@ card_templates:
     grid_options:
       columns: 4
       rows: 1
+  # While it cleans, Start turns into Pause, and Resume when paused. A long press on them sends it to the dock
   - &robot_start
-    type: custom:mushroom-template-card
-    entity: vacuum.roborock_qrevo_5ae
-    primary: Start
-    secondary: >-
-      {% set ns = namespace(names=[]) %}
-      {% for key, name in [('living_room', 'Living room'), ('bedroom', 'Bedroom'), ('office', 'Office'), ('hall', 'Hall'),
-                           ('master_bathroom', 'Master bath'), ('guest_bathroom', 'Guest bath'), ('kitchen', 'Kitchen'),
-                           ('around_the_table', 'Around the table'), ('couch', 'Couch')]
-            if is_state('input_boolean.robot_area_' ~ key, 'on') %}
-        {% set ns.names = ns.names + [name] %}
-      {% endfor %}
-      {{ ns.names | join(', ') if ns.names else 'Whole home' }}
-    icon: mdi:play
-    color: "{{ 'green' if has_value(entity) else 'disabled' }}"
+    type: conditional
+    conditions:
+      - condition: state
+        entity: vacuum.roborock_qrevo_5ae
+        state_not:
+          - cleaning
+          - paused
     grid_options:
       columns: 12
       rows: 1
-    tap_action:
-      action: perform-action
-      perform_action: script.robot_clean_selected
-      confirmation:
-        text: Start cleaning the picked area?
+    card:
+      type: custom:mushroom-template-card
+      entity: vacuum.roborock_qrevo_5ae
+      primary: Start
+      secondary: >-
+        {% set ns = namespace(names=[]) %}
+        {% for key, name in [('living_room', 'Living room'), ('bedroom', 'Bedroom'), ('office', 'Office'), ('hall', 'Hall'),
+                             ('master_bathroom', 'Master bath'), ('guest_bathroom', 'Guest bath'), ('kitchen', 'Kitchen'),
+                             ('around_the_table', 'Around the table'), ('couch', 'Couch')]
+              if is_state('input_boolean.robot_area_' ~ key, 'on') %}
+          {% set ns.names = ns.names + [name] %}
+        {% endfor %}
+        {{ ns.names | join(', ') if ns.names else 'Whole home' }}
+      icon: mdi:play
+      color: "{{ 'green' if has_value(entity) else 'disabled' }}"
+      tap_action:
+        action: perform-action
+        perform_action: script.robot_clean_selected
+        confirmation:
+          text: Start cleaning the picked area?
+  - &robot_pause
+    <<: &robot_pause_base
+      type: conditional
+      conditions:
+        - condition: state
+          entity: vacuum.roborock_qrevo_5ae
+          state: cleaning
+      grid_options:
+        columns: 12
+        rows: 1
+    card:
+      <<: &robot_pause_card_base
+        type: custom:mushroom-template-card
+        entity: vacuum.roborock_qrevo_5ae
+        hold_action:
+          action: perform-action
+          perform_action: vacuum.return_to_base
+          target:
+            entity_id: vacuum.roborock_qrevo_5ae
+      primary: Pause / Dock
+      secondary: Tap to pause, hold to dock
+      icon: mdi:pause
+      color: amber
+      tap_action:
+        action: perform-action
+        perform_action: vacuum.pause
+        target:
+          entity_id: vacuum.roborock_qrevo_5ae
+  - &robot_resume
+    <<: *robot_pause_base
+    conditions:
+      - condition: state
+        entity: vacuum.roborock_qrevo_5ae
+        state: paused
+    card:
+      <<: *robot_pause_card_base
+      primary: Resume / Dock
+      secondary: Tap to resume, hold to dock
+      icon: mdi:play
+      color: green
+      tap_action:
+        action: perform-action
+        perform_action: vacuum.start
+        target:
+          entity_id: vacuum.roborock_qrevo_5ae
   # A room's temperature and the sensors picked for it (Room temperature sensors on the Climate tab), for the room tabs
   - secondary: &room_temperature_secondary >-
       {% from 'room_temperature.jinja' import room_sensor_names %}
@@ -1129,6 +1183,8 @@ views:
             primary: Mop route
             icon: mdi:vector-polyline
           - *robot_start
+          - *robot_pause
+          - *robot_resume
           # Boosts and towel heat only, the targets are on the Climate and room tabs. Rooms, bathrooms, towels a line each
           - type: heading
             heading: Heating
@@ -9259,24 +9315,9 @@ views:
             grid_options:
               columns: 4
               rows: 1
-          - <<: *robot_start
-            grid_options:
-              columns: 6
-              rows: 1
-          - type: custom:mushroom-template-card
-            entity: vacuum.roborock_qrevo_5ae
-            primary: Dock
-            secondary: "{{ state_translated(entity) if has_value(entity) else 'Unavailable' }}"
-            icon: mdi:home-import-outline
-            color: "{{ 'blue' if has_value(entity) else 'disabled' }}"
-            grid_options:
-              columns: 6
-              rows: 1
-            tap_action:
-              action: perform-action
-              perform_action: vacuum.return_to_base
-              target:
-                entity_id: vacuum.roborock_qrevo_5ae
+          - *robot_start
+          - *robot_pause
+          - *robot_resume
           - type: heading
             heading: Map
             heading_style: subtitle
