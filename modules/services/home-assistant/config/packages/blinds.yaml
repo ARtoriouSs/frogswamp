@@ -7,7 +7,7 @@ input_boolean:
   balcony_blind_hold_paused:
     name: Balcony blind window check paused
     icon: mdi:blinds-horizontal-closed
-  # On: a full close takes the balcony door blind down even while the balcony plug draws over 500 W or the
+  # On: a close takes the balcony door blind down even while the balcony plug draws over 500 W or the
   # balcony door lease runs, and no lease is set (the Block balcony door switch on the Schedule tab). Off by default
   balcony_blind_power_hold_paused:
     name: Balcony blind power check paused
@@ -41,7 +41,7 @@ input_datetime:
     icon: mdi:bell-ring
     has_date: true
     has_time: true
-  # When the door blind runs the full close it skipped: 2 h after it, and 2 h more each time the plug is still on
+  # When the door blind runs the close it skipped: 2 h after it, and 2 h more each time the plug is still on
   # or the lease still runs then
   balcony_door_close_at:
     name: Balcony door close at
@@ -49,7 +49,7 @@ input_datetime:
     has_date: true
     has_time: true
 
-# The full close the door blind skipped while the plug was on or the lease ran (full_close or full_close_open),
+# The close the door blind skipped while the plug was on or the lease ran (full_close or full_close_open),
 # empty when none
 input_text:
   balcony_door_pending_close:

@@ -183,7 +183,7 @@
 {%- if move in ['open', 'open_door'] and pos is not none and pos >= 100 - POS_TOLERANCE -%}
   {%- set result = {'action': 'skip'} -%}
 {%- elif move in ['full_close', 'full_close_open'] and known and down -%}
-  {#- Full close ends with the slats shut the other way, room-side edge down -#}
+  {#- Close ends with the slats shut the other way, room-side edge down -#}
   {%- set target = SLAT_RANGE if move == 'full_close' else DEFAULT_OPEN -%}
   {%- if (state.angle - target) | abs <= tolerance -%}
     {%- set result = {'action': 'skip'} -%}
@@ -267,7 +267,7 @@
 {%- endmacro -%}
 
 {#- Slat target for the sun: `mode` day lets in as much sun as it can (slats along the rays), tv as little as it can
-    without shutting them (slats across the rays), night shuts them the other way like Full close. The sun only
+    without shutting them (slats across the rays), night shuts them the other way like Close. The sun only
     shines in while it is up and less than 90° either side of where the window looks; then the slats follow its
     height in the window's own vertical plane (the profile angle). Without direct sun: the default open -#}
 {%- macro sun_slats(elevation, azimuth, mode, window_azimuth=WINDOW_AZIMUTH) -%}

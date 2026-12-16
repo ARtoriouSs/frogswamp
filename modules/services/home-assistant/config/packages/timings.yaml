@@ -142,7 +142,7 @@ input_select:
       - Sunrise
 
   time_anchor_blinds_night_close:
-    name: Blinds night full close anchor
+    name: Blinds night close anchor
     icon: mdi:blinds
     options:
       - Time
@@ -366,7 +366,7 @@ input_datetime:
     has_time: true
 
   time_at_blinds_night_close:
-    name: Blinds night full close set time
+    name: Blinds night close set time
     icon: mdi:blinds
     has_date: false
     has_time: true
@@ -563,7 +563,7 @@ input_number:
     mode: box
     unit_of_measurement: min
   time_offset_blinds_night_close:
-    name: Blinds night full close adjustment
+    name: Blinds night close adjustment
     icon: mdi:clock-plus-outline
     min: -600
     max: 600
@@ -923,7 +923,7 @@ template:
         state: "{% from 'timings.jinja' import next_time %}{{ next_time('cube_night_off') or none }}"
         availability: "{% from 'timings.jinja' import next_time %}{{ next_time('cube_night_off') != '' }}"
       - device_class: timestamp
-        name: Blinds night full close time
+        name: Blinds night close time
         unique_id: repo_time_blinds_night_close
         default_entity_id: sensor.time_blinds_night_close
         icon: mdi:blinds

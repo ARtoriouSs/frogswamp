@@ -23,7 +23,7 @@ template:
         turn_on: []
         turn_off: []
 
-      # The blinds don't report their slats, so "closed" means Full close ran after every other blinds script
+      # The blinds don't report their slats, so "closed" means Close ran after every other blinds script
       - name: Living room blinds closed
         unique_id: repo_neonplan_living_room_blinds_toggle
         default_entity_id: switch.living_room_blinds_toggle
@@ -40,7 +40,7 @@ template:
         turn_off:
           - action: script.blinds_full_close_open
 
-      # On while Open door is the last blinds script. Reset closes the door again: full close, then the slats open
+      # On while Open door is the last blinds script. Reset closes the door again: close, then the slats open
       - name: Living room blinds open door
         unique_id: repo_neonplan_living_room_blinds_open_door_toggle
         default_entity_id: switch.living_room_blinds_open_door_toggle

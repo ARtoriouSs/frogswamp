@@ -30,7 +30,7 @@ Workdays come from the **Workday** integration (`binary_sensor.workday_sensor_pl
 | Cube night on / off | actual bedtime / wakeup | Cube night |
 | Cube quiet / back, guests in the office | 22:00 / 12:00 | the cube's quiet mode while guests sleep in the office |
 | Meeting sign | 10 min before a meeting (up to 3 h) | the meeting sign on the cube, found every minute in the local calendar copy |
-| Blinds night full close | 02:00 | the blinds' full close at night, not while guests sleep in the living room |
+| Blinds night close | 02:00 | the blinds' close at night, not while guests sleep in the living room |
 | Robot night clean | 04:00 | the robot's night clean |
 | Night clean report | wakeup | the robot's morning report |
 | Weekly report | Sunday 19:00 (a weekday and a time, `input_select.time_weekday_weekly_report`) | Claude's weekly report (`automations/weekly_report.yaml`, see `voice/README.md`) |

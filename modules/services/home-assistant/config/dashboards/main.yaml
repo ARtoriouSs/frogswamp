@@ -130,7 +130,7 @@ card_templates:
         With days it runs until 12:00 of the day after the last one, so the guests can sleep in on their last morning.
 
         Pick where they sleep:
-        • Living room: no blinds morning opening and no 02:00 full close. The evening close stays.
+        • Living room: no blinds morning opening and no 02:00 close. The evening close stays.
         • Office: the cube is quiet 22:00–12:00 (Times on the Schedules and Automations tab), and no meeting sign then.
     card: &guests_card_card
       <<: *guests_base
@@ -890,7 +890,7 @@ views:
             <<: &remote_base
               type: custom:mushroom-template-card
             entity: script.blinds_full_close
-            primary: Full close
+            primary: Close
             icon: mdi:roller-shade-closed
             color: &remote_color teal
             vertical: &remote_vertical true
@@ -3887,7 +3887,7 @@ views:
               - key: cube_guests_back
                 name: Cube back, guests in the office
               - key: blinds_night_close
-                name: Blinds night full close
+                name: Blinds night close
               - key: night_clean
                 name: Robot night clean (kitchen, then the living room and office if due)
               - key: night_clean_report
@@ -4298,7 +4298,7 @@ views:
             secondary: "{{ 'Off' if is_state(entity, 'on') else 'On' }}"
             icon: mdi:window-open-variant
             color: "{{ 'disabled' if is_state(entity, 'on') else 'green' }}"
-          # A full close leaves the balcony door blind open while the balcony plug draws over 500 W or the 2 h lease
+          # A close leaves the balcony door blind open while the balcony plug draws over 500 W or the 2 h lease
           # after the coals runs, and closes it after (scripts/blinds.yaml, automations/blinds.yaml)
           - <<: *sched_toggle_base
             tap_action: *toggle_tap_action
@@ -8888,7 +8888,7 @@ views:
                 columns: 6
                 rows: 1
             entity: script.blinds_full_close
-            primary: Full close
+            primary: Close
             icon: mdi:roller-shade-closed
             color: &scene_color teal
             tap_action:

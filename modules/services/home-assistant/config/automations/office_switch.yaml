@@ -1,6 +1,6 @@
 # The office remote (IKEA STYRBAR, office_switch). Z2M sends each press to this MQTT topic, so no device ID is needed.
 #   O: tap the previous frog, hold dims the cube      I: tap the next frog, hold brightens the cube
-#   ◀: tap desk down, hold blinds full close          ▶: tap desk up, hold blinds full close + open (reset)
+#   ◀: tap desk down, hold blinds close          ▶: tap desk up, hold blinds close + open (reset)
 # A hold on O or I sends move, then stop on release. mode: restart, so the stop ends the brightness loop
 - id: repo_office_switch
   alias: "Office switch: cube, desk and blinds"

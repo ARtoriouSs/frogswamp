@@ -7,7 +7,7 @@
 # the door blind, and the blinds don't wait for each other
 # (with the door open, the other two finish Reset long before it does).
 # While the balcony window is open the door blind doesn't travel, only its slats turn. While the balcony plug draws
-# over 500 W or the balcony door lease runs (packages/blinds.yaml) a full close skips the door blind and closes it later
+# over 500 W or the balcony door lease runs (packages/blinds.yaml) a close skips the door blind and closes it later
 blinds_run:
   alias: "Blinds: run a move"
   icon: mdi:blinds
@@ -32,7 +32,7 @@ blinds_run:
           {{ ['left_door'] if move in ['open_door', 'close_door'] or door_only | default(false)
              else (['middle', 'right'] if keep_open_door | default(false) and door_open else ['left_door', 'middle', 'right']) }}
         # The balcony plug over 500 W (coals for the hookah) or the balcony door lease running (the hot plate cools
-        # outside): a full close leaves the door blind open and keeps the move for later. The door's own buttons
+        # outside): a close leaves the door blind open and keeps the move for later. The door's own buttons
         # still close it
         door_deferred: >-
           {{ 'left_door' in base_blinds and move in ['full_close', 'full_close_open'] and not door_only | default(false)
@@ -40,7 +40,7 @@ blinds_run:
              and (states('sensor.balcony_plug_power') | float(0) > 500
                   or (state_attr('input_datetime.balcony_door_lease_until', 'timestamp') or 0) > now().timestamp()) }}
         blinds: "{{ base_blinds | reject('eq', 'left_door') | list if door_deferred else base_blinds }}"
-        # The balcony button closes the door like "Жалюзи" by voice: Full close at blinds night, Reset by day
+        # The balcony button closes the door like "Жалюзи" by voice: Close at blinds night, Reset by day
         door_close_move: "{{ 'full_close' if is_state('binary_sensor.blinds_night', 'on') else 'full_close_open' }}"
         # The balcony window open: the door blind could catch on it, so it only turns its slats and stops
         door_held: >-
@@ -61,7 +61,7 @@ blinds_run:
               id: "{{ 'blinds_opening' if opening else 'blinds_closing' }}"
               title: "{{ 'Жалюзи открываются' if opening else 'Жалюзи закрываются' }}"
               message: >-
-                {{ {'open': 'Открыть', 'full_close': 'Закрыть полностью', 'full_close_open': 'Закрыть полностью и открыть',
+                {{ {'open': 'Открыть', 'full_close': 'Закрыть', 'full_close_open': 'Закрыть полностью и открыть',
                     'open_door': 'Открыть дверь',
                     'close_door': 'Закрыть дверь' if door_close_move == 'full_close' else 'Закрыть дверь, ламели открыты', 'slats_open': 'Ламели открыть',
                     'slats_close': 'Ламели закрыть', 'slats_reset': 'Ламели сбросить', 'raise': 'Поднять',
@@ -124,7 +124,7 @@ blind_run_left_door:
         # Read before the command: the position data point is also the target, so it can jump to 0 at once
         start: "{{ state_attr(blind, 'current_position') | int(100) }}"
         slats_known: "{{ (state_attr(slat_sensor, 'machine') or {}).get('known', false) }}"
-        # Where the slats end (packages/blind_slats.yaml): a full close shuts them the other way, room-side edge
+        # Where the slats end (packages/blind_slats.yaml): a close shuts them the other way, room-side edge
         # down (18), the other moves leave them at the default open (9)
         slat_target: >-
           {{ target | int if move == 'slats_target'
@@ -184,7 +184,7 @@ blind_run_left_door:
           sequence:
             - variables:
                 start: "{{ state_attr(blind, 'current_position') | int(0) }}"
-            # After Full close ends with a slat step, the motor uses the next position command only
+            # After Close ends with a slat step, the motor uses the next position command only
             # to turn the slats back and doesn't travel. This slat step turns them first
             - action: cover.open_cover
               target:
@@ -277,7 +277,7 @@ blind_run_right:
     blind: cover.blinds_right_local
   sequence: *blind_sequence
 
-# The balcony button: an open door blind closes (Full close at blinds night, Reset by day, see blinds_run),
+# The balcony button: an open door blind closes (Close at blinds night, Reset by day, see blinds_run),
 # otherwise it opens fully, also from the middle
 blinds_balcony_toggle:
   alias: "Blinds: toggle balcony"
@@ -301,7 +301,7 @@ blinds_close_door:
           move: close_door
 
 blinds_full_close:
-  alias: "Blinds: full close"
+  alias: "Blinds: close"
   icon: mdi:roller-shade-closed
   sequence:
     - action: script.turn_on
@@ -323,7 +323,7 @@ blinds_open:
           move: open
 
 blinds_full_close_open:
-  alias: "Blinds: full close + open"
+  alias: "Blinds: close + open"
   icon: mdi:roller-shade
   sequence:
     - action: script.turn_on
@@ -344,9 +344,9 @@ blinds_open_door:
         variables:
           move: open_door
 
-# "Жалюзи" by voice: Full close at night (binary_sensor.blinds_night), Reset the rest of the day
+# "Жалюзи" by voice: Close at night (binary_sensor.blinds_night), Reset the rest of the day
 blinds_by_time:
-  alias: "Blinds: full close at night, Reset by day"
+  alias: "Blinds: close at night, Reset by day"
   icon: mdi:blinds
   sequence:
     - if:
@@ -358,7 +358,7 @@ blinds_by_time:
         - variables:
             result:
               night: true
-        - stop: Full close
+        - stop: Close
           response_variable: result
       else:
         - action: script.blinds_full_close_open
@@ -431,8 +431,8 @@ curtains_close:
 
 # The hot plate taken in from the balcony after the coals (automations/blinds.yaml): the balcony window opened and
 # closed, Done on the reminder push or a "готово" reply to it in Telegram. The reminders stop and their push goes
-# off the phones, the balcony door lease ends and a full close the door blind skipped runs now, also after the lease.
-# With nothing skipped, an open door blind at blinds night gets the night's full close, but only when the hot plate
+# off the phones, the balcony door lease ends and a close the door blind skipped runs now, also after the lease.
+# With nothing skipped, an open door blind at blinds night gets the night's close, but only when the hot plate
 # was still out or the lease ran: a later window opening doesn't close the door
 balcony_hot_plate_taken:
   alias: "Blinds: balcony hot plate taken in"

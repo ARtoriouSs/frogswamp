@@ -1,7 +1,7 @@
 # Curtains and blinds on a schedule, through the scripts in scripts/blinds.yaml (Tuya Local). The times are
 # picked on the Schedule tab (packages/timings.yaml).
 # The blinds' evening close and morning open follow binary_sensor.blinds_night (packages/blinds.yaml).
-# Vacation stops all of them. Guests in the living room stops the morning opening and the night full close,
+# Vacation stops all of them. Guests in the living room stops the morning opening and the night close,
 # not the evening one
 # While the blinds are up for the robot vacuum the blinds' ones are skipped: robot_blinds.yaml closes them after it,
 # with the move that fits the time. While the robot cleans the bedroom the curtains' moves aren't lost: they become
@@ -63,7 +63,7 @@
         - action: script.curtains_open
 
 - id: repo_blinds_close_evening
-  alias: "Blinds: evening full close"
+  alias: "Blinds: evening close"
   triggers:
     - trigger: state
       entity_id: binary_sensor.blinds_night
@@ -80,7 +80,7 @@
 
 # Again at night, in case they were opened in the evening. The time is on the Schedule tab (02:00 by default)
 - id: repo_blinds_close_night
-  alias: "Blinds: full close at night"
+  alias: "Blinds: close at night"
   triggers:
     - trigger: time
       at: sensor.time_blinds_night_close
@@ -112,7 +112,7 @@
     - action: script.blinds_full_close_open
 
 # The balcony door lease (packages/blinds.yaml). The coals heated for 5 min or more and the plug went below 500 W:
-# the door blind stays open until the hot plate is taken in, 03:00 at the latest. A full close in that time, or while
+# the door blind stays open until the hot plate is taken in, 03:00 at the latest. A close in that time, or while
 # the plug is on, skipped the door blind (scripts/blinds.yaml) and is due 2 h later. If the plug is on or the lease
 # still runs then, it moves 2 h more.
 # The hot plate reminder (balcony_hot_plate) comes 1 h 5 min after the drop and once more 2 h later.
@@ -305,7 +305,7 @@
                 target: "{{ target }}"
 
 # Sun hold: a lowered blind whose slats end shut (1 half-step from either end) when the sun wants them elsewhere was
-# shut by hand (Full close, the remote): the sun leaves it alone until its slats open again (Reset, Open, a few
+# shut by hand (Close, the remote): the sun leaves it alone until its slats open again (Reset, Open, a few
 # presses up) or the night close, after which it follows the sun again
 - id: repo_blinds_sun_hold
   alias: "Blinds: sun hold after a shut by hand"
