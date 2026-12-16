@@ -3852,6 +3852,8 @@ views:
               - key: weekly_report
                 name: Weekly report (Notifications tab)
                 weekday: true
+              - key: assistant_session
+                name: Assistant new session (each speaker starts a new conversation for the day)
               - key: tree_on
                 name: Tree on (not on Vacation or with nobody home)
               - key: tree_off
@@ -4432,6 +4434,22 @@ views:
               entity: automation.weekly_report
               primary: Weekly report
               icon: mdi:file-chart-outline
+          - type: custom:frog-hint-card
+            hint: Each speaker starts a new conversation with Claude every morning, at the Assistant new session time (Times above, Wakeup - 2 h by default), so one session keeps the whole day. When it is off, a session ends only after 30 h of silence.
+            card:
+              <<: *sched_toggle_base
+              secondary: *toggle_secondary
+              color: *toggle_color
+              tap_action: *toggle_tap_action
+              hold_action: *toggle_hold_action
+              type: *toggle_type
+              vertical: false
+              grid_options:
+                columns: 12
+                rows: 1
+              entity: automation.assistant_new_session
+              primary: Assistant new session
+              icon: mdi:robot-outline
           - type: heading
             heading: Robot vacuum
             heading_style: subtitle

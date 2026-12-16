@@ -120,6 +120,7 @@
       - {key: balcony_lights_on, anchor: Sunset, offset: 120, time: "18:00:00", flag: input_boolean.timings_balcony_lights_ready}
       - {key: balcony_lights_off, anchor: Sunrise, offset: -120, time: "06:00:00", flag: input_boolean.timings_balcony_lights_ready}
       - {key: weekly_report, weekday: Sunday, time: "19:00:00", flag: input_boolean.timings_weekly_report_ready}
+      - {key: assistant_session, anchor: Wakeup, offset: -120, time: "07:00:00", flag: input_boolean.timings_assistant_session_ready}
     missing: "{{ pickers | selectattr('flag', 'is_state', 'off') | list }}"
   conditions:
     - "{{ missing | count > 0 }}"
@@ -185,6 +186,7 @@
         - input_select.time_anchor_balcony_lights_on
         - input_select.time_anchor_balcony_lights_off
         - input_select.time_anchor_weekly_report
+        - input_select.time_anchor_assistant_session
         - input_select.time_anchor_phone_battery_check
         - input_select.time_anchor_car_part_check
       to: Time

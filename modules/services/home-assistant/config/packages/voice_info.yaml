@@ -441,6 +441,7 @@ script:
               'tree_off': 'automation.tree_on_at_wakeup_off_at_night',
               'tree_on': 'automation.tree_on_at_wakeup_off_at_night',
               'weekly_report': 'automation.weekly_report',
+              'assistant_session': 'automation.assistant_new_session',
             } %}
             {% set paused_by = {'night_target_start': 'input_boolean.room_target_change_night_paused',
                                 'morning_target_start': 'input_boolean.room_target_change_morning_paused',

@@ -206,6 +206,15 @@ input_select:
       - Friday
       - Saturday
       - Sunday
+  time_anchor_assistant_session:
+    name: Assistant new session anchor
+    icon: mdi:robot-outline
+    options:
+      - Time
+      - Wakeup
+      - Bedtime
+      - Sunset
+      - Sunrise
   time_anchor_tree_on:
     name: Tree on anchor
     icon: mdi:pine-tree
@@ -366,6 +375,11 @@ input_datetime:
   time_at_weekly_report:
     name: Weekly report set time
     icon: mdi:file-chart-outline
+    has_date: false
+    has_time: true
+  time_at_assistant_session:
+    name: Assistant new session set time
+    icon: mdi:robot-outline
     has_date: false
     has_time: true
   time_at_tree_on:
@@ -560,6 +574,14 @@ input_number:
     step: 5
     mode: box
     unit_of_measurement: min
+  time_offset_assistant_session:
+    name: Assistant new session adjustment
+    icon: mdi:clock-plus-outline
+    min: -600
+    max: 600
+    step: 5
+    mode: box
+    unit_of_measurement: min
   time_offset_weekly_report:
     name: Weekly report adjustment
     icon: mdi:clock-plus-outline
@@ -685,6 +707,9 @@ input_boolean:
     icon: mdi:check
   timings_weekly_report_ready:
     name: Weekly report time picker set up
+    icon: mdi:check
+  timings_assistant_session_ready:
+    name: Assistant new session time picker set up
     icon: mdi:check
   timings_tree_ready:
     name: Tree time pickers set up
@@ -895,6 +920,13 @@ template:
         icon: mdi:file-chart-outline
         state: "{% from 'timings.jinja' import next_time %}{{ next_time('weekly_report') or none }}"
         availability: "{% from 'timings.jinja' import next_time %}{{ next_time('weekly_report') != '' }}"
+      - device_class: timestamp
+        name: Assistant new session time
+        unique_id: repo_time_assistant_session
+        default_entity_id: sensor.time_assistant_session
+        icon: mdi:robot-outline
+        state: "{% from 'timings.jinja' import next_time %}{{ next_time('assistant_session') or none }}"
+        availability: "{% from 'timings.jinja' import next_time %}{{ next_time('assistant_session') != '' }}"
       - device_class: timestamp
         name: Tree on time
         unique_id: repo_time_tree_on
