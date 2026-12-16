@@ -1,4 +1,5 @@
 import json
+import math
 import sys
 
 import jinja2
@@ -9,6 +10,9 @@ CONFIG = sys.argv[1]
 env = jinja2.Environment(loader=jinja2.FileSystemLoader(f"{CONFIG}/custom_templates"), extensions=["jinja2.ext.do"])
 env.filters["to_json"] = json.dumps
 env.filters["from_json"] = json.loads
+for name in ("tan", "cos", "atan"):
+    env.filters[name] = getattr(math, name)
+env.globals["pi"] = math.pi
 macros = env.get_template("blind_slats.jinja").module
 
 EMPTY = {"angle": None, "last_dir": None, "known": False, "run_len": 0}
@@ -251,6 +255,43 @@ def test_slats_to_after_travel_up():
     assert slats_to(known_at(18, "open", pos_=100), 9) == ["close"] * 5
 
 
+def sun(elevation, azimuth, mode):
+    return json.loads(str(macros.sun_slats(elevation, azimuth, mode)))
+
+
+def test_night_shuts_the_other_way():
+    assert sun(30, 255, "night")["target"] == 18
+
+
+def test_no_direct_sun_gives_default_open():
+    assert sun(-5, 255, "day") == {"target": 9, "direct": False, "profile": None}
+    # morning sun from the east, behind the house
+    assert sun(20, 100, "day")["target"] == 9
+
+
+def test_day_slats_follow_the_sun():
+    # straight in at 34 degrees: slats along the rays, room-side edge down by 34
+    s = sun(34, 255, "day")
+    assert (s["target"], s["direct"], s["profile"]) == (12, True, 34.0)
+
+
+def test_profile_angle_grows_off_axis():
+    # 60 degrees off the window's axis the sun looks higher to the slats
+    assert sun(20, 315, "day")["profile"] == 36.1
+
+
+def test_tv_slats_cross_the_rays_without_shutting():
+    # across the rays: -56, nearest -60
+    assert sun(34, 255, "tv")["target"] == 2
+    # low sun: as far as it goes short of shut
+    assert sun(2, 255, "tv")["target"] == 1
+
+
+def test_slat_degrees():
+    assert str(macros.slat_degrees(9)) == "6"
+    assert str(macros.slat_degrees(None)) == "None"
+
+
 def test_oversized_plan_runs_full_move():
     # max_presses is a test-only override of MAX_PRESSES
     assert plan(known_at(0, "close", pos_=1), "full_close_open", max_presses=4) == {"action": "full"}
@@ -267,6 +308,7 @@ def slat_sensors():
         sensor["default_entity_id"]: block
         for block in package()["template"]
         for sensor in block.get("sensor", [])
+        if sensor["default_entity_id"].startswith("sensor.blind_slats_")
     }
 
 

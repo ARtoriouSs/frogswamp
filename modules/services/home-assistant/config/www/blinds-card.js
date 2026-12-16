@@ -24,9 +24,9 @@ function slatDegrees(angle) {
 
 function slatLabel(angle) {
   if (angle === null) return "Slats unknown";
-  if (angle === 0) return "Shut, room side up";
-  if (angle === SLAT_RANGE) return "Shut, room side down";
-  if (angle === DEFAULT_OPEN) return "Open";
+  if (angle === 0) return "Shut, room side up · 0";
+  if (angle === SLAT_RANGE) return `Shut, room side down · ${SLAT_RANGE}`;
+  if (angle === DEFAULT_OPEN) return `Open · ${DEFAULT_OPEN}`;
   return angle < DEFAULT_OPEN ? `Room side up · ${angle}` : `Room side down · ${angle}`;
 }
 
@@ -63,14 +63,18 @@ class FrogBlindsCard extends HTMLElement {
 
   blind(blind) {
     const cover = this._hass.states[blind.cover];
-    const slatsState = this._hass.states[blind.slats]?.state;
+    const slatsEntity = this._hass.states[blind.slats];
+    const slatsState = slatsEntity?.state;
     const angle = /^\d+$/.test(slatsState ?? "") ? Number(slatsState) : null;
     const position = cover?.attributes.current_position;
     const offline = !cover || cover.state === "unavailable";
     // 0 = drawn across the window, 100 = gathered at the top
     const drawn = typeof position === "number" ? 1 - position / 100 : null;
     const fabricH = drawn === null ? FRONT_H : Math.max(4, drawn * FRONT_H);
-    const tilt = angle === null ? 0 : slatDegrees(angle);
+    // The sensor's own degrees (calibrated in blind_slats.jinja), else the estimate here
+    const measured = Number(slatsEntity?.attributes.degrees);
+    const tilt =
+      angle === null ? 0 : Number.isFinite(measured) && slatsEntity?.attributes.degrees !== null ? Math.max(-85, Math.min(85, measured)) : slatDegrees(angle);
     // How much of the window shows between slats seen from the front
     const gap = angle === null ? 0.5 : Math.abs(Math.cos((tilt * Math.PI) / 180));
     const rows = Math.max(1, Math.round((fabricH / FRONT_H) * SLAT_ROWS * 2));

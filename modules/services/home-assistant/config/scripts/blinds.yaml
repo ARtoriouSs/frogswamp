@@ -113,6 +113,9 @@ blind_run_left_door:
     move:
       required: true
       example: full_close
+    target:
+      description: The slat angle for move slats_target, 0–18 half-steps (packages/blind_slats.yaml)
+      example: 9
   variables:
     blind: cover.blinds_left_door_local
   sequence: &blind_sequence
@@ -124,7 +127,8 @@ blind_run_left_door:
         # Where the slats end (packages/blind_slats.yaml): a full close shuts them the other way, room-side edge
         # down (18), the other moves leave them at the default open (9)
         slat_target: >-
-          {{ {'full_close': 18, 'full_close_open': 9, 'open': 9, 'open_door': 9, 'slats_reset': 9}.get(move) }}
+          {{ target | int if move == 'slats_target'
+             else {'full_close': 18, 'full_close_open': 9, 'open': 9, 'open_door': 9, 'slats_reset': 9}.get(move) }}
     - choose:
         - conditions: "{{ move in ['full_close', 'full_close_open'] }}"
           sequence:
@@ -241,6 +245,9 @@ blind_run_middle:
     move:
       required: true
       example: full_close
+    target:
+      description: The slat angle for move slats_target, 0–18 half-steps (packages/blind_slats.yaml)
+      example: 9
   variables:
     blind: cover.blinds_middle_local
   sequence: *blind_sequence
@@ -253,6 +260,9 @@ blind_run_right:
     move:
       required: true
       example: full_close
+    target:
+      description: The slat angle for move slats_target, 0–18 half-steps (packages/blind_slats.yaml)
+      example: 9
   variables:
     blind: cover.blinds_right_local
   sequence: *blind_sequence

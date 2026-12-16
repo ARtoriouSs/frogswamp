@@ -261,3 +261,45 @@
         - conditions: "{{ trigger.id == 'done' }}"
           sequence:
             - action: script.balcony_hot_plate_taken
+
+# The slats of every lowered blind follow sensor.blinds_sun_slats (packages/blind_slats.yaml): as much sun as they
+# let in by blinds day, as little without shutting while the TV is on, shut the other way at blinds night.
+# Only when that target changes, or when a blind's move ends, so slats turned by hand stay until the sun moves a step.
+# Raised blinds, a blind still moving and an unknown angle are left alone; 1 half-step off counts as there
+- id: repo_blinds_follow_the_sun
+  alias: "Blinds: follow the sun"
+  description: Turns the slats of the lowered blinds to the sun target
+  mode: queued
+  max: 5
+  triggers:
+    - trigger: state
+      entity_id: sensor.blinds_sun_slats
+      not_to: [unavailable, unknown]
+    - trigger: state
+      entity_id: [script.blind_run_left_door, script.blind_run_middle, script.blind_run_right]
+      from: "on"
+      to: "off"
+  conditions:
+    - "{{ has_value('sensor.blinds_sun_slats') }}"
+  actions:
+    - variables:
+        target: "{{ states('sensor.blinds_sun_slats') | int }}"
+    - repeat:
+        for_each: [left_door, middle, right]
+        sequence:
+          - variables:
+              cover: "cover.blinds_{{ repeat.item }}_local"
+              machine: "{{ state_attr('sensor.blind_slats_' ~ repeat.item, 'machine') or {} }}"
+          - if: >-
+              {{ (state_attr(cover, 'current_position') | int(100)) <= 2
+                 and machine.get('known', false) and machine.get('angle') is not none
+                 and (machine.angle - target) | abs > 1
+                 and is_state('script.blind_run_' ~ repeat.item, 'off') }}
+            then:
+              - action: script.turn_on
+                target:
+                  entity_id: "script.blind_run_{{ repeat.item }}"
+                data:
+                  variables:
+                    move: slats_target
+                    target: "{{ target }}"

@@ -76,6 +76,10 @@ template:
         state: &slat_state "{{ next.angle if next.known else 'unknown' }}"
         attributes: &slat_attributes
           machine: "{{ next }}"
+          # The tilt in degrees, room-side edge down positive (the estimate in blind_slats.jinja until measured)
+          degrees: >-
+            {% from 'blind_slats.jinja' import slat_degrees %}
+            {{ slat_degrees(next.angle) if next.known else none }}
 
   - triggers:
       - trigger: state
@@ -162,6 +166,29 @@ template:
         icon: mdi:blinds-horizontal-closed
         state: *slat_state
         attributes: *slat_attributes
+
+  # Where the sun wants the slats: as much sun as they let in by blinds day, as little as they let in without
+  # shutting while the TV is on, shut the other way at blinds night (sun_slats in blind_slats.jinja)
+  - sensor:
+      - name: Blinds sun slats
+        unique_id: repo_blinds_sun_slats
+        default_entity_id: sensor.blinds_sun_slats
+        icon: mdi:sun-angle
+        availability: "{{ has_value('sun.sun') }}"
+        state: >-
+          {% from 'blind_slats.jinja' import sun_slats %}
+          {% set mode = 'night' if is_state('binary_sensor.blinds_night', 'on')
+             else 'tv' if is_state('remote.living_room_philips_tv', 'on') else 'day' %}
+          {{ (sun_slats(state_attr('sun.sun', 'elevation') | float(0), state_attr('sun.sun', 'azimuth') | float(0),
+              mode) | from_json).target }}
+        attributes:
+          mode: >-
+            {{ 'night' if is_state('binary_sensor.blinds_night', 'on')
+               else 'tv' if is_state('remote.living_room_philips_tv', 'on') else 'day' }}
+          profile: >-
+            {% from 'blind_slats.jinja' import sun_slats %}
+            {{ (sun_slats(state_attr('sun.sun', 'elevation') | float(0), state_attr('sun.sun', 'azimuth') | float(0),
+                'day') | from_json).profile }}
 
 script:
   # A manual test of the move planner, nothing calls it: skips the move, only turns the slats, or runs the

@@ -190,3 +190,46 @@
 {%- endif -%}
 {{- result.presses | to_json -}}
 {%- endmacro -%}
+
+{#- Slat tilt in degrees for each half-step, room-side edge down positive. An estimate until measured at the window:
+    the blinds card draws from it through the slat sensors' `degrees` attribute -#}
+{%- set SLAT_DEGREES = [-80, -70, -60, -51, -42, -32, -22, -13, -4, 6, 16, 25, 34, 44, 54, 63, 72, 82, 90] -%}
+{#- The living room window looks out 15° left of west -#}
+{%- set WINDOW_AZIMUTH = 255 -%}
+
+{%- macro slat_degrees(angle) -%}
+{{- SLAT_DEGREES[angle] if angle is not none and 0 <= angle <= SLAT_RANGE else none -}}
+{%- endmacro -%}
+
+{#- The half-step whose tilt is nearest `degrees`, never shut at either end -#}
+{%- macro _nearest(degrees) -%}
+{%- set best = namespace(angle=DEFAULT_OPEN, miss=999) -%}
+{%- for angle in range(1, SLAT_RANGE) -%}
+  {%- set miss = (SLAT_DEGREES[angle] - degrees) | abs -%}
+  {%- if miss < best.miss -%}
+    {%- set best.angle = angle -%}
+    {%- set best.miss = miss -%}
+  {%- endif -%}
+{%- endfor -%}
+{{- best.angle -}}
+{%- endmacro -%}
+
+{#- Slat target for the sun: `mode` day lets in as much sun as it can (slats along the rays), tv as little as it can
+    without shutting them (slats across the rays), night shuts them the other way like Full close. The sun only
+    shines in while it is up and less than 90° either side of where the window looks; then the slats follow its
+    height in the window's own vertical plane (the profile angle). Without direct sun: the default open -#}
+{%- macro sun_slats(elevation, azimuth, mode, window_azimuth=WINDOW_AZIMUTH) -%}
+{%- set off_axis = ((azimuth - window_azimuth + 540) % 360) - 180 -%}
+{%- set direct = mode != 'night' and elevation > 0 and off_axis | abs < 90 -%}
+{%- set profile = (((elevation * pi / 180) | tan / ((off_axis * pi / 180) | cos)) | atan) * 180 / pi if direct else none -%}
+{%- if mode == 'night' -%}
+  {%- set target = SLAT_RANGE -%}
+{%- elif not direct -%}
+  {%- set target = DEFAULT_OPEN -%}
+{%- elif mode == 'tv' -%}
+  {%- set target = _nearest(profile - 90) | int -%}
+{%- else -%}
+  {%- set target = _nearest(profile) | int -%}
+{%- endif -%}
+{{- {'target': target, 'direct': direct, 'profile': profile | round(1) if profile is not none else none} | to_json -}}
+{%- endmacro -%}
