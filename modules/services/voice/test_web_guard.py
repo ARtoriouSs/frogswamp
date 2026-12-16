@@ -272,5 +272,6 @@ def test_device_status_is_a_read(tmp_path):
 def test_status_scripts_and_history_are_reads(tmp_path):
     entries = user_turn("how is the car, and what does this error mean") + search_turn("u1", ["https://w.example"])
     for tool in ("script__car_status", "script__heating_status", "script__robot_status", "script__schedule_status",
-                 "script__history_lookup", "script__assistant_usage"):
+                 "script__history_lookup", "script__assistant_usage", "script__downloads_status",
+                 "script__tv_library_list"):
         assert home(tmp_path, entries, tool, {})[0] == 0, tool

@@ -35,6 +35,7 @@ HA_READ_TOOLS = {
     "script__voice_jobs", "script__youtube_search", "script__tv_library_search",
     "script__seerr_search", "script__device_status", "script__car_status", "script__heating_status",
     "script__robot_status", "script__schedule_status", "script__history_lookup", "script__assistant_usage",
+    "script__downloads_status", "script__tv_library_list",
 }
 WEB_TOOLS = {"WebSearch", "WebFetch"}
 # Search results are outside text too (video titles, torrent file names): after a search, the request may only

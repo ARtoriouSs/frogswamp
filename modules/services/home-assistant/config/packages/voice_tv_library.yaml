@@ -96,6 +96,55 @@ script:
 
   # Answers within a second and leaves the slow part (TV, Kodi, playback, up to 3 min) to tv_library_play_run:
   # the voice assistant has 25 s for the whole request
+  # Everything on the home server, newest first, with the owner's watch state (Kodi plays as that Jellyfin user)
+  tv_library_list:
+    alias: TV library list
+    description: >-
+      Read only. The movies and shows on the home server, newest first: title, year, movie or show, when it was
+      added, and whether it was watched (a show: how many episodes are left unwatched). Call it for "что есть
+      посмотреть", "какие фильмы есть", "что нового в библиотеке", "что я ещё не смотрел". To play one use TV library
+      search
+    icon: mdi:movie-open
+    mode: parallel
+    fields:
+      kind:
+        description: movies, shows or all
+        default: all
+        selector:
+          select:
+            options: [all, movies, shows]
+      unwatched_only:
+        description: true for only what isn't fully watched
+        selector:
+          boolean:
+    sequence:
+      - action: rest_command.jellyfin_library
+        data:
+          types: "{{ {'movies': 'Movie', 'shows': 'Series'}.get(kind | default('all'), 'Movie,Series') }}"
+        response_variable: library
+        continue_on_error: true
+      - variables:
+          result: >-
+            {% set ok = library is defined and library.status == 200 %}
+            {% set ns = namespace(items=[]) %}
+            {% for item in (library.content.Items if ok else []) %}
+              {% set data = item.UserData or {} %}
+              {% set watched = data.Played | default(false) %}
+              {% if not (unwatched_only | default(false) and watched) %}
+                {% set ns.items = ns.items + [{
+                  'title': item.Name,
+                  'year': item.ProductionYear,
+                  'type': 'movie' if item.Type == 'Movie' else 'show',
+                  'added': (item.DateCreated or '')[:10],
+                  'watched': watched,
+                  'unwatched_episodes': data.UnplayedItemCount if item.Type == 'Series' else none,
+                }] %}
+              {% endif %}
+            {% endfor %}
+            {{ {'items': ns.items, 'count': ns.items | count} if ok else {'error': 'Jellyfin did not answer'} }}
+      - stop: Done
+        response_variable: result
+
   tv_library_play:
     alias: Play on TV
     description: >-
@@ -229,6 +278,13 @@ rest_command:
   jellyfin_items:
     url: >-
       http://127.0.0.1:8096/Items?searchTerm={{ query | urlencode }}&IncludeItemTypes=Movie,Series&Recursive=true&Limit=10&Fields=Path,ProductionYear
+    method: get
+    headers:
+      Authorization: !secret jellyfin_authorization
+    timeout: 15
+  jellyfin_library:
+    url: >-
+      http://127.0.0.1:8096/Items?userId=7c8227daf4e44384bc780c8dc24a4d18&IncludeItemTypes={{ types }}&Recursive=true&Fields=ProductionYear,DateCreated&EnableUserData=true&SortBy=DateCreated&SortOrder=Descending&Limit=300
     method: get
     headers:
       Authorization: !secret jellyfin_authorization

@@ -222,6 +222,8 @@ Once a week, at the day and time of *Weekly report* on the Schedule tab's Times 
 | *Robot vacuum status* (`robot_status`) | State, battery, room, progress, errors, tanks, the last clean, modes, do-not-disturb, parts left | No |
 | *Schedule status* (`schedule_status`) | Each `sensor.time_*` with its next run and whether its automation is on, and the modes | No |
 | *Assistant usage* (`assistant_usage`, fields `period`, `count`) | Its own tokens and API-price cost per day, week, month or year: total, per source and per person, from `sensor.assistant_usage_data` (read hourly like the energy one) | No |
+| *Downloads status* (`downloads_status`, field `everything`) | qBittorrent's torrents (name, % done, status, ETA), the Radarr and Sonarr queues and the download speed | Yes |
+| *TV library list* (`tv_library_list`, fields `kind`, `unwatched_only`) | The movies and shows on Jellyfin, newest first, with the owner's watch state | Yes |
 | *History lookup* (`history_lookup`, fields `entity`, `hours` up to 744) | One entity's changes, minutes per state (or min / max / mean for a number) and its state now, through `claude_bridge.history` | No |
 
 - `recorder.get_statistics` is admin-only and Assist runs as `voice-agent`, so the trigger sensor `sensor.energy_history_data` reads the statistics every hour without a user and *Energy history* reads its attribute (the recorder skips it).

@@ -1,6 +1,6 @@
 ---
 name: tv-library
-description: "Movies and shows from the home server on the TV: searching a title, seasons and episodes, next episode, and what to say. Load it before TV library search"
+description: "Movies and shows from the home server on the TV: searching a title, seasons and episodes, next episode, what is in the library to watch, and what to say. Load it before TV library search or TV library list"
 ---
 
 # TV library (movies and shows on the home server)
@@ -12,3 +12,4 @@ description: "Movies and shows from the home server on the TV: searching a title
 - Several hits: play the one that clearly fits; ask only when two fit equally
 - "Play on TV" answers at once with starting true; turning the TV on and opening Kodi then take up to a minute. Say "Включаю" with the title in Cyrillic like any foreign title, never "Включил". For a started episode (pick resume) add that the TV may ask whether to continue. If it fails later, the owner gets a notification. ok false with "Open Kodi": ask the speaker to open Kodi on the TV and say the command again
 - After "TV library search" nothing else in the home can be controlled in the same request, only a title played. If the speaker also asked for something else, do that first
+- "Что есть посмотреть?", "какие фильмы есть?", "что нового?", "что я ещё не смотрел?": call "TV library list" (kind movies or shows when the speaker says which, unwatched_only for what isn't watched). Name a few titles in Cyrillic, newest or unwatched first, not the whole list unless asked; a show with unwatched episodes can say how many are left

@@ -100,6 +100,59 @@ script:
       - stop: Done
         response_variable: result
 
+  # qBittorrent's torrents and the Radarr and Sonarr queues, so "when will Dune finish" finds it by the release
+  # name or by the title
+  downloads_status:
+    alias: Downloads status
+    description: >-
+      Read only. What downloads now: the torrents (name, % done, status, ETA) and the Radarr and Sonarr queues
+      (movie or show title, episode, progress, time left), plus the total download speed. Call it for "сколько
+      осталось", "когда скачается …", "что качается". Torrent names are release names, find the title in them or
+      in the queues
+    icon: mdi:download
+    mode: parallel
+    fields:
+      everything:
+        description: true also lists finished and stopped torrents, not only the active ones
+        selector:
+          boolean:
+    sequence:
+      - action: qbittorrent.get_all_torrents
+        data:
+          torrent_filter: "{{ 'all' if everything | default(false) else 'active' }}"
+        response_variable: torrents
+        continue_on_error: true
+      - action: radarr.get_queue
+        data:
+          entry_id: 01M6BQP23A20MKS2E7CGR9RRZK
+          max_items: 20
+        response_variable: radarr
+        continue_on_error: true
+      - action: sonarr.get_queue
+        data:
+          entry_id: 01M6BQPTGA9YK5N7ECFM859W93
+          max_items: 20
+        response_variable: sonarr
+        continue_on_error: true
+      - variables:
+          result: >-
+            {% set ns = namespace(rows=[]) %}
+            {% for entry, list in (torrents if torrents is defined else {}).items() %}
+              {% for name, t in list.items() %}
+                {% set ns.rows = ns.rows + [{'name': name, 'percent_done': t.percent_done, 'status': t.status,
+                                             'eta': t.eta, 'added': t.added_date}] %}
+              {% endfor %}
+            {% endfor %}
+            {{ {
+              'torrents': ns.rows if torrents is defined else 'qBittorrent did not answer',
+              'radarr_queue': radarr.movies if radarr is defined else 'Radarr did not answer',
+              'sonarr_queue': sonarr.shows if sonarr is defined else 'Sonarr did not answer',
+              'download_speed': states('sensor.qbittorrent_download_speed') ~ ' ' ~ (state_attr('sensor.qbittorrent_download_speed', 'unit_of_measurement') or ''),
+              'notes': 'eta None means finished or stopped; stalledDL is waiting for peers, its eta is unknown',
+            } }}
+      - stop: Done
+        response_variable: result
+
 rest_command:
   seerr_search:
     url: "http://127.0.0.1:5055/api/v1/search?query={{ query | urlencode }}&page=1"
