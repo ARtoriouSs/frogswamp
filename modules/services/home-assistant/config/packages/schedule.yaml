@@ -154,6 +154,19 @@ template:
           {{ as_local(as_datetime(date ~ ' ' ~ bedtime)).isoformat() }}
         availability: "{{ has_value('input_datetime.bedtime_weekend') and has_value('input_datetime.bedtime_workday') }}"
 
+  # From the actual bedtime to the first wakeup after it. After the wakeup sensor.actual_bedtime stays on last night
+  # until noon, while sensor.first_wakeup has moved on to the next morning, so a gap of 18 h or more doesn't count
+  - binary_sensor:
+      - name: Sleep time
+        unique_id: repo_sleep_time
+        default_entity_id: binary_sensor.sleep_time
+        icon: mdi:sleep
+        state: >-
+          {% set bedtime = as_datetime(states('sensor.actual_bedtime'), none) %}
+          {% set wakeup = as_datetime(states('sensor.first_wakeup'), none) %}
+          {{ bedtime is not none and wakeup is not none and bedtime <= now() < wakeup
+             and wakeup - bedtime < timedelta(hours=18) }}
+
   # Screens that keep bedtime from coming (sensor.actual_bedtime). Only awake ones count: the TV in standby and
   # the PS5 in rest mode don't
   - binary_sensor:

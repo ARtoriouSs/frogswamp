@@ -78,7 +78,8 @@
 # it left or stopped, or at once when the whole job is done and it's docked. Back within the 15 min they stay open.
 # Already open (95 or more) they are left alone both ways. If something moved them meanwhile, they aren't moved back.
 # The 15:00 open and the evening close in the meantime change where they go after it (automations/blinds.yaml):
-# open, or closed even if they were open before the robot came
+# open, or closed even if they were open before the robot came. Not opened at sleep time while someone is home
+# (binary_sensor.sleep_time, the away sensors in packages/presence.yaml)
 - id: repo_robot_curtains
   alias: "Curtains: open while the robot cleans the bedroom"
   mode: queued
@@ -103,6 +104,9 @@
     done: "{{ is_state('vacuum.roborock_qrevo_5ae', 'docked') and is_state('binary_sensor.roborock_qrevo_5ae_cleaning', 'off') }}"
     opened: "{{ is_state('input_boolean.robot_curtains_opened', 'on') }}"
     position: "{{ state_attr('cover.bedroom_curtains_local', 'current_position') }}"
+    sleeping: >-
+      {{ is_state('binary_sensor.sleep_time', 'on')
+         and not (is_state('binary_sensor.aleksander_away', 'on') and is_state('binary_sensor.natallia_away', 'on')) }}
   actions:
     - choose:
         - conditions: "{{ cleaning }}"
@@ -110,7 +114,7 @@
             - action: timer.cancel
               target:
                 entity_id: timer.robot_curtains_return
-            - if: "{{ not opened and position is number and position < 95 }}"
+            - if: "{{ not opened and not sleeping and position is number and position < 95 }}"
               then:
                 - action: input_number.set_value
                   target:
