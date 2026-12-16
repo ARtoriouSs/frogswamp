@@ -1,6 +1,6 @@
 {# Every notification HA sends, in the order of the Notifications tab. Titles, messages and push buttons are in
    Russian, except the system ones, which stay in English: device_offline, integration_down, mode_ended, arm_mode,
-   arm_mode_off, download_replaced, mode_on, mode_off and zigbee_bridge. A setting is input_text.notification_<id>,
+   arm_mode_off, download_replaced, mode_on, mode_off, zigbee_bridge and calibration_restore. A setting is input_text.notification_<id>,
    a new notification also needs that helper in packages/notifications.yaml. default is who gets it while the
    setting is empty. level is the battery % that triggers it, until another one is set on the tab (notification_level
    below), level_text is the word before the field. It also needs an input_number.notification_level_<id>, and one
@@ -182,6 +182,9 @@
   {"id": "timed_heat", "group": "Climate", "title": "Timed heat didn't turn off", "default": "push_admin", "tree": "error:5",
    "text": "<heater>: не выключилось\nТаймер закончился, но после 30 минут попыток устройство <не в сети / всё ещё включено>. HA пробует ещё сутки, проверь его\n\nLater:\n<heater>: выключено\nТаймер закончился раньше, устройство подтвердило только сейчас\nor\n<heater>: всё ещё не выключено\nСутки попыток не помогли, HA больше не пытается. Выключи вручную",
    "hint": "A timed floor or towel heat run ended but the device isn't off after 30 min of tries, or after a day; also when it confirms late"},
+  {"id": "calibration_restore", "group": "Climate", "title": "Calibration not restored", "default": "push_admin, telegram_admin",
+   "text": "Calibration not restored: <device>\nIt came back from an outage with <value>, 1 h of tries to set <saved> didn't help. Set it on the Climate tab or on the device",
+   "hint": "A device whose temperature calibration HA sets again after an outage (a reset device comes back with 0) still doesn't have it after 1 h of tries"},
   {"id": "tv_cast", "group": "Light & media", "ongoing": true, "gate": "events", "title": "TV cast started", "default": "none", "cube": "play:5",
    "text": "Трансляция на телевизор\n<what plays>",
    "hint": "Something starts playing through the TV's Chromecast: Jellyfin from the phone, a match from the football page. Not a resume after a pause. The Events switches turn the signs off"},

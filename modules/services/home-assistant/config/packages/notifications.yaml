@@ -136,6 +136,9 @@ input_text:
   notification_timed_heat:
     name: "Notify: Timed heat didn't turn off"
     max: 255
+  notification_calibration_restore:
+    name: "Notify: Calibration not restored"
+    max: 255
   notification_mode_ended:
     name: "Notify: Mode ended"
     max: 255
@@ -562,6 +565,9 @@ input_text:
   notification_balcony_timed_heat:
     name: "Notify balcony: Timed heat didn't turn off"
     max: 255
+  notification_balcony_calibration_restore:
+    name: "Notify balcony: Calibration not restored"
+    max: 255
   notification_balcony_mode_ended:
     name: "Notify balcony: Mode ended"
     max: 255
@@ -767,6 +773,9 @@ input_text:
   notification_tree_timed_heat:
     name: "Notify tree: Timed heat didn't turn off"
     max: 255
+  notification_tree_calibration_restore:
+    name: "Notify tree: Calibration not restored"
+    max: 255
   notification_tree_mode_ended:
     name: "Notify tree: Mode ended"
     max: 255
@@ -971,6 +980,9 @@ input_text:
     max: 255
   notification_cube_timed_heat:
     name: "Notify cube: Timed heat didn't turn off"
+    max: 255
+  notification_cube_calibration_restore:
+    name: "Notify cube: Calibration not restored"
     max: 255
   notification_cube_mode_ended:
     name: "Notify cube: Mode ended"
