@@ -6,7 +6,8 @@ homeassistant:
   latitude: !secret latitude
   longitude: !secret longitude
   elevation: 85
-  radius: 50
+  # Small like the Gym zone 97 m away, so a coarse fix at home doesn't land in the gym
+  radius: 30
   packages: !include_dir_named packages
   # Mounted read-only in default.nix. Only images, video and audio show in the media browser
   media_dirs:

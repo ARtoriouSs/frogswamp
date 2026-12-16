@@ -88,8 +88,8 @@ input_datetime:
     has_date: false
     has_time: true
 
-# Only Aleksander's location counts, nobody else uses the desk. Like in the presence automations,
-# unknown and unavailable don't count as away
+# Only Aleksander's location counts, nobody else uses the desk. binary_sensor.aleksander_away waits 5 min on a
+# zone change, and unknown and unavailable don't count as away
 template:
   - binary_sensor:
       - name: Desk automations allowed
@@ -97,4 +97,4 @@ template:
         icon: mdi:desk
         state: >-
           {{ is_state('input_boolean.desk_location_paused', 'on')
-             or states('person.aleksander_cieslowski') in ['home', 'unknown', 'unavailable'] }}
+             or not is_state('binary_sensor.aleksander_away', 'on') }}

@@ -38,6 +38,22 @@ template:
         state: "{{ distance('person.natallia_radziuk') | round(2) }}"
         availability: "{{ distance('person.natallia_radziuk') is number }}"
   - binary_sensor:
+      # A person out of home for 5 min in a row, and back home for 5 min before it turns off, so a GPS jump
+      # changes nothing. Unknown and unavailable count as home
+      - name: Aleksander away
+        unique_id: repo_away_aleksander
+        default_entity_id: binary_sensor.aleksander_away
+        icon: mdi:home-export-outline
+        state: "{{ states('person.aleksander_cieslowski') not in ['home', 'unknown', 'unavailable'] }}"
+        delay_on: &presence_delay "00:05:00"
+        delay_off: *presence_delay
+      - name: Natallia away
+        unique_id: repo_away_natallia
+        default_entity_id: binary_sensor.natallia_away
+        icon: mdi:home-export-outline
+        state: "{{ states('person.natallia_radziuk') not in ['home', 'unknown', 'unavailable'] }}"
+        delay_on: *presence_delay
+        delay_off: *presence_delay
       # Each person at the gym or more than 1 km away, so nobody comes back soon. For the robot (automations/cleaning.yaml)
       - name: Both out of range
         unique_id: repo_both_out_of_range
@@ -52,6 +68,9 @@ template:
             {% endif %}
           {% endfor %}
           {{ ns.out == 2 }}
+        # Like the away sensors above, it changes only after 5 min in a row
+        delay_on: *presence_delay
+        delay_off: *presence_delay
       # Both out of home and more than 1 km away. Also the sidebar's "Far away" (www/presence-sidebar.js)
       - name: Both far away
         unique_id: repo_both_far_away
@@ -62,3 +81,5 @@ template:
              | map('states') | select('eq', 'home') | list | count == 0
              and ['sensor.aleksander_distance_from_home', 'sensor.natallia_distance_from_home']
              | map('states') | map('float', 0) | select('gt', 1) | list | count == 2 }}
+        delay_on: *presence_delay
+        delay_off: *presence_delay

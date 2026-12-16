@@ -112,7 +112,7 @@
       target:
         entity_id: input_boolean.cleaning_ready
 
-# Both at the gym or more than 1 km away for 10 min: the robot runs its "out" plan (Schedule tab, script.robot_run_plan).
+# Both at the gym or more than 1 km away for 10 min (5 min in the sensor, then 5 min here): the robot runs its "out" plan (Schedule tab, script.robot_run_plan).
 # Not with guests or on Vacation. Its own switch only, Nobody home automations doesn't pause it. The push has Cancel
 # and dock (the automation below). The plan's options stay set after the run
 - id: repo_cleaning_robot_when_out
@@ -121,7 +121,7 @@
     - trigger: state
       entity_id: binary_sensor.both_out_of_range
       to: "on"
-      for: "00:10:00"
+      for: "00:05:00"
   conditions:
     - condition: state
       entity_id:

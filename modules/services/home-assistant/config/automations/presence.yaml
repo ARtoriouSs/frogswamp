@@ -48,7 +48,7 @@
       target:
         entity_id: timer.nobody_home
 
-# Only a real "home" ends it: a phone going unavailable while out changes nothing.
+# Only a real "home" for 5 min in a row ends it: a phone going unavailable while out or a GPS jump changes nothing.
 # The start trigger catches someone who came back while HA was down
 - id: repo_presence_first_back
   alias: "Presence: first person back"
@@ -59,6 +59,7 @@
         - person.aleksander_cieslowski
         - person.natallia_radziuk
       to: home
+      for: "00:05:00"
     - trigger: homeassistant
       event: start
   conditions:
