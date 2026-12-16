@@ -4,7 +4,8 @@
 # Vacation stops all of them. Guests in the living room stops the morning opening and the night full close,
 # not the evening one
 # While the blinds are up for the robot vacuum the blinds' ones are skipped: robot_blinds.yaml closes them after it,
-# with the move that fits the time
+# with the move that fits the time. While the curtains are open for it, their evening close only makes them go back
+# closed after it
 - id: repo_curtains_close_sunset
   alias: "Curtains: evening close"
   triggers:
@@ -15,7 +16,18 @@
       entity_id: input_boolean.vacation
       state: "off"
   actions:
-    - action: script.curtains_close
+    - if:
+        - condition: state
+          entity_id: input_boolean.robot_curtains_opened
+          state: "on"
+      then:
+        - action: input_number.set_value
+          target:
+            entity_id: input_number.robot_curtains_position
+          data:
+            value: 0
+      else:
+        - action: script.curtains_close
 
 - id: repo_blinds_close_evening
   alias: "Blinds: evening full close"

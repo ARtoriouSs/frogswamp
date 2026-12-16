@@ -92,9 +92,20 @@ template:
         state: >-
           {{ is_state('vacuum.roborock_qrevo_5ae', 'cleaning')
              and is_state('sensor.roborock_qrevo_5ae_current_room', 'Living room') }}
+      - name: Robot vacuum cleaning the bedroom
+        unique_id: repo_robot_vacuum_cleaning_bedroom
+        default_entity_id: binary_sensor.robot_vacuum_cleaning_the_bedroom
+        icon: mdi:robot-vacuum
+        state: >-
+          {{ is_state('vacuum.roborock_qrevo_5ae', 'cleaning')
+             and is_state('sensor.roborock_qrevo_5ae_current_room', 'Bedroom') }}
 
 # For automations/robot_blinds.yaml
 input_boolean:
+  # On from the curtains' opening for the robot to their return (automations/robot_blinds.yaml)
+  robot_curtains_opened:
+    name: Curtains opened for the robot vacuum
+    icon: mdi:curtains
   # On from the raise to the close after it
   robot_blinds_raised:
     name: Blinds raised for the robot vacuum
@@ -173,6 +184,10 @@ script:
 timer:
   robot_blinds_close:
     name: Blinds close after the robot vacuum
+    duration: "00:15:00"
+    restore: true
+  robot_curtains_return:
+    name: Curtains return after the robot vacuum
     duration: "00:15:00"
     restore: true
 
@@ -303,6 +318,14 @@ input_select:
       - "Deep+"
       - "Smart"
 input_number:
+  # Where the bedroom curtains were before the robot opened them (automations/robot_blinds.yaml), 0 is closed
+  robot_curtains_position:
+    name: Curtains position before the robot vacuum
+    icon: mdi:curtains
+    min: 0
+    max: 100
+    step: 1
+    mode: box
   robot_dust_bag_last_emptyings:
     name: Robot vacuum emptyings into the last dust bag
     icon: mdi:delete-clock

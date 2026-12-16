@@ -73,3 +73,76 @@
             - action: timer.start
               target:
                 entity_id: timer.robot_blinds_close
+
+# The bedroom curtains open fully while the robot vacuum cleans the bedroom, and go back to where they were 15 min after
+# it left or stopped, or at once when the whole job is done and it's docked. Back within the 15 min they stay open.
+# Already open (95 or more) they are left alone both ways. If something moved them meanwhile, they aren't moved back.
+# The evening close in the meantime only changes where they go back to (automations/blinds.yaml)
+- id: repo_robot_curtains
+  alias: "Curtains: open while the robot cleans the bedroom"
+  mode: queued
+  triggers:
+    - trigger: state
+      entity_id: binary_sensor.robot_vacuum_cleaning_the_bedroom
+      to:
+        - "on"
+        - "off"
+    - trigger: event
+      event_type: timer.finished
+      event_data:
+        entity_id: timer.robot_curtains_return
+      id: return
+    - trigger: template
+      value_template: "{{ is_state('vacuum.roborock_qrevo_5ae', 'docked') and is_state('binary_sensor.roborock_qrevo_5ae_cleaning', 'off') }}"
+      for: "00:00:05"
+    - trigger: homeassistant
+      event: start
+  variables:
+    cleaning: "{{ is_state('binary_sensor.robot_vacuum_cleaning_the_bedroom', 'on') }}"
+    done: "{{ is_state('vacuum.roborock_qrevo_5ae', 'docked') and is_state('binary_sensor.roborock_qrevo_5ae_cleaning', 'off') }}"
+    opened: "{{ is_state('input_boolean.robot_curtains_opened', 'on') }}"
+    position: "{{ state_attr('cover.bedroom_curtains_local', 'current_position') }}"
+  actions:
+    - choose:
+        - conditions: "{{ cleaning }}"
+          sequence:
+            - action: timer.cancel
+              target:
+                entity_id: timer.robot_curtains_return
+            - if: "{{ not opened and position is number and position < 95 }}"
+              then:
+                - action: input_number.set_value
+                  target:
+                    entity_id: input_number.robot_curtains_position
+                  data:
+                    value: "{{ position }}"
+                - action: input_boolean.turn_on
+                  target:
+                    entity_id: input_boolean.robot_curtains_opened
+                - action: script.curtains_open
+        - conditions: "{{ opened and (done or trigger.id == 'return') }}"
+          sequence:
+            - action: timer.cancel
+              target:
+                entity_id: timer.robot_curtains_return
+            - action: input_boolean.turn_off
+              target:
+                entity_id: input_boolean.robot_curtains_opened
+            - if: "{{ position is number and position >= 95 }}"
+              then:
+                - variables:
+                    back: "{{ states('input_number.robot_curtains_position') | int(0) }}"
+                - if: "{{ back == 0 }}"
+                  then:
+                    - action: script.curtains_close
+                  else:
+                    - action: cover.set_cover_position
+                      target:
+                        entity_id: cover.bedroom_curtains_local
+                      data:
+                        position: "{{ back }}"
+        - conditions: "{{ opened and not is_state('timer.robot_curtains_return', 'active') }}"
+          sequence:
+            - action: timer.start
+              target:
+                entity_id: timer.robot_curtains_return
