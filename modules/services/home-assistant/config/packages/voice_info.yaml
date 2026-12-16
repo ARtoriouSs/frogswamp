@@ -427,6 +427,7 @@ script:
               'cube_night_off': 'automation.cube_green_dot_at_night_and_on_vacation',
               'cube_night_on': 'automation.cube_green_dot_at_night_and_on_vacation',
               'curtains_close': 'automation.curtains_close_at_sunset',
+              'curtains_open': 'automation.curtains_open_at_15_00',
               'floor_guest_morning': 'automation.floor_warming_guest_schedule',
               'floor_guest_night': 'automation.floor_warming_guest_schedule',
               'floor_master_morning': 'automation.floor_warming_master_schedule',

@@ -762,6 +762,13 @@ template:
         icon: mdi:curtains-closed
         state: "{% from 'timings.jinja' import next_time %}{{ next_time('curtains_close') or none }}"
         availability: "{% from 'timings.jinja' import next_time %}{{ next_time('curtains_close') != '' }}"
+      # A set 15:00, not in the Times pickers. Only for the schedule list: the automation also needs the close after it
+      - device_class: timestamp
+        name: Curtains afternoon open time
+        unique_id: repo_time_curtains_open
+        default_entity_id: sensor.time_curtains_open
+        icon: mdi:curtains
+        state: "{% set at = today_at('15:00') %}{{ (at if now() < at else at + timedelta(days=1)).isoformat() }}"
       - device_class: timestamp
         name: Master floor morning time
         unique_id: repo_time_floor_master_morning

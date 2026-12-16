@@ -77,7 +77,8 @@
 # The bedroom curtains open fully while the robot vacuum cleans the bedroom, and go back to where they were 15 min after
 # it left or stopped, or at once when the whole job is done and it's docked. Back within the 15 min they stay open.
 # Already open (95 or more) they are left alone both ways. If something moved them meanwhile, they aren't moved back.
-# The evening close in the meantime only changes where they go back to (automations/blinds.yaml)
+# The 15:00 open and the evening close in the meantime change where they go after it (automations/blinds.yaml):
+# open, or closed even if they were open before the robot came
 - id: repo_robot_curtains
   alias: "Curtains: open while the robot cleans the bedroom"
   mode: queued
@@ -132,15 +133,18 @@
               then:
                 - variables:
                     back: "{{ states('input_number.robot_curtains_position') | int(0) }}"
-                - if: "{{ back == 0 }}"
-                  then:
-                    - action: script.curtains_close
-                  else:
-                    - action: cover.set_cover_position
-                      target:
-                        entity_id: cover.bedroom_curtains_local
-                      data:
-                        position: "{{ back }}"
+                # 95 or more, like the 15:00 open, means open: they already are
+                - choose:
+                    - conditions: "{{ back == 0 }}"
+                      sequence:
+                        - action: script.curtains_close
+                    - conditions: "{{ back < 95 }}"
+                      sequence:
+                        - action: cover.set_cover_position
+                          target:
+                            entity_id: cover.bedroom_curtains_local
+                          data:
+                            position: "{{ back }}"
         - conditions: "{{ opened and not is_state('timer.robot_curtains_return', 'active') }}"
           sequence:
             - action: timer.start

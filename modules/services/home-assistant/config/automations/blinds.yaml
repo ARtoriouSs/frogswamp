@@ -4,8 +4,8 @@
 # Vacation stops all of them. Guests in the living room stops the morning opening and the night full close,
 # not the evening one
 # While the blinds are up for the robot vacuum the blinds' ones are skipped: robot_blinds.yaml closes them after it,
-# with the move that fits the time. While the curtains are open for it, their evening close only makes them go back
-# closed after it
+# with the move that fits the time. While the robot cleans the bedroom the curtains' moves aren't lost: they become
+# where the curtains go after it (input_number.robot_curtains_position, robot_blinds.yaml)
 - id: repo_curtains_close_sunset
   alias: "Curtains: evening close"
   triggers:
@@ -17,6 +17,39 @@
       state: "off"
   actions:
     - if:
+        - condition: or
+          conditions:
+            - condition: state
+              entity_id: input_boolean.robot_curtains_opened
+              state: "on"
+            - condition: state
+              entity_id: binary_sensor.robot_vacuum_cleaning_the_bedroom
+              state: "on"
+      then:
+        - action: input_number.set_value
+          target:
+            entity_id: input_number.robot_curtains_position
+          data:
+            value: 0
+        - action: input_boolean.turn_on
+          target:
+            entity_id: input_boolean.robot_curtains_opened
+      else:
+        - action: script.curtains_close
+
+# Only on days the evening close comes after 15:00, so they don't open after it
+- id: repo_curtains_open_afternoon
+  alias: "Curtains: open at 15:00"
+  triggers:
+    - trigger: time
+      at: "15:00:00"
+  conditions:
+    - condition: state
+      entity_id: input_boolean.vacation
+      state: "off"
+    - "{{ (states('sensor.time_curtains_close') | as_datetime(now()) | as_local).date() == now().date() }}"
+  actions:
+    - if:
         - condition: state
           entity_id: input_boolean.robot_curtains_opened
           state: "on"
@@ -25,9 +58,9 @@
           target:
             entity_id: input_number.robot_curtains_position
           data:
-            value: 0
+            value: 100
       else:
-        - action: script.curtains_close
+        - action: script.curtains_open
 
 - id: repo_blinds_close_evening
   alias: "Blinds: evening full close"
