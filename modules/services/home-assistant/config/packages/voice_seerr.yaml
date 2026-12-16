@@ -137,7 +137,8 @@ script:
       - variables:
           result: >-
             {% set ns = namespace(rows=[]) %}
-            {% for entry, list in (torrents if torrents is defined else {}).items() %}
+            {# {all_torrents: {entry id: {name: torrent}}} #}
+            {% for entry, list in ((torrents.all_torrents if torrents is defined else {}) or {}).items() %}
               {% for name, t in list.items() %}
                 {# the response holds datetimes, which a result can't: everything as text #}
                 {% set ns.rows = ns.rows + [{'name': name, 'percent_done': t.percent_done | string, 'status': t.status | string,
