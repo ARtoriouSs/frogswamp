@@ -2,7 +2,7 @@
 
 Part of the [Home Assistant README](../README.md). What each integration is for, whether it works on the LAN or through the maker's cloud, its costs and limits, and what stops when it is down. Keys and logins that expire are in the README: [UI integrations with keys that expire](../README.md#ui-integrations-with-keys-that-expire) and [Keys made on the provider side](../README.md#keys-made-on-the-provider-side). The devices behind them are in [Devices](devices.md).
 
-An integration that fails to start or keeps failing shows in `sensor.failed_integrations` (`packages/integration_health.yaml`): after 10 min the Integration down alert goes out, and the cube and the tree show the orange `!` sign. The sensor's `entries` attribute and Settings → Devices & services show which one and why. Android TV Remote, UPnP, GIOŚ and Met.no are left out of it, because they drop for a while and come back by themselves.
+An integration that fails to start or keeps failing shows in `sensor.failed_integrations` (`packages/integration_health.yaml`): after 10 min the Integration down alert goes out, and the cube and the tree show the orange `!` sign. The sensor's `entries` attribute and Settings → Devices & services show which one and why. Android TV Remote, Android Debug Bridge, UPnP, GIOŚ and Met.no are left out of it, because they drop for a while and come back by themselves.
 
 Update this table when an integration is added, removed or changes plan or limits.
 
