@@ -868,6 +868,14 @@ card_templates:
         - type: cover-open-close
       tap_action:
         action: more-info
+  # Bubble Card slider for brightness, volume and numbers. Each card sets its fill colour in styles, the default is grey
+  - <<: &bubble_slider_base
+      type: custom:bubble-card
+      card_type: button
+      button_type: slider
+      grid_options:
+        columns: 12
+        rows: 1
 # Views are shown by user ID (Settings → People → the user, or the auth list). Guest sees only the Guest view
 views:
   # Phone remote: the Quick access buttons, big, one column even on a wide screen
@@ -882,9 +890,12 @@ views:
     sections:
       - type: grid
         cards:
-          - type: heading
-            heading: Blinds and curtains
+          - type: custom:bubble-card
+            card_type: separator
+            name: Blinds and curtains
             icon: mdi:blinds
+            grid_options:
+              columns: full
           # Remote is the first view, so it defines its own bases (anchors work only after their definition)
           - &remote
             <<: &remote_base
@@ -1189,9 +1200,12 @@ views:
       - type: grid
         cards:
           # Boosts and towel heat only, the targets are on the Climate and room tabs. Rooms, bathrooms, towels a line each
-          - type: heading
-            heading: Heating
+          - type: custom:bubble-card
+            card_type: separator
+            name: Heating
             icon: mdi:thermostat
+            grid_options:
+              columns: full
           - <<: *room_boost_living_room_base
             entity: *room_boost_living_room_entity
             tap_action: *room_boost_living_room_tap_action
@@ -1244,6 +1258,15 @@ views:
               columns: 6
               rows: 2
   # NeonPlan 3D model of the flat. It's drawn in NeonPlan's own editor and kept in its .storage, not in the repo
+          # Bubble Card bar at the bottom of the screen that opens the pop-ups (it must be the last card)
+          - type: custom:bubble-card
+            card_type: horizontal-buttons-stack
+            1_name: Coffee machine
+            1_icon: mdi:coffee-maker
+            1_link: '#coffee'
+            2_name: Robot vacuum
+            2_icon: mdi:robot-vacuum
+            2_link: '#robot'
 
   - title: NeonPlan
     path: neonplan
@@ -1271,9 +1294,12 @@ views:
     sections:
       - type: grid
         cards:
-          - type: heading
-            heading: Range
+          - type: custom:bubble-card
+            card_type: separator
+            name: Range
             icon: mdi:calendar-range
+            grid_options:
+              columns: full
           # One range for all the charts of this tab, back and forward kept in this browser. Pinned under the top bar
           # while scrolling. Hovering a chart draws the same moment on all of them, see www/daily-chart.js
           - type: custom:frog-wellness-nav
@@ -1521,9 +1547,12 @@ views:
 
       - type: grid
         cards:
-          - type: heading
-            heading: Controls
+          - type: custom:bubble-card
+            card_type: separator
+            name: Controls
             icon: mdi:thermostat
+            grid_options:
+              columns: full
           - type: heading
             heading: General
             heading_style: subtitle
@@ -1993,9 +2022,12 @@ views:
 
       - type: grid
         cards:
-          - type: heading
-            heading: Charts
+          - type: custom:bubble-card
+            card_type: separator
+            name: Charts
             icon: mdi:chart-line
+            grid_options:
+              columns: full
           # What each device measures, every valve and sensor on its own line, without the rooms' adjustments. The towel
           # heater's own sensor reads ~10 °C too warm while it heats. The thermostats' air sensors hang by the bathroom
           # doors. The valves show their sensor with the calibration HA sets
@@ -2174,9 +2206,11 @@ views:
 
       - type: grid
         cards:
-          - type: heading
-            heading: Weather
-            heading_style: subtitle
+          - type: custom:bubble-card
+            card_type: separator
+            name: Weather
+            grid_options:
+              columns: full
           - type: weather-forecast
             entity: weather.forecast_home_assistant
             forecast_type: daily
@@ -2288,21 +2322,19 @@ views:
     sections:
       - type: grid
         cards:
-          - type: heading
-            heading: Office · Cube Matrix
+          - type: custom:bubble-card
+            card_type: separator
+            name: Office · Cube Matrix
             icon: mdi:cube-outline
-          - type: custom:mushroom-template-card
-            entity: light.cube_matrix_192_168_101_121
-            primary: Cube Matrix
-            secondary: "{{ [1, (state_attr(entity, 'brightness') / 2.55) | round] | max ~ ' %' if is_state(entity, 'on') else 'Off' }}"
-            icon: mdi:cube-outline
-            color: "{{ 'green' if is_state(entity, 'on') else 'disabled' }}"
             grid_options:
-              columns: 9
-              rows: 2
-            features_position: bottom
-            features:
-              - type: light-brightness
+              columns: full
+          - &cube_slider
+            <<: *bubble_slider_base
+            entity: light.cube_matrix_192_168_101_121
+            name: Cube Matrix
+            icon: mdi:cube-outline
+            styles: |
+              .bubble-range-fill { background: var(--green-color) !important; }
             tap_action:
               action: toggle
             hold_action:
@@ -2448,36 +2480,23 @@ views:
               action: more-info
           # The light's brightness and the effect speed on the next line
           - &twinkly
-            type: custom:mushroom-template-card
+            <<: *bubble_slider_base
             entity: light.living_room_twinkly_654f59
-            primary: Twinkly
-            secondary: "{{ [1, (state_attr(entity, 'brightness') / 2.55) | round] | max ~ ' %' if is_state(entity, 'on') else 'Off' }}"
+            name: Twinkly
             icon: mdi:string-lights
-            color: "{{ 'amber' if is_state(entity, 'on') else 'disabled' }}"
-            grid_options:
-              columns: 6
-              rows: 2
-            features_position: bottom
-            features:
-              - type: light-brightness
+            styles: |
+              .bubble-range-fill { background: var(--amber-color) !important; }
             tap_action:
               action: toggle
             hold_action:
               action: more-info
           - &twinkly_speed
-            type: custom:mushroom-template-card
+            <<: *bubble_slider_base
             entity: input_number.twinkly_effect_speed
-            primary: Effect speed
-            secondary: "{{ states(entity) }}×"
+            name: Effect speed
             icon: mdi:speedometer
-            color: purple
-            features_position: bottom
-            features:
-              - type: numeric-input
-                style: slider
-            grid_options:
-              columns: 6
-              rows: 2
+            styles: |
+              .bubble-range-fill { background: var(--purple-color) !important; }
             tap_action:
               action: more-info
           # The hourly rotation (packages/twinkly.yaml): a tap on an effect puts it in or takes it out, the slider is
@@ -2501,154 +2520,216 @@ views:
             grid_options:
               columns: full
             cards:
-              - <<: &twinkly_rotation_effect_base
-                  type: custom:mushroom-template-card
-                  secondary: >-
-                    {% set key = entity | replace('input_number.twinkly_rotation_speed_', '') %}
-                    {{ states(entity) }}×{{ ' · in the rotation' if key in states('input_text.twinkly_rotation_effects').split(',') else '' }}
-                  color: >-
-                    {% set key = entity | replace('input_number.twinkly_rotation_speed_', '') %}
-                    {{ 'purple' if key in states('input_text.twinkly_rotation_effects').split(',') else 'disabled' }}
-                  features_position: bottom
-                  features:
-                    - type: numeric-input
-                      style: slider
-                  hold_action:
-                    action: more-info
+              - <<: *bubble_slider_base
                 entity: input_number.twinkly_rotation_speed_red_core
-                primary: Red core
+                name: Red core
                 icon: mdi:circle-slice-8
                 tap_action:
                   action: perform-action
                   perform_action: script.twinkly_rotation_toggle
                   data:
                     effect: red_core
-              - <<: *twinkly_rotation_effect_base
+                hold_action:
+                  action: more-info
+                styles: |
+                  .bubble-range-fill { background: var(--purple-color) !important; }
+                  .bubble-icon { color: ${hass.states['input_text.twinkly_rotation_effects'].state.split(',').includes('red_core') ? 'var(--purple-color)' : 'var(--disabled-text-color)'} !important; }
+              - <<: *bubble_slider_base
                 entity: input_number.twinkly_rotation_speed_rainbow
-                primary: Rainbow
+                name: Rainbow
                 icon: mdi:looks
                 tap_action:
                   action: perform-action
                   perform_action: script.twinkly_rotation_toggle
                   data:
                     effect: rainbow
-              - <<: *twinkly_rotation_effect_base
+                hold_action:
+                  action: more-info
+                styles: |
+                  .bubble-range-fill { background: var(--purple-color) !important; }
+                  .bubble-icon { color: ${hass.states['input_text.twinkly_rotation_effects'].state.split(',').includes('rainbow') ? 'var(--purple-color)' : 'var(--disabled-text-color)'} !important; }
+              - <<: *bubble_slider_base
                 entity: input_number.twinkly_rotation_speed_candy
-                primary: Candy cane
+                name: Candy cane
                 icon: mdi:candycane
                 tap_action:
                   action: perform-action
                   perform_action: script.twinkly_rotation_toggle
                   data:
                     effect: candy
-              - <<: *twinkly_rotation_effect_base
+                hold_action:
+                  action: more-info
+                styles: |
+                  .bubble-range-fill { background: var(--purple-color) !important; }
+                  .bubble-icon { color: ${hass.states['input_text.twinkly_rotation_effects'].state.split(',').includes('candy') ? 'var(--purple-color)' : 'var(--disabled-text-color)'} !important; }
+              - <<: *bubble_slider_base
                 entity: input_number.twinkly_rotation_speed_fire
-                primary: Fire
+                name: Fire
                 icon: mdi:fire
                 tap_action:
                   action: perform-action
                   perform_action: script.twinkly_rotation_toggle
                   data:
                     effect: fire
-              - <<: *twinkly_rotation_effect_base
+                hold_action:
+                  action: more-info
+                styles: |
+                  .bubble-range-fill { background: var(--purple-color) !important; }
+                  .bubble-icon { color: ${hass.states['input_text.twinkly_rotation_effects'].state.split(',').includes('fire') ? 'var(--purple-color)' : 'var(--disabled-text-color)'} !important; }
+              - <<: *bubble_slider_base
                 entity: input_number.twinkly_rotation_speed_fire2
-                primary: Fire2
+                name: Fire2
                 icon: mdi:fire-circle
                 tap_action:
                   action: perform-action
                   perform_action: script.twinkly_rotation_toggle
                   data:
                     effect: fire2
-              - <<: *twinkly_rotation_effect_base
+                hold_action:
+                  action: more-info
+                styles: |
+                  .bubble-range-fill { background: var(--purple-color) !important; }
+                  .bubble-icon { color: ${hass.states['input_text.twinkly_rotation_effects'].state.split(',').includes('fire2') ? 'var(--purple-color)' : 'var(--disabled-text-color)'} !important; }
+              - <<: *bubble_slider_base
                 entity: input_number.twinkly_rotation_speed_snow
-                primary: Snow
+                name: Snow
                 icon: mdi:snowflake
                 tap_action:
                   action: perform-action
                   perform_action: script.twinkly_rotation_toggle
                   data:
                     effect: snow
-              - <<: *twinkly_rotation_effect_base
+                hold_action:
+                  action: more-info
+                styles: |
+                  .bubble-range-fill { background: var(--purple-color) !important; }
+                  .bubble-icon { color: ${hass.states['input_text.twinkly_rotation_effects'].state.split(',').includes('snow') ? 'var(--purple-color)' : 'var(--disabled-text-color)'} !important; }
+              - <<: *bubble_slider_base
                 entity: input_number.twinkly_rotation_speed_lighthouse
-                primary: Lighthouse
+                name: Lighthouse
                 icon: mdi:lighthouse
                 tap_action:
                   action: perform-action
                   perform_action: script.twinkly_rotation_toggle
                   data:
                     effect: lighthouse
-              - <<: *twinkly_rotation_effect_base
+                hold_action:
+                  action: more-info
+                styles: |
+                  .bubble-range-fill { background: var(--purple-color) !important; }
+                  .bubble-icon { color: ${hass.states['input_text.twinkly_rotation_effects'].state.split(',').includes('lighthouse') ? 'var(--purple-color)' : 'var(--disabled-text-color)'} !important; }
+              - <<: *bubble_slider_base
                 entity: input_number.twinkly_rotation_speed_twinkle
-                primary: Twinkle
+                name: Twinkle
                 icon: mdi:star-four-points
                 tap_action:
                   action: perform-action
                   perform_action: script.twinkly_rotation_toggle
                   data:
                     effect: twinkle
-              - <<: *twinkly_rotation_effect_base
+                hold_action:
+                  action: more-info
+                styles: |
+                  .bubble-range-fill { background: var(--purple-color) !important; }
+                  .bubble-icon { color: ${hass.states['input_text.twinkly_rotation_effects'].state.split(',').includes('twinkle') ? 'var(--purple-color)' : 'var(--disabled-text-color)'} !important; }
+              - <<: *bubble_slider_base
                 entity: input_number.twinkly_rotation_speed_aurora
-                primary: Aurora
+                name: Aurora
                 icon: mdi:wave
                 tap_action:
                   action: perform-action
                   perform_action: script.twinkly_rotation_toggle
                   data:
                     effect: aurora
-              - <<: *twinkly_rotation_effect_base
+                hold_action:
+                  action: more-info
+                styles: |
+                  .bubble-range-fill { background: var(--purple-color) !important; }
+                  .bubble-icon { color: ${hass.states['input_text.twinkly_rotation_effects'].state.split(',').includes('aurora') ? 'var(--purple-color)' : 'var(--disabled-text-color)'} !important; }
+              - <<: *bubble_slider_base
                 entity: input_number.twinkly_rotation_speed_breathe
-                primary: Breathe
+                name: Breathe
                 icon: mdi:lungs
                 tap_action:
                   action: perform-action
                   perform_action: script.twinkly_rotation_toggle
                   data:
                     effect: breathe
-              - <<: *twinkly_rotation_effect_base
+                hold_action:
+                  action: more-info
+                styles: |
+                  .bubble-range-fill { background: var(--purple-color) !important; }
+                  .bubble-icon { color: ${hass.states['input_text.twinkly_rotation_effects'].state.split(',').includes('breathe') ? 'var(--purple-color)' : 'var(--disabled-text-color)'} !important; }
+              - <<: *bubble_slider_base
                 entity: input_number.twinkly_rotation_speed_equalizer
-                primary: Equalizer
+                name: Equalizer
                 icon: mdi:equalizer
                 tap_action:
                   action: perform-action
                   perform_action: script.twinkly_rotation_toggle
                   data:
                     effect: equalizer
-              - <<: *twinkly_rotation_effect_base
+                hold_action:
+                  action: more-info
+                styles: |
+                  .bubble-range-fill { background: var(--purple-color) !important; }
+                  .bubble-icon { color: ${hass.states['input_text.twinkly_rotation_effects'].state.split(',').includes('equalizer') ? 'var(--purple-color)' : 'var(--disabled-text-color)'} !important; }
+              - <<: *bubble_slider_base
                 entity: input_number.twinkly_rotation_speed_matrix
-                primary: Matrix
+                name: Matrix
                 icon: mdi:matrix
                 tap_action:
                   action: perform-action
                   perform_action: script.twinkly_rotation_toggle
                   data:
                     effect: matrix
-              - <<: *twinkly_rotation_effect_base
+                hold_action:
+                  action: more-info
+                styles: |
+                  .bubble-range-fill { background: var(--purple-color) !important; }
+                  .bubble-icon { color: ${hass.states['input_text.twinkly_rotation_effects'].state.split(',').includes('matrix') ? 'var(--purple-color)' : 'var(--disabled-text-color)'} !important; }
+              - <<: *bubble_slider_base
                 entity: input_number.twinkly_rotation_speed_fireworks
-                primary: Fireworks
+                name: Fireworks
                 icon: mdi:firework
                 tap_action:
                   action: perform-action
                   perform_action: script.twinkly_rotation_toggle
                   data:
                     effect: fireworks
-              - <<: *twinkly_rotation_effect_base
+                hold_action:
+                  action: more-info
+                styles: |
+                  .bubble-range-fill { background: var(--purple-color) !important; }
+                  .bubble-icon { color: ${hass.states['input_text.twinkly_rotation_effects'].state.split(',').includes('fireworks') ? 'var(--purple-color)' : 'var(--disabled-text-color)'} !important; }
+              - <<: *bubble_slider_base
                 entity: input_number.twinkly_rotation_speed_lava_lamp
-                primary: Lava lamp
+                name: Lava lamp
                 icon: mdi:lava-lamp
                 tap_action:
                   action: perform-action
                   perform_action: script.twinkly_rotation_toggle
                   data:
                     effect: lava_lamp
-              - <<: *twinkly_rotation_effect_base
+                hold_action:
+                  action: more-info
+                styles: |
+                  .bubble-range-fill { background: var(--purple-color) !important; }
+                  .bubble-icon { color: ${hass.states['input_text.twinkly_rotation_effects'].state.split(',').includes('lava_lamp') ? 'var(--purple-color)' : 'var(--disabled-text-color)'} !important; }
+              - <<: *bubble_slider_base
                 entity: input_number.twinkly_rotation_speed_scanner
-                primary: Scanner
+                name: Scanner
                 icon: mdi:line-scan
                 tap_action:
                   action: perform-action
                   perform_action: script.twinkly_rotation_toggle
                   data:
                     effect: scanner
+                hold_action:
+                  action: more-info
+                styles: |
+                  .bubble-range-fill { background: var(--purple-color) !important; }
+                  .bubble-icon { color: ${hass.states['input_text.twinkly_rotation_effects'].state.split(',').includes('scanner') ? 'var(--purple-color)' : 'var(--disabled-text-color)'} !important; }
           # The tree's notification signs (Tree column on the Notifications tab). On means paused
           - <<: *cube_automation_base
             entity: input_boolean.tree_events_paused
@@ -2729,13 +2810,23 @@ views:
             color: "{{ 'amber' if is_state(entity, 'on') else 'disabled' }}"
             grid_options:
               columns: 12
-              rows: 3
+              rows: 2
             features_position: bottom
             # Favourite colours are set in the light's more-info (hold), one colour for the whole string.
             # No colour temperature slider: dragging it sends many commands, each takes seconds in the cloud
             features:
-              - type: light-brightness
               - type: light-color-favorites
+            tap_action:
+              action: toggle
+            hold_action:
+              action: more-info
+          - &balcony_string_lights_slider
+            <<: *bubble_slider_base
+            entity: light.balcony_string_lights
+            name: Brightness
+            icon: mdi:brightness-6
+            styles: |
+              .bubble-range-fill { background: var(--amber-color) !important; }
             tap_action:
               action: toggle
             hold_action:
@@ -2775,21 +2866,17 @@ views:
             tap_action:
               action: more-info
           - &balcony_lights_music_sensitivity
-            type: custom:mushroom-template-card
+            <<: *bubble_slider_base
             entity: input_number.balcony_lights_music_sensitivity
-            primary: Sensitivity
-            secondary: "{{ states(entity) | int(0) }} %"
+            name: Sensitivity
             icon: mdi:microphone
-            color: amber
-            features_position: bottom
-            features:
-              - type: numeric-input
-                style: slider
-            grid_options:
-              columns: 6
-              rows: 2
+            styles: |
+              .bubble-range-fill { background: var(--amber-color) !important; }
             tap_action:
               action: more-info
+            grid_options:
+              columns: 6
+              rows: 1
           - &balcony_lights_music_auto_color
             <<: *toggle_base
             hold_action: *toggle_hold_action
@@ -3290,28 +3377,35 @@ views:
 
       - type: grid
         cards:
-          - type: heading
-            heading: Thermostat screens
+          - type: custom:bubble-card
+            card_type: separator
+            name: Thermostat screens
             icon: mdi:thermostat
+            grid_options:
+              columns: full
           - &backlight_slider
-            <<: &backlight_slider_base
-              type: custom:mushroom-template-card
-              secondary: "{{ (state_attr(entity, 'brightness') / 2.55) | round ~ ' %' if is_state(entity, 'on') else 'Off' }}"
-              icon: mdi:brightness-6
-              color: "{{ 'amber' if is_state(entity, 'on') else 'disabled' }}"
-              grid_options:
-                columns: 6
-                rows: 2
-              features_position: bottom
-              features:
-                - type: light-brightness
-              tap_action:
-                action: more-info
+            <<: *bubble_slider_base
             entity: light.thermostat_master_local_backlight
-            primary: Master bathroom
-          - <<: *backlight_slider_base
+            name: Master bathroom
+            icon: mdi:brightness-6
+            styles: |
+              .bubble-range-fill { background: var(--amber-color) !important; }
+            tap_action:
+              action: more-info
+            grid_options:
+              columns: 6
+              rows: 1
+          - <<: *bubble_slider_base
             entity: light.thermostat_guest_local_backlight
-            primary: Guest bathroom
+            name: Guest bathroom
+            icon: mdi:brightness-6
+            styles: |
+              .bubble-range-fill { background: var(--amber-color) !important; }
+            tap_action:
+              action: more-info
+            grid_options:
+              columns: 6
+              rows: 1
           - <<: *toggle_base
             tap_action: *toggle_tap_action
             hold_action: *toggle_hold_action
@@ -3356,9 +3450,12 @@ views:
 
       - type: grid
         cards:
-          - type: heading
-            heading: Living room · TV
+          - type: custom:bubble-card
+            card_type: separator
+            name: Living room · TV
             icon: mdi:television
+            grid_options:
+              columns: full
           - &player
             <<: &player_base
               type: custom:mushroom-media-player-card
@@ -3387,8 +3484,16 @@ views:
             icon: mdi:cast
             media_controls:
               - play_pause_stop
-            volume_controls:
-              - volume_set
+            volume_controls: []
+          - &tv_cast_volume
+            <<: *bubble_slider_base
+            entity: media_player.philips_tv_google_cast
+            name: Cast volume
+            icon: mdi:volume-high
+            styles: |
+              .bubble-range-fill { background: var(--blue-color) !important; }
+            tap_action:
+              action: more-info
           - &movie_mode
             <<: *run_base
             entity: *run_entity
@@ -3457,7 +3562,14 @@ views:
               - repeat
             volume_controls:
               - volume_mute
-              - volume_set
+          - <<: *bubble_slider_base
+            entity: media_player.tv_music
+            name: TV music volume
+            icon: mdi:volume-high
+            styles: |
+              .bubble-range-fill { background: var(--blue-color) !important; }
+            tap_action:
+              action: more-info
           - type: heading
             heading: Assistant
             heading_style: subtitle
@@ -3493,9 +3605,12 @@ views:
     sections:
       - type: grid
         cards:
-          - type: heading
-            heading: Today
+          - type: custom:bubble-card
+            card_type: separator
+            name: Today
             icon: mdi:calendar-today
+            grid_options:
+              columns: full
           - type: custom:mushroom-template-card
             entity: binary_sensor.workday_sensor_pl
             primary: "{{ 'Workday' if is_state(entity, 'on') else 'No work today' }}"
@@ -3925,9 +4040,12 @@ views:
 
       - type: grid
         cards:
-          - type: heading
-            heading: Location
+          - type: custom:bubble-card
+            card_type: separator
+            name: Location
             icon: mdi:map-marker
+            grid_options:
+              columns: full
           # Full width: the location rules below follow it
           - <<: *sched_toggle_base
             tap_action: *toggle_tap_action
@@ -5171,9 +5289,12 @@ views:
     sections:
       - type: grid
         cards:
-          - type: heading
-            heading: Arm mode
+          - type: custom:bubble-card
+            card_type: separator
+            name: Arm mode
             icon: mdi:shield-home
+            grid_options:
+              columns: full
           # The days like the modes (automations/modes.yaml), 0 = armed until turned off
           - type: custom:frog-hint-card
             hint: |-
@@ -5261,9 +5382,12 @@ views:
 
       - type: grid
         cards:
-          - type: heading
-            heading: Car
+          - type: custom:bubble-card
+            card_type: separator
+            name: Car
             icon: mdi:car
+            grid_options:
+              columns: full
           # lock sensors: off means locked
           - &security_lock
             <<: &security_lock_base
@@ -5315,9 +5439,12 @@ views:
       # The devices Arm mode alerts on (custom_templates/arm_mode.jinja, checked against the automation)
       - type: grid
         cards:
-          - type: heading
-            heading: Arm mode devices
+          - type: custom:bubble-card
+            card_type: separator
+            name: Arm mode devices
             icon: mdi:format-list-bulleted
+            grid_options:
+              columns: full
           - type: markdown
             text_only: true
             content: |-
@@ -5380,9 +5507,12 @@ views:
     sections:
       - type: grid
         cards:
-          - type: heading
-            heading: Range
+          - type: custom:bubble-card
+            card_type: separator
+            name: Range
             icon: mdi:calendar-range
+            grid_options:
+              columns: full
           # One range for the timelines of this tab, back and forward kept in this browser. Pinned under the top
           # bar while scrolling, and hovering a timeline draws the same moment on all of them, see www/daily-chart.js.
           # The uptime bars use the rolling day, week or month (3 months and Year show the month)
@@ -5838,9 +5968,12 @@ views:
       - type: grid
         cards:
           # A bar filled to the uptime, see www/bar-card.js
-          - type: heading
-            heading: Uptime
+          - type: custom:bubble-card
+            card_type: separator
+            name: Uptime
             icon: mdi:percent
+            grid_options:
+              columns: full
           - type: heading
             heading: Living room
             heading_style: subtitle
@@ -6598,9 +6731,12 @@ views:
     sections:
       - type: grid
         cards:
-          - type: heading
-            heading: Range
+          - type: custom:bubble-card
+            card_type: separator
+            name: Range
             icon: mdi:calendar-range
+            grid_options:
+              columns: full
           # One range for all the graphs of this tab, HA's energy graphs too (energy: true). Back and forward kept
           # in this browser, see www/daily-chart.js
           - type: custom:frog-wellness-nav
@@ -6642,9 +6778,12 @@ views:
 
       - type: grid
         cards:
-          - type: heading
-            heading: Power sensors
+          - type: custom:bubble-card
+            card_type: separator
+            name: Power sensors
             icon: mdi:flash
+            grid_options:
+              columns: full
           - type: custom:mushroom-template-card
             entity: sensor.living_room_refrigerator_power
             primary: Fridge
@@ -6807,9 +6946,12 @@ views:
       # Counted from the 1st, the meters start again each month
       - type: grid
         cards:
-          - type: heading
-            heading: Cost this month
+          - type: custom:bubble-card
+            card_type: separator
+            name: Cost this month
             icon: mdi:cash-multiple
+            grid_options:
+              columns: full
           - &cost_card
             <<: &cost_card_base
               type: custom:mushroom-template-card
@@ -7596,6 +7738,23 @@ views:
             grid_options:
               columns: full
 
+      # Trial: the energy and power flows as sankey graphs, from the Energy dashboard settings
+      - type: grid
+        column_span: 4
+        cards:
+          - type: custom:bubble-card
+            card_type: separator
+            name: Flows (trial)
+            icon: mdi:chart-sankey
+            grid_options:
+              columns: full
+          - type: power-sankey
+            grid_options:
+              columns: full
+          - type: energy-sankey
+            grid_options:
+              columns: full
+
   - title: Maintenance
     path: maintenance
     visible:
@@ -7607,9 +7766,12 @@ views:
     sections:
       - type: grid
         cards:
-          - type: heading
-            heading: Charge
+          - type: custom:bubble-card
+            card_type: separator
+            name: Charge
             icon: mdi:battery-charging
+            grid_options:
+              columns: full
           # Each device has a _battery_level and a _battery_state sensor with the same start.
           # A bar filled to the level, see www/bar-card.js
           - &battery
@@ -7789,9 +7951,12 @@ views:
             icon: mdi:thermometer
       - type: grid
         cards:
-          - type: heading
-            heading: Water filter
+          - type: custom:bubble-card
+            card_type: separator
+            name: Water filter
             icon: mdi:filter
+            grid_options:
+              columns: full
           - type: custom:frog-bar-card
             bar:
               steps: {0: red, 10: yellow, 40: green}
@@ -7948,9 +8113,12 @@ views:
       # The Garage tab uses the same cards
       - type: grid
         cards:
-          - type: heading
-            heading: Cleaning
+          - type: custom:bubble-card
+            card_type: separator
+            name: Cleaning
             icon: mdi:broom
+            grid_options:
+              columns: full
           # The cards of the Schedule tab's Robot vacuum, a tap marks the room as cleaned now
           - *cleaned_living_room
           - *cleaned_bedroom
@@ -8137,9 +8305,12 @@ views:
             color: "{{ 'disabled' if not has_value(entity) else ('green' if is_state(entity, 'on') else 'amber') }}"
       - type: grid
         cards:
-          - type: heading
-            heading: Car
+          - type: custom:bubble-card
+            card_type: separator
+            name: Car
             icon: mdi:car
+            grid_options:
+              columns: full
           - type: heading
             heading: Car sensors
             heading_style: subtitle
@@ -8502,9 +8673,12 @@ views:
       # so the sections can't move between the columns
       - type: grid
         cards:
-          - type: heading
-            heading: Home
+          - type: custom:bubble-card
+            card_type: separator
+            name: Home
             icon: mdi:home
+            grid_options:
+              columns: full
           - <<: *link_base
             grid_options: *link_grid_options
             primary: Tuya Web
@@ -8596,9 +8770,12 @@ views:
       - type: grid
         cards:
           # Web pages of devices on the LAN. The plug's IP is set on the plug, see DHCP in the root README
-          - type: heading
-            heading: Devices
+          - type: custom:bubble-card
+            card_type: separator
+            name: Devices
             icon: mdi:lan
+            grid_options:
+              columns: full
           - <<: *link_base
             grid_options: *link_grid_options
             primary: Router
@@ -8787,9 +8964,12 @@ views:
     sections:
       - type: grid
         cards:
-          - type: heading
-            heading: Living room
+          - type: custom:bubble-card
+            card_type: separator
+            name: Living room
             icon: mdi:sofa
+            grid_options:
+              columns: full
           - <<: *guests_card_base
             card:
               <<: *guests_base
@@ -8949,9 +9129,11 @@ views:
 
       - type: grid
         cards:
-          - type: heading
-            heading: Coffee machine
-            heading_style: subtitle
+          - type: custom:bubble-card
+            card_type: separator
+            name: Coffee machine
+            grid_options:
+              columns: full
           # Off/on and Make side by side, the cards live in card_templates
           - *coffee_power
           - *coffee_power_on
@@ -9010,11 +9192,14 @@ views:
       - type: grid
         cards:
           # The same cards as on the Light & media tab
-          - type: heading
-            heading: TV
-            heading_style: subtitle
+          - type: custom:bubble-card
+            card_type: separator
+            name: TV
+            grid_options:
+              columns: full
           - *player
           - *tv_cast
+          - *tv_cast_volume
           - *movie_mode
           - type: heading
             heading: PS5
@@ -9040,9 +9225,12 @@ views:
       - type: grid
         cards:
           # The same cards as on the Light & media tab
-          - type: heading
-            heading: Twinkly
+          - type: custom:bubble-card
+            card_type: separator
+            name: Twinkly
             icon: mdi:string-lights
+            grid_options:
+              columns: full
           - *twinkly_mode
           - *twinkly_effect
           - *twinkly
@@ -9061,9 +9249,12 @@ views:
     sections:
       - type: grid
         cards:
-          - type: heading
-            heading: Bedroom
+          - type: custom:bubble-card
+            card_type: separator
+            name: Bedroom
             icon: mdi:bed
+            grid_options:
+              columns: full
           - <<: *in_bed_base
             vertical: false
             grid_options:
@@ -9095,9 +9286,12 @@ views:
 
       - type: grid
         cards:
-          - type: heading
-            heading: Curtains
+          - type: custom:bubble-card
+            card_type: separator
+            name: Curtains
             icon: mdi:curtains
+            grid_options:
+              columns: full
           - <<: *cover_base
             entity: cover.bedroom_curtains_local
             primary: Curtains
@@ -9114,9 +9308,12 @@ views:
     sections:
       - type: grid
         cards:
-          - type: heading
-            heading: Office
+          - type: custom:bubble-card
+            card_type: separator
+            name: Office
             icon: mdi:chair-rolling
+            grid_options:
+              columns: full
           - <<: *guests_card_base
             card:
               <<: *guests_base
@@ -9155,9 +9352,12 @@ views:
 
       - type: grid
         cards:
-          - type: heading
-            heading: Desk
+          - type: custom:bubble-card
+            card_type: separator
+            name: Desk
             icon: mdi:desk
+            grid_options:
+              columns: full
           - <<: *run_base
             entity: script.desk_up
             primary: Desk up
@@ -9187,22 +9387,7 @@ views:
           - type: heading
             heading: Cube Matrix
             heading_style: subtitle
-          - type: custom:mushroom-template-card
-            entity: light.cube_matrix_192_168_101_121
-            primary: Cube Matrix
-            secondary: "{{ [1, (state_attr(entity, 'brightness') / 2.55) | round] | max ~ ' %' if is_state(entity, 'on') else 'Off' }}"
-            icon: mdi:cube-outline
-            color: "{{ 'green' if is_state(entity, 'on') else 'disabled' }}"
-            grid_options:
-              columns: 9
-              rows: 2
-            features_position: bottom
-            features:
-              - type: light-brightness
-            tap_action:
-              action: toggle
-            hold_action:
-              action: more-info
+          - *cube_slider
           - <<: *toggle_base
             vertical: *toggle_vertical
             tap_action: *toggle_tap_action
@@ -9290,9 +9475,12 @@ views:
     sections:
       - type: grid
         cards:
-          - type: heading
-            heading: Master bathroom
+          - type: custom:bubble-card
+            card_type: separator
+            name: Master bathroom
             icon: mdi:shower-head
+            grid_options:
+              columns: full
           - <<: *leak_base
             entity: binary_sensor.leak_sensor_master_bathroom_water_leak
             primary: Water leak
@@ -9342,9 +9530,11 @@ views:
 
       - type: grid
         cards:
-          - type: heading
-            heading: Laundry
-            heading_style: subtitle
+          - type: custom:bubble-card
+            card_type: separator
+            name: Laundry
+            grid_options:
+              columns: full
           # Running from packages/laundry.yaml, its minutes count from when it started drawing power
           - <<: *toggle_base
             hold_action: *toggle_hold_action
@@ -9402,9 +9592,12 @@ views:
     sections:
       - type: grid
         cards:
-          - type: heading
-            heading: Guest bathroom
+          - type: custom:bubble-card
+            card_type: separator
+            name: Guest bathroom
             icon: mdi:shower
+            grid_options:
+              columns: full
           - type: heading
             heading: Climate
             heading_style: subtitle
@@ -9469,9 +9662,12 @@ views:
     sections:
       - type: grid
         cards:
-          - type: heading
-            heading: Hall
+          - type: custom:bubble-card
+            card_type: separator
+            name: Hall
             icon: mdi:wardrobe-outline
+            grid_options:
+              columns: full
           - <<: *remote_popup_button_base
             primary: Robot vacuum
             icon: mdi:robot-vacuum
@@ -9666,9 +9862,12 @@ views:
     sections:
       - type: grid
         cards:
-          - type: heading
-            heading: Balcony
+          - type: custom:bubble-card
+            card_type: separator
+            name: Balcony
             icon: mdi:balcony
+            grid_options:
+              columns: full
           - type: heading
             heading: Climate
             heading_style: subtitle
@@ -9717,6 +9916,7 @@ views:
             heading: Lights
             heading_style: subtitle
           - *balcony_string_lights
+          - *balcony_string_lights_slider
           - *balcony_lights_scene
           - *balcony_lights_music
           - *balcony_lights_music_sensitivity
@@ -9773,9 +9973,12 @@ views:
     sections:
       - type: grid
         cards:
-          - type: heading
-            heading: Garage
+          - type: custom:bubble-card
+            card_type: separator
+            name: Garage
             icon: mdi:car
+            grid_options:
+              columns: full
           - type: heading
             heading: Climate
             heading_style: subtitle
@@ -9854,9 +10057,12 @@ views:
       # Two columns: the range, nutrition and body on the left, activity, standing, sleep and heart on the right
       - type: grid
         cards:
-          - type: heading
-            heading: Range
+          - type: custom:bubble-card
+            card_type: separator
+            name: Range
             icon: mdi:calendar-range
+            grid_options:
+              columns: full
           # One range for all the cards below, back and forward kept in this browser. Pinned under the top bar while
           # scrolling. Day is a day live, the others one value per day, see www/daily-chart.js
           - type: custom:frog-wellness-nav
@@ -10161,9 +10367,12 @@ views:
 
       - type: grid
         cards:
-          - type: heading
-            heading: Activity
+          - type: custom:bubble-card
+            card_type: separator
+            name: Activity
             icon: mdi:walk
+            grid_options:
+              columns: full
           - <<: *daily_chart
             title: Steps
             series:
@@ -10362,9 +10571,12 @@ views:
     sections:
       - type: grid
         cards:
-          - type: heading
-            heading: Living room
+          - type: custom:bubble-card
+            card_type: separator
+            name: Living room
             icon: mdi:sofa
+            grid_options:
+              columns: full
           - type: heading
             heading: Climate
             heading_style: subtitle
@@ -10485,9 +10697,12 @@ views:
 
       - type: grid
         cards:
-          - type: heading
-            heading: Office
+          - type: custom:bubble-card
+            card_type: separator
+            name: Office
             icon: mdi:chair-rolling
+            grid_options:
+              columns: full
           - type: heading
             heading: Climate
             heading_style: subtitle
@@ -10590,9 +10805,12 @@ views:
 
       - type: grid
         cards:
-          - type: heading
-            heading: Weather
+          - type: custom:bubble-card
+            card_type: separator
+            name: Weather
             icon: mdi:weather-partly-cloudy
+            grid_options:
+              columns: full
           - type: weather-forecast
             entity: weather.forecast_home_assistant
             forecast_type: daily
