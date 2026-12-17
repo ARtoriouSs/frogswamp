@@ -1759,6 +1759,14 @@ views:
                           rows: 1
                       - *window_living_room_balcony
                       - *window_living_room_kitchen
+                  # A smaller label than Controls: the fridge cards below
+                  - type: markdown
+                    text_only: true
+                    content: "<small>Fridge</small>"
+                  - type: grid
+                    columns: 2
+                    square: false
+                    cards:
                       - *fridge
                       - <<: *fridge_base
                         entity: number.living_room_refrigerator_freezer_temperature
