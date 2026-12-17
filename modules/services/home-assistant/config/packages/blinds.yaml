@@ -17,6 +17,11 @@ input_boolean:
   balcony_hot_plate_out:
     name: Balcony hot plate out
     icon: mdi:stove
+  # On when a move left the door blind open for the plug or the lease (scripts/blinds.yaml). The door blind then
+  # takes the middle blind's state when that is over (script.balcony_door_match_middle). A later door move clears it
+  balcony_door_skipped:
+    name: Balcony door blind skipped
+    icon: mdi:door-closed-lock
 
 # The balcony door lease: the coals were heated for 5 min or more and the plug went below 500 W, so the hot plate
 # cools on the balcony and the door must stay open to take it back: until it is taken in, 03:00 at the latest
@@ -41,24 +46,10 @@ input_datetime:
     icon: mdi:bell-ring
     has_date: true
     has_time: true
-  # When the door blind runs the close it skipped: 2 h after it, and 2 h more each time the plug is still on
-  # or the lease still runs then
-  balcony_door_close_at:
-    name: Balcony door close at
-    icon: mdi:door-closed-lock
-    has_date: true
-    has_time: true
 
-# The close the door blind skipped while the plug was on or the lease ran (full_close or full_close_open),
-# empty when none
 input_text:
-  balcony_door_pending_close:
-    name: Balcony door pending close
-    icon: mdi:door-closed-lock
-    min: 0
-    max: 20
-  # The door blind's close or open missed while the balcony window was open (scripts/blinds.yaml): full_close,
-  # full_close_open, open or open_door, run 1 min after the window closes. Empty when none
+  # The door blind's move missed while the balcony window was open (scripts/blinds.yaml): full_close,
+  # full_close_open, open, open_door or match_middle, run 1 min after the window closes. Empty when none
   balcony_door_window_pending:
     name: Balcony door window pending move
     icon: mdi:window-open-variant

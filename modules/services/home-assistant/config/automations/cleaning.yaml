@@ -249,7 +249,8 @@
         value: ""
 
 # 12:00 on the last day of a Vacation with an end (binary_sensor.vacation_last_day): the robot runs its "vacation" plan
-# (Schedule tab, script.robot_run_plan), so it is clean on return. The push has Cancel and dock like the one above
+# (Schedule tab, script.robot_run_plan), so it is clean on return. The push has Cancel and dock like the one above.
+# Not with Guests, like the other automatic cleanings: buttons and voice still start the robot
 - id: repo_cleaning_robot_vacation_last_day
   alias: "Cleaning: robot on the last Vacation day"
   triggers:
@@ -261,6 +262,9 @@
         - input_boolean.vacation
         - binary_sensor.vacation_last_day
       state: "on"
+    - condition: state
+      entity_id: input_boolean.guests
+      state: "off"
     - condition: state
       entity_id: vacuum.roborock_qrevo_5ae
       state: docked

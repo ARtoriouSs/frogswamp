@@ -116,14 +116,14 @@
     - action: script.blinds_full_close_open
 
 # The balcony door lease (packages/blinds.yaml). The coals heated for 5 min or more and the plug went below 500 W:
-# the door blind stays open until the hot plate is taken in, 03:00 at the latest. A close in that time, or while
-# the plug is on, skipped the door blind (scripts/blinds.yaml) and is due 2 h later. If the plug is on or the lease
-# still runs then, it moves 2 h more.
+# the door blind stays open until the hot plate is taken in, 03:00 at the latest. While the plug is on or the lease
+# runs, Open and the automatic closes leave the door blind out (scripts/blinds.yaml); when that is over the door blind
+# takes the middle blind's state (script.balcony_door_match_middle): when the hot plate is taken in, at 03:00, after
+# a short use of the plug that set no lease, and after an HA restart that missed one of those.
 # The hot plate reminder (balcony_hot_plate) comes 1 h 5 min after the drop and once more 2 h later.
 # The balcony window opened 5 min or more after the drop and closed again for 1 min means the hot plate was taken
-# in: the lease ends, a skipped close runs at once (the window check in blinds_run still applies) and the reminders
-# stop (script.balcony_hot_plate_taken, also Done on the push and a "готово" reply in Telegram). The Block balcony
-# door switch on the Schedule tab turned off sets no lease, sends no reminder and drops a put off close without closing
+# in (script.balcony_hot_plate_taken, also Done on the push and a "готово" reply in Telegram). The Block balcony
+# door switch on the Schedule tab turned off sets no lease and sends no reminder
 - id: repo_blinds_balcony_door_lease
   alias: "Blinds: balcony door lease"
   mode: queued
@@ -137,16 +137,19 @@
       entity_id: input_boolean.balcony_blind_power_hold_paused
       to: "on"
       id: paused
-    - trigger: time
-      at: input_datetime.balcony_door_close_at
-      id: close
-    # The lease over at 03:00 with the hot plate still out: a waiting close runs then
+    # The lease over at 03:00 with the hot plate still out
     - trigger: time
       at: input_datetime.balcony_door_lease_until
       id: lease_end
+    # The plug used for less than 5 min: no lease, so a skipped door blind catches up once it's off
+    - trigger: numeric_state
+      entity_id: sensor.balcony_plug_power
+      below: 500
+      for: "00:00:30"
+      id: catch_up
     - trigger: homeassistant
       event: start
-      id: close
+      id: catch_up
     - trigger: time
       at: input_datetime.balcony_hot_plate_reminder_at
       id: reminder
@@ -192,14 +195,11 @@
                 entity_id: input_boolean.balcony_hot_plate_out
         - conditions: "{{ trigger.id == 'paused' }}"
           sequence:
-            - action: input_text.set_value
-              target:
-                entity_id: input_text.balcony_door_pending_close
-              data:
-                value: ""
             - action: input_boolean.turn_off
               target:
-                entity_id: input_boolean.balcony_hot_plate_out
+                entity_id:
+                  - input_boolean.balcony_door_skipped
+                  - input_boolean.balcony_hot_plate_out
         - conditions: >-
             {{ trigger.id == 'reminder' and is_state('input_boolean.balcony_hot_plate_out', 'on')
                and is_state('input_boolean.balcony_blind_power_hold_paused', 'off') }}
@@ -231,28 +231,20 @@
                 - action: input_boolean.turn_off
                   target:
                     entity_id: input_boolean.balcony_hot_plate_out
-        # Due: when it was skipped + 2 h, or the lease is over. After a restart that missed it, now
+        # The lease over at 03:00: the door blind takes the middle blind's state
         - conditions: >-
-            {{ states('input_text.balcony_door_pending_close') in ['full_close', 'full_close_open']
-               and is_state('input_boolean.balcony_blind_power_hold_paused', 'off')
-               and (trigger.id == 'lease_end'
-                    or (trigger.id == 'close'
-                        and (state_attr('input_datetime.balcony_door_close_at', 'timestamp') or 0) <= now().timestamp() + 1)) }}
+            {{ trigger.id == 'lease_end' and is_state('input_boolean.balcony_blind_power_hold_paused', 'off')
+               and states('sensor.balcony_plug_power') | float(0) <= 500 }}
           sequence:
-            - if: >-
-                {{ states('sensor.balcony_plug_power') | float(0) > 500
-                   or (state_attr('input_datetime.balcony_door_lease_until', 'timestamp') or 0) > now().timestamp() }}
-              then:
-                - action: input_datetime.set_datetime
-                  target:
-                    entity_id: input_datetime.balcony_door_close_at
-                  data:
-                    timestamp: "{{ (now() + timedelta(hours=2)).timestamp() }}"
-              else:
-                - action: script.blinds_run
-                  data:
-                    move: "{{ states('input_text.balcony_door_pending_close') }}"
-                    door_only: true
+            - action: script.balcony_door_match_middle
+        # A skipped door blind with the plug off and no lease: after a short use of the plug, or a restart
+        - conditions: >-
+            {{ trigger.id == 'catch_up' and is_state('input_boolean.balcony_door_skipped', 'on')
+               and is_state('input_boolean.balcony_blind_power_hold_paused', 'off')
+               and states('sensor.balcony_plug_power') | float(0) <= 500
+               and (state_attr('input_datetime.balcony_door_lease_until', 'timestamp') or 0) <= now().timestamp() }}
+          sequence:
+            - action: script.balcony_door_match_middle
         # from_state is the open window, so its last_changed is when it opened
         - conditions: >-
             {{ trigger.id == 'release'
@@ -266,8 +258,9 @@
           sequence:
             - action: script.balcony_hot_plate_taken
 
-# A close or open the door blind missed while the balcony window was open (scripts/blinds.yaml) runs 1 min after the
-# window closes. A close while the plug is on or the balcony door lease runs waits like a skipped one, 2 h
+# A move the door blind missed while the balcony window was open (scripts/blinds.yaml) runs 1 min after the
+# window closes. While the plug is on or the balcony door lease runs, a close or Open is left for the lease's end,
+# when the door blind takes the middle blind's state
 - id: repo_blinds_balcony_door_after_window
   alias: "Blinds: balcony door after the window closes"
   mode: queued
@@ -278,7 +271,7 @@
       to: "off"
       for: "00:01:00"
   conditions:
-    - "{{ states('input_text.balcony_door_window_pending') in ['full_close', 'full_close_open', 'open', 'open_door'] }}"
+    - "{{ states('input_text.balcony_door_window_pending') in ['full_close', 'full_close_open', 'open', 'open_door', 'match_middle'] }}"
   actions:
     - variables:
         move: "{{ states('input_text.balcony_door_window_pending') }}"
@@ -293,16 +286,9 @@
            and (states('sensor.balcony_plug_power') | float(0) > 500
                 or (state_attr('input_datetime.balcony_door_lease_until', 'timestamp') or 0) > now().timestamp()) }}
       then:
-        - action: input_text.set_value
+        - action: input_boolean.turn_on
           target:
-            entity_id: input_text.balcony_door_pending_close
-          data:
-            value: "{{ move }}"
-        - action: input_datetime.set_datetime
-          target:
-            entity_id: input_datetime.balcony_door_close_at
-          data:
-            timestamp: "{{ (now() + timedelta(hours=2)).timestamp() }}"
+            entity_id: input_boolean.balcony_door_skipped
       else:
         - action: script.blinds_run
           data:
