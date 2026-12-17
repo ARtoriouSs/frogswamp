@@ -32,6 +32,15 @@ input_select:
       - Bedtime
       - Sunset
       - Sunrise
+  time_anchor_curtains_open:
+    name: Curtains open anchor
+    icon: mdi:curtains
+    options:
+      - Time
+      - Wakeup
+      - Bedtime
+      - Sunset
+      - Sunrise
   time_anchor_floor_master_morning:
     name: Master floor morning anchor
     icon: mdi:heating-coil
@@ -304,6 +313,11 @@ input_datetime:
     icon: mdi:curtains-closed
     has_date: false
     has_time: true
+  time_at_curtains_open:
+    name: Curtains open set time
+    icon: mdi:curtains
+    has_date: false
+    has_time: true
   time_at_floor_master_morning:
     name: Master floor morning set time
     icon: mdi:heating-coil
@@ -460,6 +474,14 @@ input_number:
     unit_of_measurement: min
   time_offset_curtains_close:
     name: Curtains close adjustment
+    icon: mdi:clock-plus-outline
+    min: -600
+    max: 600
+    step: 5
+    mode: box
+    unit_of_measurement: min
+  time_offset_curtains_open:
+    name: Curtains open adjustment
     icon: mdi:clock-plus-outline
     min: -600
     max: 600
@@ -764,6 +786,9 @@ input_boolean:
   timings_balcony_lights_ready:
     name: Balcony lights time pickers set up
     icon: mdi:check
+  timings_curtains_open_ready:
+    name: Curtains open time picker set up
+    icon: mdi:check
 
 template:
   # The last wakeup and bedtime that have passed, for an adjusted time after them (custom_templates/timings.jinja).
@@ -831,13 +856,13 @@ template:
         icon: mdi:curtains-closed
         state: "{% from 'timings.jinja' import next_time %}{{ next_time('curtains_close') or none }}"
         availability: "{% from 'timings.jinja' import next_time %}{{ next_time('curtains_close') != '' }}"
-      # A set 15:00, not in the Times pickers. Only for the schedule list: the automation also needs the close after it
       - device_class: timestamp
-        name: Curtains afternoon open time
+        name: Curtains open time
         unique_id: repo_time_curtains_open
         default_entity_id: sensor.time_curtains_open
         icon: mdi:curtains
-        state: "{% set at = today_at('15:00') %}{{ (at if now() < at else at + timedelta(days=1)).isoformat() }}"
+        state: "{% from 'timings.jinja' import next_time %}{{ next_time('curtains_open') or none }}"
+        availability: "{% from 'timings.jinja' import next_time %}{{ next_time('curtains_open') != '' }}"
       - device_class: timestamp
         name: Master floor morning time
         unique_id: repo_time_floor_master_morning

@@ -5131,6 +5131,8 @@ views:
                         name: Blinds night close
                       - key: curtains_close
                         name: Curtains close
+                      - key: curtains_open
+                        name: Curtains open
                   - type: heading
                     heading: Heating
                     heading_style: subtitle
@@ -5317,6 +5319,12 @@ views:
             cards:
               - type: vertical-stack
                 cards:
+                  # The same toggle as under Location
+                  - <<: *desk_location_inner
+                    vertical: false
+                    grid_options:
+                      columns: 12
+                      rows: 1
                   - <<: *sched_toggle_base
                     secondary: *toggle_secondary
                     color: *toggle_color
@@ -5326,12 +5334,6 @@ views:
                     entity: automation.desk_schedule
                     primary: Standing breaks
                     icon: mdi:desk
-                    vertical: false
-                    grid_options:
-                      columns: 12
-                      rows: 1
-                  # The same toggle as under Location
-                  - <<: *desk_location_inner
                     vertical: false
                     grid_options:
                       columns: 12
@@ -5493,7 +5495,7 @@ views:
                         hold_action: *toggle_hold_action
                         type: *toggle_type
                         entity: automation.floor_warming_master_schedule
-                        primary: Master floor
+                        primary: Master floor schedule
                         icon: mdi:heating-coil
                       - <<: *sched_toggle_base
                         secondary: *toggle_secondary
@@ -5504,7 +5506,7 @@ views:
                         hold_action: *toggle_hold_action
                         type: *toggle_type
                         entity: automation.floor_warming_guest_schedule
-                        primary: Guest floor
+                        primary: Guest floor schedule
                         icon: mdi:heating-coil
                       - <<: *sched_toggle_base
                         secondary: *toggle_secondary
@@ -5515,7 +5517,7 @@ views:
                         hold_action: *toggle_hold_action
                         type: *toggle_type
                         entity: automation.towel_heat_master_schedule
-                        primary: Master towel heat
+                        primary: Master towel heat schedule
                         icon: mdi:radiator
                       - <<: *sched_toggle_base
                         color: *toggle_color
@@ -5524,7 +5526,7 @@ views:
                         grid_options: *sched_small_grid_options
                         hold_action: *toggle_hold_action
                         entity: automation.towel_heat_guest_schedule
-                        primary: Guest towel heat
+                        primary: Guest towel heat schedule
                         secondary: >-
                           {{ 'Off' if is_state(entity, 'off') else ('On' if is_state('input_boolean.guests', 'on') else 'Waits for guests') }}
                         # frog-bar-card for its hint, no bar
@@ -5608,8 +5610,8 @@ views:
                         secondary: *toggle_secondary
                         color: *toggle_color
                         tap_action: *toggle_tap_action
-                        vertical: *toggle_vertical
-                        grid_options: *sched_toggle_grid_options
+                        vertical: false
+                        grid_options: *sched_small_grid_options
                         hold_action: *toggle_hold_action
                         type: *toggle_type
                         entity: automation.curtains_close_at_sunset
@@ -5619,19 +5621,19 @@ views:
                         secondary: *toggle_secondary
                         color: *toggle_color
                         tap_action: *toggle_tap_action
-                        vertical: *toggle_vertical
-                        grid_options: *sched_toggle_grid_options
+                        vertical: false
+                        grid_options: *sched_small_grid_options
                         hold_action: *toggle_hold_action
                         type: *toggle_type
                         entity: automation.curtains_open_at_15_00
-                        primary: Curtains at 15:00
+                        primary: Curtains open
                         icon: mdi:curtains
                       - <<: *sched_toggle_base
                         secondary: *toggle_secondary
                         color: *toggle_color
                         tap_action: *toggle_tap_action
-                        vertical: *toggle_vertical
-                        grid_options: *sched_toggle_grid_options
+                        vertical: false
+                        grid_options: *sched_small_grid_options
                         hold_action: *toggle_hold_action
                         type: *toggle_type
                         entity: automation.curtains_open_while_the_robot_cleans_the_bedroom
@@ -5641,8 +5643,8 @@ views:
                         secondary: *toggle_secondary
                         color: *toggle_color
                         tap_action: *toggle_tap_action
-                        vertical: *toggle_vertical
-                        grid_options: *sched_toggle_grid_options
+                        vertical: false
+                        grid_options: *sched_small_grid_options
                         hold_action: *toggle_hold_action
                         type: *toggle_type
                         entity: automation.blinds_open_1_h_after_sunrise
@@ -5652,8 +5654,8 @@ views:
                         secondary: *toggle_secondary
                         color: *toggle_color
                         tap_action: *toggle_tap_action
-                        vertical: *toggle_vertical
-                        grid_options: *sched_toggle_grid_options
+                        vertical: false
+                        grid_options: *sched_small_grid_options
                         hold_action: *toggle_hold_action
                         type: *toggle_type
                         entity: automation.blinds_full_close_2_h_after_sunset
@@ -5663,8 +5665,8 @@ views:
                         secondary: *toggle_secondary
                         color: *toggle_color
                         tap_action: *toggle_tap_action
-                        vertical: *toggle_vertical
-                        grid_options: *sched_toggle_grid_options
+                        vertical: false
+                        grid_options: *sched_small_grid_options
                         hold_action: *toggle_hold_action
                         type: *toggle_type
                         entity: automation.blinds_full_close_at_02_00
@@ -5673,8 +5675,8 @@ views:
                       # The balcony door blind doesn't open, close or raise while the balcony window is open (scripts/blinds.yaml)
                       - <<: *sched_toggle_base
                         tap_action: *toggle_tap_action
-                        vertical: *toggle_vertical
-                        grid_options: *sched_toggle_grid_options
+                        vertical: false
+                        grid_options: *sched_small_grid_options
                         hold_action: *toggle_hold_action
                         type: *toggle_type
                         entity: input_boolean.balcony_blind_hold_paused
@@ -5687,8 +5689,8 @@ views:
                       # automations/blinds.yaml)
                       - <<: *sched_toggle_base
                         tap_action: *toggle_tap_action
-                        vertical: *toggle_vertical
-                        grid_options: *sched_toggle_grid_options
+                        vertical: false
+                        grid_options: *sched_small_grid_options
                         hold_action: *toggle_hold_action
                         type: *toggle_type
                         entity: input_boolean.balcony_blind_power_hold_paused
@@ -5717,6 +5719,9 @@ views:
               - type: vertical-stack
                 cards:
                   # The same switches as on the Light & media tab
+                  - type: heading
+                    heading: Cube
+                    heading_style: subtitle
                   - type: grid
                     columns: 2
                     square: false
@@ -5725,8 +5730,8 @@ views:
                         secondary: "{{ 'Cube · ' ~ ('On' if is_state(entity, 'on') else 'Off') }}"
                         color: *toggle_color
                         tap_action: *toggle_tap_action
-                        vertical: *toggle_vertical
-                        grid_options: *sched_toggle_grid_options
+                        vertical: false
+                        grid_options: *sched_small_grid_options
                         hold_action: *toggle_hold_action
                         type: *toggle_type
                         entity: automation.cube_another_frog_every_hour
@@ -5734,8 +5739,8 @@ views:
                         icon: frog:frog-face
                       - <<: *sched_toggle_base
                         tap_action: *toggle_tap_action
-                        vertical: *toggle_vertical
-                        grid_options: *sched_toggle_grid_options
+                        vertical: false
+                        grid_options: *sched_small_grid_options
                         hold_action: *toggle_hold_action
                         # frog-bar-card for its hint, no bar
                         type: custom:frog-bar-card
@@ -5750,8 +5755,8 @@ views:
                         secondary: "{{ 'Cube · ' ~ ('On' if is_state(entity, 'on') else 'Off') }}"
                         color: *toggle_color
                         tap_action: *toggle_tap_action
-                        vertical: *toggle_vertical
-                        grid_options: *sched_toggle_grid_options
+                        vertical: false
+                        grid_options: *sched_small_grid_options
                         hold_action: *toggle_hold_action
                         type: *toggle_type
                         entity: automation.cube_green_dot_at_night_and_on_vacation
@@ -5761,123 +5766,27 @@ views:
                         secondary: "{{ 'Cube · ' ~ ('On' if is_state(entity, 'on') else 'Off') }}"
                         color: *toggle_color
                         tap_action: *toggle_tap_action
-                        vertical: *toggle_vertical
-                        grid_options: *sched_toggle_grid_options
+                        vertical: false
+                        grid_options: *sched_small_grid_options
                         hold_action: *toggle_hold_action
                         type: *toggle_type
                         entity: automation.cube_integration_and_server_problems
                         primary: Problem alerts
                         icon: mdi:alert-outline
-                      - <<: *sched_toggle_base
-                        secondary: "{{ 'Thermostat screens · ' ~ ('On' if is_state(entity, 'on') else 'Off') }}"
-                        color: *toggle_color
-                        tap_action: *toggle_tap_action
-                        vertical: *toggle_vertical
-                        grid_options: *sched_toggle_grid_options
-                        hold_action: *toggle_hold_action
-                        type: *toggle_type
-                        entity: automation.thermostat_screens_night_and_day_brightness
-                        primary: Screens night dim
-                        icon: mdi:thermostat
-                      - <<: *sched_toggle_base
-                        tap_action: *toggle_tap_action
-                        vertical: *toggle_vertical
-                        grid_options: *sched_toggle_grid_options
-                        hold_action: *toggle_hold_action
-                        type: custom:frog-bar-card
-                        bar: null
-                        hint: *tree_events_hint
-                        entity: input_boolean.tree_events_paused
-                        secondary: "{{ 'Twinkly tree · ' ~ ('Off' if is_state(entity, 'on') else 'On') }}"
-                        color: *paused_color
-                        primary: Tree events
-                        icon: mdi:pine-tree
-                      - <<: *sched_toggle_base
-                        tap_action: *toggle_tap_action
-                        vertical: *toggle_vertical
-                        grid_options: *sched_toggle_grid_options
-                        hold_action: *toggle_hold_action
-                        type: custom:frog-bar-card
-                        bar: null
-                        hint: *tree_alerts_hint
-                        entity: input_boolean.tree_alerts_paused
-                        secondary: "{{ 'Twinkly tree · ' ~ ('Off' if is_state(entity, 'on') else 'On') }}"
-                        color: *paused_color
-                        primary: Tree alerts
-                        icon: mdi:alarm-light
-                      - <<: *sched_toggle_base
-                        tap_action: *toggle_tap_action
-                        vertical: *toggle_vertical
-                        grid_options: *sched_toggle_grid_options
-                        hold_action: *toggle_hold_action
-                        type: *toggle_type
-                        entity: automation.tree_on_at_wakeup_off_at_night
-                        primary: Tree schedule
-                        secondary: "{{ 'Twinkly tree · ' ~ ('On' if is_state(entity, 'on') else 'Off') }}"
-                        color: *toggle_color
-                        icon: mdi:pine-tree
-                      - <<: *sched_toggle_base
-                        tap_action: *toggle_tap_action
-                        vertical: *toggle_vertical
-                        grid_options: *sched_toggle_grid_options
-                        hold_action: *toggle_hold_action
-                        type: *toggle_type
-                        entity: automation.tree_new_year_countdown
-                        primary: New Year countdown
-                        secondary: "{{ 'Twinkly tree · ' ~ ('On' if is_state(entity, 'on') else 'Off') }}"
-                        color: *toggle_color
-                        icon: mdi:party-popper
-                      - *tree_away
-                      - <<: *sched_toggle_base
-                        tap_action: *toggle_tap_action
-                        vertical: *toggle_vertical
-                        grid_options: *sched_toggle_grid_options
-                        hold_action: *toggle_hold_action
-                        type: *toggle_type
-                        entity: automation.tree_off_on_vacation
-                        primary: Tree off on Vacation
-                        secondary: "{{ 'Twinkly tree · ' ~ ('On' if is_state(entity, 'on') else 'Off') }}"
-                        color: *toggle_color
-                        icon: mdi:airplane
-                      - <<: *sched_toggle_base
-                        tap_action: *toggle_tap_action
-                        vertical: *toggle_vertical
-                        grid_options: *sched_toggle_grid_options
-                        hold_action: *toggle_hold_action
-                        type: *toggle_type
-                        entity: automation.tree_50_while_the_tv_is_on
-                        primary: Tree 25 % with the TV
-                        secondary: "{{ 'Twinkly tree · ' ~ ('On' if is_state(entity, 'on') else 'Off') }}"
-                        color: *toggle_color
-                        icon: mdi:television
-                      - <<: *sched_toggle_base
-                        tap_action: *toggle_tap_action
-                        vertical: *toggle_vertical
-                        grid_options: *sched_toggle_grid_options
-                        hold_action: *toggle_hold_action
-                        type: *toggle_type
-                        entity: automation.twinkly_effect_rotation_every_hour
-                        primary: Tree effect every hour
-                        secondary: "{{ 'Twinkly tree · ' ~ ('On' if is_state(entity, 'on') else 'Off') }}"
-                        color: *toggle_color
-                        icon: mdi:playlist-play
+                  - type: heading
+                    heading: Balcony lights
+                    heading_style: subtitle
+                  - type: grid
+                    columns: 2
+                    square: false
+                    cards:
                       - *balcony_auto_on_in_the_evening_off_before_sunrise
                       - *balcony_auto_10_on_vacation
                       - *balcony_auto_match_the_tree
                       - *balcony_auto_new_year
-          - type: custom:expander-card
-            storage-id: schedules_balcony_lights_events
-            expanded: false
-            title-card-clickable: true
-            grid_options:
-              columns: full
-            title-card:
-              type: heading
-              heading: Balcony lights events
-              icon: mdi:party-popper
-            cards:
-              - type: vertical-stack
-                cards:
+                  - type: heading
+                    heading: Balcony lights events
+                    heading_style: subtitle
                   - type: grid
                     columns: 2
                     square: false
@@ -5894,15 +5803,122 @@ views:
                       - *balcony_auto_event_christmas_decor
                       - *balcony_auto_event_fall
                       - *balcony_auto_event_white_light
+                  - type: heading
+                    heading: Christmas tree
+                    heading_style: subtitle
+                  - type: grid
+                    columns: 2
+                    square: false
+                    cards:
+                      - <<: *sched_toggle_base
+                        tap_action: *toggle_tap_action
+                        vertical: false
+                        grid_options: *sched_small_grid_options
+                        hold_action: *toggle_hold_action
+                        type: custom:frog-bar-card
+                        bar: null
+                        hint: *tree_events_hint
+                        entity: input_boolean.tree_events_paused
+                        secondary: "{{ 'Twinkly tree · ' ~ ('Off' if is_state(entity, 'on') else 'On') }}"
+                        color: *paused_color
+                        primary: Tree events
+                        icon: mdi:pine-tree
+                      - <<: *sched_toggle_base
+                        tap_action: *toggle_tap_action
+                        vertical: false
+                        grid_options: *sched_small_grid_options
+                        hold_action: *toggle_hold_action
+                        type: custom:frog-bar-card
+                        bar: null
+                        hint: *tree_alerts_hint
+                        entity: input_boolean.tree_alerts_paused
+                        secondary: "{{ 'Twinkly tree · ' ~ ('Off' if is_state(entity, 'on') else 'On') }}"
+                        color: *paused_color
+                        primary: Tree alerts
+                        icon: mdi:alarm-light
+                      - <<: *sched_toggle_base
+                        tap_action: *toggle_tap_action
+                        vertical: false
+                        grid_options: *sched_small_grid_options
+                        hold_action: *toggle_hold_action
+                        type: *toggle_type
+                        entity: automation.tree_on_at_wakeup_off_at_night
+                        primary: Tree schedule
+                        secondary: "{{ 'Twinkly tree · ' ~ ('On' if is_state(entity, 'on') else 'Off') }}"
+                        color: *toggle_color
+                        icon: mdi:pine-tree
+                      - <<: *sched_toggle_base
+                        tap_action: *toggle_tap_action
+                        vertical: false
+                        grid_options: *sched_small_grid_options
+                        hold_action: *toggle_hold_action
+                        type: *toggle_type
+                        entity: automation.tree_new_year_countdown
+                        primary: New Year countdown
+                        secondary: "{{ 'Twinkly tree · ' ~ ('On' if is_state(entity, 'on') else 'Off') }}"
+                        color: *toggle_color
+                        icon: mdi:party-popper
+                      - *tree_away
+                      - <<: *sched_toggle_base
+                        tap_action: *toggle_tap_action
+                        vertical: false
+                        grid_options: *sched_small_grid_options
+                        hold_action: *toggle_hold_action
+                        type: *toggle_type
+                        entity: automation.tree_off_on_vacation
+                        primary: Tree off on Vacation
+                        secondary: "{{ 'Twinkly tree · ' ~ ('On' if is_state(entity, 'on') else 'Off') }}"
+                        color: *toggle_color
+                        icon: mdi:airplane
+                      - <<: *sched_toggle_base
+                        tap_action: *toggle_tap_action
+                        vertical: false
+                        grid_options: *sched_small_grid_options
+                        hold_action: *toggle_hold_action
+                        type: *toggle_type
+                        entity: automation.tree_50_while_the_tv_is_on
+                        primary: Tree 25 % with the TV
+                        secondary: "{{ 'Twinkly tree · ' ~ ('On' if is_state(entity, 'on') else 'Off') }}"
+                        color: *toggle_color
+                        icon: mdi:television
+                      - <<: *sched_toggle_base
+                        tap_action: *toggle_tap_action
+                        vertical: false
+                        grid_options: *sched_small_grid_options
+                        hold_action: *toggle_hold_action
+                        type: *toggle_type
+                        entity: automation.twinkly_effect_rotation_every_hour
+                        primary: Tree effect every hour
+                        secondary: "{{ 'Twinkly tree · ' ~ ('On' if is_state(entity, 'on') else 'Off') }}"
+                        color: *toggle_color
+                        icon: mdi:playlist-play
+                  - type: heading
+                    heading: Thermostat screens
+                    heading_style: subtitle
+                  - type: grid
+                    columns: 2
+                    square: false
+                    cards:
+                      - <<: *sched_toggle_base
+                        secondary: "{{ 'Thermostat screens · ' ~ ('On' if is_state(entity, 'on') else 'Off') }}"
+                        color: *toggle_color
+                        tap_action: *toggle_tap_action
+                        vertical: false
+                        grid_options: *sched_small_grid_options
+                        hold_action: *toggle_hold_action
+                        type: *toggle_type
+                        entity: automation.thermostat_screens_night_and_day_brightness
+                        primary: Screens night dim
+                        icon: mdi:thermostat
           - type: custom:expander-card
-            storage-id: schedules_reports
+            storage-id: schedules_assistant
             expanded: false
             title-card-clickable: true
             grid_options:
               columns: full
             title-card:
               type: heading
-              heading: Reports
+              heading: Assistant
               icon: mdi:file-chart-outline
             cards:
               - type: vertical-stack
@@ -5997,6 +6013,9 @@ views:
                       entity: automation.cleaning_robot_options_back_to_smart_after_a_job
                       primary: Smart options after a job
                       icon: mdi:auto-mode
+                  - type: heading
+                    heading: Night clean
+                    heading_style: subtitle
                   # Each robot automation with its plan under it (packages/robot_vacuum.yaml, script.robot_run_plan): the areas,
                   # the robot's options and the skip days. A tap on an area picks it or drops it, Whole home drops them all
                   - type: custom:frog-hint-card
@@ -6204,6 +6223,9 @@ views:
                       tap_action:
                         action: more-info
                     entity: input_number.robot_plan_night_skip_days
+                  - type: heading
+                    heading: Clean when all out
+                    heading_style: subtitle
                   - type: custom:frog-hint-card
                     hint: |-
                       When both of you are at the gym or more than 1 km from home for 10 min. Not with Guests or on Vacation, and only when the robot is docked. The push has Cancel and dock.
@@ -6384,6 +6406,9 @@ views:
                     icon: mdi:vector-polyline
                   - <<: *plan_skip_base
                     entity: input_number.robot_plan_out_skip_days
+                  - type: heading
+                    heading: Last vacation day
+                    heading_style: subtitle
                   - type: custom:frog-hint-card
                     hint: |-
                       At 12:00 on the last day of a Vacation with days or a calendar event, so the home is clean on return. Only when the robot is docked. The push has Cancel and dock.
@@ -6572,150 +6597,150 @@ views:
                     icon: mdi:vector-polyline
                   - <<: *plan_skip_base
                     entity: input_number.robot_plan_vacation_skip_days
-          - type: custom:expander-card
-            storage-id: schedules_last_cleaned
-            expanded: false
-            title-card-clickable: true
-            grid_options:
-              columns: full
-            title-card:
-              type: heading
-              heading: Last cleaned
-              icon: mdi:broom
-            cards:
-              - type: vertical-stack
-                cards:
-                  - type: grid
-                    columns: 2
-                    square: false
+                  - type: custom:expander-card
+                    storage-id: schedules_last_cleaned
+                    expanded: false
+                    title-card-clickable: true
+                    grid_options:
+                      columns: full
+                    title-card:
+                      type: heading
+                      heading: Last cleaned
+                      icon: mdi:broom
                     cards:
-                      # When each room and zone was last cleaned, by the robot or by hand (packages/cleaning.yaml). A tap marks it
-                      # as cleaned now; the living room marks its zones too. Green up to 3 days, amber up to 7, red after
-                      - &cleaned_living_room
-                        <<: &cleaned_base
-                          type: custom:mushroom-template-card
-                          secondary: >-
-                            {% set at = state_attr(entity, 'timestamp') | float(0) %}
-                            {% if at < 86400 * 365 %}Never
-                            {%- else %}
-                              {%- set days = (now().date() - as_local(as_datetime(at)).date()).days %}
-                              {{- 'Today' if days == 0 else ('Yesterday' if days == 1 else days ~ ' days ago') }} · {{ at | timestamp_custom('%d.%m, %H:%M') }}
-                            {%- endif %}
-                          color: >-
-                            {% set at = state_attr(entity, 'timestamp') | float(0) %}
-                            {% set days = (as_timestamp(now()) - at) / 86400 %}
-                            {{ 'disabled' if at < 86400 * 365 else ('green' if days <= 3 else ('amber' if days <= 7 else 'red')) }}
-                          grid_options:
-                            columns: 6
-                            rows: 1
-                          hold_action:
-                            action: more-info
-                        entity: input_datetime.last_cleaned_living_room
-                        primary: Living room
-                        icon: mdi:sofa
-                        tap_action:
-                          action: perform-action
-                          perform_action: script.cleaning_done
-                          data:
-                            area: living_room
-                          confirmation:
-                            text: "Mark Living room as cleaned now? Its zones (Kitchen, Around the table, Couch) too."
-                      - &cleaned_bedroom
-                        <<: *cleaned_base
-                        entity: input_datetime.last_cleaned_bedroom
-                        primary: Bedroom
-                        icon: mdi:bed
-                        tap_action:
-                          action: perform-action
-                          perform_action: script.cleaning_done
-                          data:
-                            area: bedroom
-                          confirmation:
-                            text: "Mark Bedroom as cleaned now?"
-                      - &cleaned_office
-                        <<: *cleaned_base
-                        entity: input_datetime.last_cleaned_office
-                        primary: Office
-                        icon: mdi:chair-rolling
-                        tap_action:
-                          action: perform-action
-                          perform_action: script.cleaning_done
-                          data:
-                            area: office
-                          confirmation:
-                            text: "Mark Office as cleaned now?"
-                      - &cleaned_hall
-                        <<: *cleaned_base
-                        entity: input_datetime.last_cleaned_hall
-                        primary: Hall
-                        icon: mdi:wardrobe-outline
-                        tap_action:
-                          action: perform-action
-                          perform_action: script.cleaning_done
-                          data:
-                            area: hall
-                          confirmation:
-                            text: "Mark Hall as cleaned now?"
-                      - &cleaned_master_bathroom
-                        <<: *cleaned_base
-                        entity: input_datetime.last_cleaned_master_bathroom
-                        primary: Master bathroom
-                        icon: mdi:shower-head
-                        tap_action:
-                          action: perform-action
-                          perform_action: script.cleaning_done
-                          data:
-                            area: master_bathroom
-                          confirmation:
-                            text: "Mark Master bathroom as cleaned now?"
-                      - &cleaned_guest_bathroom
-                        <<: *cleaned_base
-                        entity: input_datetime.last_cleaned_guest_bathroom
-                        primary: Guest bathroom
-                        icon: mdi:shower
-                        tap_action:
-                          action: perform-action
-                          perform_action: script.cleaning_done
-                          data:
-                            area: guest_bathroom
-                          confirmation:
-                            text: "Mark Guest bathroom as cleaned now?"
-                      - &cleaned_kitchen
-                        <<: *cleaned_base
-                        entity: input_datetime.last_cleaned_kitchen
-                        primary: Kitchen
-                        icon: mdi:countertop
-                        tap_action:
-                          action: perform-action
-                          perform_action: script.cleaning_done
-                          data:
-                            area: kitchen
-                          confirmation:
-                            text: "Mark Kitchen as cleaned now?"
-                      - &cleaned_around_the_table
-                        <<: *cleaned_base
-                        entity: input_datetime.last_cleaned_around_the_table
-                        primary: Around the table
-                        icon: mdi:table-chair
-                        tap_action:
-                          action: perform-action
-                          perform_action: script.cleaning_done
-                          data:
-                            area: around_the_table
-                          confirmation:
-                            text: "Mark Around the table as cleaned now?"
-                      - &cleaned_couch
-                        <<: *cleaned_base
-                        entity: input_datetime.last_cleaned_couch
-                        primary: Couch
-                        icon: mdi:sofa-outline
-                        tap_action:
-                          action: perform-action
-                          perform_action: script.cleaning_done
-                          data:
-                            area: couch
-                          confirmation:
-                            text: "Mark Couch as cleaned now?"
+                      - type: vertical-stack
+                        cards:
+                          - type: grid
+                            columns: 2
+                            square: false
+                            cards:
+                              # When each room and zone was last cleaned, by the robot or by hand (packages/cleaning.yaml). A tap marks it
+                              # as cleaned now; the living room marks its zones too. Green up to 3 days, amber up to 7, red after
+                              - &cleaned_living_room
+                                <<: &cleaned_base
+                                  type: custom:mushroom-template-card
+                                  secondary: >-
+                                    {% set at = state_attr(entity, 'timestamp') | float(0) %}
+                                    {% if at < 86400 * 365 %}Never
+                                    {%- else %}
+                                      {%- set days = (now().date() - as_local(as_datetime(at)).date()).days %}
+                                      {{- 'Today' if days == 0 else ('Yesterday' if days == 1 else days ~ ' days ago') }} · {{ at | timestamp_custom('%d.%m, %H:%M') }}
+                                    {%- endif %}
+                                  color: >-
+                                    {% set at = state_attr(entity, 'timestamp') | float(0) %}
+                                    {% set days = (as_timestamp(now()) - at) / 86400 %}
+                                    {{ 'disabled' if at < 86400 * 365 else ('green' if days <= 3 else ('amber' if days <= 7 else 'red')) }}
+                                  grid_options:
+                                    columns: 6
+                                    rows: 1
+                                  hold_action:
+                                    action: more-info
+                                entity: input_datetime.last_cleaned_living_room
+                                primary: Living room
+                                icon: mdi:sofa
+                                tap_action:
+                                  action: perform-action
+                                  perform_action: script.cleaning_done
+                                  data:
+                                    area: living_room
+                                  confirmation:
+                                    text: "Mark Living room as cleaned now? Its zones (Kitchen, Around the table, Couch) too."
+                              - &cleaned_bedroom
+                                <<: *cleaned_base
+                                entity: input_datetime.last_cleaned_bedroom
+                                primary: Bedroom
+                                icon: mdi:bed
+                                tap_action:
+                                  action: perform-action
+                                  perform_action: script.cleaning_done
+                                  data:
+                                    area: bedroom
+                                  confirmation:
+                                    text: "Mark Bedroom as cleaned now?"
+                              - &cleaned_office
+                                <<: *cleaned_base
+                                entity: input_datetime.last_cleaned_office
+                                primary: Office
+                                icon: mdi:chair-rolling
+                                tap_action:
+                                  action: perform-action
+                                  perform_action: script.cleaning_done
+                                  data:
+                                    area: office
+                                  confirmation:
+                                    text: "Mark Office as cleaned now?"
+                              - &cleaned_hall
+                                <<: *cleaned_base
+                                entity: input_datetime.last_cleaned_hall
+                                primary: Hall
+                                icon: mdi:wardrobe-outline
+                                tap_action:
+                                  action: perform-action
+                                  perform_action: script.cleaning_done
+                                  data:
+                                    area: hall
+                                  confirmation:
+                                    text: "Mark Hall as cleaned now?"
+                              - &cleaned_master_bathroom
+                                <<: *cleaned_base
+                                entity: input_datetime.last_cleaned_master_bathroom
+                                primary: Master bathroom
+                                icon: mdi:shower-head
+                                tap_action:
+                                  action: perform-action
+                                  perform_action: script.cleaning_done
+                                  data:
+                                    area: master_bathroom
+                                  confirmation:
+                                    text: "Mark Master bathroom as cleaned now?"
+                              - &cleaned_guest_bathroom
+                                <<: *cleaned_base
+                                entity: input_datetime.last_cleaned_guest_bathroom
+                                primary: Guest bathroom
+                                icon: mdi:shower
+                                tap_action:
+                                  action: perform-action
+                                  perform_action: script.cleaning_done
+                                  data:
+                                    area: guest_bathroom
+                                  confirmation:
+                                    text: "Mark Guest bathroom as cleaned now?"
+                              - &cleaned_kitchen
+                                <<: *cleaned_base
+                                entity: input_datetime.last_cleaned_kitchen
+                                primary: Kitchen
+                                icon: mdi:countertop
+                                tap_action:
+                                  action: perform-action
+                                  perform_action: script.cleaning_done
+                                  data:
+                                    area: kitchen
+                                  confirmation:
+                                    text: "Mark Kitchen as cleaned now?"
+                              - &cleaned_around_the_table
+                                <<: *cleaned_base
+                                entity: input_datetime.last_cleaned_around_the_table
+                                primary: Around the table
+                                icon: mdi:table-chair
+                                tap_action:
+                                  action: perform-action
+                                  perform_action: script.cleaning_done
+                                  data:
+                                    area: around_the_table
+                                  confirmation:
+                                    text: "Mark Around the table as cleaned now?"
+                              - &cleaned_couch
+                                <<: *cleaned_base
+                                entity: input_datetime.last_cleaned_couch
+                                primary: Couch
+                                icon: mdi:sofa-outline
+                                tap_action:
+                                  action: perform-action
+                                  perform_action: script.cleaning_done
+                                  data:
+                                    area: couch
+                                  confirmation:
+                                    text: "Mark Couch as cleaned now?"
 
   - title: Security
     path: security

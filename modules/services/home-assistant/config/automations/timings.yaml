@@ -123,6 +123,7 @@
       - {key: assistant_session, anchor: Wakeup, offset: -120, time: "07:00:00", flag: input_boolean.timings_assistant_session_ready}
       - {key: ice_quiet_start, time: "23:00:00", flag: input_boolean.timings_ice_quiet_ready}
       - {key: ice_quiet_end, time: "08:00:00", flag: input_boolean.timings_ice_quiet_ready}
+      - {key: curtains_open, time: "15:00:00", flag: input_boolean.timings_curtains_open_ready}
     missing: "{{ pickers | selectattr('flag', 'is_state', 'off') | list }}"
   conditions:
     - "{{ missing | count > 0 }}"
@@ -166,6 +167,7 @@
         - input_select.time_anchor_blinds_close
         - input_select.time_anchor_blinds_open
         - input_select.time_anchor_curtains_close
+        - input_select.time_anchor_curtains_open
         - input_select.time_anchor_floor_master_morning
         - input_select.time_anchor_floor_master_night
         - input_select.time_anchor_floor_guest_morning

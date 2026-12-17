@@ -37,12 +37,13 @@
       else:
         - action: script.curtains_close
 
-# Only on days the evening close comes after 15:00, so they don't open after it
+# At the curtains open time (Times on the Schedules tab, 15:00 by default). Only on days the evening close comes
+# after it, so they don't open after it
 - id: repo_curtains_open_afternoon
-  alias: "Curtains: open at 15:00"
+  alias: "Curtains: open"
   triggers:
     - trigger: time
-      at: "15:00:00"
+      at: sensor.time_curtains_open
   conditions:
     - condition: state
       entity_id: input_boolean.vacation
