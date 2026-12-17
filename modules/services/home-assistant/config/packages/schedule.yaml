@@ -187,8 +187,8 @@ template:
 
   # The bedtime of the coming night as it really happens. It starts at sensor.next_bedtime. 1 min before it, while
   # binary_sensor.bedtime_devices_on is on, it moves 30 min later, up to 04:00 of that night; at 04:00 it stays.
-  # Once a check finds the devices off it is final. "In bed" (script.in_bed) from 2 h before the planned time until
-  # 04:00 sets it to the press time. A check missed while HA was down is done at the start.
+  # Once a check finds the devices off it is final. "In bed" (input_boolean.in_bed) turned on from 2 h before the
+  # planned time until 04:00 sets it to the time it turned on. A check missed while HA was down is done at the start.
   # It also comes early: when the devices have been off for 10 min, from 2 h before the planned time, it is now
   # (early, automations/bedtime.yaml starts the night heat at once). Only with someone home, and the 10 min count
   # from when someone came back: devices off in an empty home don't mean anyone went to bed.
@@ -208,7 +208,8 @@ template:
           - input_boolean.vacation
       - trigger: state
         id: in_bed
-        entity_id: script.in_bed
+        entity_id: input_boolean.in_bed
+        from: "off"
         to: "on"
       - trigger: state
         id: early

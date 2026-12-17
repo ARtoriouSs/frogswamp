@@ -996,19 +996,25 @@ views:
             grid_options:
               columns: 6
               rows: 2
-          # Floors off, towel lease 1 h at most, TV, PS5 and coffee machine off, cube quiet, curtains closed (scripts/in_bed.yaml)
+          # On: floors off, towel lease 1 h at most, TV, PS5 and coffee machine off, cube quiet, curtains closed
+          # (automations/in_bed.yaml). Off does nothing, it turns itself off at the wakeup
           - &in_bed
             <<: &in_bed_base
               <<: *remote_base
-              entity: script.in_bed
+              entity: input_boolean.in_bed
               primary: In bed
-              icon: mdi:bed-clock
-              color: indigo
+              secondary: "{{ 'Till wakeup' if is_state(entity, 'on') else '' }}"
+              icon: "{{ 'mdi:sleep' if is_state(entity, 'on') else 'mdi:bed-clock' }}"
+              color: "{{ 'amber' if is_state(entity, 'on') else 'indigo' }}"
+              badge_icon: "{{ 'mdi:check' if is_state(entity, 'on') else '' }}"
+              badge_color: green
               tap_action:
                 action: perform-action
-                perform_action: script.turn_on
+                perform_action: input_boolean.toggle
                 target:
-                  entity_id: script.in_bed
+                  entity_id: input_boolean.in_bed
+                confirmation:
+                  text: "Switch In bed?"
             # The same cards as on the Living room tab, without Calc'n'Clean and Rinse milk
             vertical: *remote_vertical
             grid_options:
@@ -3756,7 +3762,7 @@ views:
 
               When they are all off for 10 min within 2 h before the planned time, bedtime starts then, and the night floors and towel heat start with it.
 
-              In bed sets bedtime to the time you press it, from 2 h before the planned time.
+              In bed sets bedtime to the time it turns on, from 2 h before the planned time.
 
               Cube night, the thermostat screens dim and the night heating follow this bedtime. The floors and the towel heat keep the planned time.
           - <<: *time_base
@@ -4285,6 +4291,21 @@ views:
             grid_options:
               columns: 12
               rows: 1
+          - type: heading
+            heading: Bedtime
+            heading_style: subtitle
+          # In bed turns itself off at the wakeup (automations/in_bed.yaml)
+          - <<: *sched_toggle_base
+            color: *toggle_color
+            tap_action: *toggle_tap_action
+            vertical: false
+            grid_options: *sched_small_grid_options
+            hold_action: *toggle_hold_action
+            type: *toggle_type
+            entity: automation.in_bed_off_at_wakeup
+            primary: In bed off
+            secondary: "{{ 'On · at wakeup' if is_state(entity, 'on') else 'Off' }}"
+            icon: mdi:bed-clock
           - type: heading
             heading: Heating
             heading_style: subtitle

@@ -1,0 +1,85 @@
+# "In bed" (input_boolean.in_bed, packages/in_bed.yaml): the buttons on the Remote, Schedule and Bedroom tabs, and the
+# voice assistant through script.in_bed. Turning it on ends both floors, cuts a towel heat lease to 1 h at most, turns
+# off the TV, the PS5 (rest mode) and the coffee machine, puts the cube in quiet mode and closes the curtains. From 2 h
+# before the planned bedtime it also sets tonight's actual bedtime to now (sensor.actual_bedtime in packages/schedule.yaml).
+# Only leases end: a heater turned on by hand or for the room target (automations/room_targets.yaml) is left alone.
+# Turning it off does nothing
+- id: repo_in_bed
+  alias: "In bed: night actions"
+  mode: single
+  triggers:
+    - trigger: state
+      entity_id: input_boolean.in_bed
+      from: "off"
+      to: "on"
+  actions:
+    - repeat:
+        for_each: "{% from 'heating.jinja' import heat_devices %}{{ heat_devices('floor') | from_json }}"
+        sequence:
+          # heat_timed_off retries until the floor confirms off. Then the room target may turn it on again
+          - if: "{{ is_state('timer.heat_' ~ repeat.item, 'active') }}"
+            then:
+              - action: timer.cancel
+                target:
+                  entity_id: "timer.heat_{{ repeat.item }}"
+              - action: script.turn_on
+                target:
+                  entity_id: script.heat_timed_off
+                data:
+                  variables:
+                    device: "{{ repeat.item }}"
+    - repeat:
+        for_each: "{% from 'heating.jinja' import heat_devices %}{{ heat_devices('towel') | from_json }}"
+        sequence:
+          - variables:
+              timer_id: "timer.heat_{{ repeat.item }}"
+          - if: >-
+              {{ is_state(timer_id, 'active')
+                 and (as_datetime(state_attr(timer_id, 'finishes_at')) - now()).total_seconds() > 3600 }}
+            then:
+              - action: timer.start
+                target:
+                  entity_id: "{{ timer_id }}"
+                data:
+                  duration: "01:00:00"
+    # Like the last person leaving (automations/presence.yaml): PS5 off is its rest mode
+    - action: remote.turn_off
+      continue_on_error: true
+      target:
+        entity_id: remote.living_room_philips_tv
+    - action: switch.turn_off
+      continue_on_error: true
+      target:
+        entity_id: switch.ps5_120_power
+    - if: "{{ is_state('switch.living_room_coffee_machine_power', 'on') }}"
+      then:
+        - action: switch.turn_off
+          continue_on_error: true
+          target:
+            entity_id: switch.living_room_coffee_machine_power
+    # Cube night on is the cube's "off": the green dot at 0% until the wakeup (automations/cube.yaml)
+    - action: input_boolean.turn_on
+      target:
+        entity_id: input_boolean.cube_night
+    - if: "{{ not is_state('cover.bedroom_curtains_local', 'closed') }}"
+      then:
+        - action: script.curtains_close
+          continue_on_error: true
+
+# Off at the wakeup, or at 14:00 when the wakeup was missed while HA was down (the morning changes at 14:00)
+- id: repo_in_bed_off
+  alias: "In bed: off at wakeup"
+  mode: single
+  triggers:
+    - trigger: time
+      at: sensor.first_wakeup
+    - trigger: time
+      at: "14:00:00"
+  conditions:
+    - condition: state
+      entity_id: input_boolean.in_bed
+      state: "on"
+  actions:
+    - action: input_boolean.turn_off
+      target:
+        entity_id: input_boolean.in_bed

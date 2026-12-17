@@ -1,7 +1,7 @@
 # The Twinkly tree in the living room (packages/twinkly.yaml, script.tree_on and script.tree_off). Each has its
 # switch on the Light & media and Schedules tabs
 
-# On at the wakeup, off at bedtime + 2 h or when In bed is pressed. The times are on the Schedule tab (Times).
+# On at the wakeup, off at bedtime + 2 h or when In bed turns on. The times are on the Schedule tab (Times).
 # It doesn't turn on on Vacation or while nobody is home
 - id: repo_tree_schedule
   alias: "Tree: on at wakeup, off at night"
@@ -14,7 +14,8 @@
       at: sensor.time_tree_off
       id: "off"
     - trigger: state
-      entity_id: script.in_bed
+      entity_id: input_boolean.in_bed
+      from: "off"
       to: "on"
       id: "off"
   conditions:
