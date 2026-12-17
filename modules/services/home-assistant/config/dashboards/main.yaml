@@ -1464,10 +1464,10 @@ views:
             # Only the value here
             secondary: &room_temperature_secondary_2 "{{ 'Unavailable' if states(entity) in ['unavailable', 'unknown'] else states(entity) ~ ' °C' }}"
             icon: mdi:bed
-            vertical: &room_temperature_vertical true
+            vertical: &room_temperature_vertical false
             grid_options: &room_temperature_grid_options
               columns: 4
-              rows: 2
+              rows: 1
           - <<: *room_temperature_base
             grid_options: *room_temperature_grid_options
             color: *temperature_color
@@ -1517,7 +1517,7 @@ views:
             color: light-blue
             grid_options:
               columns: 4
-              rows: 2
+              rows: 1
           - <<: *room_temperature_base
             secondary: *room_temperature_secondary_2
             vertical: *room_temperature_vertical
@@ -1527,17 +1527,17 @@ views:
             color: light-blue
             grid_options:
               columns: 4
-              rows: 2
+              rows: 1
           - <<: *room_temperature_base
             vertical: *room_temperature_vertical
             entity: weather.forecast_home_assistant
-            primary: Outside
+            primary: Forecast
             secondary: "{{ state_attr(entity, 'temperature') }} °C"
             icon: mdi:weather-partly-cloudy
             color: light-blue
             grid_options:
               columns: 4
-              rows: 2
+              rows: 1
           - type: heading
             heading: Humidity
             icon: mdi:water-percent
@@ -1558,10 +1558,10 @@ views:
             <<: &room_humidity_base
               <<: *humidity_base
               secondary: "{{ 'Unavailable' if states(entity) in ['unavailable', 'unknown'] else states(entity) ~ ' %' }}"
-              vertical: true
+              vertical: false
               grid_options:
-                columns: 3
-                rows: 2
+                columns: 4
+                rows: 1
             entity: sensor.living_room_temperature_screen_humidity
             primary: Living room
             icon: mdi:sofa
@@ -1575,7 +1575,7 @@ views:
             icon: mdi:balcony
           - <<: *room_humidity_base
             entity: sensor.outside_humidity
-            primary: Outside
+            primary: Forecast
             icon: mdi:weather-partly-cloudy
 
       - type: grid
@@ -2221,7 +2221,7 @@ views:
                     width: 3
                     group: Rooms
                   - entity: sensor.outside_temperature
-                    name: Outside (forecast)
+                    name: Forecast
                     color: "#3b82f6"
                     width: 1
                     group: Sensors
@@ -2370,7 +2370,7 @@ views:
                     name: Balcony
                     color: "#06b6d4"
                   - entity: sensor.outside_humidity
-                    name: Outside
+                    name: Forecast
                     color: "#64748b"
               # Hours each valve was open and each floor and towel heater heated: Day rising from midnight, then per day
               # (Week, Month), week (3 months) or month (Year). Total is all of them added up. Day, Week and Month in the
@@ -6431,6 +6431,9 @@ views:
             cards:
               - type: vertical-stack
                 cards:
+                  - type: heading
+                    heading: Controls
+                    heading_style: subtitle
                   - type: grid
                     columns: 2
                     square: false
@@ -6504,6 +6507,9 @@ views:
                       rows: 1
                     tap_action:
                       action: toggle
+                  - type: heading
+                    heading: Data
+                    heading_style: subtitle
                   - type: custom:mushroom-template-card
                     entity: binary_sensor.desk_standing
                     primary: Standing
@@ -6557,6 +6563,9 @@ views:
             cards:
               - type: vertical-stack
                 cards:
+                  - type: heading
+                    heading: Controls
+                    heading_style: subtitle
                   - type: grid
                     columns: 2
                     square: false
@@ -6590,6 +6599,9 @@ views:
                     entity: select.living_room_refrigerator_door_alarm
                     primary: Door alarm
                     icon: mdi:bell-alert
+                  - type: heading
+                    heading: Charts
+                    heading_style: subtitle
                   # Targets have no long-term statistics: raw states, the last 31 days only
                   - type: custom:frog-climate-chart
                     title: Fridge targets
@@ -6736,6 +6748,9 @@ views:
             cards:
               - type: vertical-stack
                 cards:
+                  - type: heading
+                    heading: Controls
+                    heading_style: subtitle
                   # The right socket of the balcony plug (the hookah's coals), its meter counts both sockets
                   - <<: *toggle_base
                     hold_action: *toggle_hold_action
