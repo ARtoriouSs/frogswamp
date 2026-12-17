@@ -57,6 +57,13 @@ input_text:
     icon: mdi:door-closed-lock
     min: 0
     max: 20
+  # The door blind's close or open missed while the balcony window was open (scripts/blinds.yaml): full_close,
+  # full_close_open, open or open_door, run 1 min after the window closes. Empty when none
+  balcony_door_window_pending:
+    name: Balcony door window pending move
+    icon: mdi:window-open-variant
+    min: 0
+    max: 20
 
 template:
   - binary_sensor:

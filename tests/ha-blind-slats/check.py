@@ -45,10 +45,6 @@ def run(state, *inputs):
     return state
 
 
-def plan(state, move, **kwargs):
-    return json.loads(str(macros.slats_plan(state, move, **kwargs)))
-
-
 def test_presses_from_closed_end_with_slack():
     # at 0 after closing: first open press takes up the slack
     s = run(known_at(0, "close", pos_=0), *presses("open", 2))
@@ -164,72 +160,6 @@ def test_long_unavailable_makes_unknown():
 def test_short_unavailable_keeps_state():
     s = run(known_at(9, "open", pos_=0), {"kind": "unavailable", "ts": 0.0}, {"kind": "available", "ts": 20.0})
     assert (s["angle"], s["known"]) == (9, True)
-
-
-# Planner
-
-def test_reset_when_already_at_default_skips():
-    assert plan(known_at(9, "open", pos_=0), "full_close_open") == {"action": "skip"}
-
-
-def test_reset_from_closed_only_turns_slats():
-    assert plan(known_at(0, "close", pos_=1), "full_close_open") == {"action": "steps", "segments": [["open", 5]]}
-
-
-def test_reset_from_the_other_end():
-    assert plan(known_at(18, "open", pos_=0), "full_close_open") == {"action": "steps", "segments": [["close", 5]]}
-
-
-def test_open_when_gathered_skips():
-    assert plan(known_at(18, "open", pos_=99), "open") == {"action": "skip"}
-
-
-def test_unknown_runs_full_move():
-    assert plan(UNKNOWN_AT(0), "full_close") == {"action": "full"}
-
-
-def test_raised_blind_runs_full_close():
-    assert plan(known_at(18, "open", pos_=60), "full_close") == {"action": "full"}
-
-
-def test_plan_never_exceeds_max_presses():
-    for angle in range(0, 19):
-        for last in ("open", "close", None):
-            for move in ("full_close", "full_close_open", "open", "open_door"):
-                result = plan(known_at(angle, last, pos_=0), move)
-                if result["action"] == "steps":
-                    assert sum(count for _, count in result["segments"]) <= 40
-
-
-def test_every_angle_can_reach_default_open():
-    for angle in range(0, 19):
-        for last in ("open", "close", None):
-            assert plan(known_at(angle, last, pos_=0), "full_close_open")["action"] in ("skip", "steps"), (angle, last)
-
-
-def test_exact_reset_needs_a_reversal_for_odd_parity():
-    # 4 open: 6, 8, 10 never hits 9; 3 open to 10, then 1 close (slack) to 9
-    assert plan(known_at(4, "open", pos_=0), "full_close_open", tolerance=0) == {"action": "steps", "segments": [["open", 3], ["close", 1]]}
-
-
-def test_reset_from_4_needs_a_reversal():
-    # 6, 8, 10 never hits 9; 3 open to 10, then 1 close (slack) to 9
-    assert plan(known_at(4, "open", pos_=0), "full_close_open") == {"action": "steps", "segments": [["open", 3], ["close", 1]]}
-
-
-def test_reset_one_off_default_goes_exact():
-    # 8 after opening: up to 10, then the slack half step back to 9
-    assert plan(known_at(8, "open", pos_=0), "full_close_open") == {"action": "steps", "segments": [["open", 1], ["close", 1]]}
-    assert plan(known_at(10, "close", pos_=0), "full_close_open") == {"action": "steps", "segments": [["close", 1], ["open", 1]]}
-
-
-def test_full_close_when_down_with_open_slats_only_turns_slats():
-    # 8, 6, 4, 2, 0
-    assert plan(known_at(9, "open", pos_=0), "full_close") == {"action": "steps", "segments": [["close", 5]]}
-
-
-def test_full_close_when_shut_skips():
-    assert plan(known_at(0, "close", pos_=0), "full_close") == {"action": "skip"}
 
 
 def slats_to(state, target):
@@ -349,9 +279,60 @@ def test_slats_to_never_shuts_a_raised_blind():
     assert slats_to(known_at(18, "open", pos_=100), 1) == ["close"] * 9
 
 
-def test_oversized_plan_runs_full_move():
-    # max_presses is a test-only override of MAX_PRESSES
-    assert plan(known_at(0, "close", pos_=1), "full_close_open", max_presses=4) == {"action": "full"}
+# Reset (Open) on a lowered blind: the presses to the default open
+
+def test_reset_when_already_at_default_needs_nothing():
+    assert slats_to(known_at(9, "open", pos_=0), 9) == []
+
+
+def test_reset_from_either_end():
+    assert slats_to(known_at(0, "close", pos_=1), 9) == ["open"] * 5
+    assert slats_to(known_at(18, "open", pos_=0), 9) == ["close"] * 5
+
+
+def test_reset_from_4_needs_a_reversal():
+    # 6, 8, 10 never hits 9; 3 open to 10, then 1 close (slack) to 9
+    assert slats_to(known_at(4, "open", pos_=0), 9) == ["open"] * 3 + ["close"]
+
+
+def test_reset_one_off_default_goes_exact():
+    assert slats_to(known_at(8, "open", pos_=0), 9) == ["open", "close"]
+    assert slats_to(known_at(10, "close", pos_=0), 9) == ["close", "open"]
+
+
+def test_every_angle_reaches_every_target_within_the_limit():
+    for angle in range(0, 19):
+        for last in ("open", "close", None):
+            for target in range(0, 19):
+                result = slats_to(known_at(angle, last, pos_=0), target)
+                assert result is not None and len(result) <= 40, (angle, last, target)
+
+
+# Sunny or cloudy
+
+def shines(cover, condition="cloudy", previous=False):
+    return json.loads(str(macros.sun_shines(cover, condition, previous)))
+
+
+def test_sunny_below_35_cloudy_above_55():
+    assert shines(34, previous=False) is True
+    assert shines(56, previous=True) is False
+
+
+def test_between_the_lines_keeps_the_last_state():
+    assert shines(35, previous=False) is False
+    assert shines(55, previous=True) is True
+    assert shines(45, previous=True) is True
+
+
+def test_without_cover_the_condition_decides():
+    assert shines(None, "sunny") is True
+    assert shines(None, "rainy", previous=True) is False
+
+
+def test_unavailable_weather_keeps_the_last_state():
+    assert shines(None, "unavailable", previous=True) is True
+    assert shines(None, "unknown", previous=False) is False
 
 
 # Package

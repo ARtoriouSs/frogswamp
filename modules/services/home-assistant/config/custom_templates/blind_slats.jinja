@@ -176,29 +176,6 @@
 {{- best.segments | to_json -}}
 {%- endmacro -%}
 
-{#- Plan a blinds_run move from the slat state: skip it, only turn the slats, or run the full move -#}
-{%- macro slats_plan(state, move, max_presses=MAX_PRESSES, tolerance=ANGLE_TOLERANCE) -%}
-{%- set pos = state.get('pos') -%}
-{%- set known = state.get('known', false) and state.get('angle') is not none -%}
-{%- set down = pos is not none and pos <= DOWN_LIMIT -%}
-{%- set result = {'action': 'full'} -%}
-{%- if move in ['open', 'open_door'] and pos is not none and pos >= 100 - POS_TOLERANCE -%}
-  {%- set result = {'action': 'skip'} -%}
-{%- elif move in ['full_close', 'full_close_open'] and known and down -%}
-  {#- Close ends with the slats shut at 0, room-side edge up -#}
-  {%- set target = 0 if move == 'full_close' else DEFAULT_OPEN -%}
-  {%- if (state.angle - target) | abs <= tolerance -%}
-    {%- set result = {'action': 'skip'} -%}
-  {%- else -%}
-    {%- set segments = _reach(state.angle, state.get('last_dir'), target, tolerance, state.get('tilt') or STEP_SETTING) | from_json -%}
-    {%- if segments and segments | map(attribute=1) | sum <= max_presses -%}
-      {%- set result = {'action': 'steps', 'segments': segments} -%}
-    {%- endif -%}
-  {%- endif -%}
-{%- endif -%}
-{{- result | to_json -}}
-{%- endmacro -%}
-
 {#- The slat presses, one direction per press, that take the slats to within `tolerance` of `target`: [] when they
     are there already, none when the angle is unknown or no plan fits in MAX_PRESSES. Used by scripts/blinds.yaml -#}
 {%- macro _flat(segments) -%}
@@ -243,6 +220,23 @@
 {%- set SLAT_DEGREES = [-63, -58, -46, -34, -28, -21, -16, -10, 0, 10, 18, 25, 36, 48, 59, 70, 71, 72, 73] -%}
 {#- The living room window looks out 15° left of west -#}
 {%- set WINDOW_AZIMUTH = 255 -%}
+
+{#- Sun counts as shining below 35 % cloud cover and stops above 55 %; between, and while the weather is unavailable,
+    the last state stays, so a cover near one line doesn't turn the slats back and forth. Without a cover the
+    condition decides -#}
+{%- set SUNNY_BELOW = 35 -%}
+{%- set CLOUDY_ABOVE = 55 -%}
+
+{%- macro sun_shines(cover, condition, previous) -%}
+{%- if cover is number -%}
+  {%- set result = true if cover < SUNNY_BELOW else false if cover > CLOUDY_ABOVE else previous -%}
+{%- elif condition in ['unavailable', 'unknown', none] -%}
+  {%- set result = previous -%}
+{%- else -%}
+  {%- set result = condition in ['sunny', 'partlycloudy'] -%}
+{%- endif -%}
+{{- (result is true) | to_json -}}
+{%- endmacro -%}
 
 {%- macro slat_degree_table() -%}{{- SLAT_DEGREES | to_json -}}{%- endmacro -%}
 

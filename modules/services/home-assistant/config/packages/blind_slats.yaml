@@ -2,13 +2,24 @@
 # Tuya Local profile adds, tuya-local/zemismart_am25_rollerblind.yaml) and from HA's set_cover_position calls,
 # which the motor never reports. State: the angle in half-steps, 0 = shut by `close` presses (room-side edge up),
 # 9 = default open, 18 = shut by `open` presses (room-side edge down), unknown until a travel or 10 presses one way.
-# The machine itself is custom_templates/blind_slats.jinja. Nothing uses these sensors yet: script.blind_move_planned
-# is a manual test of the move planner
+# The machine itself is custom_templates/blind_slats.jinja. The blind moves (scripts/blinds.yaml) and the sun
+# (automations/blinds.yaml) plan their slat presses from these sensors
 input_boolean:
   # Turned on and off by hand only (the Living room tab): the slats let in as little sun as they can
   tv_mode:
     name: TV mode
     icon: mdi:television-shimmer
+
+input_number:
+  # The last sun target the sun automation applied (automations/blinds.yaml): after an HA restart it catches up
+  # only when the target moved meanwhile, so slats turned by hand stay
+  blinds_sun_applied_target:
+    name: Blinds sun target applied
+    icon: mdi:sun-angle-outline
+    min: 0
+    max: 18
+    step: 1
+    mode: box
 
 template:
   - triggers:
@@ -179,6 +190,25 @@ template:
         state: *slat_state
         attributes: *slat_attributes
 
+  # Sunny or cloudy for the slats, with a gap between the lines so they don't flap (sun_shines in blind_slats.jinja).
+  # A trigger block, so the last state is kept over a restart
+  - triggers:
+      - trigger: state
+        entity_id: weather.forecast_home_assistant
+      - trigger: homeassistant
+        event: start
+    binary_sensor:
+      - name: Blinds sunny
+        unique_id: repo_blinds_sunny
+        default_entity_id: binary_sensor.blinds_sunny
+        icon: mdi:weather-sunny
+        state: >-
+          {% from 'blind_slats.jinja' import sun_shines %}
+          {{ sun_shines(state_attr('weather.forecast_home_assistant', 'cloud_coverage'),
+             states('weather.forecast_home_assistant'), this.state == 'on') | from_json }}
+        attributes:
+          cloud_coverage: "{{ state_attr('weather.forecast_home_assistant', 'cloud_coverage') }}"
+
   # Where the sun wants the slats: as much sun as they let in by blinds day, as little as they let in without
   # shutting in TV mode, shut at 0 at blinds night like Close (sun_slats in blind_slats.jinja)
   - sensor:
@@ -187,13 +217,11 @@ template:
         default_entity_id: sensor.blinds_sun_slats
         icon: mdi:sun-angle
         availability: "{{ has_value('sun.sun') }}"
-        # Clouds: the default open (9) by day and in TV mode, the sun only counts while it can shine. Sunny means
-        # the forecast's cloud cover under 50 %, or a sunny or partly cloudy condition when it gives no cover
+        # Clouds: the default open (9) by day and in TV mode, the sun only counts while it can shine
+        # (binary_sensor.blinds_sunny)
         state: >-
           {% from 'blind_slats.jinja' import sun_slats %}
-          {% set cover = state_attr('weather.forecast_home_assistant', 'cloud_coverage') %}
-          {% set sunny = cover < 50 if cover is number
-             else states('weather.forecast_home_assistant') in ['sunny', 'partlycloudy'] %}
+          {% set sunny = is_state('binary_sensor.blinds_sunny', 'on') %}
           {% set mode = 'night' if is_state('binary_sensor.blinds_night', 'on')
              else 'tv' if is_state('input_boolean.tv_mode', 'on') else 'day' %}
           {% if mode != 'night' and not sunny %}
@@ -206,77 +234,8 @@ template:
           mode: >-
             {{ 'night' if is_state('binary_sensor.blinds_night', 'on')
                else 'tv' if is_state('input_boolean.tv_mode', 'on') else 'day' }}
-          sunny: >-
-            {% set cover = state_attr('weather.forecast_home_assistant', 'cloud_coverage') %}
-            {{ cover < 50 if cover is number else states('weather.forecast_home_assistant') in ['sunny', 'partlycloudy'] }}
+          sunny: "{{ is_state('binary_sensor.blinds_sunny', 'on') }}"
           profile: >-
             {% from 'blind_slats.jinja' import sun_slats %}
             {{ (sun_slats(state_attr('sun.sun', 'elevation') | float(0), state_attr('sun.sun', 'azimuth') | float(0),
                 'day') | from_json).profile }}
-
-script:
-  # A manual test of the move planner, nothing calls it: skips the move, only turns the slats, or runs the
-  # blind's usual move (scripts/blinds.yaml)
-  blind_move_planned:
-    alias: "Blinds: planned move (test)"
-    icon: mdi:blinds-horizontal
-    mode: parallel
-    fields:
-      blind:
-        description: left_door, middle or right
-        required: true
-        example: left_door
-      move:
-        description: full_close, full_close_open, open or open_door; other moves always run in full
-        required: true
-        example: full_close_open
-      max_presses:
-        description: Most slat presses this move may send (for testing the limit)
-        example: 40
-      plan_override:
-        description: 'A plan to run instead of the planner''s, for testing, e.g. {"action": "steps", "segments": [["open", 5]]}'
-    sequence:
-      - variables:
-          cover: "cover.blinds_{{ blind }}_local"
-          limit: "{{ max_presses | default(40) | int(40) }}"
-          plan: >-
-            {% from 'blind_slats.jinja' import slats_plan %}
-            {% if plan_override is defined and plan_override %}
-              {{ plan_override }}
-            {% else %}
-              {{ slats_plan(state_attr('sensor.blind_slats_' ~ blind, 'machine') or {}, move, limit) | from_json }}
-            {% endif %}
-          presses: >-
-            {% set ns = namespace(list=[]) %}
-            {% for segment in plan.get('segments', []) %}
-              {% set ns.list = ns.list + [segment[0]] * (segment[1] | int(0)) %}
-            {% endfor %}
-            {{ ns.list }}
-      - choose:
-          - conditions: "{{ plan.action == 'skip' }}"
-            sequence:
-              - action: logbook.log
-                data:
-                  name: "Blind slats {{ blind }}"
-                  message: "{{ move }} skipped, the blind is already there"
-          - conditions: "{{ plan.action == 'steps' }}"
-            sequence:
-              # The cap holds whatever the plan says, so a bug can't keep the motor pressing
-              - repeat:
-                  for_each: "{{ presses[:limit] }}"
-                  sequence:
-                    - delay: "00:00:01"
-                    - action: "cover.{{ repeat.item }}_cover"
-                      target:
-                        entity_id: "{{ cover }}"
-              - if: "{{ presses | length > limit }}"
-                then:
-                  - action: system_log.write
-                    data:
-                      level: warning
-                      logger: blind_move_planned
-                      message: "{{ blind }} stopped at {{ limit }} presses, the plan had {{ presses | length }}"
-        default:
-          - action: "script.blind_run_{{ blind }}"
-            data:
-              move: "{{ move }}"
