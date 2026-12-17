@@ -3723,6 +3723,143 @@ views:
               pipeline_id: 01m5zme405yy9kmsr49dbazjpq
               start_listening: false
 
+      # The same cards as on the Living room, Balcony and Bedroom tabs, defined here first for their anchors
+      - type: grid
+        cards:
+          - type: custom:bubble-card
+            card_type: separator
+            name: Covers
+            icon: mdi:blinds
+            grid_options:
+              columns: full
+          - type: heading
+            heading: Living room · Blinds
+            heading_style: subtitle
+          # Drawn from the cover position and the slat sensors (packages/blind_slats.yaml)
+          - &blinds_card
+            type: custom:frog-blinds-card
+            blinds:
+              - name: Left (door)
+                cover: cover.blinds_left_door_local
+                slats: sensor.blind_slats_left_door
+              - name: Middle
+                cover: cover.blinds_middle_local
+                slats: sensor.blind_slats_middle
+              - name: Right
+                cover: cover.blinds_right_local
+                slats: sensor.blind_slats_right
+          - &scene
+            <<: &scene_base
+              type: custom:mushroom-template-card
+              grid_options:
+                columns: 6
+                rows: 1
+            entity: script.blinds_full_close
+            primary: Close
+            icon: mdi:roller-shade-closed
+            color: &scene_color teal
+            tap_action:
+              action: perform-action
+              perform_action: script.turn_on
+              target:
+                entity_id: script.blinds_full_close
+          - &blinds_open_card
+            <<: *scene_base
+            color: *scene_color
+            entity: script.blinds_full_close_open
+            primary: Open
+            icon: mdi:roller-shade
+            tap_action:
+              action: perform-action
+              perform_action: script.turn_on
+              target:
+                entity_id: script.blinds_full_close_open
+          - &blinds_toggle_balcony_card
+            <<: *scene_base
+            entity: script.blinds_balcony_toggle
+            primary: Toggle balcony
+            icon: mdi:door-open
+            color: teal
+            tap_action:
+              action: perform-action
+              perform_action: script.turn_on
+              target:
+                entity_id: script.blinds_balcony_toggle
+          - &blinds_stop_card
+            <<: *scene_base
+            entity: script.blinds_stop
+            primary: Stop
+            icon: mdi:stop
+            color: red
+            tap_action:
+              action: perform-action
+              perform_action: script.turn_on
+              target:
+                entity_id: script.blinds_stop
+          - &blinds_slats_open_card
+            <<: *scene_base
+            color: *scene_color
+            entity: script.blinds_slats_open
+            primary: Blinds ^
+            icon: mdi:blinds-open
+            tap_action:
+              action: perform-action
+              perform_action: script.turn_on
+              target:
+                entity_id: script.blinds_slats_open
+          - &blinds_slats_close_card
+            <<: *scene_base
+            color: *scene_color
+            entity: script.blinds_slats_close
+            primary: Blinds v
+            icon: mdi:blinds
+            tap_action:
+              action: perform-action
+              perform_action: script.turn_on
+              target:
+                entity_id: script.blinds_slats_close
+          - type: heading
+            heading: Balcony door
+            heading_style: subtitle
+          - &door_blind_cover
+            <<: *cover_base
+            entity: cover.blinds_left_door_local
+            icon: mdi:blinds
+            primary: Door blind
+            grid_options:
+              columns: 12
+              rows: 1
+          - &blinds_open_door_card
+            <<: *scene_base
+            color: *scene_color
+            entity: script.blinds_open_door
+            primary: Open door
+            icon: mdi:door-open
+            tap_action:
+              action: perform-action
+              perform_action: script.turn_on
+              target:
+                entity_id: script.blinds_open_door
+          - &blinds_close_door_card
+            <<: *scene_base
+            color: *scene_color
+            entity: script.blinds_close_door
+            primary: Close door
+            icon: mdi:door-closed
+            tap_action:
+              action: perform-action
+              perform_action: script.turn_on
+              target:
+                entity_id: script.blinds_close_door
+          - type: heading
+            heading: Bedroom · Curtains
+            heading_style: subtitle
+          - &curtains_cover
+            <<: *cover_base
+            entity: cover.bedroom_curtains_local
+            primary: Curtains
+            icon: mdi:curtains
+
   - title: Schedules and Automations
     path: schedule
     visible:
@@ -9499,83 +9636,13 @@ views:
           - type: heading
             heading: Blinds
             heading_style: subtitle
-          # Drawn from the cover position and the slat sensors (packages/blind_slats.yaml)
-          - type: custom:frog-blinds-card
-            blinds:
-              - name: Left (door)
-                cover: cover.blinds_left_door_local
-                slats: sensor.blind_slats_left_door
-              - name: Middle
-                cover: cover.blinds_middle_local
-                slats: sensor.blind_slats_middle
-              - name: Right
-                cover: cover.blinds_right_local
-                slats: sensor.blind_slats_right
-          - &scene
-            <<: &scene_base
-              type: custom:mushroom-template-card
-              grid_options:
-                columns: 6
-                rows: 1
-            entity: script.blinds_full_close
-            primary: Close
-            icon: mdi:roller-shade-closed
-            color: &scene_color teal
-            tap_action:
-              action: perform-action
-              perform_action: script.turn_on
-              target:
-                entity_id: script.blinds_full_close
-          - <<: *scene_base
-            color: *scene_color
-            entity: script.blinds_full_close_open
-            primary: Open
-            icon: mdi:roller-shade
-            tap_action:
-              action: perform-action
-              perform_action: script.turn_on
-              target:
-                entity_id: script.blinds_full_close_open
-          - <<: *scene_base
-            entity: script.blinds_balcony_toggle
-            primary: Toggle balcony
-            icon: mdi:door-open
-            color: teal
-            tap_action:
-              action: perform-action
-              perform_action: script.turn_on
-              target:
-                entity_id: script.blinds_balcony_toggle
-          - <<: *scene_base
-            entity: script.blinds_stop
-            primary: Stop
-            icon: mdi:stop
-            color: red
-            tap_action:
-              action: perform-action
-              perform_action: script.turn_on
-              target:
-                entity_id: script.blinds_stop
-          - <<: *scene_base
-            color: *scene_color
-            entity: script.blinds_slats_open
-            primary: Blinds ^
-            icon: mdi:blinds-open
-            tap_action:
-              action: perform-action
-              perform_action: script.turn_on
-              target:
-                entity_id: script.blinds_slats_open
-          - <<: *scene_base
-            color: *scene_color
-            entity: script.blinds_slats_close
-            primary: Blinds v
-            icon: mdi:blinds
-            tap_action:
-              action: perform-action
-              perform_action: script.turn_on
-              target:
-                entity_id: script.blinds_slats_close
+          - *blinds_card
+          - *scene
+          - *blinds_open_card
+          - *blinds_toggle_balcony_card
+          - *blinds_stop_card
+          - *blinds_slats_open_card
+          - *blinds_slats_close_card
 
       - type: grid
         cards:
@@ -9714,10 +9781,7 @@ views:
             icon: mdi:curtains
             grid_options:
               columns: full
-          - <<: *cover_base
-            entity: cover.bedroom_curtains_local
-            primary: Curtains
-            icon: mdi:curtains
+          - *curtains_cover
 
   - title: Office
     path: office
@@ -10079,33 +10143,9 @@ views:
           - type: heading
             heading: Door
             heading_style: subtitle
-          - <<: *cover_base
-            entity: cover.blinds_left_door_local
-            icon: mdi:blinds
-            primary: Door blind
-            grid_options:
-              columns: 12
-              rows: 1
-          - <<: *scene_base
-            color: *scene_color
-            entity: script.blinds_open_door
-            primary: Open door
-            icon: mdi:door-open
-            tap_action:
-              action: perform-action
-              perform_action: script.turn_on
-              target:
-                entity_id: script.blinds_open_door
-          - <<: *scene_base
-            color: *scene_color
-            entity: script.blinds_close_door
-            primary: Close door
-            icon: mdi:door-closed
-            tap_action:
-              action: perform-action
-              perform_action: script.turn_on
-              target:
-                entity_id: script.blinds_close_door
+          - *door_blind_cover
+          - *blinds_open_door_card
+          - *blinds_close_door_card
           - type: heading
             heading: Lights
             heading_style: subtitle
