@@ -1492,6 +1492,7 @@ const saveHidden = (key, hidden) => {
 //       dashed: true                      (optional)
 //       history: true                     (optional, raw states for an entity without statistics: the last 31 days)
 //       attribute: current_temperature    (optional, an attribute's raw states, e.g. of a climate entity)
+//       group: Rooms                      (optional, the legend shows one line per group, in the order they first come)
 //       states: [binary_sensor.a, binary_sensor.b]   (bars only, optional: Day, Week and Month in the last 31 days count
 //                                         the hours any of them was on from the raw states, so they also work before
 //                                         the statistics have data)
@@ -1502,6 +1503,7 @@ const saveHidden = (key, hidden) => {
 //       states: [binary_sensor.a, binary_sensor.b]
 //       color: "#f59e0b"
 //       opacity: 0.15                     (optional)
+//       group: Heating                    (optional, as for the series)
 // A tap on a name in the legend hides or shows its series or band, kept in this browser
 class FrogClimateChart extends WellnessCard {
   setConfig(config) {
@@ -1621,25 +1623,31 @@ class FrogClimateChart extends WellnessCard {
         ? this.chart(width, p, this.drawn)
         : `<div class="note">No data for this period</div>`;
     }
-    const legend = this.config.series
+    const items = this.config.series
       .map((line, index) => {
         const dot = line.dashed ? `background:transparent;border:2px dashed ${line.color};box-sizing:border-box` : `background:${line.color}`;
-        return `<span class="toggle${this.visible(index) ? "" : " off"}" data-index="${index}"><i style="${dot}"></i>${line.name}</span>`;
+        return { group: line.group, html: `<span class="toggle${this.visible(index) ? "" : " off"}" data-index="${index}"><i style="${dot}"></i>${line.name}</span>` };
       })
       .concat(
-        this.bands.map(
-          (band) =>
-            `<span class="toggle${this.hiddenNames.has(band.name) ? " off" : ""}" data-band="${band.name}"><i style="background:${band.color};opacity:0.5;border-radius:2px"></i>${band.name}</span>`
-        )
-      )
-      .join("");
+        this.bands.map((band) => ({
+          group: band.group,
+          html: `<span class="toggle${this.hiddenNames.has(band.name) ? " off" : ""}" data-band="${band.name}"><i style="background:${band.color};opacity:0.5;border-radius:2px"></i>${band.name}</span>`,
+        }))
+      );
+    // One line per group, in the order the groups first come
+    const groups = [...new Set(items.map((item) => item.group))];
+    const legend = groups.some(Boolean)
+      ? groups
+          .map((group) => `<div class="legend">${group ? `<b>${group}</b>` : ""}${items.filter((item) => item.group === group).map((item) => item.html).join("")}</div>`)
+          .join("")
+      : `<div class="legend">${items.map((item) => item.html).join("")}</div>`;
     const bandHint =
       this.bands.length && p.start < rawFrom() ? `<div class="hint">The shaded periods are only for the last ${RAW_DAYS} days: HA keeps raw states that long</div>` : "";
     root.innerHTML = `<style>${STYLE}
       .note { height: ${this.height}px; }
       .toggle { cursor: pointer; user-select: none; }
       .toggle.off { opacity: 0.4; text-decoration: line-through; }
-    </style><ha-card>${this.header()}<div class="legend">${legend}</div>${bandHint}${body}</ha-card>`;
+    </style><ha-card>${this.header()}${legend}${bandHint}${body}</ha-card>`;
     this.wire();
     root.querySelectorAll(".toggle").forEach((node) =>
       node.addEventListener("click", () => {

@@ -309,7 +309,7 @@ card_templates:
         perform_action: script.heat_timed_press
         data:
           device: towel_guest
-    # Room targets, Boost and the heating pause (automations/room_targets.yaml). On the Climate, Remote, Guest and room tabs
+    # Room targets, Boost and the heating pause (automations/room_targets.yaml). On the Climate, Remote and Guest tabs
     primary: *timed_towel_master_primary
     vertical: *timed_towel_master_vertical
     features_position: *timed_towel_master_features_position
@@ -475,7 +475,7 @@ card_templates:
   - &room_heating_guest_bathroom
     <<: *room_heating_living_room_base
     entity: input_boolean.room_target_paused_guest_bathroom
-  # Window contact sensors, on the Climate and room tabs. unknown: no open or close sent since pairing
+  # Window contact sensors, on the Climate and Guest tabs. unknown: no open or close sent since pairing
   - &window_living_room_balcony
     <<: &window_living_room_balcony_base
       type: custom:mushroom-template-card
@@ -853,12 +853,12 @@ card_templates:
         perform_action: vacuum.start
         target:
           entity_id: vacuum.roborock_qrevo_5ae
-  # A room's temperature and the sensors picked for it (Room temperature sensors on the Climate tab), for the room tabs
+  # A room's temperature and the sensors picked for it (Room temperature sensors on the Climate tab), for the Guest tab
   - secondary: &room_temperature_secondary >-
       {% from 'room_temperature.jinja' import room_sensor_names %}
       {{- 'Unavailable' if states(entity) in ['unavailable', 'unknown'] else states(entity) ~ ' °C' }}
       {%- if entity.startswith('sensor.room_temperature_') %} · {{ room_sensor_names(entity[24:]) }}{% endif %}
-  # A blind or curtain with open and close buttons, for the Balcony and Bedroom tabs
+  # A blind or curtain with open and close buttons (Light & media tab)
   - <<: &cover_base
       type: custom:mushroom-template-card
       # Tuya Local only knows open and closed at the end positions, in between it is unknown:
@@ -871,7 +871,7 @@ card_templates:
         - type: cover-open-close
       tap_action:
         action: more-info
-  # A pop-up opener without state, so it does not look like an on/off button (Hall tab)
+  # A pop-up opener without state, so it does not look like an on/off button
   - <<: &remote_popup_button_base
       type: custom:mushroom-template-card
       secondary: Open controls
@@ -887,7 +887,7 @@ card_templates:
     grid_options:
       columns: 12
       rows: 1
-  # Unloaded for the laundry (Maintenance, Appliances and Master bathroom tabs)
+  # Unloaded for the laundry (Maintenance and Appliances tabs)
   - &laundry_unloaded
     type: custom:mushroom-template-card
     entity: binary_sensor.laundry_to_unload
@@ -1083,7 +1083,6 @@ views:
                   entity_id: input_boolean.in_bed
                 confirmation:
                   text: "Switch In bed?"
-            # The same cards as on the Living room tab, without Calc'n'Clean and Rinse milk
             vertical: *remote_vertical
             grid_options:
               columns: 6
@@ -1149,7 +1148,7 @@ views:
             hash: "#robot"
             name: Robot vacuum
             icon: mdi:robot-vacuum
-            # The same pop-up opens on the Hall tab
+            # The Appliances tab shows the same cards
             cards: &robot_popup_cards
               - type: custom:mushroom-template-card
                 entity: vacuum.roborock_qrevo_5ae
@@ -1317,7 +1316,7 @@ views:
 
       - type: grid
         cards:
-          # Boosts and towel heat only, the targets are on the Climate and room tabs. Rooms, bathrooms, towels a line each
+          # Boosts and towel heat only, the targets are on the Climate tab. Rooms, bathrooms, towels a line each
           - type: custom:bubble-card
             card_type: separator
             name: Heating
@@ -1414,14 +1413,10 @@ views:
         cards:
           - type: custom:bubble-card
             card_type: separator
-            name: Range
-            icon: mdi:calendar-range
+            name: Charts
+            icon: mdi:chart-multiple
             grid_options:
               columns: full
-          # One range for all the charts of this tab, back and forward kept in this browser. Pinned under the top bar
-          # while scrolling. Hovering a chart draws the same moment on all of them, see www/daily-chart.js
-          - type: custom:frog-wellness-nav
-            range: input_select.climate_range
           # All the charts of this tab in one wide pop-up, with the joint temperature chart
           - type: custom:bubble-card
             card_type: button
@@ -1466,7 +1461,7 @@ views:
             color: *temperature_color
             entity: sensor.room_temperature_bedroom
             primary: Bedroom
-            # Only the value here, the room tabs also show the picked sensors
+            # Only the value here
             secondary: &room_temperature_secondary_2 "{{ 'Unavailable' if states(entity) in ['unavailable', 'unknown'] else states(entity) ~ ' °C' }}"
             icon: mdi:bed
             vertical: &room_temperature_vertical true
@@ -1543,84 +1538,6 @@ views:
             grid_options:
               columns: 4
               rows: 2
-          # Each room's temperature (from 2026-12-04, before that see All sensors) and its target, dashed. The targets have no
-          # long-term statistics: raw states, so the last 31 days only. A tap on a name in the legend hides or shows it
-          - &chart_all_rooms
-            type: custom:frog-climate-chart
-            title: All rooms
-            range: input_select.climate_range
-            unit: °C
-            series:
-              - &room_line_living_room
-                <<: &room_line_living_room_base
-                  color: "#f59e0b"
-                entity: sensor.room_temperature_living_room
-                name: Living room
-              - &room_line_bedroom
-                <<: &room_line_bedroom_base
-                  color: "#8b5cf6"
-                entity: sensor.room_temperature_bedroom
-                name: Bedroom
-              - &room_line_office
-                <<: &room_line_office_base
-                  color: "#10b981"
-                entity: sensor.room_temperature_office
-                name: Office
-              - &room_line_master_bathroom
-                <<: &room_line_master_bathroom_base
-                  color: "#3b82f6"
-                entity: sensor.room_temperature_master_bathroom
-                name: Master bath
-              - &room_line_guest_bathroom
-                <<: &room_line_guest_bathroom_base
-                  color: "#ec4899"
-                entity: sensor.room_temperature_guest_bathroom
-                name: Guest bath
-              - &target_line_living_room
-                <<: *room_line_living_room_base
-                entity: sensor.room_target_now_living_room
-                name: Living room target
-                history: true
-                dashed: true
-              - &target_line_bedroom
-                <<: *room_line_bedroom_base
-                entity: sensor.room_target_now_bedroom
-                name: Bedroom target
-                history: true
-                dashed: true
-              - &target_line_office
-                <<: *room_line_office_base
-                entity: sensor.room_target_now_office
-                name: Office target
-                history: true
-                dashed: true
-              - &target_line_master_bathroom
-                <<: *room_line_master_bathroom_base
-                entity: sensor.room_target_now_master_bathroom
-                name: Master bath target
-                history: true
-                dashed: true
-              - &target_line_guest_bathroom
-                <<: *room_line_guest_bathroom_base
-                entity: sensor.room_target_now_guest_bathroom
-                name: Guest bath target
-                history: true
-                dashed: true
-          - &chart_outside
-            type: custom:frog-climate-chart
-            title: Outside
-            range: input_select.climate_range
-            unit: °C
-            series:
-              - entity: sensor.balcony_temperature_sensor_temperature
-                name: Balcony
-                color: "#06b6d4"
-              - entity: sensor.garage_audi_a5_sportback_outside_temperature
-                name: Garage / Car
-                color: "#a16207"
-              - entity: sensor.outside_temperature
-                name: Outside (forecast)
-                color: "#3b82f6"
           - type: heading
             heading: Humidity
             icon: mdi:water-percent
@@ -1660,27 +1577,6 @@ views:
             entity: sensor.outside_humidity
             primary: Outside
             icon: mdi:weather-partly-cloudy
-          - &chart_humidity
-            type: custom:frog-climate-chart
-            title: Humidity
-            range: input_select.climate_range
-            unit: "%"
-            series:
-              - entity: sensor.home_humidity
-                name: Home
-                color: "#ef4444"
-              - entity: sensor.living_room_temperature_screen_humidity
-                name: Living room
-                color: "#f59e0b"
-              - entity: sensor.master_bathroom_temperature_sensor_humidity
-                name: Master bath
-                color: "#3b82f6"
-              - entity: sensor.balcony_temperature_sensor_humidity
-                name: Balcony
-                color: "#06b6d4"
-              - entity: sensor.outside_humidity
-                name: Outside
-                color: "#64748b"
 
       - type: grid
         cards:
@@ -2155,168 +2051,6 @@ views:
         cards:
           - type: custom:bubble-card
             card_type: separator
-            name: Charts
-            icon: mdi:chart-line
-            grid_options:
-              columns: full
-          # What each device measures, every valve and sensor on its own line, without the rooms' adjustments. The towel
-          # heater's own sensor reads ~10 °C too warm while it heats. The thermostats' air sensors hang by the bathroom
-          # doors. The valves show their sensor with the calibration HA sets
-          - &chart_all_sensors
-            type: custom:frog-climate-chart
-            title: All sensors
-            range: input_select.climate_range
-            unit: °C
-            height: 260
-            series:
-              - entity: sensor.living_room_temperature_screen_temperature
-                name: Living room screen
-                color: "#f59e0b"
-              - entity: sensor.living_room_balcony_trv_local_temperature
-                name: Living room balcony valve
-                color: "#b45309"
-              - entity: sensor.living_room_kitchen_trv_local_temperature
-                name: Living room kitchen valve
-                color: "#fcd34d"
-              - entity: sensor.bedroom_trv_local_temperature
-                name: Bedroom valve
-                color: "#8b5cf6"
-              - entity: sensor.bedroom_temperature
-                name: Master thermostat (bedroom air)
-                color: "#c4b5fd"
-              - entity: sensor.office_trv_local_temperature
-                name: Office valve
-                color: "#10b981"
-              - entity: sensor.master_bathroom_temperature_sensor_temperature
-                name: Master bath sensor
-                color: "#3b82f6"
-              - entity: sensor.hall_temperature
-                name: Guest thermostat (hall air)
-                color: "#64748b"
-              - entity: sensor.guest_bathroom_temperature
-                name: Guest towel heat
-                color: "#ec4899"
-              - *target_line_living_room
-              - *target_line_bedroom
-              - *target_line_office
-              - *target_line_master_bathroom
-              - *target_line_guest_bathroom
-          - type: heading
-            heading: ""
-          # Hours each valve was open and each floor and towel heater heated: Day rising from midnight, then per day
-          # (Week, Month), week (3 months) or month (Year). Total is all of them added up. Day, Week and Month in the
-          # last 31 days count the binary sensors' raw states, the rest the statistics. packages/heating_time.yaml
-          - &chart_heating_time
-            type: custom:frog-climate-chart
-            title: Heating time
-            range: input_select.climate_range
-            unit: h
-            bars: true
-            series:
-              - entity: sensor.heating_total_living_room_balcony_trv
-                states: binary_sensor.heating_living_room_balcony_trv
-                name: Living room balcony
-                color: "#f59e0b"
-              - entity: sensor.heating_total_living_room_kitchen_trv
-                states: binary_sensor.heating_living_room_kitchen_trv
-                name: Living room kitchen
-                color: "#fcd34d"
-              - entity: sensor.heating_total_bedroom_trv
-                states: binary_sensor.heating_bedroom_trv
-                name: Bedroom
-                color: "#8b5cf6"
-              - entity: sensor.heating_total_office_trv
-                states: binary_sensor.heating_office_trv
-                name: Office
-                color: "#10b981"
-              - entity: sensor.heating_total_floor_master
-                states: binary_sensor.heating_floor_master
-                name: Master floor
-                color: "#3b82f6"
-              - entity: sensor.heating_total_floor_guest
-                states: binary_sensor.heating_floor_guest
-                name: Guest floor
-                color: "#ec4899"
-              - entity: sensor.heating_total_towel_master
-                states: binary_sensor.heating_towel_master
-                name: Master towel
-                color: "#93c5fd"
-              - entity: sensor.heating_total_towel_guest
-                states: binary_sensor.heating_towel_guest
-                name: Guest towel
-                color: "#f9a8d4"
-              - total: true
-                name: Total
-                color: "#ef4444"
-          # When each room heats: any of its valves, or the bathroom's floor or towel heater. Raw states, the last
-          # 31 days. The hours on the right are the period's
-          - &chart_heating_by_room
-            type: custom:frog-timeline
-            title: Heating by room
-            range: input_select.climate_range
-            on_text: heating
-            rows:
-              - name: Living room
-                color: "#f59e0b"
-                states: [binary_sensor.heating_living_room_balcony_trv, binary_sensor.heating_living_room_kitchen_trv]
-              - name: Bedroom
-                color: "#8b5cf6"
-                states: binary_sensor.heating_bedroom_trv
-              - name: Office
-                color: "#10b981"
-                states: binary_sensor.heating_office_trv
-              - name: Master bath
-                color: "#3b82f6"
-                states: [binary_sensor.heating_floor_master, binary_sensor.heating_towel_master]
-              - name: Guest bath
-                color: "#ec4899"
-                states: [binary_sensor.heating_floor_guest, binary_sensor.heating_towel_guest]
-          - type: heading
-            heading: ""
-          - type: heading
-            heading: Windows
-            icon: mdi:window-open-variant
-          # Hours a window of each room was open, like Heating time. The living room counts while either window is
-          # open. packages/window_time.yaml
-          - &chart_open_window_time
-            type: custom:frog-climate-chart
-            title: Open window time
-            range: input_select.climate_range
-            unit: h
-            bars: true
-            series:
-              - entity: sensor.window_open_total_living_room
-                states: [binary_sensor.living_room_balcony_window_sensor_contact, binary_sensor.living_room_kitchen_window_sensor_contact]
-                name: Living room
-                color: "#f59e0b"
-              - entity: sensor.window_open_total_bedroom
-                states: binary_sensor.bedroom_window_sensor_contact
-                name: Bedroom
-                color: "#8b5cf6"
-              - entity: sensor.window_open_total_office
-                states: binary_sensor.office_window_sensor_contact
-                name: Office
-                color: "#10b981"
-          - &chart_windows_open
-            type: custom:frog-timeline
-            title: Windows open by room
-            range: input_select.climate_range
-            on_text: open
-            rows:
-              - name: Living room
-                color: "#f59e0b"
-                states: [binary_sensor.living_room_balcony_window_sensor_contact, binary_sensor.living_room_kitchen_window_sensor_contact]
-              - name: Bedroom
-                color: "#8b5cf6"
-                states: binary_sensor.bedroom_window_sensor_contact
-              - name: Office
-                color: "#10b981"
-                states: binary_sensor.office_window_sensor_contact
-
-      - type: grid
-        cards:
-          - type: custom:bubble-card
-            card_type: separator
             name: Weather
             grid_options:
               columns: full
@@ -2437,112 +2171,311 @@ views:
             cards:
               - type: custom:frog-wellness-nav
                 range: input_select.climate_range
-              # Every temperature on one chart: outside, each sensor, each room (its picked sensors with the adjustment) and
-              # its target, dashed. The background shows when each room heated (raw states, the last 31 days)
+              # Every temperature on one chart, a legend line each: the rooms (their picked sensors with the adjustment), every
+              # sensor, the targets (dashed), and in the background when each room heated and when a window was open (raw states,
+              # the last 31 days). A tap on a name hides or shows it
               - type: custom:frog-climate-chart
                 title: All temperatures
                 range: input_select.climate_range
                 unit: °C
                 height: 460
                 series:
-                  - entity: sensor.outside_temperature
-                    name: Outside (forecast)
-                    color: "#3b82f6"
-                  - entity: sensor.balcony_temperature_sensor_temperature
-                    name: Balcony
-                    color: "#06b6d4"
-                  - entity: sensor.garage_audi_a5_sportback_outside_temperature
-                    name: Garage / Car
-                    color: "#a16207"
-                  - entity: sensor.living_room_temperature_screen_temperature
-                    name: Living room screen
-                    color: "#f59e0b"
-                    width: 1
-                  - entity: sensor.living_room_balcony_trv_local_temperature
-                    name: Living room balcony valve
-                    color: "#b45309"
-                    width: 1
-                  - entity: sensor.living_room_kitchen_trv_local_temperature
-                    name: Living room kitchen valve
-                    color: "#fcd34d"
-                    width: 1
-                  - entity: sensor.bedroom_trv_local_temperature
-                    name: Bedroom valve
-                    color: "#8b5cf6"
-                    width: 1
-                  - entity: sensor.bedroom_temperature
-                    name: Master thermostat (bedroom air)
-                    color: "#c4b5fd"
-                    width: 1
-                  - entity: sensor.office_trv_local_temperature
-                    name: Office valve
-                    color: "#10b981"
-                    width: 1
-                  - entity: sensor.master_bathroom_temperature_sensor_temperature
-                    name: Master bath sensor
-                    color: "#3b82f6"
-                    width: 1
-                  - entity: sensor.hall_temperature
-                    name: Guest thermostat (hall air)
-                    color: "#64748b"
-                    width: 1
-                  - entity: sensor.guest_bathroom_temperature
-                    name: Guest towel heat
-                    color: "#ec4899"
-                    width: 1
-                  - <<: *room_line_living_room_base
+                  - &room_line_living_room
+                    <<: &room_line_living_room_base
+                      color: "#f59e0b"
                     entity: sensor.room_temperature_living_room
                     name: Living room (room)
                     width: 3
-                  - <<: *room_line_bedroom_base
+                    group: Rooms
+                  - &room_line_bedroom
+                    <<: &room_line_bedroom_base
+                      color: "#8b5cf6"
                     entity: sensor.room_temperature_bedroom
                     name: Bedroom (room)
                     width: 3
-                  - <<: *room_line_office_base
+                    group: Rooms
+                  - &room_line_office
+                    <<: &room_line_office_base
+                      color: "#10b981"
                     entity: sensor.room_temperature_office
                     name: Office (room)
                     width: 3
-                  - <<: *room_line_master_bathroom_base
+                    group: Rooms
+                  - &room_line_master_bathroom
+                    <<: &room_line_master_bathroom_base
+                      color: "#3b82f6"
                     entity: sensor.room_temperature_master_bathroom
                     name: Master bathroom (room)
                     width: 3
-                  - <<: *room_line_guest_bathroom_base
+                    group: Rooms
+                  - &room_line_guest_bathroom
+                    <<: &room_line_guest_bathroom_base
+                      color: "#ec4899"
                     entity: sensor.room_temperature_guest_bathroom
                     name: Guest bathroom (room)
                     width: 3
+                    group: Rooms
                   - entity: sensor.room_temperature_hall
                     name: Hall (room)
                     color: "#94a3b8"
                     width: 3
-                  - *target_line_living_room
-                  - *target_line_bedroom
-                  - *target_line_office
-                  - *target_line_master_bathroom
-                  - *target_line_guest_bathroom
+                    group: Rooms
+                  - entity: sensor.outside_temperature
+                    name: Outside (forecast)
+                    color: "#3b82f6"
+                    width: 1
+                    group: Sensors
+                  - entity: sensor.balcony_temperature_sensor_temperature
+                    name: Balcony
+                    color: "#06b6d4"
+                    width: 1
+                    group: Sensors
+                  - entity: sensor.garage_audi_a5_sportback_outside_temperature
+                    name: Garage / Car
+                    color: "#a16207"
+                    width: 1
+                    group: Sensors
+                  - entity: sensor.living_room_temperature_screen_temperature
+                    name: Living room screen
+                    color: "#f59e0b"
+                    width: 1
+                    group: Sensors
+                  - entity: sensor.living_room_balcony_trv_local_temperature
+                    name: Living room balcony valve
+                    color: "#b45309"
+                    width: 1
+                    group: Sensors
+                  - entity: sensor.living_room_kitchen_trv_local_temperature
+                    name: Living room kitchen valve
+                    color: "#fcd34d"
+                    width: 1
+                    group: Sensors
+                  - entity: sensor.bedroom_trv_local_temperature
+                    name: Bedroom valve
+                    color: "#8b5cf6"
+                    width: 1
+                    group: Sensors
+                  - entity: sensor.bedroom_temperature
+                    name: Master thermostat (bedroom air)
+                    color: "#c4b5fd"
+                    width: 1
+                    group: Sensors
+                  - entity: sensor.office_trv_local_temperature
+                    name: Office valve
+                    color: "#10b981"
+                    width: 1
+                    group: Sensors
+                  - entity: sensor.master_bathroom_temperature_sensor_temperature
+                    name: Master bath sensor
+                    color: "#3b82f6"
+                    width: 1
+                    group: Sensors
+                  - entity: sensor.hall_temperature
+                    name: Guest thermostat (hall air)
+                    color: "#64748b"
+                    width: 1
+                    group: Sensors
+                  - entity: sensor.guest_bathroom_temperature
+                    name: Guest towel heat
+                    color: "#ec4899"
+                    width: 1
+                    group: Sensors
+                  - &target_line_living_room
+                    <<: *room_line_living_room_base
+                    entity: sensor.room_target_now_living_room
+                    name: Living room target
+                    history: true
+                    dashed: true
+                    group: Targets
+                  - &target_line_bedroom
+                    <<: *room_line_bedroom_base
+                    entity: sensor.room_target_now_bedroom
+                    name: Bedroom target
+                    history: true
+                    dashed: true
+                    group: Targets
+                  - &target_line_office
+                    <<: *room_line_office_base
+                    entity: sensor.room_target_now_office
+                    name: Office target
+                    history: true
+                    dashed: true
+                    group: Targets
+                  - &target_line_master_bathroom
+                    <<: *room_line_master_bathroom_base
+                    entity: sensor.room_target_now_master_bathroom
+                    name: Master bathroom target
+                    history: true
+                    dashed: true
+                    group: Targets
+                  - &target_line_guest_bathroom
+                    <<: *room_line_guest_bathroom_base
+                    entity: sensor.room_target_now_guest_bathroom
+                    name: Guest bathroom target
+                    history: true
+                    dashed: true
+                    group: Targets
                 bands:
                   - name: Living room heating
                     states: [binary_sensor.heating_living_room_balcony_trv, binary_sensor.heating_living_room_kitchen_trv]
                     color: "#f59e0b"
+                    group: Heating
                   - name: Bedroom heating
                     states: binary_sensor.heating_bedroom_trv
                     color: "#8b5cf6"
+                    group: Heating
                   - name: Office heating
                     states: binary_sensor.heating_office_trv
                     color: "#10b981"
+                    group: Heating
                   - name: Master bathroom heating
                     states: [binary_sensor.heating_floor_master, binary_sensor.heating_towel_master]
                     color: "#3b82f6"
+                    group: Heating
                   - name: Guest bathroom heating
                     states: [binary_sensor.heating_floor_guest, binary_sensor.heating_towel_guest]
                     color: "#ec4899"
-              - *chart_all_rooms
-              - *chart_outside
-              - *chart_humidity
-              - *chart_all_sensors
-              - *chart_heating_time
-              - *chart_heating_by_room
-              - *chart_open_window_time
-              - *chart_windows_open
+                    group: Heating
+                  - name: Living room window open
+                    states: [binary_sensor.living_room_balcony_window_sensor_contact, binary_sensor.living_room_kitchen_window_sensor_contact]
+                    color: "#0ea5e9"
+                    opacity: 0.2
+                    group: Windows
+                  - name: Bedroom window open
+                    states: binary_sensor.bedroom_window_sensor_contact
+                    color: "#38bdf8"
+                    opacity: 0.2
+                    group: Windows
+                  - name: Office window open
+                    states: binary_sensor.office_window_sensor_contact
+                    color: "#7dd3fc"
+                    opacity: 0.2
+                    group: Windows
+              - &chart_humidity
+                type: custom:frog-climate-chart
+                title: Humidity
+                range: input_select.climate_range
+                unit: "%"
+                series:
+                  - entity: sensor.home_humidity
+                    name: Home
+                    color: "#ef4444"
+                  - entity: sensor.living_room_temperature_screen_humidity
+                    name: Living room
+                    color: "#f59e0b"
+                  - entity: sensor.master_bathroom_temperature_sensor_humidity
+                    name: Master bath
+                    color: "#3b82f6"
+                  - entity: sensor.balcony_temperature_sensor_humidity
+                    name: Balcony
+                    color: "#06b6d4"
+                  - entity: sensor.outside_humidity
+                    name: Outside
+                    color: "#64748b"
+              # Hours each valve was open and each floor and towel heater heated: Day rising from midnight, then per day
+              # (Week, Month), week (3 months) or month (Year). Total is all of them added up. Day, Week and Month in the
+              # last 31 days count the binary sensors' raw states, the rest the statistics. packages/heating_time.yaml
+              - &chart_heating_time
+                type: custom:frog-climate-chart
+                title: Heating time
+                range: input_select.climate_range
+                unit: h
+                bars: true
+                series:
+                  - entity: sensor.heating_total_living_room_balcony_trv
+                    states: binary_sensor.heating_living_room_balcony_trv
+                    name: Living room balcony
+                    color: "#f59e0b"
+                  - entity: sensor.heating_total_living_room_kitchen_trv
+                    states: binary_sensor.heating_living_room_kitchen_trv
+                    name: Living room kitchen
+                    color: "#fcd34d"
+                  - entity: sensor.heating_total_bedroom_trv
+                    states: binary_sensor.heating_bedroom_trv
+                    name: Bedroom
+                    color: "#8b5cf6"
+                  - entity: sensor.heating_total_office_trv
+                    states: binary_sensor.heating_office_trv
+                    name: Office
+                    color: "#10b981"
+                  - entity: sensor.heating_total_floor_master
+                    states: binary_sensor.heating_floor_master
+                    name: Master floor
+                    color: "#3b82f6"
+                  - entity: sensor.heating_total_floor_guest
+                    states: binary_sensor.heating_floor_guest
+                    name: Guest floor
+                    color: "#ec4899"
+                  - entity: sensor.heating_total_towel_master
+                    states: binary_sensor.heating_towel_master
+                    name: Master towel
+                    color: "#93c5fd"
+                  - entity: sensor.heating_total_towel_guest
+                    states: binary_sensor.heating_towel_guest
+                    name: Guest towel
+                    color: "#f9a8d4"
+                  - total: true
+                    name: Total
+                    color: "#ef4444"
+              # When each room heats: any of its valves, or the bathroom's floor or towel heater. Raw states, the last
+              # 31 days. The hours on the right are the period's
+              - &chart_heating_by_room
+                type: custom:frog-timeline
+                title: Heating by room
+                range: input_select.climate_range
+                on_text: heating
+                rows:
+                  - name: Living room
+                    color: "#f59e0b"
+                    states: [binary_sensor.heating_living_room_balcony_trv, binary_sensor.heating_living_room_kitchen_trv]
+                  - name: Bedroom
+                    color: "#8b5cf6"
+                    states: binary_sensor.heating_bedroom_trv
+                  - name: Office
+                    color: "#10b981"
+                    states: binary_sensor.heating_office_trv
+                  - name: Master bath
+                    color: "#3b82f6"
+                    states: [binary_sensor.heating_floor_master, binary_sensor.heating_towel_master]
+                  - name: Guest bath
+                    color: "#ec4899"
+                    states: [binary_sensor.heating_floor_guest, binary_sensor.heating_towel_guest]
+              # Hours a window of each room was open, like Heating time. The living room counts while either window is
+              # open. packages/window_time.yaml
+              - &chart_open_window_time
+                type: custom:frog-climate-chart
+                title: Open window time
+                range: input_select.climate_range
+                unit: h
+                bars: true
+                series:
+                  - entity: sensor.window_open_total_living_room
+                    states: [binary_sensor.living_room_balcony_window_sensor_contact, binary_sensor.living_room_kitchen_window_sensor_contact]
+                    name: Living room
+                    color: "#f59e0b"
+                  - entity: sensor.window_open_total_bedroom
+                    states: binary_sensor.bedroom_window_sensor_contact
+                    name: Bedroom
+                    color: "#8b5cf6"
+                  - entity: sensor.window_open_total_office
+                    states: binary_sensor.office_window_sensor_contact
+                    name: Office
+                    color: "#10b981"
+              - &chart_windows_open
+                type: custom:frog-timeline
+                title: Windows open by room
+                range: input_select.climate_range
+                on_text: open
+                rows:
+                  - name: Living room
+                    color: "#f59e0b"
+                    states: [binary_sensor.living_room_balcony_window_sensor_contact, binary_sensor.living_room_kitchen_window_sensor_contact]
+                  - name: Bedroom
+                    color: "#8b5cf6"
+                    states: binary_sensor.bedroom_window_sensor_contact
+                  - name: Office
+                    color: "#10b981"
+                    states: binary_sensor.office_window_sensor_contact
   - title: Light & media
     path: light-media
     visible:
@@ -3084,7 +3017,7 @@ views:
               rows: 1
 
           # The Govee string lights (Govee cloud API, packages/balcony_lights.yaml) and the left socket of the balcony
-          # plug, which powers them. The same cards are on the Balcony tab. Hold the light for its colour.
+          # plug, which powers them. Hold the light for its colour.
           # A change takes 3-5 s, the state is read every minute
           - <<: *cube_automation_base
             type: *toggle_type
@@ -3099,7 +3032,7 @@ views:
           - type: heading
             heading: Living room · Fridge
             icon: mdi:fridge
-          # The light inside comes on slowly when a door opens. The same card is on the Living room tab
+          # The light inside comes on slowly when a door opens. The same card is on the Appliances tab
           - &fridge_brighten_gradually
             <<: *fridge_switch_base
             grid_options:
@@ -3226,7 +3159,26 @@ views:
             color: "{{ 'yellow' if is_state(entity, 'on') else 'disabled' }}"
             vertical: false
             grid_options:
-              columns: 12
+              columns: 6
+              rows: 1
+            tap_action:
+              action: toggle
+          # The other socket of the same plug, its meter counts both
+          - <<: *toggle_base
+            hold_action: *toggle_hold_action
+            type: *toggle_type
+            entity: switch.balcony_plug_2
+            primary: Socket right
+            secondary: >-
+              {% if is_state(entity, 'on') %}On · {{ states('sensor.balcony_plug_power') }} W
+              {% elif is_state(entity, 'off') %}Off
+              {% else %}Unavailable
+              {% endif %}
+            icon: mdi:power-socket-eu
+            color: "{{ 'green' if is_state(entity, 'on') else 'disabled' }}"
+            vertical: false
+            grid_options:
+              columns: 6
               rows: 1
             tap_action:
               action: toggle
@@ -3958,7 +3910,6 @@ views:
               pipeline_id: 01m5zme405yy9kmsr49dbazjpq
               start_listening: false
 
-      # The same cards as on the Living room, Balcony and Bedroom tabs, defined here first for their anchors
       - type: grid
         cards:
           - type: custom:bubble-card
@@ -6140,7 +6091,7 @@ views:
             catalog: sensor.notification_catalog
 
   # Range, timelines (two columns wide) and the % per device (sensors in packages/uptime.yaml)
-  # Appliances: the desk, fridge, laundry, coffee machine and robot vacuum. The room tabs show some of the same cards
+  # Appliances: the desk, fridge, laundry, coffee machine and robot vacuum
   - title: Appliances
     path: appliances
     visible:
@@ -9951,648 +9902,6 @@ views:
                 action: url
                 url_path: https://my.smartthings.com
 
-  # One tab per room. Printer and Hall cards are defined in Monitor and shown there too
-  - title: Living room
-    path: living-room
-    visible:
-      - user: 276c6c52cb474dd9bdf6dac5ca4fad31 # Alexander
-      - user: 06ec04272df9426db1d4322dfc5bda92 # Natallia
-    icon: mdi:sofa
-    type: sections
-    max_columns: 4
-    sections:
-      - type: grid
-        cards:
-          - type: custom:bubble-card
-            card_type: separator
-            name: Living room
-            icon: mdi:sofa
-            grid_options:
-              columns: full
-          - <<: *guests_card_base
-            card:
-              <<: *guests_base
-              vertical: false
-              grid_options:
-                columns: 12
-                rows: 2
-          - <<: *guests_room_base
-            layout: horizontal
-            grid_options:
-              columns: 12
-              rows: 1
-          - <<: *leak_base
-            entity: *leak_entity
-            primary: Water leak
-          - type: heading
-            heading: Climate
-            heading_style: subtitle
-          - &room_now_temperature
-            <<: &room_now_temperature_base
-              <<: *temperature_base
-              tap_action: *temperature_tap_action
-              color: *temperature_color
-              primary: Temperature
-              secondary: *room_temperature_secondary
-              icon: mdi:thermometer
-              grid_options:
-                columns: 6
-                rows: 1
-            # Orange when dry under 30 %, green up to 60 %, blue above
-            entity: sensor.room_temperature_living_room
-          - &room_now_humidity
-            <<: &room_now_humidity_base
-              type: custom:mushroom-template-card
-              primary: Humidity
-              secondary: "{{ 'Unavailable' if states(entity) in ['unavailable', 'unknown'] else states(entity) ~ ' %' }}"
-              icon: mdi:water-percent
-              color: >-
-                {% set value = states(entity) | float(none) %}
-                {{ 'disabled' if value is none else ('orange' if value < 30 else ('green' if value <= 60 else 'blue')) }}
-              grid_options:
-                columns: 6
-                rows: 1
-              tap_action:
-                action: more-info
-            entity: sensor.living_room_temperature_screen_humidity
-          - <<: *room_target_base
-            entity: *room_target_entity
-            secondary: *room_target_secondary
-            icon: *room_target_icon
-            primary: Target
-            grid_options:
-              columns: 6
-              rows: 1
-          - <<: *room_boost_living_room_base
-            entity: *room_boost_living_room_entity
-            tap_action: *room_boost_living_room_tap_action
-            primary: *room_boost_living_room_primary
-            features_position: *room_boost_living_room_features_position
-            grid_options:
-              columns: 6
-              rows: 1
-          - *window_living_room_balcony
-          - *window_living_room_kitchen
-          - type: heading
-            heading: Blinds
-            heading_style: subtitle
-          - *blinds_card
-          - *scene
-          - *blinds_open_card
-          - *blinds_toggle_balcony_card
-          - *blinds_stop_card
-          - *blinds_slats_open_card
-          - *blinds_slats_close_card
-
-      - type: grid
-        cards:
-          - type: custom:bubble-card
-            card_type: separator
-            name: Coffee machine
-            grid_options:
-              columns: full
-          # Off/on and Make side by side, the cards live in card_templates
-          - *coffee_power
-          - *coffee_power_on
-          - *coffee_make
-          - *coffee_drink
-          - *coffee_strength
-          - *coffee_aroma
-          - *coffee_taste
-          - *coffee_amount
-          - *coffee_milk
-          - *coffee_two_cups
-          - *coffee_button
-          - *coffee_calc_n_clean
-          - *coffee_rinse_milk
-          - type: heading
-            heading: Fridge
-            heading_style: subtitle
-          # Tap opens the target, so it can be changed
-          - *fridge
-          - *fridge_freezer
-          - *fridge_rapid_fridge
-          - *fridge_rapid_freezing
-          - *fridge_ice_cubes
-          - *fridge_brighten_gradually
-          - *fridge_door_alarm
-
-      - type: grid
-        cards:
-          # The same cards as on the Light & media tab
-          - type: custom:bubble-card
-            card_type: separator
-            name: TV
-            grid_options:
-              columns: full
-          - *player
-          - *tv_cast
-          - *tv_cast_volume
-          - *movie_mode
-          - type: heading
-            heading: PS5
-            heading_style: subtitle
-          - *ps5_power
-          - *ps5_game
-          - *game_mode
-          - type: heading
-            heading: Laptop
-            heading_style: subtitle
-          - type: custom:mushroom-template-card
-            entity: binary_sensor.laptop_online
-            primary: Laptop
-            secondary: "{{ 'Online' if is_state(entity, 'on') else 'Offline' }}"
-            icon: mdi:laptop
-            color: "{{ 'green' if is_state(entity, 'on') else 'disabled' }}"
-            grid_options:
-              columns: 12
-              rows: 1
-            tap_action:
-              action: more-info
-
-      - type: grid
-        cards:
-          # The same cards as on the Light & media tab
-          - type: custom:bubble-card
-            card_type: separator
-            name: Twinkly
-            icon: mdi:string-lights
-            grid_options:
-              columns: full
-          - *twinkly_mode
-          - *twinkly_effect
-          - *twinkly
-          - *twinkly_speed
-          - *twinkly_rotation
-          - *twinkly_rotation_effects
-
-  - title: Bedroom
-    path: bedroom
-    visible:
-      - user: 276c6c52cb474dd9bdf6dac5ca4fad31 # Alexander
-      - user: 06ec04272df9426db1d4322dfc5bda92 # Natallia
-    icon: mdi:bed
-    type: sections
-    max_columns: 2
-    sections:
-      - type: grid
-        cards:
-          - type: custom:bubble-card
-            card_type: separator
-            name: Bedroom
-            icon: mdi:bed
-            grid_options:
-              columns: full
-          - <<: *in_bed_base
-            vertical: false
-            grid_options:
-              columns: 12
-              rows: 1
-          - type: heading
-            heading: Climate
-            heading_style: subtitle
-          - <<: *temperature_base
-            grid_options: *temperature_grid_options
-            tap_action: *temperature_tap_action
-            color: *temperature_color
-            entity: sensor.room_temperature_bedroom
-            primary: Temperature
-            secondary: *room_temperature_secondary
-            icon: mdi:thermometer
-          - <<: *room_target_bedroom_base
-            primary: Target
-            grid_options:
-              columns: 6
-              rows: 1
-          - <<: *room_boost_bedroom_base
-            primary: *room_boost_living_room_primary
-            features_position: *room_boost_living_room_features_position
-            grid_options:
-              columns: 6
-              rows: 1
-          - *window_bedroom
-
-      - type: grid
-        cards:
-          - type: custom:bubble-card
-            card_type: separator
-            name: Curtains
-            icon: mdi:curtains
-            grid_options:
-              columns: full
-          - *curtains_cover
-
-  - title: Office
-    path: office
-    visible:
-      - user: 276c6c52cb474dd9bdf6dac5ca4fad31 # Alexander
-      - user: 06ec04272df9426db1d4322dfc5bda92 # Natallia
-    icon: mdi:desk
-    type: sections
-    max_columns: 2
-    sections:
-      - type: grid
-        cards:
-          - type: custom:bubble-card
-            card_type: separator
-            name: Office
-            icon: mdi:chair-rolling
-            grid_options:
-              columns: full
-          - <<: *guests_card_base
-            card:
-              <<: *guests_base
-              vertical: false
-              grid_options:
-                columns: 12
-                rows: 2
-          - <<: *guests_room_base
-            layout: horizontal
-            grid_options:
-              columns: 12
-              rows: 1
-          - type: heading
-            heading: Climate
-            heading_style: subtitle
-          - <<: *temperature_base
-            grid_options: *temperature_grid_options
-            tap_action: *temperature_tap_action
-            color: *temperature_color
-            entity: sensor.room_temperature_office
-            primary: Temperature
-            secondary: *room_temperature_secondary
-            icon: mdi:thermometer
-          - <<: *room_target_office_base
-            primary: Target
-            grid_options:
-              columns: 6
-              rows: 1
-          - <<: *room_boost_office_base
-            primary: *room_boost_living_room_primary
-            features_position: *room_boost_living_room_features_position
-            grid_options:
-              columns: 6
-              rows: 1
-          - *window_office
-
-      - type: grid
-        cards:
-          - type: custom:bubble-card
-            card_type: separator
-            name: Desk
-            icon: mdi:desk
-            grid_options:
-              columns: full
-          - *desk_up
-          - *desk_down
-          - type: heading
-            heading: Cube Matrix
-            heading_style: subtitle
-          - *cube_slider
-          - type: custom:mushroom-template-card
-            entity: select.cube_matrix_192_168_101_121_background
-            primary: Background
-            secondary: "{{ states(entity) }}"
-            icon: mdi:image-filter-hdr
-            color: yellow
-            features_position: bottom
-            features:
-              - type: select-options
-            grid_options:
-              columns: 12
-              rows: 2
-            tap_action:
-              action: more-info
-          - <<: *toggle_base
-            secondary: *toggle_secondary
-            color: *toggle_color
-            vertical: *toggle_vertical
-            tap_action: *toggle_tap_action
-            hold_action: *toggle_hold_action
-            type: *toggle_type
-            entity: automation.cube_another_frog_every_hour
-            primary: Frog every hour
-            icon: frog:frog-face
-            grid_options:
-              columns: 6
-              rows: 2
-          - <<: *toggle_base
-            secondary: *paused_secondary
-            color: *paused_color
-            vertical: *toggle_vertical
-            tap_action: *toggle_tap_action
-            hold_action: *toggle_hold_action
-            entity: input_boolean.cube_events_paused
-            primary: Event animations
-            icon: mdi:animation-play
-            type: custom:frog-bar-card
-            bar: null
-            hint: *cube_event_animations_hint
-            grid_options:
-              columns: 6
-              rows: 2
-          - type: heading
-            heading: Printer
-            heading_style: subtitle
-          - *ink
-          - *printer_black
-          - *printer_colour
-          - type: heading
-            heading: PC
-            heading_style: subtitle
-          - type: custom:mushroom-template-card
-            entity: binary_sensor.pc_online
-            primary: PC
-            secondary: "{{ 'Online' if is_state(entity, 'on') else 'Offline' }}"
-            icon: mdi:desktop-tower-monitor
-            color: "{{ 'green' if is_state(entity, 'on') else 'disabled' }}"
-            grid_options:
-              columns: 12
-              rows: 1
-            tap_action:
-              action: more-info
-
-  - title: Master bathroom
-    path: master-bathroom
-    visible:
-      - user: 276c6c52cb474dd9bdf6dac5ca4fad31 # Alexander
-      - user: 06ec04272df9426db1d4322dfc5bda92 # Natallia
-    icon: mdi:shower-head
-    type: sections
-    max_columns: 2
-    sections:
-      - type: grid
-        cards:
-          - type: custom:bubble-card
-            card_type: separator
-            name: Master bathroom
-            icon: mdi:shower-head
-            grid_options:
-              columns: full
-          - <<: *leak_base
-            entity: binary_sensor.leak_sensor_master_bathroom_water_leak
-            primary: Water leak
-          - type: heading
-            heading: Climate
-            heading_style: subtitle
-          - <<: *room_now_temperature_base
-            entity: sensor.room_temperature_master_bathroom
-          - <<: *room_now_humidity_base
-            entity: sensor.master_bathroom_temperature_sensor_humidity
-          - <<: *room_target_master_base
-            primary: Target
-            grid_options:
-              columns: 6
-              rows: 1
-          - <<: *room_boost_master_bathroom_base
-            primary: *room_boost_living_room_primary
-            features_position: *room_boost_living_room_features_position
-            grid_options:
-              columns: 6
-              rows: 1
-          - <<: *toggle_base
-            secondary: *toggle_secondary
-            tap_action: *toggle_tap_action
-            hold_action: *toggle_hold_action
-            type: *toggle_type
-            entity: switch.master_floor_warming
-            primary: Floor warming
-            icon: mdi:heating-coil
-            color: "{{ 'deep-orange' if is_state(entity, 'on') else 'disabled' }}"
-            grid_options:
-              columns: 6
-              rows: 1
-            vertical: false
-          - <<: *timed_floor_master_base
-            grid_options:
-              columns: 6
-              rows: 1
-            vertical: false
-            features_position: inline
-          - <<: *timed_towel_master_row_base
-            grid_options:
-              columns: 12
-              rows: 1
-            vertical: false
-            features_position: inline
-
-      - type: grid
-        cards:
-          - type: custom:bubble-card
-            card_type: separator
-            name: Laundry
-            grid_options:
-              columns: full
-          - *laundry_washer
-          - *laundry_dryer
-          - *laundry_unloaded
-
-  - title: Guest bathroom
-    path: guest-bathroom
-    visible:
-      - user: 276c6c52cb474dd9bdf6dac5ca4fad31 # Alexander
-      - user: 06ec04272df9426db1d4322dfc5bda92 # Natallia
-    icon: mdi:shower
-    type: sections
-    max_columns: 2
-    sections:
-      - type: grid
-        cards:
-          - type: custom:bubble-card
-            card_type: separator
-            name: Guest bathroom
-            icon: mdi:shower
-            grid_options:
-              columns: full
-          - type: heading
-            heading: Climate
-            heading_style: subtitle
-          - type: custom:mushroom-template-card
-            entity: sensor.room_temperature_guest_bathroom
-            primary: Temperature
-            secondary: *room_temperature_secondary
-            icon: mdi:thermometer
-            color: "{{ 'disabled' if states(entity) | float(none) is none else 'light-blue' }}"
-            grid_options:
-              columns: 12
-              rows: 1
-            tap_action:
-              action: more-info
-          - <<: *room_target_guest_base
-            primary: Target
-            grid_options:
-              columns: 6
-              rows: 1
-          - <<: *room_boost_guest_bathroom_base
-            primary: *room_boost_living_room_primary
-            features_position: *room_boost_living_room_features_position
-            grid_options:
-              columns: 6
-              rows: 1
-          - <<: *toggle_base
-            secondary: *toggle_secondary
-            tap_action: *toggle_tap_action
-            hold_action: *toggle_hold_action
-            type: *toggle_type
-            entity: switch.guest_floor_warming
-            primary: Floor warming
-            icon: mdi:heating-coil
-            color: "{{ 'deep-orange' if is_state(entity, 'on') else 'disabled' }}"
-            grid_options:
-              columns: 6
-              rows: 1
-            vertical: false
-          - <<: *timed_floor_guest_base
-            grid_options:
-              columns: 6
-              rows: 1
-            vertical: false
-            features_position: inline
-          - <<: *timed_towel_guest_row_base
-            grid_options:
-              columns: 12
-              rows: 1
-            vertical: false
-            features_position: inline
-
-  - title: Hall
-    path: hall
-    visible:
-      - user: 276c6c52cb474dd9bdf6dac5ca4fad31 # Alexander
-      - user: 06ec04272df9426db1d4322dfc5bda92 # Natallia
-    icon: mdi:door-open
-    type: sections
-    max_columns: 2
-    sections:
-      - type: grid
-        cards:
-          - type: custom:bubble-card
-            card_type: separator
-            name: Hall
-            icon: mdi:wardrobe-outline
-            grid_options:
-              columns: full
-          - <<: *remote_popup_button_base
-            primary: Robot vacuum
-            icon: mdi:robot-vacuum
-            color: blue
-            grid_options:
-              columns: 12
-              rows: 1
-            tap_action:
-              action: navigate
-              navigation_path: "#robot"
-          - type: heading
-            heading: Climate
-            heading_style: subtitle
-          - <<: *temperature_base
-            grid_options: *temperature_grid_options
-            tap_action: *temperature_tap_action
-            color: *temperature_color
-            entity: sensor.room_temperature_hall
-            primary: Temperature
-            secondary: *room_temperature_secondary
-            icon: mdi:thermometer
-          - type: heading
-            heading: Network
-            heading_style: subtitle
-          - *hall_qbittorrent
-          - *hall_slow_downloads
-          - *hall_restart_bridge
-          - type: custom:bubble-card
-            card_type: pop-up
-            hash: "#robot"
-            name: Robot vacuum
-            icon: mdi:robot-vacuum
-            cards: *robot_popup_cards
-
-  - title: Balcony
-    path: balcony
-    visible:
-      - user: 276c6c52cb474dd9bdf6dac5ca4fad31 # Alexander
-      - user: 06ec04272df9426db1d4322dfc5bda92 # Natallia
-    icon: mdi:balcony
-    type: sections
-    max_columns: 2
-    sections:
-      - type: grid
-        cards:
-          - type: custom:bubble-card
-            card_type: separator
-            name: Balcony
-            icon: mdi:balcony
-            grid_options:
-              columns: full
-          - type: heading
-            heading: Climate
-            heading_style: subtitle
-          - <<: *room_now_temperature_base
-            entity: sensor.balcony_temperature_sensor_temperature
-          - <<: *room_now_humidity_base
-            entity: sensor.balcony_temperature_sensor_humidity
-          - <<: *window_living_room_balcony_base
-            entity: *window_living_room_balcony_entity
-            primary: *window_living_room_balcony_primary
-            grid_options:
-              columns: 12
-              rows: 1
-          # The door blind holds while the balcony window is open (scripts/blinds.yaml), its slats still turn
-          - type: heading
-            heading: Door
-            heading_style: subtitle
-          - *door_blind_cover
-          - *blinds_open_door_card
-          - *blinds_close_door_card
-          - type: heading
-            heading: Lights
-            heading_style: subtitle
-          - *balcony_string_lights
-          - *balcony_string_lights_slider
-          - *balcony_lights_scene
-          - *balcony_lights_music
-          - *balcony_lights_music_sensitivity
-          - *balcony_lights_music_auto_color
-          # One meter for both sockets, so each button shows the plug's total power
-          - type: heading
-            heading: Plug
-            heading_style: subtitle
-          - <<: *toggle_base
-            hold_action: *toggle_hold_action
-            type: *toggle_type
-            entity: switch.balcony_plug_1
-            primary: Socket left (lights)
-            secondary: >-
-              {% if is_state(entity, 'on') %}On · {{ states('sensor.balcony_plug_power') }} W
-              {% elif is_state(entity, 'off') %}Off · {{ states('sensor.balcony_plug_power') }} W
-              {% else %}Unavailable
-              {% endif %}
-            icon: mdi:string-lights
-            color: "{{ 'yellow' if is_state(entity, 'on') else 'disabled' }}"
-            vertical: false
-            grid_options:
-              columns: 6
-              rows: 1
-            tap_action:
-              action: toggle
-          - <<: *toggle_base
-            hold_action: *toggle_hold_action
-            type: *toggle_type
-            entity: switch.balcony_plug_2
-            primary: Socket right
-            secondary: >-
-              {% if is_state(entity, 'on') %}On · {{ states('sensor.balcony_plug_power') }} W
-              {% elif is_state(entity, 'off') %}Off · {{ states('sensor.balcony_plug_power') }} W
-              {% else %}Unavailable
-              {% endif %}
-            icon: mdi:power-socket-eu
-            color: "{{ 'green' if is_state(entity, 'on') else 'disabled' }}"
-            vertical: false
-            grid_options:
-              columns: 6
-              rows: 1
-            tap_action:
-              action: toggle
-
   - title: Wellness
     path: wellness
     visible:
@@ -11129,8 +10438,34 @@ views:
           - type: heading
             heading: Climate
             heading_style: subtitle
-          - *room_now_temperature
-          - *room_now_humidity
+          - &room_now_temperature
+            <<: &room_now_temperature_base
+              <<: *temperature_base
+              tap_action: *temperature_tap_action
+              color: *temperature_color
+              primary: Temperature
+              secondary: *room_temperature_secondary
+              icon: mdi:thermometer
+              grid_options:
+                columns: 6
+                rows: 1
+            entity: sensor.room_temperature_living_room
+          # Orange when dry under 30 %, green up to 60 %, blue above
+          - &room_now_humidity
+            <<: &room_now_humidity_base
+              type: custom:mushroom-template-card
+              primary: Humidity
+              secondary: "{{ 'Unavailable' if states(entity) in ['unavailable', 'unknown'] else states(entity) ~ ' %' }}"
+              icon: mdi:water-percent
+              color: >-
+                {% set value = states(entity) | float(none) %}
+                {{ 'disabled' if value is none else ('orange' if value < 30 else ('green' if value <= 60 else 'blue')) }}
+              grid_options:
+                columns: 6
+                rows: 1
+              tap_action:
+                action: more-info
+            entity: sensor.living_room_temperature_screen_humidity
           - <<: *room_target_base
             entity: *room_target_entity
             secondary: *room_target_secondary
@@ -11214,7 +10549,6 @@ views:
           - *ps5_power
           - *ps5_game
           - *game_mode
-          # The same cards as on the Living room tab, without Calc'n'Clean
           - type: heading
             heading: Coffee machine
             heading_style: subtitle

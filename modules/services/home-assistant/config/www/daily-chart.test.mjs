@@ -347,6 +347,28 @@ test("climate chart: a band shades the background while on, in the hover, and hi
   assert.equal(card.bands.length, 0);
 });
 
+test("climate chart: the legend has one line per group, in the order they first come", () => {
+  const card = new t.FrogClimateChart();
+  card.setConfig({
+    title: "Groups",
+    series: [
+      { entity: "sensor.a", name: "Room A", color: "#f00", group: "Rooms" },
+      { entity: "sensor.b", name: "Sensor B", color: "#0f0", group: "Sensors" },
+      { entity: "sensor.c", name: "Room C", color: "#00f", group: "Rooms" },
+    ],
+    bands: [{ name: "Heat", states: "binary_sensor.a", color: "#ff0", group: "Heating" }],
+  });
+  card.period = t.period("Day", 1);
+  card.data = { statPeriod: "5minute", stats: {}, history: {}, bandHistory: {} };
+  card.shadowRoot.querySelectorAll = () => [];
+  card.render();
+  const html = card.shadowRoot.innerHTML;
+  const lines = html.split('<div class="legend">').slice(1).map((line) => line.split("</div>")[0]);
+  assert.equal(lines.length, 3);
+  assert.ok(lines[0].startsWith("<b>Rooms</b>") && lines[0].includes("Room A") && lines[0].includes("Room C"));
+  assert.ok(lines[1].includes("Sensor B") && lines[2].includes("Heat"));
+});
+
 test("on time: entities merged into blocks while any is on", () => {
   const history = {
     "binary_sensor.a": [{ s: "off", lu: at(10, 0) / 1000 }, { s: "on", lu: at(10, 8) / 1000 }, { s: "off", lu: at(10, 10) / 1000 }],
