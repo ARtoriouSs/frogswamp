@@ -1701,7 +1701,8 @@ views:
               {%- if start and end %} · {{ start | timestamp_custom('%H:%M') }}–{{ end | timestamp_custom('%H:%M') }}{% endif %}
               {{- ' · on' if is_state('binary_sensor.night_heating', 'on') and is_state('input_boolean.room_target_change_night_paused', 'off') }}
             icon: mdi:weather-night
-            color: "{{ 'deep-purple' if is_state('binary_sensor.night_heating', 'on') and is_state('input_boolean.room_target_change_night_paused', 'off') else 'disabled' }}"
+            # Coloured while enabled, grey while disabled
+            color: "{{ 'disabled' if is_state('input_boolean.room_target_change_night_paused', 'on') else 'deep-purple' }}"
           - <<: *target_change_night_base
             tap_action:
               action: perform-action
@@ -1718,7 +1719,7 @@ views:
               {%- if start and end %} · {{ start | timestamp_custom('%H:%M') }}–{{ end | timestamp_custom('%H:%M') }}{% endif %}
               {{- ' · on' if is_state('binary_sensor.morning_warmup', 'on') and is_state('input_boolean.room_target_change_morning_paused', 'off') }}
             icon: mdi:weather-sunset-up
-            color: "{{ 'amber' if is_state('binary_sensor.morning_warmup', 'on') and is_state('input_boolean.room_target_change_morning_paused', 'off') else 'disabled' }}"
+            color: "{{ 'disabled' if is_state('input_boolean.room_target_change_morning_paused', 'on') else 'yellow' }}"
           # The monthly calibration of the radiator valves in summer, so their pins don't stick
           - <<: *toggle_base
             color: *toggle_color
