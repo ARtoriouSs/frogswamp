@@ -5520,8 +5520,7 @@ views:
             entity: binary_sensor.office_window_sensor_contact
             primary: Office
 
-      - &security_car
-        type: grid
+      - type: grid
         cards:
           - type: custom:bubble-card
             card_type: separator
@@ -5544,7 +5543,8 @@ views:
             primary: Doors lock
             secondary: &security_lock_secondary "{{ 'Unlocked' if is_state(entity, 'on') else ('Locked' if is_state(entity, 'off') else 'Unavailable') }}"
             icon: &security_lock_icon "{{ 'mdi:lock-open-variant' if is_state(entity, 'on') else 'mdi:lock' }}"
-          - <<: *security_lock_base
+          - &security_trunk_lock
+            <<: *security_lock_base
             secondary: *security_lock_secondary
             icon: *security_lock_icon
             entity: binary_sensor.garage_audi_a5_sportback_trunk_locked
@@ -5556,23 +5556,28 @@ views:
             entity: binary_sensor.garage_audi_a5_sportback_door_front_left
             primary: Front left door
             icon: mdi:car-door
-          - <<: *security_door_base
+          - &security_door_front_right
+            <<: *security_door_base
             entity: binary_sensor.garage_audi_a5_sportback_door_front_right
             primary: Front right door
             icon: mdi:car-door
-          - <<: *security_door_base
+          - &security_door_rear_left
+            <<: *security_door_base
             entity: binary_sensor.garage_audi_a5_sportback_door_rear_left
             primary: Rear left door
             icon: mdi:car-door
-          - <<: *security_door_base
+          - &security_door_rear_right
+            <<: *security_door_base
             entity: binary_sensor.garage_audi_a5_sportback_door_rear_right
             primary: Rear right door
             icon: mdi:car-door
-          - <<: *security_door_base
+          - &security_trunk_open
+            <<: *security_door_base
             entity: binary_sensor.garage_audi_a5_sportback_trunk_open
             primary: Trunk
             icon: mdi:car-back
-          - <<: *security_door_base
+          - &security_hood_open
+            <<: *security_door_base
             entity: binary_sensor.garage_audi_a5_sportback_hood_open
             primary: Hood
             icon: mdi:car
@@ -5847,7 +5852,7 @@ views:
         cards:
           - type: custom:bubble-card
             card_type: separator
-            name: Garage
+            name: Car
             icon: mdi:car
             grid_options:
               columns: full
@@ -5863,8 +5868,39 @@ views:
             icon: mdi:thermometer
             color: light-blue
           - type: heading
-            heading: Car
+            heading: State
             heading_style: subtitle
+          - &car
+            <<: &car_base
+              <<: *car_fuel_base
+              grid_options:
+                columns: 6
+                rows: 2
+              vertical: true
+            entity: *car_fuel_entity
+            bar: *car_fuel_bar
+            primary: *car_fuel_primary
+            secondary: *car_fuel_secondary
+            icon: *car_fuel_icon
+            color: *car_fuel_color
+          - <<: *car_base
+            entity: sensor.garage_audi_a5_sportback_odometer
+            bar: null
+            primary: Odometer
+            secondary: *odometer_km
+            icon: mdi:counter
+            color: grey
+          - *car_refresh
+
+      # The locks and the car sensors from the Security tab
+      - type: grid
+        cards:
+          - type: custom:bubble-card
+            card_type: separator
+            name: Locks
+            icon: mdi:lock
+            grid_options:
+              columns: full
           - <<: *info_base
             grid_options: *info_grid_options
             type: *info_type
@@ -5882,30 +5918,14 @@ views:
               {{ 'red' if is_state('binary_sensor.garage_audi_a5_sportback_doors_open', 'on')
                  or is_state('binary_sensor.garage_audi_a5_sportback_windows_open', 'on')
                  or is_state('binary_sensor.garage_audi_a5_sportback_trunk_open', 'on') else 'green' }}
-          - &car
-            <<: &car_base
-              <<: *car_fuel_base
-              grid_options:
-                columns: 4
-                rows: 2
-              vertical: true
-            entity: *car_fuel_entity
-            bar: *car_fuel_bar
-            primary: *car_fuel_primary
-            secondary: *car_fuel_secondary
-            icon: *car_fuel_icon
-            color: *car_fuel_color
-          - <<: *car_base
-            entity: sensor.garage_audi_a5_sportback_odometer
-            bar: null
-            primary: Odometer
-            secondary: *odometer_km
-            icon: mdi:counter
-            color: grey
           # lock sensors: off means locked
           - <<: *car_base
             entity: binary_sensor.garage_audi_a5_sportback_doors_locked
             bar: null
+            vertical: false
+            grid_options:
+              columns: 12
+              rows: 1
             primary: Lock
             secondary: >-
               {% set doors = is_state(entity, 'off') %}{% set trunk = is_state('binary_sensor.garage_audi_a5_sportback_trunk_locked', 'off') %}
@@ -5914,10 +5934,14 @@ views:
               {{ 'mdi:lock' if is_state(entity, 'off') and is_state('binary_sensor.garage_audi_a5_sportback_trunk_locked', 'off') else 'mdi:lock-open-variant' }}
             color: >-
               {{ 'green' if is_state(entity, 'off') and is_state('binary_sensor.garage_audi_a5_sportback_trunk_locked', 'off') else 'red' }}
-          - *car_refresh
-
-      # The car sensors from the Security tab
-      - *security_car
+          - *security_lock
+          - *security_trunk_lock
+          - *security_door
+          - *security_door_front_right
+          - *security_door_rear_left
+          - *security_door_rear_right
+          - *security_trunk_open
+          - *security_hood_open
 
   - title: Monitor
     path: monitor
