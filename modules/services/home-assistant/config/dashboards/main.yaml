@@ -4556,14 +4556,16 @@ views:
                     icon: mdi:gamepad-variant
                     media_controls: []
                     volume_controls: []
+                  # On with the TV and the PS5, off when the PS5 goes offline or 36 h later (automations/game_time.yaml)
                   - &game_mode
                     <<: *run_base
                     hold_action:
                       action: more-info
-                    entity: script.game_mode
+                    entity: input_boolean.game_time
                     primary: Game time
+                    secondary: "{{ 'On' if is_state(entity, 'on') else 'Off' }}"
                     icon: mdi:sony-playstation
-                    color: purple
+                    color: "{{ 'purple' if is_state(entity, 'on') else 'disabled' }}"
                     grid_options:
                       columns: 12
                       rows: 1
@@ -4571,7 +4573,7 @@ views:
                       action: perform-action
                       perform_action: script.turn_on
                       target:
-                        entity_id: script.game_mode
+                        entity_id: script.game_time_toggle
           - type: custom:expander-card
             storage-id: light_music
             expanded: false

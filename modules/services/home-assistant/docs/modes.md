@@ -34,6 +34,8 @@ HA reads the calendar through **Remote Calendar**, added in the UI with the cale
 
 **TV mode** (`input_boolean.tv_mode`, the TV mode button) turns the TV on, and while it's on the living room blind slats keep the sun out (see Slats follow the sun in [lights](lights.md)). The TV turned on another way (its remote, voice) doesn't start it; the TV turning off in any way ends it (`config/automations/movie_mode.yaml`). `script.tv_mode` turns it on (NeonPlan, voice), `script.tv_mode_off` turns the TV off and ends it. **Game mode** (`script.game_mode`) turns on the TV and the PS5, and fails if the PS5 is fully off or not reachable. When the last person leaves, the TV turns off and the PS5 goes to rest mode. The floor thermostat screens go to their Vacation level and come back at day or night brightness. If the qBittorrent speed limit (`switch.qbittorrent_alternative_speed`) is on when the last person leaves or Vacation starts, it is turned off. It comes back when Vacation is off and someone is home (`input_boolean.torrent_limit_paused` remembers it). Turning the limit on by hand while away clears that, so nothing changes on return.
 
+**Game time** (`input_boolean.game_time`, `packages/game_time.yaml`, the Game time button on the Light & media tab). Turning it on runs `script.game_mode` (TV and PS5 on); a tap while it's on turns it off. It turns off by itself when the PS5 goes offline after it started (`binary_sensor.ps5_online`), or 36 h later if the PS5 never goes offline (`automations/game_time.yaml`).
+
 
 ## Arm mode
 

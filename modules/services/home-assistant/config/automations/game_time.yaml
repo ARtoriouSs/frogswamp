@@ -1,0 +1,22 @@
+# Game time (packages/game_time.yaml) ends when the PS5 goes offline after it started, or 36 h after it was turned
+# on if the PS5 never goes offline
+- id: repo_game_time_off
+  alias: "Game time: off when the PS5 goes offline or after 36 h"
+  mode: single
+  triggers:
+    - trigger: state
+      entity_id: binary_sensor.ps5_online
+      from: "on"
+      to: "off"
+    - trigger: state
+      entity_id: input_boolean.game_time
+      to: "on"
+      for: "36:00:00"
+  conditions:
+    - condition: state
+      entity_id: input_boolean.game_time
+      state: "on"
+  actions:
+    - action: input_boolean.turn_off
+      target:
+        entity_id: input_boolean.game_time
