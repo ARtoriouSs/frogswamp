@@ -179,7 +179,7 @@ card_templates:
     primary: &run_primary TV mode
     secondary: &run_secondary "{{ 'On · TV on, slats keep the sun out' if is_state(entity, 'on') else 'Off' }}"
     icon: &run_icon mdi:television-shimmer
-    color: &run_color "{{ 'red' if is_state(entity, 'on') else 'disabled' }}"
+    color: &run_color "{{ 'purple' if is_state(entity, 'on') else 'disabled' }}"
     grid_options: &run_grid_options
       columns: 6
       rows: 1
@@ -559,7 +559,7 @@ card_templates:
     primary: Drink
     secondary: "{{ states(entity) }}"
     icon: mdi:coffee
-    color: brown
+    color: blue
     features_position: bottom
     features:
       - type: select-options
@@ -584,7 +584,7 @@ card_templates:
       primary: Strength
       secondary: "{{ state_translated(entity) }}"
       icon: mdi:coffee-maker-outline
-      color: brown
+      color: blue
       features_position: bottom
       features:
         - type: select-options
@@ -607,7 +607,7 @@ card_templates:
       primary: Aroma
       secondary: "{{ state_translated(entity) }}"
       icon: mdi:scent
-      color: brown
+      color: blue
       features_position: bottom
       features:
         - type: select-options
@@ -639,7 +639,7 @@ card_templates:
         {%- set aroma = states('sensor.living_room_coffee_machine_aroma_alt') %}
         {%- if has_value('sensor.living_room_coffee_machine_aroma_alt') %} · {{ aroma.split('.')[-1] | capitalize }}{% endif %}
       icon: mdi:coffee-maker-outline
-      color: brown
+      color: light-blue
       tap_action:
         action: none
     grid_options:
@@ -661,7 +661,7 @@ card_templates:
       primary: Amount
       secondary: "{{ states(entity) | int(0) }} mL"
       icon: mdi:cup-outline
-      color: brown
+      color: blue
       features_position: bottom
       features:
         - type: numeric-input
@@ -685,7 +685,7 @@ card_templates:
       primary: Milk
       secondary: "{{ state_translated(entity) }}"
       icon: mdi:cup
-      color: brown
+      color: blue
       features_position: bottom
       features:
         - type: select-options
@@ -702,7 +702,7 @@ card_templates:
     entity: script.coffee_make
     primary: "Make {{ states('input_select.coffee_beverage') | lower }}"
     icon: mdi:coffee-to-go
-    color: brown
+    color: blue
     grid_options:
       columns: 6
       rows: 1
@@ -729,7 +729,7 @@ card_templates:
       entity: switch.living_room_coffee_machine_multiple_beverages
       primary: Two cups
       icon: mdi:coffee-outline
-      color: "{{ 'brown' if is_state(entity, 'on') else 'disabled' }}"
+      color: "{{ 'green' if is_state(entity, 'on') else 'disabled' }}"
       vertical: false
       tap_action:
         action: toggle
@@ -802,7 +802,7 @@ card_templates:
         {% endfor %}
         {{ ns.names | join(', ') if ns.names else 'Whole home' }}
       icon: mdi:play
-      color: "{{ 'green' if has_value(entity) else 'disabled' }}"
+      color: "{{ 'blue' if has_value(entity) else 'disabled' }}"
       tap_action:
         action: perform-action
         perform_action: script.robot_clean_selected
@@ -830,7 +830,7 @@ card_templates:
       primary: Pause / Dock
       secondary: Tap to pause, hold to dock
       icon: mdi:pause
-      color: amber
+      color: blue
       tap_action:
         action: perform-action
         perform_action: vacuum.pause
@@ -847,7 +847,7 @@ card_templates:
       primary: Resume / Dock
       secondary: Tap to resume, hold to dock
       icon: mdi:play
-      color: green
+      color: blue
       tap_action:
         action: perform-action
         perform_action: vacuum.start
@@ -900,7 +900,7 @@ card_templates:
       {% else %}Nothing to unload
       {% endif %}
     icon: mdi:basket-check
-    color: "{{ 'amber' if is_state(entity, 'on') else 'disabled' }}"
+    color: "{{ 'blue' if is_state(entity, 'on') else 'disabled' }}"
     grid_options:
       columns: 12
       rows: 1
@@ -933,7 +933,7 @@ card_templates:
     primary: Odometer
     secondary: &odometer_km "{{ states(entity) | int(0) | string | regex_replace('(?<=\\d)(?=(\\d{3})+$)', ' ') }} km"
     icon: mdi:counter
-    color: grey
+    color: light-blue
   # Refresh the car data
   - &car_refresh
     type: custom:mushroom-template-card
@@ -943,7 +943,7 @@ card_templates:
       {% set reported = as_timestamp(states('sensor.garage_audi_a5_sportback_vehicle_last_reported'), none) %}
       {{ 'Last report: ' ~ reported | timestamp_custom('%d.%m %H:%M') if reported is not none else 'Last report: unknown' }}
     icon: mdi:refresh
-    color: grey
+    color: blue
     grid_options:
       columns: 12
       rows: 1
@@ -979,7 +979,7 @@ views:
             entity: script.blinds_full_close
             primary: Close
             icon: mdi:roller-shade-closed
-            color: &remote_color teal
+            color: &remote_color blue
             vertical: &remote_vertical true
             grid_options: &remote_grid_options
               columns: 6
@@ -1007,7 +1007,7 @@ views:
             entity: script.blinds_balcony_toggle
             primary: Toggle balcony
             icon: mdi:door-open
-            color: teal
+            color: blue
             tap_action:
               action: perform-action
               perform_action: script.turn_on
@@ -1019,7 +1019,7 @@ views:
             entity: script.blinds_stop
             primary: Stop
             icon: mdi:stop
-            color: red
+            color: blue
             tap_action:
               action: perform-action
               perform_action: script.turn_on
@@ -1031,7 +1031,7 @@ views:
             entity: script.blinds_slats_open
             primary: Blinds ↑
             icon: mdi:blinds-open
-            color: cyan
+            color: blue
             tap_action:
               action: perform-action
               perform_action: script.turn_on
@@ -1043,7 +1043,7 @@ views:
             entity: script.blinds_slats_close
             primary: Blinds ↓
             icon: mdi:blinds
-            color: cyan
+            color: blue
             tap_action:
               action: perform-action
               perform_action: script.turn_on
@@ -1060,7 +1060,7 @@ views:
             primary: Bedroom curtains
             secondary: "{{ 'Closed' if is_state(entity, 'on') else 'Open' }}"
             icon: "{{ 'mdi:curtains-closed' if is_state(entity, 'on') else 'mdi:curtains' }}"
-            color: "{{ 'indigo' if is_state(entity, 'on') else 'amber' }}"
+            color: "{{ 'deep-purple' if is_state(entity, 'on') else 'amber' }}"
             grid_options:
               columns: 6
               rows: 2
@@ -1433,9 +1433,7 @@ views:
             primary: &temperature_primary Home
             secondary: &temperature_secondary "{{ 'Unavailable' if states(entity) in ['unavailable', 'unknown'] else states(entity) ~ ' °C · average of the rooms' }}"
             icon: &temperature_icon mdi:home-thermometer
-            color: &temperature_color >-
-              {% set value = states(entity) | float(none) %}
-              {{ 'disabled' if value is none else ('blue' if value < 18 else ('green' if value <= 24 else 'orange')) }}
+            color: &temperature_color "{{ 'disabled' if states(entity) | float(none) is none else 'light-blue' }}"
             grid_options: &temperature_grid_options
               columns: 12
               rows: 1
@@ -1703,7 +1701,7 @@ views:
               {%- if start and end %} · {{ start | timestamp_custom('%H:%M') }}–{{ end | timestamp_custom('%H:%M') }}{% endif %}
               {{- ' · on' if is_state('binary_sensor.night_heating', 'on') and is_state('input_boolean.room_target_change_night_paused', 'off') }}
             icon: mdi:weather-night
-            color: "{{ 'indigo' if is_state('binary_sensor.night_heating', 'on') and is_state('input_boolean.room_target_change_night_paused', 'off') else 'disabled' }}"
+            color: "{{ 'deep-purple' if is_state('binary_sensor.night_heating', 'on') and is_state('input_boolean.room_target_change_night_paused', 'off') else 'disabled' }}"
           - <<: *target_change_night_base
             tap_action:
               action: perform-action
@@ -1750,7 +1748,7 @@ views:
               {{- 'Off' if is_state(entity, 'on') else 'On' }}
               {{- ' · valves off: ' ~ ns.rooms | join(', ') if ns.rooms }}
             icon: mdi:window-open-variant
-            color: "{{ 'disabled' if is_state(entity, 'on') else 'blue' }}"
+            color: "{{ 'disabled' if is_state(entity, 'on') else 'green' }}"
             vertical: false
             grid_options:
               columns: 12
@@ -1788,7 +1786,7 @@ views:
                   else (' · door closed' if is_state('binary_sensor.living_room_refrigerator_freezer_door', 'off')) }}
             secondary: "{{ states('sensor.living_room_refrigerator_freezer_temperature') }} °C · target {{ states(entity) }} °C"
             icon: mdi:fridge-top
-            color: "{{ 'red' if is_state('binary_sensor.living_room_refrigerator_freezer_door', 'on') else 'blue' }}"
+            color: "{{ 'red' if is_state('binary_sensor.living_room_refrigerator_freezer_door', 'on') else 'light-blue' }}"
           # Rapid cooling runs at full power and turns itself off: the fridge after about 2.5 h, the freezer after about 50 h
           - &fridge_rapid_fridge
             <<: &fridge_switch_base
@@ -2313,9 +2311,7 @@ views:
             primary: Rain chance
             secondary: "{{ 'Unavailable' if states(entity) in ['unavailable', 'unknown'] else states(entity) ~ ' % · next 3 hours' }}"
             icon: mdi:weather-rainy
-            color: >-
-              {% set value = states(entity) | float(none) %}
-              {{ 'disabled' if value is none else ('grey' if value <= 20 else ('light-blue' if value < 50 else 'blue')) }}
+            color: "{{ 'disabled' if states(entity) | float(none) is none else 'light-blue' }}"
             grid_options:
               columns: 12
               rows: 1
@@ -2349,7 +2345,7 @@ views:
               {% set time = as_local(as_datetime(state_attr(entity, 'next_setting'))) %}
               {{ time.strftime('%H:%M') }}{{ ' tomorrow' if time.date() != now().date() }}
             icon: mdi:weather-sunset-down
-            color: deep-orange
+            color: deep-purple
           - type: heading
             heading: Air · GIOŚ Grochowska
             heading_style: subtitle
@@ -2436,7 +2432,7 @@ views:
             primary: Background
             secondary: "{{ states(entity) }}"
             icon: mdi:image-filter-hdr
-            color: green
+            color: yellow
             features_position: bottom
             features:
               - type: select-options
@@ -2452,7 +2448,7 @@ views:
             entity: script.cube_wake
             primary: Frogs
             icon: frog:frog-face
-            color: green
+            color: blue
             tap_action:
               action: perform-action
               perform_action: script.turn_on
@@ -2465,7 +2461,7 @@ views:
             entity: script.cube_sleep
             primary: Green dot / off
             icon: mdi:circle-small
-            color: green
+            color: blue
             tap_action:
               action: perform-action
               perform_action: script.turn_on
@@ -2546,7 +2542,7 @@ views:
             primary: Mode
             secondary: "{{ states(entity) | capitalize }}"
             icon: mdi:animation-play
-            color: amber
+            color: yellow
             features_position: bottom
             features:
               - type: select-options
@@ -2567,7 +2563,7 @@ views:
               {%- elif states(entity) == 'Off' %}Off, the string plays its Mode
               {%- else %}{{ states(entity) }}{% endif %}
             icon: mdi:auto-fix
-            color: "{{ 'disabled' if is_state(entity, 'Off') else 'purple' }}"
+            color: "{{ 'disabled' if is_state(entity, 'Off') else 'yellow' }}"
             features_position: bottom
             features:
               - type: select-options
@@ -2976,7 +2972,7 @@ views:
               {% else %}Unavailable
               {% endif %}
             icon: mdi:string-lights
-            color: "{{ 'amber' if is_state(entity, 'on') else 'disabled' }}"
+            color: "{{ 'yellow' if is_state(entity, 'on') else 'disabled' }}"
             grid_options:
               columns: 12
               rows: 2
@@ -3011,7 +3007,7 @@ views:
             primary: Scene
             secondary: "{{ states(entity) }}"
             icon: mdi:palette-swatch-variant
-            color: "{{ 'amber' if not is_state(entity, 'Off') else 'disabled' }}"
+            color: "{{ 'yellow' if not is_state(entity, 'Off') else 'disabled' }}"
             features_position: bottom
             features:
               - type: select-options
@@ -3028,7 +3024,7 @@ views:
             primary: Music mode
             secondary: "{{ states(entity) }}"
             icon: mdi:music-note
-            color: "{{ 'amber' if not is_state(entity, 'Off') else 'disabled' }}"
+            color: "{{ 'yellow' if not is_state(entity, 'Off') else 'disabled' }}"
             features_position: bottom
             features:
               - type: select-options
@@ -3057,7 +3053,7 @@ views:
             primary: Music mode
             secondary: "{{ 'Lights pick' if is_state(entity, 'on') else 'Light colour' }}"
             icon: mdi:palette
-            color: "{{ 'amber' if is_state(entity, 'on') else 'disabled' }}"
+            color: "{{ 'yellow' if is_state(entity, 'on') else 'disabled' }}"
             vertical: false
             grid_options:
               columns: 6
@@ -3075,7 +3071,7 @@ views:
               {% else %}Unavailable
               {% endif %}
             icon: mdi:string-lights
-            color: "{{ 'amber' if is_state(entity, 'on') else 'disabled' }}"
+            color: "{{ 'yellow' if is_state(entity, 'on') else 'disabled' }}"
             vertical: false
             grid_options:
               columns: 12
@@ -3373,7 +3369,7 @@ views:
             primary: "Red core"
             secondary: "{{ states(entity) if not is_state(entity, 'Off') else 'No scene' }}"
             icon: mdi:pine-tree
-            color: "{{ 'amber' if is_state('input_select.twinkly_effect', 'Red core') else ('green' if not is_state(entity, 'Off') else 'disabled') }}"
+            color: "{{ 'yellow' if is_state('input_select.twinkly_effect', 'Red core') else ('green' if not is_state(entity, 'Off') else 'disabled') }}"
             features_position: bottom
             features:
               - type: select-options
@@ -3387,7 +3383,7 @@ views:
             primary: "Rainbow"
             secondary: "{{ states(entity) if not is_state(entity, 'Off') else 'No scene' }}"
             icon: mdi:pine-tree
-            color: "{{ 'amber' if is_state('input_select.twinkly_effect', 'Rainbow') else ('green' if not is_state(entity, 'Off') else 'disabled') }}"
+            color: "{{ 'yellow' if is_state('input_select.twinkly_effect', 'Rainbow') else ('green' if not is_state(entity, 'Off') else 'disabled') }}"
             features_position: bottom
             features:
               - type: select-options
@@ -3401,7 +3397,7 @@ views:
             primary: "Candy cane"
             secondary: "{{ states(entity) if not is_state(entity, 'Off') else 'No scene' }}"
             icon: mdi:pine-tree
-            color: "{{ 'amber' if is_state('input_select.twinkly_effect', 'Candy cane') else ('green' if not is_state(entity, 'Off') else 'disabled') }}"
+            color: "{{ 'yellow' if is_state('input_select.twinkly_effect', 'Candy cane') else ('green' if not is_state(entity, 'Off') else 'disabled') }}"
             features_position: bottom
             features:
               - type: select-options
@@ -3415,7 +3411,7 @@ views:
             primary: "Fire"
             secondary: "{{ states(entity) if not is_state(entity, 'Off') else 'No scene' }}"
             icon: mdi:pine-tree
-            color: "{{ 'amber' if is_state('input_select.twinkly_effect', 'Fire') else ('green' if not is_state(entity, 'Off') else 'disabled') }}"
+            color: "{{ 'yellow' if is_state('input_select.twinkly_effect', 'Fire') else ('green' if not is_state(entity, 'Off') else 'disabled') }}"
             features_position: bottom
             features:
               - type: select-options
@@ -3429,7 +3425,7 @@ views:
             primary: "Fire2"
             secondary: "{{ states(entity) if not is_state(entity, 'Off') else 'No scene' }}"
             icon: mdi:pine-tree
-            color: "{{ 'amber' if is_state('input_select.twinkly_effect', 'Fire2') else ('green' if not is_state(entity, 'Off') else 'disabled') }}"
+            color: "{{ 'yellow' if is_state('input_select.twinkly_effect', 'Fire2') else ('green' if not is_state(entity, 'Off') else 'disabled') }}"
             features_position: bottom
             features:
               - type: select-options
@@ -3443,7 +3439,7 @@ views:
             primary: "Snow"
             secondary: "{{ states(entity) if not is_state(entity, 'Off') else 'No scene' }}"
             icon: mdi:pine-tree
-            color: "{{ 'amber' if is_state('input_select.twinkly_effect', 'Snow') else ('green' if not is_state(entity, 'Off') else 'disabled') }}"
+            color: "{{ 'yellow' if is_state('input_select.twinkly_effect', 'Snow') else ('green' if not is_state(entity, 'Off') else 'disabled') }}"
             features_position: bottom
             features:
               - type: select-options
@@ -3457,7 +3453,7 @@ views:
             primary: "Lighthouse"
             secondary: "{{ states(entity) if not is_state(entity, 'Off') else 'No scene' }}"
             icon: mdi:pine-tree
-            color: "{{ 'amber' if is_state('input_select.twinkly_effect', 'Lighthouse') else ('green' if not is_state(entity, 'Off') else 'disabled') }}"
+            color: "{{ 'yellow' if is_state('input_select.twinkly_effect', 'Lighthouse') else ('green' if not is_state(entity, 'Off') else 'disabled') }}"
             features_position: bottom
             features:
               - type: select-options
@@ -3471,7 +3467,7 @@ views:
             primary: "Twinkle"
             secondary: "{{ states(entity) if not is_state(entity, 'Off') else 'No scene' }}"
             icon: mdi:pine-tree
-            color: "{{ 'amber' if is_state('input_select.twinkly_effect', 'Twinkle') else ('green' if not is_state(entity, 'Off') else 'disabled') }}"
+            color: "{{ 'yellow' if is_state('input_select.twinkly_effect', 'Twinkle') else ('green' if not is_state(entity, 'Off') else 'disabled') }}"
             features_position: bottom
             features:
               - type: select-options
@@ -3485,7 +3481,7 @@ views:
             primary: "Aurora"
             secondary: "{{ states(entity) if not is_state(entity, 'Off') else 'No scene' }}"
             icon: mdi:pine-tree
-            color: "{{ 'amber' if is_state('input_select.twinkly_effect', 'Aurora') else ('green' if not is_state(entity, 'Off') else 'disabled') }}"
+            color: "{{ 'yellow' if is_state('input_select.twinkly_effect', 'Aurora') else ('green' if not is_state(entity, 'Off') else 'disabled') }}"
             features_position: bottom
             features:
               - type: select-options
@@ -3499,7 +3495,7 @@ views:
             primary: "Breathe"
             secondary: "{{ states(entity) if not is_state(entity, 'Off') else 'No scene' }}"
             icon: mdi:pine-tree
-            color: "{{ 'amber' if is_state('input_select.twinkly_effect', 'Breathe') else ('green' if not is_state(entity, 'Off') else 'disabled') }}"
+            color: "{{ 'yellow' if is_state('input_select.twinkly_effect', 'Breathe') else ('green' if not is_state(entity, 'Off') else 'disabled') }}"
             features_position: bottom
             features:
               - type: select-options
@@ -3513,7 +3509,7 @@ views:
             primary: "Equalizer"
             secondary: "{{ states(entity) if not is_state(entity, 'Off') else 'No scene' }}"
             icon: mdi:pine-tree
-            color: "{{ 'amber' if is_state('input_select.twinkly_effect', 'Equalizer') else ('green' if not is_state(entity, 'Off') else 'disabled') }}"
+            color: "{{ 'yellow' if is_state('input_select.twinkly_effect', 'Equalizer') else ('green' if not is_state(entity, 'Off') else 'disabled') }}"
             features_position: bottom
             features:
               - type: select-options
@@ -3527,7 +3523,7 @@ views:
             primary: "Matrix"
             secondary: "{{ states(entity) if not is_state(entity, 'Off') else 'No scene' }}"
             icon: mdi:pine-tree
-            color: "{{ 'amber' if is_state('input_select.twinkly_effect', 'Matrix') else ('green' if not is_state(entity, 'Off') else 'disabled') }}"
+            color: "{{ 'yellow' if is_state('input_select.twinkly_effect', 'Matrix') else ('green' if not is_state(entity, 'Off') else 'disabled') }}"
             features_position: bottom
             features:
               - type: select-options
@@ -3541,7 +3537,7 @@ views:
             primary: "Fireworks"
             secondary: "{{ states(entity) if not is_state(entity, 'Off') else 'No scene' }}"
             icon: mdi:pine-tree
-            color: "{{ 'amber' if is_state('input_select.twinkly_effect', 'Fireworks') else ('green' if not is_state(entity, 'Off') else 'disabled') }}"
+            color: "{{ 'yellow' if is_state('input_select.twinkly_effect', 'Fireworks') else ('green' if not is_state(entity, 'Off') else 'disabled') }}"
             features_position: bottom
             features:
               - type: select-options
@@ -3555,7 +3551,7 @@ views:
             primary: "Lava lamp"
             secondary: "{{ states(entity) if not is_state(entity, 'Off') else 'No scene' }}"
             icon: mdi:pine-tree
-            color: "{{ 'amber' if is_state('input_select.twinkly_effect', 'Lava lamp') else ('green' if not is_state(entity, 'Off') else 'disabled') }}"
+            color: "{{ 'yellow' if is_state('input_select.twinkly_effect', 'Lava lamp') else ('green' if not is_state(entity, 'Off') else 'disabled') }}"
             features_position: bottom
             features:
               - type: select-options
@@ -3569,7 +3565,7 @@ views:
             primary: "Scanner"
             secondary: "{{ states(entity) if not is_state(entity, 'Off') else 'No scene' }}"
             icon: mdi:pine-tree
-            color: "{{ 'amber' if is_state('input_select.twinkly_effect', 'Scanner') else ('green' if not is_state(entity, 'Off') else 'disabled') }}"
+            color: "{{ 'yellow' if is_state('input_select.twinkly_effect', 'Scanner') else ('green' if not is_state(entity, 'Off') else 'disabled') }}"
             features_position: bottom
             features:
               - type: select-options
@@ -3618,7 +3614,7 @@ views:
             primary: Night dim and wakeup
             secondary: "{{ 'On' if is_state(entity, 'on') else 'Off, screens stay as they are' }}"
             icon: mdi:weather-night
-            color: "{{ 'amber' if is_state(entity, 'on') else 'disabled' }}"
+            color: "{{ 'green' if is_state(entity, 'on') else 'disabled' }}"
             vertical: false
             grid_options:
               columns: 12
@@ -3728,7 +3724,7 @@ views:
             primary: PS5
             secondary: "{{ {'on': 'Awake', 'off': 'Rest mode'}.get(states(entity), 'Fully off or not reachable') }}"
             icon: mdi:sony-playstation
-            color: "{{ 'blue' if is_state(entity, 'on') else 'disabled' }}"
+            color: "{{ 'purple' if is_state(entity, 'on') else 'disabled' }}"
             vertical: false
             grid_options:
               columns: 12
@@ -3748,7 +3744,7 @@ views:
             entity: script.game_mode
             primary: Game time
             icon: mdi:sony-playstation
-            color: blue
+            color: purple
             grid_options:
               columns: 12
               rows: 1
@@ -3844,7 +3840,7 @@ views:
             entity: script.blinds_full_close
             primary: Close
             icon: mdi:roller-shade-closed
-            color: &scene_color teal
+            color: &scene_color blue
             tap_action:
               action: perform-action
               perform_action: script.turn_on
@@ -3866,7 +3862,7 @@ views:
             entity: script.blinds_balcony_toggle
             primary: Toggle balcony
             icon: mdi:door-open
-            color: teal
+            color: blue
             tap_action:
               action: perform-action
               perform_action: script.turn_on
@@ -3877,7 +3873,7 @@ views:
             entity: script.blinds_stop
             primary: Stop
             icon: mdi:stop
-            color: red
+            color: blue
             tap_action:
               action: perform-action
               perform_action: script.turn_on
@@ -3969,7 +3965,7 @@ views:
             primary: "{{ 'Workday' if is_state(entity, 'on') else 'No work today' }}"
             secondary: "{{ now().strftime('%A, %d.%m') }}"
             icon: "{{ 'mdi:briefcase' if is_state(entity, 'on') else 'mdi:beach' }}"
-            color: "{{ 'blue' if is_state(entity, 'on') else 'green' }}"
+            color: light-blue
             grid_options:
               columns: 12
               rows: 1
@@ -4057,12 +4053,12 @@ views:
             entity: input_datetime.bedtime_workday
             secondary: Before a workday
             icon: mdi:briefcase-outline
-            color: indigo
+            color: deep-purple
           - <<: *time_base
             entity: input_datetime.bedtime_weekend
             secondary: Before a weekend day or holiday
             icon: mdi:beach
-            color: indigo
+            color: deep-purple
           - type: custom:mushroom-template-card
             entity: sensor.actual_bedtime
             primary: Actual bedtime
@@ -4077,7 +4073,7 @@ views:
                 {% if state_attr(entity, 'early') %}early{% elif state_attr(entity, 'final') %}final{% elif devices %}on: {{ devices | join(', ') }}{% else %}planned{% endif %}
               {% endif %}
             icon: mdi:bed-clock
-            color: "{{ 'indigo' if state_attr(entity, 'final') else 'disabled' }}"
+            color: "{{ 'deep-purple' if state_attr(entity, 'final') else 'disabled' }}"
             grid_options:
               columns: 12
               rows: 1
@@ -4130,7 +4126,7 @@ views:
             secondary: >-
               {% set leases = state_attr('sensor.voice_jobs', 'leases') or [] %}{% for l in leases %}{{ l.title }} → off {{ l.ends }}{{ ', ' if not loop.last }}{% else %}Nothing turns off by itself{% endfor %}
             icon: mdi:timer-sand
-            color: "{{ 'blue' if states('sensor.voice_jobs') | int(0) > 0 else 'disabled' }}"
+            color: "{{ 'light-blue' if states('sensor.voice_jobs') | int(0) > 0 else 'disabled' }}"
             grid_options:
               columns: full
               rows: 1
@@ -4412,7 +4408,7 @@ views:
             primary: Nobody home automations
             secondary: "{{ 'Paused' if is_state(entity, 'on') else 'Running' }}"
             icon: "{{ 'mdi:map-marker-off' if is_state(entity, 'on') else 'mdi:map-marker-check' }}"
-            color: "{{ 'amber' if is_state(entity, 'on') else 'green' }}"
+            color: "{{ 'disabled' if is_state(entity, 'on') else 'green' }}"
           - &desk_location
             <<: &desk_location_inner
               <<: *sched_toggle_base
@@ -4574,7 +4570,7 @@ views:
             primary: Work meetings
             secondary: "{{ 'Paused' if is_state(entity, 'on') else 'Running' }}"
             icon: mdi:account-group
-            color: "{{ 'amber' if is_state(entity, 'on') else 'green' }}"
+            color: "{{ 'disabled' if is_state(entity, 'on') else 'green' }}"
             vertical: false
             grid_options:
               columns: 12
@@ -5065,7 +5061,7 @@ views:
             entity: input_text.robot_plan_night_areas
             primary: Whole home
             icon: mdi:home
-            color: "{{ 'blue' if states(entity) in ['', 'unknown', 'unavailable'] else 'disabled' }}"
+            color: "{{ 'green' if states(entity) in ['', 'unknown', 'unavailable'] else 'disabled' }}"
             grid_options:
               columns: 12
               rows: 1
@@ -5082,7 +5078,7 @@ views:
             entity: input_text.robot_plan_night_areas
             primary: Living room
             icon: mdi:sofa
-            color: "{{ 'blue' if 'living_room' in states(entity).split(',') else 'disabled' }}"
+            color: "{{ 'green' if 'living_room' in states(entity).split(',') else 'disabled' }}"
             tap_action:
               action: perform-action
               perform_action: script.robot_plan_toggle_area
@@ -5096,7 +5092,7 @@ views:
             entity: input_text.robot_plan_night_areas
             primary: Bedroom
             icon: mdi:bed
-            color: "{{ 'blue' if 'bedroom' in states(entity).split(',') else 'disabled' }}"
+            color: "{{ 'green' if 'bedroom' in states(entity).split(',') else 'disabled' }}"
             tap_action:
               action: perform-action
               perform_action: script.robot_plan_toggle_area
@@ -5110,7 +5106,7 @@ views:
             entity: input_text.robot_plan_night_areas
             primary: Office
             icon: mdi:chair-rolling
-            color: "{{ 'blue' if 'office' in states(entity).split(',') else 'disabled' }}"
+            color: "{{ 'green' if 'office' in states(entity).split(',') else 'disabled' }}"
             tap_action:
               action: perform-action
               perform_action: script.robot_plan_toggle_area
@@ -5124,7 +5120,7 @@ views:
             entity: input_text.robot_plan_night_areas
             primary: Hall
             icon: mdi:wardrobe-outline
-            color: "{{ 'blue' if 'hall' in states(entity).split(',') else 'disabled' }}"
+            color: "{{ 'green' if 'hall' in states(entity).split(',') else 'disabled' }}"
             tap_action:
               action: perform-action
               perform_action: script.robot_plan_toggle_area
@@ -5138,7 +5134,7 @@ views:
             entity: input_text.robot_plan_night_areas
             primary: Master bath
             icon: mdi:shower-head
-            color: "{{ 'blue' if 'master_bathroom' in states(entity).split(',') else 'disabled' }}"
+            color: "{{ 'green' if 'master_bathroom' in states(entity).split(',') else 'disabled' }}"
             tap_action:
               action: perform-action
               perform_action: script.robot_plan_toggle_area
@@ -5152,7 +5148,7 @@ views:
             entity: input_text.robot_plan_night_areas
             primary: Guest bath
             icon: mdi:shower
-            color: "{{ 'blue' if 'guest_bathroom' in states(entity).split(',') else 'disabled' }}"
+            color: "{{ 'green' if 'guest_bathroom' in states(entity).split(',') else 'disabled' }}"
             tap_action:
               action: perform-action
               perform_action: script.robot_plan_toggle_area
@@ -5167,7 +5163,7 @@ views:
             primary: Kitchen
             secondary: Zone
             icon: mdi:countertop
-            color: "{{ 'blue' if 'kitchen' in states(entity).split(',') else 'disabled' }}"
+            color: "{{ 'green' if 'kitchen' in states(entity).split(',') else 'disabled' }}"
             tap_action:
               action: perform-action
               perform_action: script.robot_plan_toggle_area
@@ -5182,7 +5178,7 @@ views:
             primary: Table
             secondary: Zone
             icon: mdi:table-chair
-            color: "{{ 'blue' if 'around_the_table' in states(entity).split(',') else 'disabled' }}"
+            color: "{{ 'green' if 'around_the_table' in states(entity).split(',') else 'disabled' }}"
             tap_action:
               action: perform-action
               perform_action: script.robot_plan_toggle_area
@@ -5197,7 +5193,7 @@ views:
             primary: Couch
             secondary: Zone
             icon: mdi:sofa-outline
-            color: "{{ 'blue' if 'couch' in states(entity).split(',') else 'disabled' }}"
+            color: "{{ 'green' if 'couch' in states(entity).split(',') else 'disabled' }}"
             tap_action:
               action: perform-action
               perform_action: script.robot_plan_toggle_area
@@ -5256,7 +5252,7 @@ views:
             entity: input_text.robot_plan_out_areas
             primary: Whole home
             icon: mdi:home
-            color: "{{ 'blue' if states(entity) in ['', 'unknown', 'unavailable'] else 'disabled' }}"
+            color: "{{ 'green' if states(entity) in ['', 'unknown', 'unavailable'] else 'disabled' }}"
             grid_options:
               columns: 12
               rows: 1
@@ -5273,7 +5269,7 @@ views:
             entity: input_text.robot_plan_out_areas
             primary: Living room
             icon: mdi:sofa
-            color: "{{ 'blue' if 'living_room' in states(entity).split(',') else 'disabled' }}"
+            color: "{{ 'green' if 'living_room' in states(entity).split(',') else 'disabled' }}"
             tap_action:
               action: perform-action
               perform_action: script.robot_plan_toggle_area
@@ -5287,7 +5283,7 @@ views:
             entity: input_text.robot_plan_out_areas
             primary: Bedroom
             icon: mdi:bed
-            color: "{{ 'blue' if 'bedroom' in states(entity).split(',') else 'disabled' }}"
+            color: "{{ 'green' if 'bedroom' in states(entity).split(',') else 'disabled' }}"
             tap_action:
               action: perform-action
               perform_action: script.robot_plan_toggle_area
@@ -5301,7 +5297,7 @@ views:
             entity: input_text.robot_plan_out_areas
             primary: Office
             icon: mdi:chair-rolling
-            color: "{{ 'blue' if 'office' in states(entity).split(',') else 'disabled' }}"
+            color: "{{ 'green' if 'office' in states(entity).split(',') else 'disabled' }}"
             tap_action:
               action: perform-action
               perform_action: script.robot_plan_toggle_area
@@ -5315,7 +5311,7 @@ views:
             entity: input_text.robot_plan_out_areas
             primary: Hall
             icon: mdi:wardrobe-outline
-            color: "{{ 'blue' if 'hall' in states(entity).split(',') else 'disabled' }}"
+            color: "{{ 'green' if 'hall' in states(entity).split(',') else 'disabled' }}"
             tap_action:
               action: perform-action
               perform_action: script.robot_plan_toggle_area
@@ -5329,7 +5325,7 @@ views:
             entity: input_text.robot_plan_out_areas
             primary: Master bath
             icon: mdi:shower-head
-            color: "{{ 'blue' if 'master_bathroom' in states(entity).split(',') else 'disabled' }}"
+            color: "{{ 'green' if 'master_bathroom' in states(entity).split(',') else 'disabled' }}"
             tap_action:
               action: perform-action
               perform_action: script.robot_plan_toggle_area
@@ -5343,7 +5339,7 @@ views:
             entity: input_text.robot_plan_out_areas
             primary: Guest bath
             icon: mdi:shower
-            color: "{{ 'blue' if 'guest_bathroom' in states(entity).split(',') else 'disabled' }}"
+            color: "{{ 'green' if 'guest_bathroom' in states(entity).split(',') else 'disabled' }}"
             tap_action:
               action: perform-action
               perform_action: script.robot_plan_toggle_area
@@ -5358,7 +5354,7 @@ views:
             primary: Kitchen
             secondary: Zone
             icon: mdi:countertop
-            color: "{{ 'blue' if 'kitchen' in states(entity).split(',') else 'disabled' }}"
+            color: "{{ 'green' if 'kitchen' in states(entity).split(',') else 'disabled' }}"
             tap_action:
               action: perform-action
               perform_action: script.robot_plan_toggle_area
@@ -5373,7 +5369,7 @@ views:
             primary: Table
             secondary: Zone
             icon: mdi:table-chair
-            color: "{{ 'blue' if 'around_the_table' in states(entity).split(',') else 'disabled' }}"
+            color: "{{ 'green' if 'around_the_table' in states(entity).split(',') else 'disabled' }}"
             tap_action:
               action: perform-action
               perform_action: script.robot_plan_toggle_area
@@ -5388,7 +5384,7 @@ views:
             primary: Couch
             secondary: Zone
             icon: mdi:sofa-outline
-            color: "{{ 'blue' if 'couch' in states(entity).split(',') else 'disabled' }}"
+            color: "{{ 'green' if 'couch' in states(entity).split(',') else 'disabled' }}"
             tap_action:
               action: perform-action
               perform_action: script.robot_plan_toggle_area
@@ -5440,7 +5436,7 @@ views:
             entity: input_text.robot_plan_vacation_areas
             primary: Whole home
             icon: mdi:home
-            color: "{{ 'blue' if states(entity) in ['', 'unknown', 'unavailable'] else 'disabled' }}"
+            color: "{{ 'green' if states(entity) in ['', 'unknown', 'unavailable'] else 'disabled' }}"
             grid_options:
               columns: 12
               rows: 1
@@ -5457,7 +5453,7 @@ views:
             entity: input_text.robot_plan_vacation_areas
             primary: Living room
             icon: mdi:sofa
-            color: "{{ 'blue' if 'living_room' in states(entity).split(',') else 'disabled' }}"
+            color: "{{ 'green' if 'living_room' in states(entity).split(',') else 'disabled' }}"
             tap_action:
               action: perform-action
               perform_action: script.robot_plan_toggle_area
@@ -5471,7 +5467,7 @@ views:
             entity: input_text.robot_plan_vacation_areas
             primary: Bedroom
             icon: mdi:bed
-            color: "{{ 'blue' if 'bedroom' in states(entity).split(',') else 'disabled' }}"
+            color: "{{ 'green' if 'bedroom' in states(entity).split(',') else 'disabled' }}"
             tap_action:
               action: perform-action
               perform_action: script.robot_plan_toggle_area
@@ -5485,7 +5481,7 @@ views:
             entity: input_text.robot_plan_vacation_areas
             primary: Office
             icon: mdi:chair-rolling
-            color: "{{ 'blue' if 'office' in states(entity).split(',') else 'disabled' }}"
+            color: "{{ 'green' if 'office' in states(entity).split(',') else 'disabled' }}"
             tap_action:
               action: perform-action
               perform_action: script.robot_plan_toggle_area
@@ -5499,7 +5495,7 @@ views:
             entity: input_text.robot_plan_vacation_areas
             primary: Hall
             icon: mdi:wardrobe-outline
-            color: "{{ 'blue' if 'hall' in states(entity).split(',') else 'disabled' }}"
+            color: "{{ 'green' if 'hall' in states(entity).split(',') else 'disabled' }}"
             tap_action:
               action: perform-action
               perform_action: script.robot_plan_toggle_area
@@ -5513,7 +5509,7 @@ views:
             entity: input_text.robot_plan_vacation_areas
             primary: Master bath
             icon: mdi:shower-head
-            color: "{{ 'blue' if 'master_bathroom' in states(entity).split(',') else 'disabled' }}"
+            color: "{{ 'green' if 'master_bathroom' in states(entity).split(',') else 'disabled' }}"
             tap_action:
               action: perform-action
               perform_action: script.robot_plan_toggle_area
@@ -5527,7 +5523,7 @@ views:
             entity: input_text.robot_plan_vacation_areas
             primary: Guest bath
             icon: mdi:shower
-            color: "{{ 'blue' if 'guest_bathroom' in states(entity).split(',') else 'disabled' }}"
+            color: "{{ 'green' if 'guest_bathroom' in states(entity).split(',') else 'disabled' }}"
             tap_action:
               action: perform-action
               perform_action: script.robot_plan_toggle_area
@@ -5542,7 +5538,7 @@ views:
             primary: Kitchen
             secondary: Zone
             icon: mdi:countertop
-            color: "{{ 'blue' if 'kitchen' in states(entity).split(',') else 'disabled' }}"
+            color: "{{ 'green' if 'kitchen' in states(entity).split(',') else 'disabled' }}"
             tap_action:
               action: perform-action
               perform_action: script.robot_plan_toggle_area
@@ -5557,7 +5553,7 @@ views:
             primary: Table
             secondary: Zone
             icon: mdi:table-chair
-            color: "{{ 'blue' if 'around_the_table' in states(entity).split(',') else 'disabled' }}"
+            color: "{{ 'green' if 'around_the_table' in states(entity).split(',') else 'disabled' }}"
             tap_action:
               action: perform-action
               perform_action: script.robot_plan_toggle_area
@@ -5572,7 +5568,7 @@ views:
             primary: Couch
             secondary: Zone
             icon: mdi:sofa-outline
-            color: "{{ 'blue' if 'couch' in states(entity).split(',') else 'disabled' }}"
+            color: "{{ 'green' if 'couch' in states(entity).split(',') else 'disabled' }}"
             tap_action:
               action: perform-action
               perform_action: script.robot_plan_toggle_area
@@ -5763,7 +5759,7 @@ views:
               entity: input_number.mode_days_arm_mode
               primary: Arm mode
               icon: "{{ 'mdi:shield-check' if is_state('input_boolean.arm_mode', 'on') else 'mdi:shield-off-outline' }}"
-              color: "{{ 'red' if is_state('input_boolean.arm_mode', 'on') else 'disabled' }}"
+              color: "{{ 'green' if is_state('input_boolean.arm_mode', 'on') else 'disabled' }}"
               grid_options:
                 columns: 12
                 rows: 3
@@ -6085,7 +6081,7 @@ views:
                         entity: script.desk_down
                         primary: Desk down
                         icon: mdi:arrow-down-bold
-                        color: indigo
+                        color: blue
                         tap_action:
                           action: perform-action
                           perform_action: script.turn_on
@@ -6102,7 +6098,7 @@ views:
                     primary: Child lock
                     secondary: "{{ 'Locked' if is_state(entity, 'on') else ('Unlocked' if is_state(entity, 'off') else 'Unavailable') }}"
                     icon: "{{ 'mdi:lock' if is_state(entity, 'on') else 'mdi:lock-open-variant' }}"
-                    color: "{{ 'amber' if is_state(entity, 'on') else 'disabled' }}"
+                    color: "{{ 'green' if is_state(entity, 'on') else 'disabled' }}"
                     vertical: false
                     grid_options:
                       columns: 6
@@ -6176,7 +6172,7 @@ views:
                               else (' · door closed' if is_state('binary_sensor.living_room_refrigerator_freezer_door', 'off')) }}
                         secondary: "{{ states('sensor.living_room_refrigerator_freezer_temperature') }} °C · target {{ states(entity) }} °C"
                         icon: mdi:fridge-top
-                        color: "{{ 'red' if is_state('binary_sensor.living_room_refrigerator_freezer_door', 'on') else 'blue' }}"
+                        color: "{{ 'red' if is_state('binary_sensor.living_room_refrigerator_freezer_door', 'on') else 'light-blue' }}"
                   - type: grid
                     columns: 2
                     square: false
@@ -6291,7 +6287,7 @@ views:
                           {% else %}Unavailable
                           {% endif %}
                         icon: mdi:washing-machine
-                        color: "{{ 'green' if is_state('binary_sensor.washing_machine_running', 'on') else ('blue' if is_state(entity, 'on') else 'disabled') }}"
+                        color: "{{ 'green' if is_state(entity, 'on') else 'disabled' }}"
                         vertical: false
                         grid_options:
                           columns: 6
@@ -6312,7 +6308,7 @@ views:
                           {% else %}Unavailable
                           {% endif %}
                         icon: mdi:tumble-dryer
-                        color: "{{ 'blue' if is_state(entity, 'on') else 'disabled' }}"
+                        color: "{{ 'green' if is_state(entity, 'on') else 'disabled' }}"
                         vertical: false
                         grid_options:
                           columns: 6
@@ -6373,7 +6369,7 @@ views:
             primary: Odometer
             secondary: *odometer_km
             icon: mdi:counter
-            color: grey
+            color: light-blue
           - *car_refresh
 
       # The locks and the car sensors from the Security tab
@@ -6549,7 +6545,7 @@ views:
               {{ 'Unavailable' if states(entity) in ['unavailable', 'unknown'] else
                  '↓ ' ~ speed(entity) ~ ' · ↑ ' ~ speed('sensor.hall_router_upload_speed') }}
             icon: mdi:router-wireless
-            color: "{{ 'disabled' if states(entity) in ['unavailable', 'unknown'] else 'blue' }}"
+            color: "{{ 'disabled' if states(entity) in ['unavailable', 'unknown'] else 'light-blue' }}"
           # A tap runs a test (~30 s), a hold shows the history
           - &hall_speedtest
             <<: *info_base
@@ -6562,7 +6558,7 @@ views:
               {%- elif has_value('sensor.speedtest_download') %}↓ {{ states('sensor.speedtest_download') }} · ↑ {{ states('sensor.speedtest_upload') }} Mbit/s · {{ states('sensor.speedtest_ping') }} ms · {{ relative_time(states.sensor.speedtest_download.last_changed) }} ago
               {%- else %}Tap to test{% endif %}
             icon: mdi:speedometer
-            color: "{{ 'amber' if is_state(entity, 'on') else 'purple' }}"
+            color: "{{ 'green' if is_state(entity, 'on') else 'blue' }}"
             tap_action:
               action: perform-action
               perform_action: script.speedtest_run
@@ -6579,7 +6575,7 @@ views:
               ↓ {{ states('sensor.qbittorrent_download_speed') }} {{ state_attr('sensor.qbittorrent_download_speed', 'unit_of_measurement') }}
               · {{ states('sensor.qbittorrent_active_torrents') }} active
             icon: mdi:download
-            color: "{{ 'disabled' if states(entity) in ['unavailable', 'unknown'] else 'teal' }}"
+            color: "{{ 'disabled' if states(entity) in ['unavailable', 'unknown'] else 'purple' }}"
             grid_options:
               columns: 6
               rows: 1
@@ -6603,7 +6599,7 @@ views:
             primary: Restart bridge
             secondary: Hold to restart
             icon: mdi:restart
-            color: grey
+            color: blue
             grid_options:
               columns: 6
               rows: 1
@@ -7690,7 +7686,7 @@ views:
             primary: Fridge
             secondary: "{{ states(entity) }} W · {{ states('sensor.living_room_refrigerator_energy') | float(0) | round(1) }} kWh total"
             icon: mdi:fridge
-            color: amber
+            color: light-blue
             grid_options:
               columns: 12
               rows: 1
@@ -7700,7 +7696,7 @@ views:
             entity: select.living_room_refrigerator_ai_energy_mode_level
             primary: Fridge AI energy mode
             icon: mdi:leaf
-            color: green
+            color: blue
           # From the fridge's own total, which only grows. HA's statistics treat a drop to 0 as a new count,
           # so a reset never gives a negative value, only that period counts from 0
           - type: custom:frog-daily-chart
@@ -7729,19 +7725,19 @@ views:
               Washing machine{{ ' · running' if is_state('binary_sensor.washing_machine_running', 'on') }}
             secondary: "{{ states(entity) }} W · {{ states('sensor.washing_machine_energy') | float(0) | round(1) }} kWh total"
             icon: mdi:washing-machine
-            color: "{{ 'blue' if is_state('binary_sensor.washing_machine_running', 'on') else 'disabled' }}"
+            color: "{{ 'light-blue' if is_state('binary_sensor.washing_machine_running', 'on') else 'disabled' }}"
           - <<: *plug_power_base
             entity: sensor.master_bathroom_dryer_smart_plug_power
             primary: Dryer
             secondary: "{{ states(entity) }} W · {{ states('sensor.dryer_energy') | float(0) | round(1) }} kWh total"
             icon: mdi:tumble-dryer
-            color: "{{ 'orange' if states(entity) | float(0) > 10 else 'disabled' }}"
+            color: "{{ 'light-blue' if states(entity) | float(0) > 10 else 'disabled' }}"
           - <<: *plug_power_base
             entity: sensor.balcony_plug_power
             primary: Balcony plug
             secondary: "{{ states(entity) }} W · {{ states('sensor.balcony_plug_energy') | float(0) | round(1) }} kWh total"
             icon: mdi:power-socket-eu
-            color: "{{ 'amber' if states(entity) | float(0) > 1 else 'disabled' }}"
+            color: "{{ 'light-blue' if states(entity) | float(0) > 1 else 'disabled' }}"
           - type: custom:mushroom-select-card
             entity: input_select.energy_power
             icon_type: none
@@ -8894,7 +8890,7 @@ views:
                 {{- states(entity) }}% used{{ ' · asks for a change' if status == 'replace' else (' · asks for a wash' if status == 'wash') }}
               {% endif %}
             icon: mdi:fridge-outline
-            color: grey
+            color: light-blue
             grid_options:
               columns: 12
               rows: 1
@@ -9139,7 +9135,7 @@ views:
               {{ states(entity) }} · last bag {{ states('input_number.robot_dust_bag_last_emptyings') | int(0) }}
               · last {{ as_timestamp(states[entity].last_changed) | timestamp_custom('%d.%m %H:%M') }}
             icon: mdi:delete-empty
-            color: grey
+            color: light-blue
             grid_options:
               columns: 12
               rows: 1
@@ -9210,7 +9206,7 @@ views:
             primary: Car oil sensor
             secondary: *odometer_km
             icon: mdi:oil
-            color: grey
+            color: light-blue
           - *car_refresh
           - type: custom:frog-hint-card
             heading: Service
@@ -9223,7 +9219,7 @@ views:
             primary: Edit dates and km
             secondary: Correct a service by hand
             icon: mdi:pencil
-            color: grey
+            color: blue
             grid_options:
               columns: 12
               rows: 1
@@ -10106,7 +10102,7 @@ views:
             primary: Background
             secondary: "{{ states(entity) }}"
             icon: mdi:image-filter-hdr
-            color: green
+            color: yellow
             features_position: bottom
             features:
               - type: select-options
@@ -10264,9 +10260,7 @@ views:
             primary: Temperature
             secondary: *room_temperature_secondary
             icon: mdi:thermometer
-            color: >-
-              {% set value = states(entity) | float(none) %}
-              {{ 'disabled' if value is none else ('blue' if value < 18 else ('green' if value <= 24 else 'orange')) }}
+            color: "{{ 'disabled' if states(entity) | float(none) is none else 'light-blue' }}"
             grid_options:
               columns: 12
               rows: 1
@@ -10421,7 +10415,7 @@ views:
               {% else %}Unavailable
               {% endif %}
             icon: mdi:string-lights
-            color: "{{ 'amber' if is_state(entity, 'on') else 'disabled' }}"
+            color: "{{ 'yellow' if is_state(entity, 'on') else 'disabled' }}"
             vertical: false
             grid_options:
               columns: 6
@@ -10439,7 +10433,7 @@ views:
               {% else %}Unavailable
               {% endif %}
             icon: mdi:power-socket-eu
-            color: "{{ 'amber' if is_state(entity, 'on') else 'disabled' }}"
+            color: "{{ 'green' if is_state(entity, 'on') else 'disabled' }}"
             vertical: false
             grid_options:
               columns: 6
@@ -10701,22 +10695,22 @@ views:
             entity: sensor.health_weight
             primary: Weight
             icon: mdi:scale-bathroom
-            color: teal
+            color: light-blue
           - <<: *body_measure_base
             entity: sensor.health_body_water_mass
             primary: Body water
             icon: mdi:water
-            color: blue
+            color: light-blue
           - <<: *body_measure_base
             entity: sensor.health_bone_mass
             primary: Bone mass
             icon: mdi:bone
-            color: grey
+            color: light-blue
           - <<: *body_measure_base
             entity: sensor.health_body_fat
             primary: Body fat
             icon: mdi:water-percent
-            color: amber
+            color: light-blue
           - <<: *daily_chart
             title: Body composition
             info: A measurement more than 10 % off the previous one is skipped, most likely a wrong weighing
@@ -11018,7 +11012,7 @@ views:
             entity: script.blinds_balcony_toggle
             primary: Toggle balcony
             icon: mdi:door-open
-            color: teal
+            color: blue
             tap_action:
               action: perform-action
               perform_action: script.turn_on
@@ -11028,7 +11022,7 @@ views:
             entity: script.blinds_stop
             primary: Stop
             icon: mdi:stop
-            color: red
+            color: blue
             tap_action:
               action: perform-action
               perform_action: script.turn_on
@@ -11130,9 +11124,7 @@ views:
             primary: Temperature
             secondary: *room_temperature_secondary
             icon: mdi:thermometer
-            color: >-
-              {% set value = states(entity) | float(none) %}
-              {{ 'disabled' if value is none else ('blue' if value < 18 else ('green' if value <= 24 else 'orange')) }}
+            color: "{{ 'disabled' if states(entity) | float(none) is none else 'light-blue' }}"
             grid_options:
               columns: 12
               rows: 1
@@ -11218,7 +11210,7 @@ views:
               {% set time = as_local(as_datetime(state_attr(entity, 'next_setting'))) %}
               {{ time.strftime('%H:%M') }}{{ ' tomorrow' if time.date() != now().date() }}
             icon: mdi:weather-sunset-down
-            color: deep-orange
+            color: deep-purple
           - type: heading
             heading: Air · GIOŚ Grochowska
             heading_style: subtitle

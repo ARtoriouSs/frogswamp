@@ -92,6 +92,8 @@ frontend:
     - /local/frogswamp/hint-card.js?v=3
     - /local/frogswamp/vacation-dialog.js
     - /local/frogswamp/bar-card.js?v=6
+    # Cards of unavailable entities go grey with a red outline
+    - /local/frogswamp/unavailable-outline.js?v=1
     - /local/frogswamp/calendar-resize.js
     - /local/frogswamp/blinds-card.js?v=6
     - /local/frogswamp/daily-chart.js?v=38

@@ -54,6 +54,8 @@ Integrations and services whose key or app was made on the provider's website. T
 
 Scripts → `config/scripts/<name>.yaml` (mapping). Helpers/template sensors → a file in `config/packages/`. Dashboards → `config/dashboards/` + register in `configuration.yaml`.
 
+Card colors are the same on every tab: grey (`disabled`) when off or disabled; light blue for data-only sensors; green for automations, schedules and plain on/off switches when on; deep orange for heating; yellow for lights; amber for day and deep purple for night; purple for media; blue for single-action buttons; red and green for security (red: unlocked, unsafe, attention), windows yellow when open and red on tamper; progress bars keep red / yellow / green. A card whose entity is unavailable goes grey with a red outline (`www/unavailable-outline.js`).
+
 ## UI automations in git (`just ha-pull`)
 
 | | Edit in UI | In git | Survives reinstall without backup |
