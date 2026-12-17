@@ -20,8 +20,29 @@ timer:
     duration: "24:00:00"
     restore: true
 
-# How far each person is from home, in km, from the phone's last location. Unavailable without one
 template:
+  # The home Wi-Fi names, read from the balcony plug (it is on the 2.4 GHz one, named "<name>-2G"), so a rename
+  # of the network needs no change here. Keeps the last names while the plug is offline
+  - trigger:
+      - trigger: state
+        entity_id: sensor.balcony_plug_ssid
+      - trigger: homeassistant
+        event: start
+    sensor:
+      - name: Home Wi-Fi
+        unique_id: repo_home_wifi
+        default_entity_id: sensor.home_wifi
+        icon: mdi:wifi-check
+        state: >-
+          {% set ssid = states('sensor.balcony_plug_ssid') %}
+          {{ this.state if ssid in ['unknown', 'unavailable', ''] else ssid | regex_replace('-2G$', '') }}
+        attributes:
+          networks: >-
+            {% set ssid = states('sensor.balcony_plug_ssid') %}
+            {% if ssid in ['unknown', 'unavailable', ''] %}{{ this.attributes.networks | default([]) }}
+            {% else %}{{ [ssid, ssid | regex_replace('-2G$', '')] | unique | list }}{% endif %}
+
+  # How far each person is from home, in km, from the phone's last location. Unavailable without one
   - sensor:
       - name: Alexander distance from home
         unique_id: repo_distance_from_home_aleksander
@@ -38,20 +59,42 @@ template:
         state: "{{ distance('person.natallia') | round(2) }}"
         availability: "{{ distance('person.natallia') is number }}"
   - binary_sensor:
+      # A person home: the phone's location says home, or the phone is on the home Wi-Fi. Another network or no
+      # Wi-Fi changes nothing, then the location decides. Unavailable when neither is known
+      - name: Alexander home
+        unique_id: repo_home_aleksander
+        default_entity_id: binary_sensor.alexander_home
+        icon: mdi:home-account
+        state: >-
+          {{ is_state('person.alexander', 'home')
+             or states('sensor.pixel_7_wi_fi_connection') in state_attr('sensor.home_wifi', 'networks') | default([], true) }}
+        availability: >-
+          {{ states('person.alexander') not in ['unknown', 'unavailable']
+             or states('sensor.pixel_7_wi_fi_connection') in state_attr('sensor.home_wifi', 'networks') | default([], true) }}
+      - name: Natallia home
+        unique_id: repo_home_natallia
+        default_entity_id: binary_sensor.natallia_home
+        icon: mdi:home-account
+        state: >-
+          {{ is_state('person.natallia', 'home')
+             or states('sensor.iphone_ssid') in state_attr('sensor.home_wifi', 'networks') | default([], true) }}
+        availability: >-
+          {{ states('person.natallia') not in ['unknown', 'unavailable']
+             or states('sensor.iphone_ssid') in state_attr('sensor.home_wifi', 'networks') | default([], true) }}
       # A person out of home for 5 min in a row, and back home for 5 min before it turns off, so a GPS jump
       # changes nothing. Unknown and unavailable count as home
       - name: Alexander away
         unique_id: repo_away_aleksander
         default_entity_id: binary_sensor.alexander_away
         icon: mdi:home-export-outline
-        state: "{{ states('person.alexander') not in ['home', 'unknown', 'unavailable'] }}"
+        state: "{{ is_state('binary_sensor.alexander_home', 'off') }}"
         delay_on: &presence_delay "00:05:00"
         delay_off: *presence_delay
       - name: Natallia away
         unique_id: repo_away_natallia
         default_entity_id: binary_sensor.natallia_away
         icon: mdi:home-export-outline
-        state: "{{ states('person.natallia') not in ['home', 'unknown', 'unavailable'] }}"
+        state: "{{ is_state('binary_sensor.natallia_home', 'off') }}"
         delay_on: *presence_delay
         delay_off: *presence_delay
       # Each person at the gym or more than 1 km away, so nobody comes back soon. For the robot (automations/cleaning.yaml)
@@ -61,9 +104,9 @@ template:
         icon: mdi:map-marker-radius-outline
         state: >-
           {% set ns = namespace(out=0) %}
-          {% for person, distance in [('person.alexander', 'sensor.alexander_distance_from_home'),
-                                      ('person.natallia', 'sensor.natallia_distance_from_home')] %}
-            {% if is_state(person, 'Gym') or (not is_state(person, 'home') and states(distance) | float(0) > 1) %}
+          {% for person, home, distance in [('person.alexander', 'binary_sensor.alexander_home', 'sensor.alexander_distance_from_home'),
+                                            ('person.natallia', 'binary_sensor.natallia_home', 'sensor.natallia_distance_from_home')] %}
+            {% if is_state(person, 'Gym') or (not is_state(home, 'on') and states(distance) | float(0) > 1) %}
               {% set ns.out = ns.out + 1 %}
             {% endif %}
           {% endfor %}
@@ -77,8 +120,8 @@ template:
         default_entity_id: binary_sensor.both_far_away
         icon: mdi:map-marker-radius-outline
         state: >-
-          {{ ['person.alexander', 'person.natallia']
-             | map('states') | select('eq', 'home') | list | count == 0
+          {{ ['binary_sensor.alexander_home', 'binary_sensor.natallia_home']
+             | map('states') | select('eq', 'on') | list | count == 0
              and ['sensor.alexander_distance_from_home', 'sensor.natallia_distance_from_home']
              | map('states') | map('float', 0) | select('gt', 1) | list | count == 2 }}
         delay_on: *presence_delay

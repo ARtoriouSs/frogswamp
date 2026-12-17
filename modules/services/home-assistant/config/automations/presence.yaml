@@ -1,8 +1,9 @@
 # The Cube follows input_boolean.nobody_home in automations/cube.yaml: the lamp can't stay off, so its
 # "off" is the green dot at 0%, and it wakes only if it isn't night or Vacation
 
-# Both people must really be out. Unknown or unavailable makes this false and starts the 10 min again.
-# Any state other than home counts as out, so future zones like work work too.
+# Both people must really be out (binary_sensor.*_home in packages/presence.yaml: the location or the home Wi-Fi).
+# Unknown or unavailable makes this false and starts the 10 min again. Any state other than home counts as out,
+# so future zones like work work too.
 # Guests and Location paused block it, and turning them off starts the 10 min if both are out
 - id: repo_presence_last_left
   alias: "Presence: last person left"
@@ -11,8 +12,8 @@
       value_template: >-
         {{ is_state('input_boolean.guests', 'off')
            and is_state('input_boolean.location_paused', 'off')
-           and [states('person.alexander'), states('person.natallia')]
-           | reject('in', ['home', 'unknown', 'unavailable']) | list | count == 2 }}
+           and [states('binary_sensor.alexander_home'), states('binary_sensor.natallia_home')]
+           | select('eq', 'off') | list | count == 2 }}
       for: "00:10:00"
   conditions:
     - condition: state
@@ -36,8 +37,8 @@
     - trigger: template
       value_template: >-
         {{ is_state('input_boolean.location_paused', 'off')
-           and [states('person.alexander'), states('person.natallia')]
-           | reject('in', ['home', 'unknown', 'unavailable']) | list | count == 2 }}
+           and [states('binary_sensor.alexander_home'), states('binary_sensor.natallia_home')]
+           | select('eq', 'off') | list | count == 2 }}
       for: "00:10:00"
   conditions:
     - condition: state
@@ -48,7 +49,7 @@
       target:
         entity_id: timer.nobody_home
 
-# Only a real "home" for 5 min in a row ends it: a phone going unavailable while out or a GPS jump changes nothing.
+# Only a real "home" (the location or the home Wi-Fi) for 5 min in a row ends it: a phone going unavailable while out or a GPS jump changes nothing.
 # The start trigger catches someone who came back while HA was down
 - id: repo_presence_first_back
   alias: "Presence: first person back"
@@ -56,19 +57,19 @@
   triggers:
     - trigger: state
       entity_id:
-        - person.alexander
-        - person.natallia
-      to: home
+        - binary_sensor.alexander_home
+        - binary_sensor.natallia_home
+      to: "on"
       for: "00:05:00"
     - trigger: homeassistant
       event: start
   conditions:
     - condition: state
       entity_id:
-        - person.alexander
-        - person.natallia
+        - binary_sensor.alexander_home
+        - binary_sensor.natallia_home
       match: any
-      state: home
+      state: "on"
   actions:
     - action: input_boolean.turn_off
       target:
