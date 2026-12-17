@@ -9,9 +9,14 @@ template:
         default_entity_id: cover.bedroom_curtains_local
         device_class: curtain
         availability: "{{ has_value('cover.curtains_local') }}"
+        # The motor stops at 99 or 1, not at the end. Without the snap a closed curtain reads 1 % and counts as open,
+        # so the toggle shows Open and its tap sends a close that does nothing
         position: >-
           {% set p = state_attr('cover.curtains_local', 'current_position') %}
-          {{ 100 - p | int if p is number else none }}
+          {% if p is number %}
+            {% set q = 100 - p | int %}
+            {{ 0 if q <= 3 else 100 if q >= 97 else q }}
+          {% else %}none{% endif %}
         open_cover:
           - action: cover.open_cover
             target:
