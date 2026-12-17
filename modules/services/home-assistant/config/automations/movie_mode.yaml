@@ -1,22 +1,26 @@
-# The TV turned on or off in any way (its remote, voice, In bed, leaving home) runs Movie mode or Movie mode off.
-# From deep standby the TV comes back as unavailable → on, so "on" doesn't need "from: off"
+# TV mode (input_boolean.tv_mode): turning it on turns the TV on, and while it's on the blind slats let in as little
+# sun as they can (packages/blind_slats.yaml). The TV turned on another way doesn't start it, the TV turning off ends it
 - id: repo_movie_mode_follows_tv
-  alias: "Movie mode: follows the TV"
-  description: TV on runs Movie mode, TV off runs Movie mode off
+  alias: "TV mode: TV on with it, off with the TV"
+  description: TV mode on turns the TV on, the TV turning off turns TV mode off
   mode: queued
   triggers:
     - trigger: state
       id: "on"
-      entity_id: remote.living_room_philips_tv
+      entity_id: input_boolean.tv_mode
       to: "on"
     - trigger: state
-      id: "off"
+      id: tv_off
       entity_id: remote.living_room_philips_tv
       from: "on"
       to: "off"
   actions:
     - if: "{{ trigger.id == 'on' }}"
       then:
-        - action: script.tv_mode
+        - action: remote.turn_on
+          target:
+            entity_id: remote.living_room_philips_tv
       else:
-        - action: script.tv_mode_off
+        - action: input_boolean.turn_off
+          target:
+            entity_id: input_boolean.tv_mode

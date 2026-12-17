@@ -82,7 +82,7 @@ The rest is in `docs/`, one page per topic:
 | [Areas, labels and categories](docs/labels.md) | How we name entities and use areas, labels and categories, and how to set them from the shell |
 | [Notifications and phone alerts](docs/notifications.md) | `script.send_notification`, the Notifications tab, every phone alert |
 | [Schedule and times](docs/schedule.md) | Wakeup, bedtime, actual bedtime, the Times table, Workday |
-| [Modes, Arm mode and routines](docs/modes.md) | Day off, Vacation, Guests, the calendar, location, the desk, work meetings, In bed, Movie mode, Arm mode |
+| [Modes, Arm mode and routines](docs/modes.md) | Day off, Vacation, Guests, the calendar, location, the desk, work meetings, In bed, TV mode, Arm mode |
 | [Climate](docs/climate.md) | Room temperatures and their charts, radiator valves, room targets, Boost |
 | [Energy](docs/energy.md) | Energy costs, prices, the Energy tab |
 | [Appliances](docs/appliances.md) | Coffee machine, fridge, robot vacuum and cleaning, washing machine and dryer |

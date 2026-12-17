@@ -169,19 +169,17 @@ card_templates:
       type: custom:mushroom-template-card
       hold_action:
         action: more-info
-    entity: &run_entity script.tv_mode
-    # Only the name on the buttons, the script stays tv_mode
-    primary: &run_primary Movie time
-    icon: &run_icon mdi:youtube-tv
-    color: &run_color red
+    # TV mode: the TV comes on with it, and the blind slats keep the sun out (automations/movie_mode.yaml)
+    entity: &run_entity input_boolean.tv_mode
+    primary: &run_primary TV mode
+    secondary: &run_secondary "{{ 'On · TV on, slats keep the sun out' if is_state(entity, 'on') else 'Off' }}"
+    icon: &run_icon mdi:television-shimmer
+    color: &run_color "{{ 'red' if is_state(entity, 'on') else 'disabled' }}"
     grid_options: &run_grid_options
       columns: 6
       rows: 1
     tap_action: &run_tap_action
-      action: perform-action
-      perform_action: script.turn_on
-      target:
-        entity_id: script.tv_mode
+      action: toggle
   - &fridge
     <<: &fridge_base
       type: custom:mushroom-template-card
@@ -3563,6 +3561,7 @@ views:
             <<: *run_base
             entity: *run_entity
             primary: *run_primary
+            secondary: *run_secondary
             icon: *run_icon
             color: *run_color
             tap_action: *run_tap_action
@@ -9125,18 +9124,6 @@ views:
               - name: Right
                 cover: cover.blinds_right_local
                 slats: sensor.blind_slats_right
-          # By hand only: while on, the slats let in as little sun as they can (sensor.blinds_sun_slats)
-          - type: custom:mushroom-template-card
-            entity: input_boolean.tv_mode
-            primary: TV mode
-            secondary: "{{ 'On · least sun' if is_state(entity, 'on') else 'Off' }}"
-            icon: mdi:television-shimmer
-            color: "{{ 'amber' if is_state(entity, 'on') else 'disabled' }}"
-            tap_action:
-              action: toggle
-            grid_options:
-              columns: 12
-              rows: 1
           - &scene
             <<: &scene_base
               type: custom:mushroom-template-card
@@ -10552,19 +10539,10 @@ views:
             heading: TV
             heading_style: subtitle
           - *player
-          - <<: *run_base
-            entity: script.tv_mode
-            primary: Movie time
-            icon: mdi:youtube-tv
-            color: red
+          - <<: *movie_mode
             grid_options:
               columns: 12
               rows: 1
-            tap_action:
-              action: perform-action
-              perform_action: script.turn_on
-              target:
-                entity_id: script.tv_mode
           - type: heading
             heading: PS5
             heading_style: subtitle

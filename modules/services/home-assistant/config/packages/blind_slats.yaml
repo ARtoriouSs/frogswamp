@@ -5,7 +5,8 @@
 # The machine itself is custom_templates/blind_slats.jinja. The blind moves (scripts/blinds.yaml) and the sun
 # (automations/blinds.yaml) plan their slat presses from these sensors
 input_boolean:
-  # Turned on and off by hand only (the Living room tab): the slats let in as little sun as they can
+  # The TV mode button: it turns the TV on (automations/movie_mode.yaml) and the slats let in as little sun as they
+  # can. The TV turning off ends it
   tv_mode:
     name: TV mode
     icon: mdi:television-shimmer

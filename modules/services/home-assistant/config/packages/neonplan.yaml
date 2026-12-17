@@ -84,11 +84,11 @@ template:
           - action: script.desk_down
         turn_off: []
 
-      # On = the TV is on. A tap runs Movie mode, the next one Movie mode off
-      - name: Movie mode
+      # On = TV mode is on. A tap runs TV mode, the next one TV mode off (the TV off too)
+      - name: TV mode
         unique_id: repo_neonplan_tv_mode
         icon: mdi:television-play
-        state: "{{ is_state('remote.living_room_philips_tv', 'on') }}"
+        state: "{{ is_state('input_boolean.tv_mode', 'on') }}"
         turn_on:
           - action: script.tv_mode
         turn_off:

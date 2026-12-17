@@ -1,22 +1,26 @@
-# automations/movie_mode.yaml runs these when the TV turns on or off by any means, so a run from
-# here runs twice. Keep both safe to repeat: turning on a TV that is already on does nothing
+# TV mode on, the TV comes on with it (automations/movie_mode.yaml). For NeonPlan and voice, the dashboard toggles
+# input_boolean.tv_mode itself
 tv_mode:
-  alias: "Movie mode"
+  alias: "TV mode"
   icon: mdi:television-play
   mode: single
   sequence:
-    - action: remote.turn_on
+    - action: input_boolean.turn_on
       target:
-        entity_id: remote.living_room_philips_tv
+        entity_id: input_boolean.tv_mode
 
+# The TV off, which ends TV mode too
 tv_mode_off:
-  alias: "Movie mode off"
+  alias: "TV mode off"
   icon: mdi:television-off
   mode: single
   sequence:
     - action: remote.turn_off
       target:
         entity_id: remote.living_room_philips_tv
+    - action: input_boolean.turn_off
+      target:
+        entity_id: input_boolean.tv_mode
 
 # TV and PS5 on. HA skips a turn on for an unavailable switch without an error, so say it here:
 # the voice assistant must not report that the PS5 is on
