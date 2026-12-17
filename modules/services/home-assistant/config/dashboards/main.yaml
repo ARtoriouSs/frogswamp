@@ -4385,14 +4385,10 @@ views:
             entity: automation.blinds_follow_the_sun
             primary: Slats follow the sun
             secondary: >-
-              {% set mode = {'day': 'most sun', 'tv': 'least sun, TV mode', 'night': 'shut, night'}.get(state_attr('sensor.blinds_sun_slats', 'mode'), '') %}
+              {% set mode = {'day': 'most sun', 'tv': 'least sun, TV mode', 'night': 'off at night'}.get(state_attr('sensor.blinds_sun_slats', 'mode'), '') %}
               {% set profile = state_attr('sensor.blinds_sun_slats', 'profile') %}
-              {% set ns = namespace(held=[]) %}
-              {% for blind, name in [('left_door', 'door'), ('middle', 'middle'), ('right', 'right')] %}
-                {% if is_state('input_boolean.blinds_sun_hold_' ~ blind, 'on') %}{% set ns.held = ns.held + [name] %}{% endif %}
-              {% endfor %}
-              {% set mode = mode if state_attr('sensor.blinds_sun_slats', 'sunny') or mode == 'shut, night' else 'cloudy, default' %}
-              {% if is_state(entity, 'on') %}On · {{ mode }} · slats {{ states('sensor.blinds_sun_slats') }}{{ ' · sun ' ~ profile ~ '°' if profile is not none }}{{ ' · held: ' ~ ns.held | join(', ') if ns.held }}{% else %}Off{% endif %}
+              {% set mode = mode if state_attr('sensor.blinds_sun_slats', 'sunny') or mode == 'off at night' else 'cloudy, default' %}
+              {% if is_state(entity, 'on') %}On · {{ mode }} · slats {{ states('sensor.blinds_sun_slats') }}{{ ' · sun ' ~ profile ~ '°' if profile is not none }}{% else %}Off{% endif %}
             icon: mdi:sun-angle
             vertical: false
             grid_options:

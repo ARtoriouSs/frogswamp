@@ -9,17 +9,6 @@ input_boolean:
   tv_mode:
     name: TV mode
     icon: mdi:television-shimmer
-  # A blind shut by hand (not by the sun or the schedule) keeps its slats until they open again or the night close
-  # (automations/blinds.yaml)
-  blinds_sun_hold_left_door:
-    name: Sun hold left / door
-    icon: mdi:sun-off-outline
-  blinds_sun_hold_middle:
-    name: Sun hold middle
-    icon: mdi:sun-off-outline
-  blinds_sun_hold_right:
-    name: Sun hold right
-    icon: mdi:sun-off-outline
 
 template:
   - triggers:
