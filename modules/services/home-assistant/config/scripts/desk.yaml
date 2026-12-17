@@ -1,8 +1,6 @@
-# The desk panel has two locks. The child lock ("---" on the display) still takes the "move to memory
-# position" command that the Tuya scenes send. After a few idle minutes the display sleeps, and then the
-# first command only wakes it up. So the scene is sent twice, 20 s apart: a sleeping desk wakes on the first
-# and moves on the second, an awake one moves on the first and ignores the second (it's already there).
-# Then the child lock goes off, so the height can be changed on the pad right away. The panel locks itself again
+# The desk panel has a child lock ("---" on the display), and after a few idle minutes the display sleeps. The
+# lock goes off first, which also wakes the panel, so the "move to memory position" scene the Tuya cloud sends 1 s
+# later moves the desk on the first try. The panel locks itself again later
 desk_move_with_unlock:
   alias: "Desk: move"
   icon: mdi:desk
@@ -18,17 +16,14 @@ desk_move_with_unlock:
             - up
             - down
   sequence:
-    - action: scene.turn_on
-      target:
-        entity_id: "scene.office_desk_{{ direction }}"
-    - delay: "00:00:20"
-    - action: scene.turn_on
-      target:
-        entity_id: "scene.office_desk_{{ direction }}"
     - action: switch.turn_off
       continue_on_error: true
       target:
         entity_id: switch.desk_child_lock
+    - delay: "00:00:01"
+    - action: scene.turn_on
+      target:
+        entity_id: "scene.office_desk_{{ direction }}"
 
 # For automations. Raises the desk for a time and lowers it when the time ends. A running lease is extended if
 # this one ends later, never shortened, and the desk isn't sent up again. Does nothing while Alexander is away
