@@ -2487,6 +2487,12 @@ views:
     sections:
       - type: grid
         cards:
+          - type: custom:bubble-card
+            card_type: separator
+            name: Blinds & Curtains
+            icon: mdi:blinds
+            grid_options:
+              columns: full
           - type: custom:expander-card
             storage-id: light_blinds
             expanded: false
@@ -2766,35 +2772,27 @@ views:
 
       - type: grid
         cards:
+          - type: custom:bubble-card
+            card_type: separator
+            name: Home light
+            icon: mdi:home-lightbulb
+            grid_options:
+              columns: full
           - type: custom:expander-card
-            storage-id: light_home
+            storage-id: light_thermostat_screens
             expanded: false
             title-card-clickable: true
             grid_options:
               columns: full
             title-card:
               type: heading
-              heading: Home light
-              icon: mdi:home-lightbulb
+              heading: Thermostat screens
+              icon: mdi:thermostat
             cards:
               - type: vertical-stack
                 cards:
                   - type: heading
-                    heading: Living room · Fridge
-                    icon: mdi:fridge
-                  # The light inside comes on slowly when a door opens. The same card is on the Appliances tab
-                  - &fridge_brighten_gradually
-                    <<: *fridge_switch_base
-                    grid_options:
-                      columns: 12
-                      rows: 1
-                    tap_action:
-                      action: toggle
-                    entity: switch.living_room_refrigerator_brighten_gradually
-                    primary: Light brightens gradually
-                    icon: mdi:lightbulb-on-50
-                  - type: heading
-                    heading: Thermostat screens
+                    heading: Controls
                     heading_style: subtitle
                   - type: grid
                     columns: 2
@@ -2803,10 +2801,11 @@ views:
                       - &backlight_slider
                         <<: *bubble_slider_base
                         entity: light.thermostat_master_local_backlight
+                        state_content: brightness
                         name: Master bathroom
                         icon: mdi:brightness-6
                         styles: |
-                          .bubble-range-fill { background: var(--amber-color) !important; }
+                          .bubble-range-fill { background: var(--yellow-color) !important; }
                         tap_action:
                           action: more-info
                         grid_options:
@@ -2814,15 +2813,19 @@ views:
                           rows: 1
                       - <<: *bubble_slider_base
                         entity: light.thermostat_guest_local_backlight
+                        state_content: brightness
                         name: Guest bathroom
                         icon: mdi:brightness-6
                         styles: |
-                          .bubble-range-fill { background: var(--amber-color) !important; }
+                          .bubble-range-fill { background: var(--yellow-color) !important; }
                         tap_action:
                           action: more-info
                         grid_options:
                           columns: 6
                           rows: 1
+                  - type: heading
+                    heading: Automations
+                    heading_style: subtitle
                   - <<: *toggle_base
                     tap_action: *toggle_tap_action
                     hold_action: *toggle_hold_action
@@ -2836,16 +2839,14 @@ views:
                     grid_options:
                       columns: 12
                       rows: 1
-                  # Used at the next change: wakeup, 1 h after bedtime, Vacation on or off
-                  - type: heading
-                    heading: Scheduled brightness
-                    heading_style: subtitle
+                  # Their brightness at the next change: wakeup, 1 h after bedtime, Vacation on or off
                   - type: grid
                     columns: 2
                     square: false
                     cards:
                       - <<: *bubble_slider_base
                         entity: input_number.thermostat_backlight_master_day
+                        state_content: state
                         name: Master · day
                         icon: mdi:brightness-6
                         styles: |
@@ -2857,6 +2858,7 @@ views:
                           rows: 1
                       - <<: *bubble_slider_base
                         entity: input_number.thermostat_backlight_guest_day
+                        state_content: state
                         name: Guest · day
                         icon: mdi:brightness-6
                         styles: |
@@ -2872,6 +2874,7 @@ views:
                     cards:
                       - <<: *bubble_slider_base
                         entity: input_number.thermostat_backlight_master_night
+                        state_content: state
                         name: Master · night
                         icon: mdi:brightness-6
                         styles: |
@@ -2883,6 +2886,7 @@ views:
                           rows: 1
                       - <<: *bubble_slider_base
                         entity: input_number.thermostat_backlight_guest_night
+                        state_content: state
                         name: Guest · night
                         icon: mdi:brightness-6
                         styles: |
@@ -2898,6 +2902,7 @@ views:
                     cards:
                       - <<: *bubble_slider_base
                         entity: input_number.thermostat_backlight_master_vacation
+                        state_content: state
                         name: Master · vacation
                         icon: mdi:brightness-6
                         styles: |
@@ -2909,6 +2914,7 @@ views:
                           rows: 1
                       - <<: *bubble_slider_base
                         entity: input_number.thermostat_backlight_guest_vacation
+                        state_content: state
                         name: Guest · vacation
                         icon: mdi:brightness-6
                         styles: |
@@ -2918,9 +2924,32 @@ views:
                         grid_options:
                           columns: 6
                           rows: 1
+          - type: heading
+            heading: Living room · Fridge
+            icon: mdi:fridge
+          # The light inside comes on slowly when a door opens. The same card is on the Appliances tab
+          - &fridge_brighten_gradually
+            <<: *fridge_switch_base
+            grid_options:
+              columns: 12
+              rows: 1
+            tap_action:
+              action: toggle
+            entity: switch.living_room_refrigerator_brighten_gradually
+            primary: Light brightens gradually
+            icon: mdi:lightbulb-on-50
 
       - type: grid
         cards:
+          - type: custom:bubble-card
+            card_type: separator
+            name: Atmosphere light
+            icon: mdi:lamps
+            grid_options:
+              columns: full
+          # The Govee string lights (Govee cloud API, packages/balcony_lights.yaml) and the left socket of the
+          # balcony plug, which powers them. Hold the light for its colour. A change takes 3-5 s, the state is read
+          # every minute
           - type: custom:expander-card
             storage-id: light_balcony
             expanded: false
@@ -4188,10 +4217,13 @@ views:
         cards:
           - type: custom:bubble-card
             card_type: separator
-            name: Living room · TV
-            icon: mdi:television
+            name: Media
+            icon: mdi:play-box-multiple
             grid_options:
               columns: full
+          - type: heading
+            heading: Living room · TV
+            icon: mdi:television
           - &player
             <<: &player_base
               type: custom:mushroom-media-player-card
