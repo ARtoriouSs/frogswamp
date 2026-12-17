@@ -4391,6 +4391,7 @@ views:
               {% for blind, name in [('left_door', 'door'), ('middle', 'middle'), ('right', 'right')] %}
                 {% if is_state('input_boolean.blinds_sun_hold_' ~ blind, 'on') %}{% set ns.held = ns.held + [name] %}{% endif %}
               {% endfor %}
+              {% set mode = mode if state_attr('sensor.blinds_sun_slats', 'sunny') or mode == 'shut, night' else 'cloudy, default' %}
               {% if is_state(entity, 'on') %}On · {{ mode }} · slats {{ states('sensor.blinds_sun_slats') }}{{ ' · sun ' ~ profile ~ '°' if profile is not none }}{{ ' · held: ' ~ ns.held | join(', ') if ns.held }}{% else %}Off{% endif %}
             icon: mdi:sun-angle
             vertical: false

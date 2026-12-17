@@ -198,16 +198,28 @@ template:
         default_entity_id: sensor.blinds_sun_slats
         icon: mdi:sun-angle
         availability: "{{ has_value('sun.sun') }}"
+        # Clouds: the default open (9) by day and in TV mode, the sun only counts while it can shine. Sunny means
+        # the forecast's cloud cover under 50 %, or a sunny or partly cloudy condition when it gives no cover
         state: >-
           {% from 'blind_slats.jinja' import sun_slats %}
+          {% set cover = state_attr('weather.forecast_home_assistant', 'cloud_coverage') %}
+          {% set sunny = cover < 50 if cover is number
+             else states('weather.forecast_home_assistant') in ['sunny', 'partlycloudy'] %}
           {% set mode = 'night' if is_state('binary_sensor.blinds_night', 'on')
              else 'tv' if is_state('input_boolean.tv_mode', 'on') else 'day' %}
-          {{ (sun_slats(state_attr('sun.sun', 'elevation') | float(0), state_attr('sun.sun', 'azimuth') | float(0),
-              mode) | from_json).target }}
+          {% if mode != 'night' and not sunny %}
+            9
+          {% else %}
+            {{ (sun_slats(state_attr('sun.sun', 'elevation') | float(0), state_attr('sun.sun', 'azimuth') | float(0),
+                mode) | from_json).target }}
+          {% endif %}
         attributes:
           mode: >-
             {{ 'night' if is_state('binary_sensor.blinds_night', 'on')
                else 'tv' if is_state('input_boolean.tv_mode', 'on') else 'day' }}
+          sunny: >-
+            {% set cover = state_attr('weather.forecast_home_assistant', 'cloud_coverage') %}
+            {{ cover < 50 if cover is number else states('weather.forecast_home_assistant') in ['sunny', 'partlycloudy'] }}
           profile: >-
             {% from 'blind_slats.jinja' import sun_slats %}
             {{ (sun_slats(state_attr('sun.sun', 'elevation') | float(0), state_attr('sun.sun', 'azimuth') | float(0),
