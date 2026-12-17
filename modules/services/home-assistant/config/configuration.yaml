@@ -101,8 +101,8 @@ frontend:
     - /local/community/custom-sidebar/custom-sidebar-plugin-public.js
   themes: !include_dir_merge_named themes
 
+# The default dashboard stays in storage (the top-level `mode` option is gone from HA)
 lovelace:
-  mode: storage
   dashboards:
     main-yaml:
       mode: yaml

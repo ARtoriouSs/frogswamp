@@ -1,4 +1,9 @@
 title: Home
+# Values used by many cards, above all of them for their anchors
+anchors:
+  sched_small_grid_options: &sched_small_grid_options
+    columns: 6
+    rows: 1
 # Card bases used by many tabs. YAML needs an anchor above its first use, so they live above all views
 card_templates:
   # The base for every on/off card: green when on, grey when off
@@ -167,8 +172,8 @@ card_templates:
   - &run
     <<: &run_base
       type: custom:mushroom-template-card
-      hold_action:
-        action: more-info
+    hold_action:
+      action: more-info
     # TV mode: the TV comes on with it, and the blind slats keep the sun out (automations/movie_mode.yaml)
     entity: &run_entity input_boolean.tv_mode
     primary: &run_primary TV mode
@@ -304,7 +309,7 @@ card_templates:
         perform_action: script.heat_timed_press
         data:
           device: towel_guest
-    # Room targets, Boost and the heating pause (automations/room_targets.yaml). On the Climate, Remote and Guest tabs
+    # Room targets, Boost and the heating pause (automations/room_targets.yaml). On the Climate, Remote, Guest and room tabs
     primary: *timed_towel_master_primary
     vertical: *timed_towel_master_vertical
     features_position: *timed_towel_master_features_position
@@ -470,7 +475,7 @@ card_templates:
   - &room_heating_guest_bathroom
     <<: *room_heating_living_room_base
     entity: input_boolean.room_target_paused_guest_bathroom
-  # Window contact sensors, on the Climate and Guest tabs. unknown: no open or close sent since pairing
+  # Window contact sensors, on the Climate and room tabs. unknown: no open or close sent since pairing
   - &window_living_room_balcony
     <<: &window_living_room_balcony_base
       type: custom:mushroom-template-card
@@ -692,6 +697,8 @@ card_templates:
   # Runs the script itself and not script.turn_on, so a machine that isn't ready shows its error here
   - &coffee_make
     <<: *run_base
+    hold_action:
+      action: more-info
     entity: script.coffee_make
     primary: "Make {{ states('input_select.coffee_beverage') | lower }}"
     icon: mdi:coffee-to-go
@@ -735,9 +742,6 @@ card_templates:
     <<: &coffee_button_base
       <<: *run_base
       color: brown
-      grid_options:
-        columns: 6
-        rows: 1
     # Starts the drink when idle, pauses it while it runs; a hold stops the program
     entity: button.living_room_coffee_machine_start_pause_alt
     primary: >-
@@ -807,13 +811,13 @@ card_templates:
   - &robot_pause
     <<: &robot_pause_base
       type: conditional
-      conditions:
-        - condition: state
-          entity: vacuum.roborock_qrevo_5ae
-          state: cleaning
       grid_options:
         columns: 12
         rows: 1
+    conditions:
+      - condition: state
+        entity: vacuum.roborock_qrevo_5ae
+        state: cleaning
     card:
       <<: &robot_pause_card_base
         type: custom:mushroom-template-card
@@ -849,12 +853,12 @@ card_templates:
         perform_action: vacuum.start
         target:
           entity_id: vacuum.roborock_qrevo_5ae
-  # A room's temperature and the sensors picked for it (Room temperature sensors on the Climate tab), for the Guest tab
+  # A room's temperature and the sensors picked for it (Room temperature sensors on the Climate tab), for the room tabs
   - secondary: &room_temperature_secondary >-
       {% from 'room_temperature.jinja' import room_sensor_names %}
       {{- 'Unavailable' if states(entity) in ['unavailable', 'unknown'] else states(entity) ~ ' °C' }}
       {%- if entity.startswith('sensor.room_temperature_') %} · {{ room_sensor_names(entity[24:]) }}{% endif %}
-  # A blind or curtain with open and close buttons (Light & media tab)
+  # A blind or curtain with open and close buttons, for the Balcony and Bedroom tabs
   - <<: &cover_base
       type: custom:mushroom-template-card
       # Tuya Local only knows open and closed at the end positions, in between it is unknown:
@@ -867,23 +871,23 @@ card_templates:
         - type: cover-open-close
       tap_action:
         action: more-info
-  # A pop-up opener without state, so it does not look like an on/off button
+  # A pop-up opener without state, so it does not look like an on/off button (Hall tab)
   - <<: &remote_popup_button_base
       type: custom:mushroom-template-card
       secondary: Open controls
       badge_icon: mdi:open-in-app
-      grid_options:
-        columns: 6
-        rows: 1
+    grid_options:
+      columns: 6
+      rows: 1
   # Bubble Card slider for brightness, volume and numbers. Each card sets its fill colour in styles, the default is grey
   - <<: &bubble_slider_base
       type: custom:bubble-card
       card_type: button
       button_type: slider
-      grid_options:
-        columns: 12
-        rows: 1
-  # Unloaded for the laundry (Maintenance and Appliances tabs)
+    grid_options:
+      columns: 12
+      rows: 1
+  # Unloaded for the laundry (Maintenance, Appliances and Master bathroom tabs)
   - &laundry_unloaded
     type: custom:mushroom-template-card
     entity: binary_sensor.laundry_to_unload
@@ -1079,6 +1083,7 @@ views:
                   entity_id: input_boolean.in_bed
                 confirmation:
                   text: "Switch In bed?"
+            # The same cards as on the Living room tab, without Calc'n'Clean and Rinse milk
             vertical: *remote_vertical
             grid_options:
               columns: 6
@@ -1110,6 +1115,11 @@ views:
                 cards:
                   - &coffee_calc_n_clean
                     <<: *coffee_button_base
+                    hold_action:
+                      action: more-info
+                    grid_options:
+                      columns: 6
+                      rows: 1
                     entity: script.coffee_calc_n_clean
                     primary: Calc'n'Clean
                     icon: mdi:shimmer
@@ -1119,21 +1129,27 @@ views:
                       confirmation:
                         text: "Start Calc'n'Clean? It runs for a long time and needs a cleaning tablet, descaling tablets and water. The machine shows each step"
                   - &coffee_rinse_milk
-                    <<: *coffee_button_base
-                    entity: script.coffee_rinse_milk
-                    primary: Rinse milk
-                    icon: mdi:cup-water
-                    tap_action:
-                      action: perform-action
-                      perform_action: script.coffee_rinse_milk
-                      confirmation:
-                        text: "Rinse the milk system? Lock the milk tube first"
+                    <<: &coffee_rinse_milk_inner
+                      <<: *coffee_button_base
+                      hold_action:
+                        action: more-info
+                      entity: script.coffee_rinse_milk
+                      primary: Rinse milk
+                      icon: mdi:cup-water
+                      tap_action:
+                        action: perform-action
+                        perform_action: script.coffee_rinse_milk
+                        confirmation:
+                          text: "Rinse the milk system? Lock the milk tube first"
+                    grid_options:
+                      columns: 6
+                      rows: 1
           - type: custom:bubble-card
             card_type: pop-up
             hash: "#robot"
             name: Robot vacuum
             icon: mdi:robot-vacuum
-            # The Appliances tab shows the same cards
+            # The same pop-up opens on the Hall tab
             cards: &robot_popup_cards
               - type: custom:mushroom-template-card
                 entity: vacuum.roborock_qrevo_5ae
@@ -1167,7 +1183,6 @@ views:
               - &remote_robot_setting
                 <<: &remote_robot_setting_base
                   type: custom:mushroom-template-card
-                  color: blue
                   features_position: inline
                   features:
                     - type: select-options
@@ -1176,18 +1191,22 @@ views:
                     rows: 1
                   tap_action:
                     action: more-info
+                color: blue
                 entity: select.robot_vacuum_suction
                 primary: Suction
                 icon: mdi:fan
               - <<: *remote_robot_setting_base
+                color: blue
                 entity: select.roborock_qrevo_5ae_cleaning_mode
                 primary: Cleaning
                 icon: mdi:broom
               - <<: *remote_robot_setting_base
+                color: blue
                 entity: select.roborock_qrevo_5ae_mop_intensity
                 primary: Mop water
                 icon: mdi:water
               - <<: *remote_robot_setting_base
+                color: blue
                 entity: select.roborock_qrevo_5ae_mop_mode
                 primary: Mop route
                 icon: mdi:vector-polyline
@@ -1298,7 +1317,7 @@ views:
 
       - type: grid
         cards:
-          # Boosts and towel heat only, the targets are on the Climate tab. Rooms, bathrooms, towels a line each
+          # Boosts and towel heat only, the targets are on the Climate and room tabs. Rooms, bathrooms, towels a line each
           - type: custom:bubble-card
             card_type: separator
             name: Heating
@@ -1431,7 +1450,7 @@ views:
             color: *temperature_color
             entity: sensor.room_temperature_bedroom
             primary: Bedroom
-            # Only the value here
+            # Only the value here, the room tabs also show the picked sensors
             secondary: &room_temperature_secondary_2 "{{ 'Unavailable' if states(entity) in ['unavailable', 'unknown'] else states(entity) ~ ' °C' }}"
             icon: mdi:bed
             vertical: &room_temperature_vertical true
@@ -1797,13 +1816,15 @@ views:
               grid_options:
                 columns: 12
                 rows: 1
-              tap_action:
-                action: toggle
+            tap_action:
+              action: toggle
             entity: switch.living_room_refrigerator_power_cool
             primary: Rapid fridge
             icon: mdi:snowflake-alert
           - &fridge_rapid_freezing
             <<: *fridge_switch_base
+            tap_action:
+              action: toggle
             entity: switch.living_room_refrigerator_power_freeze
             primary: Rapid freezing
             icon: mdi:snowflake-variant
@@ -2434,6 +2455,9 @@ views:
               columns: 12
           - &cube_slider
             <<: *bubble_slider_base
+            grid_options:
+              columns: 12
+              rows: 1
             entity: light.cube_matrix_192_168_101_121
             name: Cube Matrix
             icon: mdi:cube-outline
@@ -2458,6 +2482,8 @@ views:
             tap_action:
               action: more-info
           - <<: *run_base
+            hold_action:
+              action: more-info
             grid_options: *run_grid_options
             entity: script.cube_wake
             primary: Frogs
@@ -2469,6 +2495,8 @@ views:
               target:
                 entity_id: script.cube_wake
           - <<: *run_base
+            hold_action:
+              action: more-info
             grid_options: *run_grid_options
             entity: script.cube_sleep
             primary: Green dot / off
@@ -2486,20 +2514,23 @@ views:
           - &cube_automation
             <<: &cube_automation_base
               <<: *toggle_base
-              secondary: *toggle_secondary
-              color: *toggle_color
               tap_action: *toggle_tap_action
               hold_action: *toggle_hold_action
-              type: *toggle_type
               vertical: false
-              grid_options:
-                columns: 6
-                rows: 1
+            grid_options:
+              columns: 6
+              rows: 1
+            type: *toggle_type
+            color: *toggle_color
+            secondary: *toggle_secondary
             entity: automation.cube_another_frog_every_hour
             primary: Frog every hour
             icon: frog:frog-face
           # On means paused: the switch shows On while the signs play
           - <<: *cube_automation_base
+            grid_options:
+              columns: 6
+              rows: 1
             entity: input_boolean.cube_events_paused
             primary: Event animations
             icon: mdi:animation-play
@@ -2521,10 +2552,22 @@ views:
               Each one is a row on the Notifications tab: its cube and tree animations, how long, and who else gets it.
               The washing machine, the dryer, the robot's errors and the meeting sign have their own rows there and don't need this switch
           - <<: *cube_automation_base
+            grid_options:
+              columns: 6
+              rows: 1
+            type: *toggle_type
+            color: *toggle_color
+            secondary: *toggle_secondary
             entity: automation.cube_green_dot_at_night_and_on_vacation
             primary: Night mode schedule
             icon: mdi:weather-night
           - <<: *cube_automation_base
+            grid_options:
+              columns: 6
+              rows: 1
+            type: *toggle_type
+            color: *toggle_color
+            secondary: *toggle_secondary
             entity: automation.cube_integration_and_server_problems
             primary: Problem alerts
             icon: mdi:alert-outline
@@ -2572,6 +2615,9 @@ views:
           # The light's brightness and the effect speed on the next line
           - &twinkly
             <<: *bubble_slider_base
+            grid_options:
+              columns: 12
+              rows: 1
             entity: light.living_room_twinkly_654f59
             name: Twinkly
             icon: mdi:string-lights
@@ -2583,6 +2629,9 @@ views:
               action: more-info
           - &twinkly_speed
             <<: *bubble_slider_base
+            grid_options:
+              columns: 12
+              rows: 1
             entity: input_number.twinkly_effect_speed
             name: Effect speed
             icon: mdi:speedometer
@@ -2594,6 +2643,8 @@ views:
           # its speed in the rotation
           - &twinkly_rotation
             <<: *cube_automation_base
+            type: *toggle_type
+            color: *toggle_color
             entity: automation.twinkly_effect_rotation_every_hour
             primary: Effect every hour
             icon: mdi:playlist-play
@@ -2612,6 +2663,9 @@ views:
               columns: full
             cards:
               - <<: *bubble_slider_base
+                grid_options:
+                  columns: 12
+                  rows: 1
                 entity: input_number.twinkly_rotation_speed_red_core
                 name: Red core
                 icon: mdi:circle-slice-8
@@ -2626,6 +2680,9 @@ views:
                   .bubble-range-fill { background: var(--purple-color) !important; }
                   .bubble-icon { color: ${hass.states['input_text.twinkly_rotation_effects'].state.split(',').includes('red_core') ? 'var(--purple-color)' : 'var(--disabled-text-color)'} !important; }
               - <<: *bubble_slider_base
+                grid_options:
+                  columns: 12
+                  rows: 1
                 entity: input_number.twinkly_rotation_speed_rainbow
                 name: Rainbow
                 icon: mdi:looks
@@ -2640,6 +2697,9 @@ views:
                   .bubble-range-fill { background: var(--purple-color) !important; }
                   .bubble-icon { color: ${hass.states['input_text.twinkly_rotation_effects'].state.split(',').includes('rainbow') ? 'var(--purple-color)' : 'var(--disabled-text-color)'} !important; }
               - <<: *bubble_slider_base
+                grid_options:
+                  columns: 12
+                  rows: 1
                 entity: input_number.twinkly_rotation_speed_candy
                 name: Candy cane
                 icon: mdi:candycane
@@ -2654,6 +2714,9 @@ views:
                   .bubble-range-fill { background: var(--purple-color) !important; }
                   .bubble-icon { color: ${hass.states['input_text.twinkly_rotation_effects'].state.split(',').includes('candy') ? 'var(--purple-color)' : 'var(--disabled-text-color)'} !important; }
               - <<: *bubble_slider_base
+                grid_options:
+                  columns: 12
+                  rows: 1
                 entity: input_number.twinkly_rotation_speed_fire
                 name: Fire
                 icon: mdi:fire
@@ -2668,6 +2731,9 @@ views:
                   .bubble-range-fill { background: var(--purple-color) !important; }
                   .bubble-icon { color: ${hass.states['input_text.twinkly_rotation_effects'].state.split(',').includes('fire') ? 'var(--purple-color)' : 'var(--disabled-text-color)'} !important; }
               - <<: *bubble_slider_base
+                grid_options:
+                  columns: 12
+                  rows: 1
                 entity: input_number.twinkly_rotation_speed_fire2
                 name: Fire2
                 icon: mdi:fire-circle
@@ -2682,6 +2748,9 @@ views:
                   .bubble-range-fill { background: var(--purple-color) !important; }
                   .bubble-icon { color: ${hass.states['input_text.twinkly_rotation_effects'].state.split(',').includes('fire2') ? 'var(--purple-color)' : 'var(--disabled-text-color)'} !important; }
               - <<: *bubble_slider_base
+                grid_options:
+                  columns: 12
+                  rows: 1
                 entity: input_number.twinkly_rotation_speed_snow
                 name: Snow
                 icon: mdi:snowflake
@@ -2696,6 +2765,9 @@ views:
                   .bubble-range-fill { background: var(--purple-color) !important; }
                   .bubble-icon { color: ${hass.states['input_text.twinkly_rotation_effects'].state.split(',').includes('snow') ? 'var(--purple-color)' : 'var(--disabled-text-color)'} !important; }
               - <<: *bubble_slider_base
+                grid_options:
+                  columns: 12
+                  rows: 1
                 entity: input_number.twinkly_rotation_speed_lighthouse
                 name: Lighthouse
                 icon: mdi:lighthouse
@@ -2710,6 +2782,9 @@ views:
                   .bubble-range-fill { background: var(--purple-color) !important; }
                   .bubble-icon { color: ${hass.states['input_text.twinkly_rotation_effects'].state.split(',').includes('lighthouse') ? 'var(--purple-color)' : 'var(--disabled-text-color)'} !important; }
               - <<: *bubble_slider_base
+                grid_options:
+                  columns: 12
+                  rows: 1
                 entity: input_number.twinkly_rotation_speed_twinkle
                 name: Twinkle
                 icon: mdi:star-four-points
@@ -2724,6 +2799,9 @@ views:
                   .bubble-range-fill { background: var(--purple-color) !important; }
                   .bubble-icon { color: ${hass.states['input_text.twinkly_rotation_effects'].state.split(',').includes('twinkle') ? 'var(--purple-color)' : 'var(--disabled-text-color)'} !important; }
               - <<: *bubble_slider_base
+                grid_options:
+                  columns: 12
+                  rows: 1
                 entity: input_number.twinkly_rotation_speed_aurora
                 name: Aurora
                 icon: mdi:wave
@@ -2738,6 +2816,9 @@ views:
                   .bubble-range-fill { background: var(--purple-color) !important; }
                   .bubble-icon { color: ${hass.states['input_text.twinkly_rotation_effects'].state.split(',').includes('aurora') ? 'var(--purple-color)' : 'var(--disabled-text-color)'} !important; }
               - <<: *bubble_slider_base
+                grid_options:
+                  columns: 12
+                  rows: 1
                 entity: input_number.twinkly_rotation_speed_breathe
                 name: Breathe
                 icon: mdi:lungs
@@ -2752,6 +2833,9 @@ views:
                   .bubble-range-fill { background: var(--purple-color) !important; }
                   .bubble-icon { color: ${hass.states['input_text.twinkly_rotation_effects'].state.split(',').includes('breathe') ? 'var(--purple-color)' : 'var(--disabled-text-color)'} !important; }
               - <<: *bubble_slider_base
+                grid_options:
+                  columns: 12
+                  rows: 1
                 entity: input_number.twinkly_rotation_speed_equalizer
                 name: Equalizer
                 icon: mdi:equalizer
@@ -2766,6 +2850,9 @@ views:
                   .bubble-range-fill { background: var(--purple-color) !important; }
                   .bubble-icon { color: ${hass.states['input_text.twinkly_rotation_effects'].state.split(',').includes('equalizer') ? 'var(--purple-color)' : 'var(--disabled-text-color)'} !important; }
               - <<: *bubble_slider_base
+                grid_options:
+                  columns: 12
+                  rows: 1
                 entity: input_number.twinkly_rotation_speed_matrix
                 name: Matrix
                 icon: mdi:matrix
@@ -2780,6 +2867,9 @@ views:
                   .bubble-range-fill { background: var(--purple-color) !important; }
                   .bubble-icon { color: ${hass.states['input_text.twinkly_rotation_effects'].state.split(',').includes('matrix') ? 'var(--purple-color)' : 'var(--disabled-text-color)'} !important; }
               - <<: *bubble_slider_base
+                grid_options:
+                  columns: 12
+                  rows: 1
                 entity: input_number.twinkly_rotation_speed_fireworks
                 name: Fireworks
                 icon: mdi:firework
@@ -2794,6 +2884,9 @@ views:
                   .bubble-range-fill { background: var(--purple-color) !important; }
                   .bubble-icon { color: ${hass.states['input_text.twinkly_rotation_effects'].state.split(',').includes('fireworks') ? 'var(--purple-color)' : 'var(--disabled-text-color)'} !important; }
               - <<: *bubble_slider_base
+                grid_options:
+                  columns: 12
+                  rows: 1
                 entity: input_number.twinkly_rotation_speed_lava_lamp
                 name: Lava lamp
                 icon: mdi:lava-lamp
@@ -2808,6 +2901,9 @@ views:
                   .bubble-range-fill { background: var(--purple-color) !important; }
                   .bubble-icon { color: ${hass.states['input_text.twinkly_rotation_effects'].state.split(',').includes('lava_lamp') ? 'var(--purple-color)' : 'var(--disabled-text-color)'} !important; }
               - <<: *bubble_slider_base
+                grid_options:
+                  columns: 12
+                  rows: 1
                 entity: input_number.twinkly_rotation_speed_scanner
                 name: Scanner
                 icon: mdi:line-scan
@@ -2823,6 +2919,9 @@ views:
                   .bubble-icon { color: ${hass.states['input_text.twinkly_rotation_effects'].state.split(',').includes('scanner') ? 'var(--purple-color)' : 'var(--disabled-text-color)'} !important; }
           # The tree's notification signs (Tree column on the Notifications tab). On means paused
           - <<: *cube_automation_base
+            grid_options:
+              columns: 6
+              rows: 1
             entity: input_boolean.tree_events_paused
             primary: Tree events
             icon: mdi:pine-tree
@@ -2835,6 +2934,9 @@ views:
               a TV cast, coffee ready, the robot done, the printer starting.
               Which animation each one plays is in the Tree column on the Notifications tab
           - <<: *cube_automation_base
+            grid_options:
+              columns: 6
+              rows: 1
             entity: input_boolean.tree_alerts_paused
             primary: Tree alerts
             icon: mdi:alarm-light
@@ -2847,6 +2949,9 @@ views:
               the errors (red blinking), the water leak (red and blue while it lasts) and any other you turn on there
           # automations/tree.yaml, the times are on the Schedules tab
           - <<: *cube_automation_base
+            type: *toggle_type
+            color: *toggle_color
+            secondary: *toggle_secondary
             entity: automation.tree_50_while_the_tv_is_on
             primary: Tree 25 % with the TV
             icon: mdi:television
@@ -2854,6 +2959,8 @@ views:
               columns: 6
               rows: 1
           - <<: *cube_automation_base
+            type: *toggle_type
+            color: *toggle_color
             entity: automation.tree_on_at_wakeup_off_at_night
             primary: Tree schedule
             icon: mdi:pine-tree
@@ -2865,9 +2972,11 @@ views:
               rows: 1
 
           # The Govee string lights (Govee cloud API, packages/balcony_lights.yaml) and the left socket of the balcony
-          # plug, which powers them. Hold the light for its colour.
+          # plug, which powers them. The same cards are on the Balcony tab. Hold the light for its colour.
           # A change takes 3-5 s, the state is read every minute
           - <<: *cube_automation_base
+            type: *toggle_type
+            color: *toggle_color
             entity: automation.tree_new_year_countdown
             primary: New Year countdown
             icon: mdi:party-popper
@@ -2878,9 +2987,11 @@ views:
           - type: heading
             heading: Living room · Fridge
             icon: mdi:fridge
-          # The light inside comes on slowly when a door opens. The same card is on the Appliances tab
+          # The light inside comes on slowly when a door opens. The same card is on the Living room tab
           - &fridge_brighten_gradually
             <<: *fridge_switch_base
+            tap_action:
+              action: toggle
             entity: switch.living_room_refrigerator_brighten_gradually
             primary: Light brightens gradually
             icon: mdi:lightbulb-on-50
@@ -2913,6 +3024,9 @@ views:
               action: more-info
           - &balcony_string_lights_slider
             <<: *bubble_slider_base
+            grid_options:
+              columns: 12
+              rows: 1
             entity: light.balcony_string_lights
             name: Brightness
             icon: mdi:brightness-6
@@ -2997,26 +3111,7 @@ views:
             color: "{{ 'amber' if is_state(entity, 'on') else 'disabled' }}"
             vertical: false
             grid_options:
-              columns: 6
-              rows: 1
-            tap_action:
-              action: toggle
-          # The other socket of the same plug, its meter counts both
-          - <<: *toggle_base
-            hold_action: *toggle_hold_action
-            type: *toggle_type
-            entity: switch.balcony_plug_2
-            primary: Socket right
-            secondary: >-
-              {% if is_state(entity, 'on') %}On · {{ states('sensor.balcony_plug_power') }} W
-              {% elif is_state(entity, 'off') %}Off
-              {% else %}Unavailable
-              {% endif %}
-            icon: mdi:power-socket-eu
-            color: "{{ 'amber' if is_state(entity, 'on') else 'disabled' }}"
-            vertical: false
-            grid_options:
-              columns: 6
+              columns: 12
               rows: 1
             tap_action:
               action: toggle
@@ -3629,6 +3724,9 @@ views:
             volume_controls: []
           - &tv_cast_volume
             <<: *bubble_slider_base
+            grid_options:
+              columns: 12
+              rows: 1
             entity: media_player.philips_tv_google_cast
             name: Cast volume
             icon: mdi:volume-high
@@ -3637,13 +3735,16 @@ views:
             tap_action:
               action: more-info
           - &movie_mode
-            <<: *run_base
-            entity: *run_entity
-            primary: *run_primary
-            secondary: *run_secondary
-            icon: *run_icon
-            color: *run_color
-            tap_action: *run_tap_action
+            <<: &movie_mode_inner
+              <<: *run_base
+              hold_action:
+                action: more-info
+              entity: *run_entity
+              primary: *run_primary
+              secondary: *run_secondary
+              icon: *run_icon
+              color: *run_color
+              tap_action: *run_tap_action
             grid_options:
               columns: 12
               rows: 1
@@ -3675,6 +3776,8 @@ views:
             volume_controls: []
           - &game_mode
             <<: *run_base
+            hold_action:
+              action: more-info
             entity: script.game_mode
             primary: Game time
             icon: mdi:sony-playstation
@@ -3706,6 +3809,9 @@ views:
             volume_controls:
               - volume_mute
           - <<: *bubble_slider_base
+            grid_options:
+              columns: 12
+              rows: 1
             entity: media_player.tv_music
             name: TV music volume
             icon: mdi:volume-high
@@ -3737,6 +3843,7 @@ views:
               pipeline_id: 01m5zme405yy9kmsr49dbazjpq
               start_listening: false
 
+      # The same cards as on the Living room, Balcony and Bedroom tabs, defined here first for their anchors
       - type: grid
         cards:
           - type: custom:bubble-card
@@ -4340,33 +4447,33 @@ views:
             icon: "{{ 'mdi:map-marker-off' if is_state(entity, 'on') else 'mdi:map-marker-check' }}"
             color: "{{ 'amber' if is_state(entity, 'on') else 'green' }}"
           - &desk_location
-            <<: *sched_toggle_base
-            tap_action: *toggle_tap_action
+            <<: &desk_location_inner
+              <<: *sched_toggle_base
+              tap_action: *toggle_tap_action
+              hold_action: *toggle_hold_action
+              type: *toggle_type
+              entity: input_boolean.desk_location_paused
+              primary: Desk location rule
+              secondary: "{{ 'Paused' if is_state(entity, 'on') else ('Running, away' if is_state('binary_sensor.desk_automations_allowed', 'off') else 'Running') }}"
+              icon: "{{ 'mdi:map-marker-off' if is_state(entity, 'on') else 'mdi:map-marker-check' }}"
+              color: "{{ 'amber' if is_state(entity, 'on') else 'green' }}"
+            grid_options: *sched_small_grid_options
             vertical: false
-            grid_options: &sched_small_grid_options
-              columns: 6
-              rows: 1
-            hold_action: *toggle_hold_action
-            type: *toggle_type
-            entity: input_boolean.desk_location_paused
-            primary: Desk location rule
-            secondary: "{{ 'Paused' if is_state(entity, 'on') else ('Running, away' if is_state('binary_sensor.desk_automations_allowed', 'off') else 'Running') }}"
-            icon: "{{ 'mdi:map-marker-off' if is_state(entity, 'on') else 'mdi:map-marker-check' }}"
-            color: "{{ 'amber' if is_state(entity, 'on') else 'green' }}"
           # Its own switch, Nobody home automations doesn't pause it (automations/cleaning.yaml)
           - &robot_when_out
-            <<: *sched_toggle_base
-            tap_action: *toggle_tap_action
-            vertical: false
+            <<: &robot_when_out_inner
+              <<: *sched_toggle_base
+              tap_action: *toggle_tap_action
+              hold_action: *toggle_hold_action
+              type: *toggle_type
+              entity: automation.cleaning_robot_when_both_are_out
+              primary: Robot when out
+              secondary: >-
+                {{ 'Off' if is_state(entity, 'off') else ('Both out' if is_state('binary_sensor.both_out_of_range', 'on') else 'On') }}
+              icon: mdi:robot-vacuum
+              color: "{{ 'disabled' if is_state(entity, 'off') else 'green' }}"
             grid_options: *sched_small_grid_options
-            hold_action: *toggle_hold_action
-            type: *toggle_type
-            entity: automation.cleaning_robot_when_both_are_out
-            primary: Robot when out
-            secondary: >-
-              {{ 'Off' if is_state(entity, 'off') else ('Both out' if is_state('binary_sensor.both_out_of_range', 'on') else 'On') }}
-            icon: mdi:robot-vacuum
-            color: "{{ 'disabled' if is_state(entity, 'off') else 'green' }}"
+            vertical: false
           # Also under Light below
           - &tree_away
             <<: *sched_toggle_base
@@ -4402,7 +4509,7 @@ views:
               columns: 12
               rows: 1
           # The same toggle as under Location
-          - <<: *desk_location
+          - <<: *desk_location_inner
             vertical: false
             grid_options:
               columns: 12
@@ -4988,9 +5095,6 @@ views:
           - &plan_area
             <<: &plan_area_base
               type: custom:mushroom-template-card
-              grid_options:
-                columns: 4
-                rows: 1
             entity: input_text.robot_plan_night_areas
             primary: Whole home
             icon: mdi:home
@@ -5005,6 +5109,9 @@ views:
                 plan: night
                 key: whole_home
           - <<: *plan_area_base
+            grid_options:
+              columns: 4
+              rows: 1
             entity: input_text.robot_plan_night_areas
             primary: Living room
             icon: mdi:sofa
@@ -5016,6 +5123,9 @@ views:
                 plan: night
                 key: living_room
           - <<: *plan_area_base
+            grid_options:
+              columns: 4
+              rows: 1
             entity: input_text.robot_plan_night_areas
             primary: Bedroom
             icon: mdi:bed
@@ -5027,6 +5137,9 @@ views:
                 plan: night
                 key: bedroom
           - <<: *plan_area_base
+            grid_options:
+              columns: 4
+              rows: 1
             entity: input_text.robot_plan_night_areas
             primary: Office
             icon: mdi:chair-rolling
@@ -5038,6 +5151,9 @@ views:
                 plan: night
                 key: office
           - <<: *plan_area_base
+            grid_options:
+              columns: 4
+              rows: 1
             entity: input_text.robot_plan_night_areas
             primary: Hall
             icon: mdi:wardrobe-outline
@@ -5049,6 +5165,9 @@ views:
                 plan: night
                 key: hall
           - <<: *plan_area_base
+            grid_options:
+              columns: 4
+              rows: 1
             entity: input_text.robot_plan_night_areas
             primary: Master bath
             icon: mdi:shower-head
@@ -5060,6 +5179,9 @@ views:
                 plan: night
                 key: master_bathroom
           - <<: *plan_area_base
+            grid_options:
+              columns: 4
+              rows: 1
             entity: input_text.robot_plan_night_areas
             primary: Guest bath
             icon: mdi:shower
@@ -5071,6 +5193,9 @@ views:
                 plan: night
                 key: guest_bathroom
           - <<: *plan_area_base
+            grid_options:
+              columns: 4
+              rows: 1
             entity: input_text.robot_plan_night_areas
             primary: Kitchen
             secondary: Zone
@@ -5083,6 +5208,9 @@ views:
                 plan: night
                 key: kitchen
           - <<: *plan_area_base
+            grid_options:
+              columns: 4
+              rows: 1
             entity: input_text.robot_plan_night_areas
             primary: Table
             secondary: Zone
@@ -5095,6 +5223,9 @@ views:
                 plan: night
                 key: around_the_table
           - <<: *plan_area_base
+            grid_options:
+              columns: 4
+              rows: 1
             entity: input_text.robot_plan_night_areas
             primary: Couch
             secondary: Zone
@@ -5107,18 +5238,22 @@ views:
                 plan: night
                 key: couch
           - <<: *remote_robot_setting_base
+            color: blue
             entity: input_select.robot_plan_night_suction
             primary: Suction
             icon: mdi:fan
           - <<: *remote_robot_setting_base
+            color: blue
             entity: input_select.robot_plan_night_cleaning
             primary: Cleaning
             icon: mdi:broom
           - <<: *remote_robot_setting_base
+            color: blue
             entity: input_select.robot_plan_night_mop_water
             primary: Mop water
             icon: mdi:water
           - <<: *remote_robot_setting_base
+            color: blue
             entity: input_select.robot_plan_night_mop_route
             primary: Mop route
             icon: mdi:vector-polyline
@@ -5145,7 +5280,7 @@ views:
 
               Cleans the areas below with these options. No area picked is the whole home. The same toggle as under Location.
             card:
-              <<: *robot_when_out
+              <<: *robot_when_out_inner
               vertical: false
               grid_options:
                 columns: 12
@@ -5165,6 +5300,9 @@ views:
                 plan: out
                 key: whole_home
           - <<: *plan_area_base
+            grid_options:
+              columns: 4
+              rows: 1
             entity: input_text.robot_plan_out_areas
             primary: Living room
             icon: mdi:sofa
@@ -5176,6 +5314,9 @@ views:
                 plan: out
                 key: living_room
           - <<: *plan_area_base
+            grid_options:
+              columns: 4
+              rows: 1
             entity: input_text.robot_plan_out_areas
             primary: Bedroom
             icon: mdi:bed
@@ -5187,6 +5328,9 @@ views:
                 plan: out
                 key: bedroom
           - <<: *plan_area_base
+            grid_options:
+              columns: 4
+              rows: 1
             entity: input_text.robot_plan_out_areas
             primary: Office
             icon: mdi:chair-rolling
@@ -5198,6 +5342,9 @@ views:
                 plan: out
                 key: office
           - <<: *plan_area_base
+            grid_options:
+              columns: 4
+              rows: 1
             entity: input_text.robot_plan_out_areas
             primary: Hall
             icon: mdi:wardrobe-outline
@@ -5209,6 +5356,9 @@ views:
                 plan: out
                 key: hall
           - <<: *plan_area_base
+            grid_options:
+              columns: 4
+              rows: 1
             entity: input_text.robot_plan_out_areas
             primary: Master bath
             icon: mdi:shower-head
@@ -5220,6 +5370,9 @@ views:
                 plan: out
                 key: master_bathroom
           - <<: *plan_area_base
+            grid_options:
+              columns: 4
+              rows: 1
             entity: input_text.robot_plan_out_areas
             primary: Guest bath
             icon: mdi:shower
@@ -5231,6 +5384,9 @@ views:
                 plan: out
                 key: guest_bathroom
           - <<: *plan_area_base
+            grid_options:
+              columns: 4
+              rows: 1
             entity: input_text.robot_plan_out_areas
             primary: Kitchen
             secondary: Zone
@@ -5243,6 +5399,9 @@ views:
                 plan: out
                 key: kitchen
           - <<: *plan_area_base
+            grid_options:
+              columns: 4
+              rows: 1
             entity: input_text.robot_plan_out_areas
             primary: Table
             secondary: Zone
@@ -5255,6 +5414,9 @@ views:
                 plan: out
                 key: around_the_table
           - <<: *plan_area_base
+            grid_options:
+              columns: 4
+              rows: 1
             entity: input_text.robot_plan_out_areas
             primary: Couch
             secondary: Zone
@@ -5267,18 +5429,22 @@ views:
                 plan: out
                 key: couch
           - <<: *remote_robot_setting_base
+            color: blue
             entity: input_select.robot_plan_out_suction
             primary: Suction
             icon: mdi:fan
           - <<: *remote_robot_setting_base
+            color: blue
             entity: input_select.robot_plan_out_cleaning
             primary: Cleaning
             icon: mdi:broom
           - <<: *remote_robot_setting_base
+            color: blue
             entity: input_select.robot_plan_out_mop_water
             primary: Mop water
             icon: mdi:water
           - <<: *remote_robot_setting_base
+            color: blue
             entity: input_select.robot_plan_out_mop_route
             primary: Mop route
             icon: mdi:vector-polyline
@@ -5318,6 +5484,9 @@ views:
                 plan: vacation
                 key: whole_home
           - <<: *plan_area_base
+            grid_options:
+              columns: 4
+              rows: 1
             entity: input_text.robot_plan_vacation_areas
             primary: Living room
             icon: mdi:sofa
@@ -5329,6 +5498,9 @@ views:
                 plan: vacation
                 key: living_room
           - <<: *plan_area_base
+            grid_options:
+              columns: 4
+              rows: 1
             entity: input_text.robot_plan_vacation_areas
             primary: Bedroom
             icon: mdi:bed
@@ -5340,6 +5512,9 @@ views:
                 plan: vacation
                 key: bedroom
           - <<: *plan_area_base
+            grid_options:
+              columns: 4
+              rows: 1
             entity: input_text.robot_plan_vacation_areas
             primary: Office
             icon: mdi:chair-rolling
@@ -5351,6 +5526,9 @@ views:
                 plan: vacation
                 key: office
           - <<: *plan_area_base
+            grid_options:
+              columns: 4
+              rows: 1
             entity: input_text.robot_plan_vacation_areas
             primary: Hall
             icon: mdi:wardrobe-outline
@@ -5362,6 +5540,9 @@ views:
                 plan: vacation
                 key: hall
           - <<: *plan_area_base
+            grid_options:
+              columns: 4
+              rows: 1
             entity: input_text.robot_plan_vacation_areas
             primary: Master bath
             icon: mdi:shower-head
@@ -5373,6 +5554,9 @@ views:
                 plan: vacation
                 key: master_bathroom
           - <<: *plan_area_base
+            grid_options:
+              columns: 4
+              rows: 1
             entity: input_text.robot_plan_vacation_areas
             primary: Guest bath
             icon: mdi:shower
@@ -5384,6 +5568,9 @@ views:
                 plan: vacation
                 key: guest_bathroom
           - <<: *plan_area_base
+            grid_options:
+              columns: 4
+              rows: 1
             entity: input_text.robot_plan_vacation_areas
             primary: Kitchen
             secondary: Zone
@@ -5396,6 +5583,9 @@ views:
                 plan: vacation
                 key: kitchen
           - <<: *plan_area_base
+            grid_options:
+              columns: 4
+              rows: 1
             entity: input_text.robot_plan_vacation_areas
             primary: Table
             secondary: Zone
@@ -5408,6 +5598,9 @@ views:
                 plan: vacation
                 key: around_the_table
           - <<: *plan_area_base
+            grid_options:
+              columns: 4
+              rows: 1
             entity: input_text.robot_plan_vacation_areas
             primary: Couch
             secondary: Zone
@@ -5420,18 +5613,22 @@ views:
                 plan: vacation
                 key: couch
           - <<: *remote_robot_setting_base
+            color: blue
             entity: input_select.robot_plan_vacation_suction
             primary: Suction
             icon: mdi:fan
           - <<: *remote_robot_setting_base
+            color: blue
             entity: input_select.robot_plan_vacation_cleaning
             primary: Cleaning
             icon: mdi:broom
           - <<: *remote_robot_setting_base
+            color: blue
             entity: input_select.robot_plan_vacation_mop_water
             primary: Mop water
             icon: mdi:water
           - <<: *remote_robot_setting_base
+            color: blue
             entity: input_select.robot_plan_vacation_mop_route
             primary: Mop route
             icon: mdi:vector-polyline
@@ -5803,19 +6000,20 @@ views:
             heading: Mute
             icon: mdi:bell-off
           - &mute_all
-            type: custom:mushroom-template-card
-            entity: input_boolean.notifications_muted
-            primary: All notifications
-            secondary: "{{ 'Muted' if is_state(entity, 'on') else 'Push, Telegram, the Satellite1, the cube and the tree' }}"
+            <<: &mute_all_inner
+              type: custom:mushroom-template-card
+              color: "{{ 'red' if is_state(entity, 'on') else 'disabled' }}"
+              tap_action:
+                action: toggle
+              hold_action:
+                action: more-info
+              grid_options:
+                columns: 6
             icon: "{{ 'mdi:bell-off' if is_state(entity, 'on') else 'mdi:bell' }}"
-            color: "{{ 'red' if is_state(entity, 'on') else 'disabled' }}"
-            tap_action:
-              action: toggle
-            hold_action:
-              action: more-info
-            grid_options:
-              columns: 6
-          - <<: *mute_all
+            secondary: "{{ 'Muted' if is_state(entity, 'on') else 'Push, Telegram, the Satellite1, the cube and the tree' }}"
+            primary: All notifications
+            entity: input_boolean.notifications_muted
+          - <<: *mute_all_inner
             entity: input_boolean.notifications_satellite_muted
             primary: Satellite1
             secondary: "{{ 'Muted' if is_state(entity, 'on') else 'Voice notifications, also with guests' }}"
@@ -5827,7 +6025,7 @@ views:
             catalog: sensor.notification_catalog
 
   # Range, timelines (two columns wide) and the % per device (sensors in packages/uptime.yaml)
-  # Appliances: the desk, fridge, laundry, coffee machine and robot vacuum
+  # Appliances: the desk, fridge, laundry, coffee machine and robot vacuum. The room tabs show some of the same cards
   - title: Appliances
     path: appliances
     visible:
@@ -5856,90 +6054,90 @@ views:
               heading: Desk
               icon: mdi:desk
             cards:
-              - type: vertical-stack
+              - type: grid
+                columns: 2
+                square: false
                 cards:
-                  - type: grid
-                    columns: 2
-                    square: false
-                    cards:
-                      # Up, for the lease picked with the arrows (10 min steps, none by default; script.desk_up_for).
-                      # A hold ends a running lease, the desk stays up
-                      - &desk_up
-                        type: custom:bubble-card
-                        card_type: button
-                        button_type: state
-                        entity: sensor.desk_up_lease
-                        name: Desk up
-                        icon: mdi:arrow-up-bold
-                        show_state: true
-                        button_action:
-                          tap_action:
-                            action: perform-action
-                            perform_action: script.desk_up_for
-                          hold_action:
-                            action: perform-action
-                            perform_action: script.desk_lease_cancel
+                  # Up, for the lease picked with the arrows (10 min steps, none by default; script.desk_up_for).
+                  # A hold ends a running lease, the desk stays up
+                  - &desk_up
+                    type: custom:bubble-card
+                    card_type: button
+                    button_type: state
+                    entity: sensor.desk_up_lease
+                    name: Desk up
+                    icon: mdi:arrow-up-bold
+                    show_state: true
+                    button_action:
+                      tap_action:
+                        action: perform-action
+                        perform_action: script.desk_up_for
+                      hold_action:
+                        action: perform-action
+                        perform_action: script.desk_lease_cancel
+                    tap_action:
+                      action: perform-action
+                      perform_action: script.desk_up_for
+                    sub_button:
+                      - icon: mdi:chevron-left
                         tap_action:
                           action: perform-action
-                          perform_action: script.desk_up_for
-                        sub_button:
-                          - icon: mdi:chevron-left
-                            tap_action:
-                              action: perform-action
-                              perform_action: input_number.decrement
-                              target:
-                                entity_id: input_number.desk_up_minutes
-                          - icon: mdi:chevron-right
-                            tap_action:
-                              action: perform-action
-                              perform_action: input_number.increment
-                              target:
-                                entity_id: input_number.desk_up_minutes
-                        styles: |
-                          .bubble-icon { color: var(--indigo-color) !important; }
-                        grid_options:
-                          columns: 6
-                          rows: 1
-                      - &desk_down
-                        <<: *run_base
-                        entity: script.desk_down
-                        primary: Desk down
-                        icon: mdi:arrow-down-bold
-                        color: indigo
-                        tap_action:
-                          action: perform-action
-                          perform_action: script.turn_on
+                          perform_action: input_number.decrement
                           target:
-                            entity_id: script.desk_down
-                        grid_options:
-                          columns: 6
-                          rows: 1
-                  # The desk ignores its buttons while on
-                  - <<: *toggle_base
-                    hold_action: *toggle_hold_action
-                    type: *toggle_type
-                    entity: switch.desk_child_lock
-                    primary: Child lock
-                    secondary: "{{ 'Locked' if is_state(entity, 'on') else ('Unlocked' if is_state(entity, 'off') else 'Unavailable') }}"
-                    icon: "{{ 'mdi:lock' if is_state(entity, 'on') else 'mdi:lock-open-variant' }}"
-                    color: "{{ 'amber' if is_state(entity, 'on') else 'disabled' }}"
-                    vertical: false
+                            entity_id: input_number.desk_up_minutes
+                      - icon: mdi:chevron-right
+                        tap_action:
+                          action: perform-action
+                          perform_action: input_number.increment
+                          target:
+                            entity_id: input_number.desk_up_minutes
+                    styles: |
+                      .bubble-icon { color: var(--indigo-color) !important; }
                     grid_options:
                       columns: 6
                       rows: 1
-                    tap_action:
-                      action: toggle
-                  - type: custom:mushroom-template-card
-                    entity: binary_sensor.desk_standing
-                    primary: Standing
-                    secondary: "{{ ('Now' if is_state(entity, 'on') else 'Not now') ~ ' · today ' ~ states('sensor.desk_standing_today') | float(0) | round(1) ~ ' of ' ~ states('sensor.desk_standing_goal') ~ ' h' }}"
-                    icon: mdi:human-handsup
-                    color: "{{ 'green' if is_state(entity, 'on') else 'disabled' }}"
-                    grid_options:
-                      columns: 12
-                      rows: 1
-                    tap_action:
+                  - &desk_down
+                    <<: *run_base
+                    hold_action:
                       action: more-info
+                    entity: script.desk_down
+                    primary: Desk down
+                    icon: mdi:arrow-down-bold
+                    color: indigo
+                    tap_action:
+                      action: perform-action
+                      perform_action: script.turn_on
+                      target:
+                        entity_id: script.desk_down
+                    grid_options:
+                      columns: 6
+                      rows: 1
+              # The desk ignores its buttons while on
+              - <<: *toggle_base
+                hold_action: *toggle_hold_action
+                type: *toggle_type
+                entity: switch.desk_child_lock
+                primary: Child lock
+                secondary: "{{ 'Locked' if is_state(entity, 'on') else ('Unlocked' if is_state(entity, 'off') else 'Unavailable') }}"
+                icon: "{{ 'mdi:lock' if is_state(entity, 'on') else 'mdi:lock-open-variant' }}"
+                color: "{{ 'amber' if is_state(entity, 'on') else 'disabled' }}"
+                vertical: false
+                grid_options:
+                  columns: 6
+                  rows: 1
+                tap_action:
+                  action: toggle
+              - type: custom:mushroom-template-card
+                entity: binary_sensor.desk_standing
+                primary: Standing
+                secondary: "{{ ('Now' if is_state(entity, 'on') else 'Not now') ~ ' · today ' ~ states('sensor.desk_standing_today') | float(0) | round(1) ~ ' of ' ~ states('sensor.desk_standing_goal') ~ ' h' }}"
+                icon: mdi:human-handsup
+                color: "{{ 'green' if is_state(entity, 'on') else 'disabled' }}"
+                grid_options:
+                  columns: 12
+                  rows: 1
+                tap_action:
+                  action: more-info
 
       - type: grid
         cards:
@@ -5960,40 +6158,39 @@ views:
               heading: Fridge
               icon: mdi:fridge
             cards:
-              - type: vertical-stack
+              - type: grid
+                columns: 2
+                square: false
                 cards:
-                  - type: grid
-                    columns: 2
-                    square: false
-                    cards:
-                      - *fridge
-                      - &fridge_freezer
-                        <<: *fridge_base
-                        entity: number.living_room_refrigerator_freezer_temperature
-                        primary: >-
-                          Freezer
-                          {{- ' · door open' if is_state('binary_sensor.living_room_refrigerator_freezer_door', 'on')
-                              else (' · door closed' if is_state('binary_sensor.living_room_refrigerator_freezer_door', 'off')) }}
-                        secondary: "{{ states('sensor.living_room_refrigerator_freezer_temperature') }} °C · target {{ states(entity) }} °C"
-                        icon: mdi:fridge-top
-                        color: "{{ 'red' if is_state('binary_sensor.living_room_refrigerator_freezer_door', 'on') else 'blue' }}"
-                  - type: grid
-                    columns: 2
-                    square: false
-                    cards:
-                      - *fridge_rapid_fridge
-                      - *fridge_rapid_freezing
-                  - type: grid
-                    columns: 2
-                    square: false
-                    cards:
-                      - *fridge_brighten_gradually
-                      - *fridge_ice_cubes
-                  - &fridge_door_alarm
-                    <<: *remote_robot_setting_base
-                    entity: select.living_room_refrigerator_door_alarm
-                    primary: Door alarm
-                    icon: mdi:bell-alert
+                  - *fridge
+                  - &fridge_freezer
+                    <<: *fridge_base
+                    entity: number.living_room_refrigerator_freezer_temperature
+                    primary: >-
+                      Freezer
+                      {{- ' · door open' if is_state('binary_sensor.living_room_refrigerator_freezer_door', 'on')
+                          else (' · door closed' if is_state('binary_sensor.living_room_refrigerator_freezer_door', 'off')) }}
+                    secondary: "{{ states('sensor.living_room_refrigerator_freezer_temperature') }} °C · target {{ states(entity) }} °C"
+                    icon: mdi:fridge-top
+                    color: "{{ 'red' if is_state('binary_sensor.living_room_refrigerator_freezer_door', 'on') else 'blue' }}"
+              - type: grid
+                columns: 2
+                square: false
+                cards:
+                  - *fridge_rapid_fridge
+                  - *fridge_rapid_freezing
+              - type: grid
+                columns: 2
+                square: false
+                cards:
+                  - *fridge_brighten_gradually
+                  - *fridge_ice_cubes
+              - &fridge_door_alarm
+                <<: *remote_robot_setting_base
+                color: blue
+                entity: select.living_room_refrigerator_door_alarm
+                primary: Door alarm
+                icon: mdi:bell-alert
           - type: custom:expander-card
             storage-id: appliances_coffee
             expanded: false
@@ -6046,59 +6243,57 @@ views:
               heading: Laundry
               icon: mdi:washing-machine
             cards:
-              - type: vertical-stack
+              - type: grid
+                columns: 2
+                square: false
                 cards:
-                  - type: grid
-                    columns: 2
-                    square: false
-                    cards:
-                      # Running from packages/laundry.yaml, its minutes count from when it started drawing power
-                      - &laundry_washer
-                        <<: *toggle_base
-                        hold_action: *toggle_hold_action
-                        type: *toggle_type
-                        entity: switch.master_bathroom_washing_machine_smart_plug
-                        primary: Washing machine
-                        secondary: >-
-                          {% set running = 'binary_sensor.washing_machine_running' %}
-                          {% set power = states(entity | replace('switch.', 'sensor.') ~ '_power') %}
-                          {% if is_state(running, 'on') %}Running · {{ power }} W · {{ ((now() - states[running].last_changed).total_seconds() / 60) | int }} min
-                          {% elif is_state(entity, 'on') %}On · {{ power }} W
-                          {% elif is_state(entity, 'off') %}Off
-                          {% else %}Unavailable
-                          {% endif %}
-                        icon: mdi:washing-machine
-                        color: "{{ 'green' if is_state('binary_sensor.washing_machine_running', 'on') else ('blue' if is_state(entity, 'on') else 'disabled') }}"
-                        vertical: false
-                        grid_options:
-                          columns: 6
-                          rows: 1
-                        tap_action:
-                          action: toggle
-                          confirmation:
-                            text: "Switch the washing machine plug?"
-                      - &laundry_dryer
-                        <<: *toggle_base
-                        hold_action: *toggle_hold_action
-                        type: *toggle_type
-                        entity: switch.master_bathroom_dryer_smart_plug
-                        primary: Dryer
-                        secondary: >-
-                          {% if is_state(entity, 'on') %}On · {{ states(entity | replace('switch.', 'sensor.') ~ '_power') }} W
-                          {% elif is_state(entity, 'off') %}Off
-                          {% else %}Unavailable
-                          {% endif %}
-                        icon: mdi:tumble-dryer
-                        color: "{{ 'blue' if is_state(entity, 'on') else 'disabled' }}"
-                        vertical: false
-                        grid_options:
-                          columns: 6
-                          rows: 1
-                        tap_action:
-                          action: toggle
-                          confirmation:
-                            text: "Switch the dryer plug?"
-                  - *laundry_unloaded
+                  # Running from packages/laundry.yaml, its minutes count from when it started drawing power
+                  - &laundry_washer
+                    <<: *toggle_base
+                    hold_action: *toggle_hold_action
+                    type: *toggle_type
+                    entity: switch.master_bathroom_washing_machine_smart_plug
+                    primary: Washing machine
+                    secondary: >-
+                      {% set running = 'binary_sensor.washing_machine_running' %}
+                      {% set power = states(entity | replace('switch.', 'sensor.') ~ '_power') %}
+                      {% if is_state(running, 'on') %}Running · {{ power }} W · {{ ((now() - states[running].last_changed).total_seconds() / 60) | int }} min
+                      {% elif is_state(entity, 'on') %}On · {{ power }} W
+                      {% elif is_state(entity, 'off') %}Off
+                      {% else %}Unavailable
+                      {% endif %}
+                    icon: mdi:washing-machine
+                    color: "{{ 'green' if is_state('binary_sensor.washing_machine_running', 'on') else ('blue' if is_state(entity, 'on') else 'disabled') }}"
+                    vertical: false
+                    grid_options:
+                      columns: 6
+                      rows: 1
+                    tap_action:
+                      action: toggle
+                      confirmation:
+                        text: "Switch the washing machine plug?"
+                  - &laundry_dryer
+                    <<: *toggle_base
+                    hold_action: *toggle_hold_action
+                    type: *toggle_type
+                    entity: switch.master_bathroom_dryer_smart_plug
+                    primary: Dryer
+                    secondary: >-
+                      {% if is_state(entity, 'on') %}On · {{ states(entity | replace('switch.', 'sensor.') ~ '_power') }} W
+                      {% elif is_state(entity, 'off') %}Off
+                      {% else %}Unavailable
+                      {% endif %}
+                    icon: mdi:tumble-dryer
+                    color: "{{ 'blue' if is_state(entity, 'on') else 'disabled' }}"
+                    vertical: false
+                    grid_options:
+                      columns: 6
+                      rows: 1
+                    tap_action:
+                      action: toggle
+                      confirmation:
+                        text: "Switch the dryer plug?"
+              - *laundry_unloaded
 
   - title: Garage
     path: garage
@@ -7253,13 +7448,9 @@ views:
             grid_options:
               columns: full
           - &assistant_chart
-            type: custom:frog-daily-chart
-            title: "Assistant tokens"
-            range: input_select.uptime_range
-            visibility:
-              - condition: state
-                entity: input_select.assistant_usage_view
-                state: Total
+            <<: &assistant_chart_inner
+              type: custom:frog-daily-chart
+              range: input_select.uptime_range
             series:
               - entity: sensor.assistant_tokens
                 stat: change
@@ -7274,7 +7465,12 @@ views:
                 axis: right
                 hidden: true
                 decimals: 2
-          - <<: *assistant_chart
+            visibility:
+              - condition: state
+                entity: input_select.assistant_usage_view
+                state: Total
+            title: "Assistant tokens"
+          - <<: *assistant_chart_inner
             title: "Assistant tokens: Assist"
             visibility:
               - condition: state
@@ -7294,7 +7490,7 @@ views:
                 axis: right
                 hidden: true
                 decimals: 2
-          - <<: *assistant_chart
+          - <<: *assistant_chart_inner
             title: "Assistant tokens: Telegram"
             visibility:
               - condition: state
@@ -7314,7 +7510,7 @@ views:
                 axis: right
                 hidden: true
                 decimals: 2
-          - <<: *assistant_chart
+          - <<: *assistant_chart_inner
             title: "Assistant tokens: Weekly report"
             visibility:
               - condition: state
@@ -7334,7 +7530,7 @@ views:
                 axis: right
                 hidden: true
                 decimals: 2
-          - <<: *assistant_chart
+          - <<: *assistant_chart_inner
             title: "Assistant tokens: Owner"
             visibility:
               - condition: state
@@ -7354,7 +7550,7 @@ views:
                 axis: right
                 hidden: true
                 decimals: 2
-          - <<: *assistant_chart
+          - <<: *assistant_chart_inner
             title: "Assistant tokens: Partner"
             visibility:
               - condition: state
@@ -7374,7 +7570,7 @@ views:
                 axis: right
                 hidden: true
                 decimals: 2
-          - <<: *assistant_chart
+          - <<: *assistant_chart_inner
             title: "Assistant tokens: Guest"
             visibility:
               - condition: state
@@ -8696,9 +8892,9 @@ views:
           - &coffee_supply
             <<: &coffee_supply_base
               type: custom:mushroom-template-card
-              grid_options:
-                columns: 6
-                rows: 1
+            grid_options:
+              columns: 6
+              rows: 1
             entity: sensor.living_room_coffee_machine_bean_container_empty
             primary: Beans
             secondary: "{{ 'Unavailable' if not has_value(entity) else ('Empty' if states(entity) in ['present', 'confirmed'] else 'OK') }}"
@@ -8708,6 +8904,9 @@ views:
               action: more-info
           # Home Connect Local, or the official sensor while Local is unavailable
           - <<: *coffee_supply_base
+            grid_options:
+              columns: 6
+              rows: 1
             tap_action: *coffee_supply_tap_action
             entity: sensor.living_room_coffee_machine_local_water_tank
             primary: Water tank
@@ -8824,7 +9023,6 @@ views:
               type: custom:frog-bar-card
               bar:
                 steps: {0: red, 10: yellow, 40: green}
-              secondary: "{{ 'Unavailable' if not has_value(entity) else states(entity) ~ '% · ' ~ state_attr(entity, 'hours_left') ~ ' h left' }}"
               color: >-
                 {% set left = states(entity) | float(-1) %}
                 {{ 'disabled' if left < 0 else ('red' if left < 10 else ('yellow' if left < 40 else 'green')) }}
@@ -8833,6 +9031,7 @@ views:
                 rows: 1
               hold_action:
                 action: more-info
+            secondary: "{{ 'Unavailable' if not has_value(entity) else states(entity) ~ '% · ' ~ state_attr(entity, 'hours_left') ~ ' h left' }}"
             entity: sensor.robot_vacuum_main_brush_left
             primary: Main brush
             icon: mdi:brush
@@ -8845,6 +9044,7 @@ views:
               confirmation:
                 text: Main brush replaced? This sets it back to 100%.
           - <<: *robot_part_base
+            secondary: "{{ 'Unavailable' if not has_value(entity) else states(entity) ~ '% · ' ~ state_attr(entity, 'hours_left') ~ ' h left' }}"
             entity: sensor.robot_vacuum_side_brush_left
             primary: Side brush
             icon: mdi:brush-variant
@@ -8855,6 +9055,7 @@ views:
               confirmation:
                 text: Side brush replaced? This sets it back to 100%.
           - <<: *robot_part_base
+            secondary: "{{ 'Unavailable' if not has_value(entity) else states(entity) ~ '% · ' ~ state_attr(entity, 'hours_left') ~ ' h left' }}"
             entity: sensor.robot_vacuum_filter_left
             primary: Filter
             icon: mdi:air-filter
@@ -8865,6 +9066,7 @@ views:
               confirmation:
                 text: Filter replaced? This sets it back to 100%.
           - <<: *robot_part_base
+            secondary: "{{ 'Unavailable' if not has_value(entity) else states(entity) ~ '% · ' ~ state_attr(entity, 'hours_left') ~ ' h left' }}"
             entity: sensor.robot_vacuum_sensors_left
             primary: Sensors
             icon: mdi:eye-outline
@@ -8875,6 +9077,7 @@ views:
               confirmation:
                 text: Sensors cleaned? This sets it back to 100%.
           - <<: *robot_part_base
+            secondary: "{{ 'Unavailable' if not has_value(entity) else states(entity) ~ '% · ' ~ state_attr(entity, 'hours_left') ~ ' h left' }}"
             entity: sensor.robot_vacuum_dock_strainer_left
             primary: Dock strainer
             icon: mdi:filter-variant
@@ -9572,6 +9775,650 @@ views:
                 action: url
                 url_path: https://my.smartthings.com
 
+  # One tab per room. Printer and Hall cards are defined in Monitor and shown there too
+  - title: Living room
+    path: living-room
+    visible:
+      - user: 276c6c52cb474dd9bdf6dac5ca4fad31 # Alexander
+      - user: 06ec04272df9426db1d4322dfc5bda92 # Natallia
+    icon: mdi:sofa
+    type: sections
+    max_columns: 4
+    sections:
+      - type: grid
+        cards:
+          - type: custom:bubble-card
+            card_type: separator
+            name: Living room
+            icon: mdi:sofa
+            grid_options:
+              columns: full
+          - <<: *guests_card_base
+            card:
+              <<: *guests_base
+              vertical: false
+              grid_options:
+                columns: 12
+                rows: 2
+          - <<: *guests_room_base
+            layout: horizontal
+            grid_options:
+              columns: 12
+              rows: 1
+          - <<: *leak_base
+            entity: *leak_entity
+            primary: Water leak
+          - type: heading
+            heading: Climate
+            heading_style: subtitle
+          - &room_now_temperature
+            <<: &room_now_temperature_base
+              <<: *temperature_base
+              tap_action: *temperature_tap_action
+              color: *temperature_color
+              primary: Temperature
+              secondary: *room_temperature_secondary
+              icon: mdi:thermometer
+              grid_options:
+                columns: 6
+                rows: 1
+            # Orange when dry under 30 %, green up to 60 %, blue above
+            entity: sensor.room_temperature_living_room
+          - &room_now_humidity
+            <<: &room_now_humidity_base
+              type: custom:mushroom-template-card
+              primary: Humidity
+              secondary: "{{ 'Unavailable' if states(entity) in ['unavailable', 'unknown'] else states(entity) ~ ' %' }}"
+              icon: mdi:water-percent
+              color: >-
+                {% set value = states(entity) | float(none) %}
+                {{ 'disabled' if value is none else ('orange' if value < 30 else ('green' if value <= 60 else 'blue')) }}
+              grid_options:
+                columns: 6
+                rows: 1
+              tap_action:
+                action: more-info
+            entity: sensor.living_room_temperature_screen_humidity
+          - <<: *room_target_base
+            entity: *room_target_entity
+            secondary: *room_target_secondary
+            icon: *room_target_icon
+            primary: Target
+            grid_options:
+              columns: 6
+              rows: 1
+          - <<: *room_boost_living_room_base
+            entity: *room_boost_living_room_entity
+            tap_action: *room_boost_living_room_tap_action
+            primary: *room_boost_living_room_primary
+            features_position: *room_boost_living_room_features_position
+            grid_options:
+              columns: 6
+              rows: 1
+          - *window_living_room_balcony
+          - *window_living_room_kitchen
+          - type: heading
+            heading: Blinds
+            heading_style: subtitle
+          - *blinds_card
+          - *scene
+          - *blinds_open_card
+          - *blinds_toggle_balcony_card
+          - *blinds_stop_card
+          - *blinds_slats_open_card
+          - *blinds_slats_close_card
+
+      - type: grid
+        cards:
+          - type: custom:bubble-card
+            card_type: separator
+            name: Coffee machine
+            grid_options:
+              columns: full
+          # Off/on and Make side by side, the cards live in card_templates
+          - *coffee_power
+          - *coffee_power_on
+          - *coffee_make
+          - *coffee_drink
+          - *coffee_strength
+          - *coffee_aroma
+          - *coffee_taste
+          - *coffee_amount
+          - *coffee_milk
+          - *coffee_two_cups
+          - *coffee_button
+          - *coffee_calc_n_clean
+          - *coffee_rinse_milk
+          - type: heading
+            heading: Fridge
+            heading_style: subtitle
+          # Tap opens the target, so it can be changed
+          - *fridge
+          - *fridge_freezer
+          - *fridge_rapid_fridge
+          - *fridge_rapid_freezing
+          - *fridge_ice_cubes
+          - *fridge_brighten_gradually
+          - *fridge_door_alarm
+
+      - type: grid
+        cards:
+          # The same cards as on the Light & media tab
+          - type: custom:bubble-card
+            card_type: separator
+            name: TV
+            grid_options:
+              columns: full
+          - *player
+          - *tv_cast
+          - *tv_cast_volume
+          - *movie_mode
+          - type: heading
+            heading: PS5
+            heading_style: subtitle
+          - *ps5_power
+          - *ps5_game
+          - *game_mode
+          - type: heading
+            heading: Laptop
+            heading_style: subtitle
+          - type: custom:mushroom-template-card
+            entity: binary_sensor.laptop_online
+            primary: Laptop
+            secondary: "{{ 'Online' if is_state(entity, 'on') else 'Offline' }}"
+            icon: mdi:laptop
+            color: "{{ 'green' if is_state(entity, 'on') else 'disabled' }}"
+            grid_options:
+              columns: 12
+              rows: 1
+            tap_action:
+              action: more-info
+
+      - type: grid
+        cards:
+          # The same cards as on the Light & media tab
+          - type: custom:bubble-card
+            card_type: separator
+            name: Twinkly
+            icon: mdi:string-lights
+            grid_options:
+              columns: full
+          - *twinkly_mode
+          - *twinkly_effect
+          - *twinkly
+          - *twinkly_speed
+          - *twinkly_rotation
+          - *twinkly_rotation_effects
+
+  - title: Bedroom
+    path: bedroom
+    visible:
+      - user: 276c6c52cb474dd9bdf6dac5ca4fad31 # Alexander
+      - user: 06ec04272df9426db1d4322dfc5bda92 # Natallia
+    icon: mdi:bed
+    type: sections
+    max_columns: 2
+    sections:
+      - type: grid
+        cards:
+          - type: custom:bubble-card
+            card_type: separator
+            name: Bedroom
+            icon: mdi:bed
+            grid_options:
+              columns: full
+          - <<: *in_bed_base
+            vertical: false
+            grid_options:
+              columns: 12
+              rows: 1
+          - type: heading
+            heading: Climate
+            heading_style: subtitle
+          - <<: *temperature_base
+            grid_options: *temperature_grid_options
+            tap_action: *temperature_tap_action
+            color: *temperature_color
+            entity: sensor.room_temperature_bedroom
+            primary: Temperature
+            secondary: *room_temperature_secondary
+            icon: mdi:thermometer
+          - <<: *room_target_bedroom_base
+            primary: Target
+            grid_options:
+              columns: 6
+              rows: 1
+          - <<: *room_boost_bedroom_base
+            primary: *room_boost_living_room_primary
+            features_position: *room_boost_living_room_features_position
+            grid_options:
+              columns: 6
+              rows: 1
+          - *window_bedroom
+
+      - type: grid
+        cards:
+          - type: custom:bubble-card
+            card_type: separator
+            name: Curtains
+            icon: mdi:curtains
+            grid_options:
+              columns: full
+          - *curtains_cover
+
+  - title: Office
+    path: office
+    visible:
+      - user: 276c6c52cb474dd9bdf6dac5ca4fad31 # Alexander
+      - user: 06ec04272df9426db1d4322dfc5bda92 # Natallia
+    icon: mdi:desk
+    type: sections
+    max_columns: 2
+    sections:
+      - type: grid
+        cards:
+          - type: custom:bubble-card
+            card_type: separator
+            name: Office
+            icon: mdi:chair-rolling
+            grid_options:
+              columns: full
+          - <<: *guests_card_base
+            card:
+              <<: *guests_base
+              vertical: false
+              grid_options:
+                columns: 12
+                rows: 2
+          - <<: *guests_room_base
+            layout: horizontal
+            grid_options:
+              columns: 12
+              rows: 1
+          - type: heading
+            heading: Climate
+            heading_style: subtitle
+          - <<: *temperature_base
+            grid_options: *temperature_grid_options
+            tap_action: *temperature_tap_action
+            color: *temperature_color
+            entity: sensor.room_temperature_office
+            primary: Temperature
+            secondary: *room_temperature_secondary
+            icon: mdi:thermometer
+          - <<: *room_target_office_base
+            primary: Target
+            grid_options:
+              columns: 6
+              rows: 1
+          - <<: *room_boost_office_base
+            primary: *room_boost_living_room_primary
+            features_position: *room_boost_living_room_features_position
+            grid_options:
+              columns: 6
+              rows: 1
+          - *window_office
+
+      - type: grid
+        cards:
+          - type: custom:bubble-card
+            card_type: separator
+            name: Desk
+            icon: mdi:desk
+            grid_options:
+              columns: full
+          - *desk_up
+          - *desk_down
+          - type: heading
+            heading: Cube Matrix
+            heading_style: subtitle
+          - *cube_slider
+          - type: custom:mushroom-template-card
+            entity: select.cube_matrix_192_168_101_121_background
+            primary: Background
+            secondary: "{{ states(entity) }}"
+            icon: mdi:image-filter-hdr
+            color: green
+            features_position: bottom
+            features:
+              - type: select-options
+            grid_options:
+              columns: 12
+              rows: 2
+            tap_action:
+              action: more-info
+          - <<: *toggle_base
+            secondary: *toggle_secondary
+            color: *toggle_color
+            vertical: *toggle_vertical
+            tap_action: *toggle_tap_action
+            hold_action: *toggle_hold_action
+            type: *toggle_type
+            entity: automation.cube_another_frog_every_hour
+            primary: Frog every hour
+            icon: frog:frog-face
+            grid_options:
+              columns: 6
+              rows: 2
+          - <<: *toggle_base
+            secondary: *paused_secondary
+            color: *paused_color
+            vertical: *toggle_vertical
+            tap_action: *toggle_tap_action
+            hold_action: *toggle_hold_action
+            entity: input_boolean.cube_events_paused
+            primary: Event animations
+            icon: mdi:animation-play
+            type: custom:frog-bar-card
+            bar: null
+            hint: *cube_event_animations_hint
+            grid_options:
+              columns: 6
+              rows: 2
+          - type: heading
+            heading: Printer
+            heading_style: subtitle
+          - *ink
+          - *printer_black
+          - *printer_colour
+          - type: heading
+            heading: PC
+            heading_style: subtitle
+          - type: custom:mushroom-template-card
+            entity: binary_sensor.pc_online
+            primary: PC
+            secondary: "{{ 'Online' if is_state(entity, 'on') else 'Offline' }}"
+            icon: mdi:desktop-tower-monitor
+            color: "{{ 'green' if is_state(entity, 'on') else 'disabled' }}"
+            grid_options:
+              columns: 12
+              rows: 1
+            tap_action:
+              action: more-info
+
+  - title: Master bathroom
+    path: master-bathroom
+    visible:
+      - user: 276c6c52cb474dd9bdf6dac5ca4fad31 # Alexander
+      - user: 06ec04272df9426db1d4322dfc5bda92 # Natallia
+    icon: mdi:shower-head
+    type: sections
+    max_columns: 2
+    sections:
+      - type: grid
+        cards:
+          - type: custom:bubble-card
+            card_type: separator
+            name: Master bathroom
+            icon: mdi:shower-head
+            grid_options:
+              columns: full
+          - <<: *leak_base
+            entity: binary_sensor.leak_sensor_master_bathroom_water_leak
+            primary: Water leak
+          - type: heading
+            heading: Climate
+            heading_style: subtitle
+          - <<: *room_now_temperature_base
+            entity: sensor.room_temperature_master_bathroom
+          - <<: *room_now_humidity_base
+            entity: sensor.master_bathroom_temperature_sensor_humidity
+          - <<: *room_target_master_base
+            primary: Target
+            grid_options:
+              columns: 6
+              rows: 1
+          - <<: *room_boost_master_bathroom_base
+            primary: *room_boost_living_room_primary
+            features_position: *room_boost_living_room_features_position
+            grid_options:
+              columns: 6
+              rows: 1
+          - <<: *toggle_base
+            secondary: *toggle_secondary
+            tap_action: *toggle_tap_action
+            hold_action: *toggle_hold_action
+            type: *toggle_type
+            entity: switch.master_floor_warming
+            primary: Floor warming
+            icon: mdi:heating-coil
+            color: "{{ 'deep-orange' if is_state(entity, 'on') else 'disabled' }}"
+            grid_options:
+              columns: 6
+              rows: 1
+            vertical: false
+          - <<: *timed_floor_master_base
+            grid_options:
+              columns: 6
+              rows: 1
+            vertical: false
+            features_position: inline
+          - <<: *timed_towel_master_row_base
+            grid_options:
+              columns: 12
+              rows: 1
+            vertical: false
+            features_position: inline
+
+      - type: grid
+        cards:
+          - type: custom:bubble-card
+            card_type: separator
+            name: Laundry
+            grid_options:
+              columns: full
+          - *laundry_washer
+          - *laundry_dryer
+          - *laundry_unloaded
+
+  - title: Guest bathroom
+    path: guest-bathroom
+    visible:
+      - user: 276c6c52cb474dd9bdf6dac5ca4fad31 # Alexander
+      - user: 06ec04272df9426db1d4322dfc5bda92 # Natallia
+    icon: mdi:shower
+    type: sections
+    max_columns: 2
+    sections:
+      - type: grid
+        cards:
+          - type: custom:bubble-card
+            card_type: separator
+            name: Guest bathroom
+            icon: mdi:shower
+            grid_options:
+              columns: full
+          - type: heading
+            heading: Climate
+            heading_style: subtitle
+          - type: custom:mushroom-template-card
+            entity: sensor.room_temperature_guest_bathroom
+            primary: Temperature
+            secondary: *room_temperature_secondary
+            icon: mdi:thermometer
+            color: >-
+              {% set value = states(entity) | float(none) %}
+              {{ 'disabled' if value is none else ('blue' if value < 18 else ('green' if value <= 24 else 'orange')) }}
+            grid_options:
+              columns: 12
+              rows: 1
+            tap_action:
+              action: more-info
+          - <<: *room_target_guest_base
+            primary: Target
+            grid_options:
+              columns: 6
+              rows: 1
+          - <<: *room_boost_guest_bathroom_base
+            primary: *room_boost_living_room_primary
+            features_position: *room_boost_living_room_features_position
+            grid_options:
+              columns: 6
+              rows: 1
+          - <<: *toggle_base
+            secondary: *toggle_secondary
+            tap_action: *toggle_tap_action
+            hold_action: *toggle_hold_action
+            type: *toggle_type
+            entity: switch.guest_floor_warming
+            primary: Floor warming
+            icon: mdi:heating-coil
+            color: "{{ 'deep-orange' if is_state(entity, 'on') else 'disabled' }}"
+            grid_options:
+              columns: 6
+              rows: 1
+            vertical: false
+          - <<: *timed_floor_guest_base
+            grid_options:
+              columns: 6
+              rows: 1
+            vertical: false
+            features_position: inline
+          - <<: *timed_towel_guest_row_base
+            grid_options:
+              columns: 12
+              rows: 1
+            vertical: false
+            features_position: inline
+
+  - title: Hall
+    path: hall
+    visible:
+      - user: 276c6c52cb474dd9bdf6dac5ca4fad31 # Alexander
+      - user: 06ec04272df9426db1d4322dfc5bda92 # Natallia
+    icon: mdi:door-open
+    type: sections
+    max_columns: 2
+    sections:
+      - type: grid
+        cards:
+          - type: custom:bubble-card
+            card_type: separator
+            name: Hall
+            icon: mdi:wardrobe-outline
+            grid_options:
+              columns: full
+          - <<: *remote_popup_button_base
+            primary: Robot vacuum
+            icon: mdi:robot-vacuum
+            color: blue
+            grid_options:
+              columns: 12
+              rows: 1
+            tap_action:
+              action: navigate
+              navigation_path: "#robot"
+          - type: heading
+            heading: Climate
+            heading_style: subtitle
+          - <<: *temperature_base
+            grid_options: *temperature_grid_options
+            tap_action: *temperature_tap_action
+            color: *temperature_color
+            entity: sensor.room_temperature_hall
+            primary: Temperature
+            secondary: *room_temperature_secondary
+            icon: mdi:thermometer
+          - type: heading
+            heading: Network
+            heading_style: subtitle
+          - *hall_qbittorrent
+          - *hall_slow_downloads
+          - *hall_restart_bridge
+          - type: custom:bubble-card
+            card_type: pop-up
+            hash: "#robot"
+            name: Robot vacuum
+            icon: mdi:robot-vacuum
+            cards: *robot_popup_cards
+
+  - title: Balcony
+    path: balcony
+    visible:
+      - user: 276c6c52cb474dd9bdf6dac5ca4fad31 # Alexander
+      - user: 06ec04272df9426db1d4322dfc5bda92 # Natallia
+    icon: mdi:balcony
+    type: sections
+    max_columns: 2
+    sections:
+      - type: grid
+        cards:
+          - type: custom:bubble-card
+            card_type: separator
+            name: Balcony
+            icon: mdi:balcony
+            grid_options:
+              columns: full
+          - type: heading
+            heading: Climate
+            heading_style: subtitle
+          - <<: *room_now_temperature_base
+            entity: sensor.balcony_temperature_sensor_temperature
+          - <<: *room_now_humidity_base
+            entity: sensor.balcony_temperature_sensor_humidity
+          - <<: *window_living_room_balcony_base
+            entity: *window_living_room_balcony_entity
+            primary: *window_living_room_balcony_primary
+            grid_options:
+              columns: 12
+              rows: 1
+          # The door blind holds while the balcony window is open (scripts/blinds.yaml), its slats still turn
+          - type: heading
+            heading: Door
+            heading_style: subtitle
+          - *door_blind_cover
+          - *blinds_open_door_card
+          - *blinds_close_door_card
+          - type: heading
+            heading: Lights
+            heading_style: subtitle
+          - *balcony_string_lights
+          - *balcony_string_lights_slider
+          - *balcony_lights_scene
+          - *balcony_lights_music
+          - *balcony_lights_music_sensitivity
+          - *balcony_lights_music_auto_color
+          # One meter for both sockets, so each button shows the plug's total power
+          - type: heading
+            heading: Plug
+            heading_style: subtitle
+          - <<: *toggle_base
+            hold_action: *toggle_hold_action
+            type: *toggle_type
+            entity: switch.balcony_plug_1
+            primary: Socket left (lights)
+            secondary: >-
+              {% if is_state(entity, 'on') %}On · {{ states('sensor.balcony_plug_power') }} W
+              {% elif is_state(entity, 'off') %}Off · {{ states('sensor.balcony_plug_power') }} W
+              {% else %}Unavailable
+              {% endif %}
+            icon: mdi:string-lights
+            color: "{{ 'amber' if is_state(entity, 'on') else 'disabled' }}"
+            vertical: false
+            grid_options:
+              columns: 6
+              rows: 1
+            tap_action:
+              action: toggle
+          - <<: *toggle_base
+            hold_action: *toggle_hold_action
+            type: *toggle_type
+            entity: switch.balcony_plug_2
+            primary: Socket right
+            secondary: >-
+              {% if is_state(entity, 'on') %}On · {{ states('sensor.balcony_plug_power') }} W
+              {% elif is_state(entity, 'off') %}Off · {{ states('sensor.balcony_plug_power') }} W
+              {% else %}Unavailable
+              {% endif %}
+            icon: mdi:power-socket-eu
+            color: "{{ 'amber' if is_state(entity, 'on') else 'disabled' }}"
+            vertical: false
+            grid_options:
+              columns: 6
+              rows: 1
+            tap_action:
+              action: toggle
+
   - title: Wellness
     path: wellness
     visible:
@@ -10108,34 +10955,8 @@ views:
           - type: heading
             heading: Climate
             heading_style: subtitle
-          - &room_now_temperature
-            <<: &room_now_temperature_base
-              <<: *temperature_base
-              tap_action: *temperature_tap_action
-              color: *temperature_color
-              primary: Temperature
-              secondary: *room_temperature_secondary
-              icon: mdi:thermometer
-              grid_options:
-                columns: 6
-                rows: 1
-            entity: sensor.room_temperature_living_room
-          # Orange when dry under 30 %, green up to 60 %, blue above
-          - &room_now_humidity
-            <<: &room_now_humidity_base
-              type: custom:mushroom-template-card
-              primary: Humidity
-              secondary: "{{ 'Unavailable' if states(entity) in ['unavailable', 'unknown'] else states(entity) ~ ' %' }}"
-              icon: mdi:water-percent
-              color: >-
-                {% set value = states(entity) | float(none) %}
-                {{ 'disabled' if value is none else ('orange' if value < 30 else ('green' if value <= 60 else 'blue')) }}
-              grid_options:
-                columns: 6
-                rows: 1
-              tap_action:
-                action: more-info
-            entity: sensor.living_room_temperature_screen_humidity
+          - *room_now_temperature
+          - *room_now_humidity
           - <<: *room_target_base
             entity: *room_target_entity
             secondary: *room_target_secondary
@@ -10209,7 +11030,7 @@ views:
             heading: TV
             heading_style: subtitle
           - *player
-          - <<: *movie_mode
+          - <<: *movie_mode_inner
             grid_options:
               columns: 12
               rows: 1
@@ -10219,6 +11040,7 @@ views:
           - *ps5_power
           - *ps5_game
           - *game_mode
+          # The same cards as on the Living room tab, without Calc'n'Clean
           - type: heading
             heading: Coffee machine
             heading_style: subtitle
@@ -10233,7 +11055,7 @@ views:
           - *coffee_milk
           - *coffee_two_cups
           - *coffee_button
-          - <<: *coffee_rinse_milk
+          - <<: *coffee_rinse_milk_inner
             grid_options:
               columns: 12
               rows: 1
