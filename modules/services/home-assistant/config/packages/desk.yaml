@@ -5,6 +5,19 @@ timer:
     duration: "00:30:00"
     restore: true
 
+input_select:
+  # The range of the charts on the Appliances tab (desk standing hours, fridge temperatures)
+  appliances_range:
+    name: Appliances range
+    icon: mdi:calendar-range
+    options:
+      - Day
+      - Week
+      - Month
+      - 3 months
+      - Year
+    initial: Week
+
 input_number:
   # The lease of the Desk up button (script.desk_up_for), set with its arrows: 0 = no lease. Back to 0 after each press
   desk_up_minutes:
