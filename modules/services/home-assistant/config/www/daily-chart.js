@@ -35,6 +35,7 @@
 //   range: input_select.energy_range
 //   unit: zł
 //   decimals: 2                           (optional, 2 by default)
+//   toggle: true, energy_colors: true     (optional, as for frog-daily-chart)
 //   series:
 //     - entity: sensor.tv_cost_total
 //       name: TV
@@ -46,6 +47,10 @@
 //   range: input_select.wellness_range
 //   day_note: text                        (optional, Day shows only this text)
 //   stack: true                           (optional, the bar series are stacked)
+//   toggle: true                          (optional, a tap on a name in the legend hides or shows its series, kept in
+//                                         this browser; the hover then shows only the values above 0)
+//   energy_colors: true                   (optional, each <device>_cost_total series takes the colour and order its
+//                                         <device>_energy has in HA's energy graphs)
 //   sheet:                                (only for column series)
 //     source: sensor.calories_sheet       (its url attribute is the daily CSV, meals_url the CSV of every meal with its
 //                                         time and day: Day adds up the day's meals at their times)
@@ -523,6 +528,29 @@ const STYLE = `
   .tip b { display: block; margin-bottom: 2px; }
 `;
 
+// HA's energy preferences, read once: the order of the devices gives their colours
+let energyPrefs = null;
+const energyDevices = (hass) =>
+  (energyPrefs ??= hass.callWS({ type: "energy/get_prefs" }).then(
+    (prefs) => (prefs.device_consumption || []).map((device) => device.stat_consumption),
+    () => ((energyPrefs = null), [])
+  ));
+
+// The colour HA's energy graphs give the device at this index: --graph-color-N, else the theme's --color-N
+const energyColor = (element, index) => {
+  const style = getComputedStyle(element);
+  return style.getPropertyValue(`--graph-color-${index + 1}`).trim() || style.getPropertyValue(`--color-${(index % 54) + 1}`).trim() || "#888";
+};
+
+// Series of <device>_cost_total in the order and colours of their <device>_energy in HA's energy graphs
+const withEnergyColors = (element, series, devices) => {
+  const indexOf = (line) => devices.indexOf(line.entity.replace(/_cost_total$/, "_energy"));
+  const order = (line) => (indexOf(line) < 0 ? 1e9 : indexOf(line));
+  return [...series]
+    .sort((a, b) => order(a) - order(b))
+    .map((line) => (indexOf(line) < 0 ? line : { ...line, color: energyColor(element, indexOf(line)) }));
+};
+
 // The parts every card shares: the view, hover, the ⓘ and the title
 class WellnessCard extends HTMLElement {
   setConfig(config) {
@@ -667,7 +695,29 @@ class FrogDailyChart extends WellnessCard {
       throw new Error("sheet.source is required for column series");
     if (config.series.some((line) => line.sleep) && !(config.activity?.watch && config.activity?.sleep))
       throw new Error("activity.watch and activity.sleep are required for a sleep series");
-    super.setConfig(config);
+    super.setConfig({ ...config, series: config.series.map((line) => ({ ...line })) });
+    if (config.toggle) {
+      this.hiddenNames = new Set(loadHidden(this.key));
+      for (const line of this.config.series) line.hidden = this.hiddenNames.has(line.name);
+    }
+    this.colored = !config.energy_colors;
+  }
+
+  get key() {
+    return this.config.key || this.config.title || "";
+  }
+
+  // The energy colours and order, once HA's energy preferences are read
+  colorSeries() {
+    if (this.colored || !this._hass) return;
+    this.colored = true;
+    energyDevices(this._hass).then((devices) => {
+      const series = withEnergyColors(this, this.config.series, devices);
+      // The lines follow the series' order
+      if (this.data) this.lines = null;
+      this.config = { ...this.config, series };
+      this.render();
+    });
   }
 
   get hasSleep() {
@@ -907,6 +957,7 @@ class FrogDailyChart extends WellnessCard {
   render() {
     const root = this.shadowRoot;
     if (!root || !this.config || !this.period) return;
+    this.colorSeries();
     const p = this.period;
     const width = Math.max(this.clientWidth - 32, 200);
     this.plot = null;
@@ -927,14 +978,32 @@ class FrogDailyChart extends WellnessCard {
         : `<div class="note">No data for this period</div>`;
     }
     const shown = timeline ? [{ name: timeline.name || "On", color: timeline.color || EXERCISE_COLOR }] : p.isDay && this.config.day_note ? [] : this.shown(p);
+    const toggle = this.config.toggle && !timeline;
     const legend =
       shown.length > 1 || timeline
         ? `<div class="legend">${shown
-            .map((line) => `<span><i style="background:${line.color}"></i>${line.name}${line.unit ? `, ${line.unit}` : ""}</span>`)
+            .map((line) => {
+              const attrs = toggle ? ` class="toggle${line.hidden ? " off" : ""}" data-name="${escape(line.name)}"` : "";
+              return `<span${attrs}><i style="background:${line.color}"></i>${line.name}${line.unit && !toggle ? `, ${line.unit}` : ""}</span>`;
+            })
             .join("")}</div>`
         : "";
-    root.innerHTML = `<style>${STYLE}</style><ha-card>${this.header()}${legend}${body}</ha-card>`;
+    root.innerHTML = `<style>${STYLE}
+      .toggle { cursor: pointer; user-select: none; }
+      .toggle.off { opacity: 0.4; text-decoration: line-through; }
+    </style><ha-card>${this.header()}${legend}${body}</ha-card>`;
     this.wire();
+    if (!toggle) return;
+    root.querySelectorAll(".toggle").forEach((node) =>
+      node.addEventListener("click", () => {
+        const name = node.dataset.name;
+        if (this.hiddenNames.has(name)) this.hiddenNames.delete(name);
+        else this.hiddenNames.add(name);
+        saveHidden(this.key, this.hiddenNames);
+        for (const line of this.config.series) line.hidden = this.hiddenNames.has(line.name);
+        this.render();
+      })
+    );
   }
 
   // Day as blocks on one line, from the day_timeline entity's history
@@ -963,8 +1032,9 @@ class FrogDailyChart extends WellnessCard {
     lines.forEach((line, index) => {
       if (!onAxis(index)) return;
       for (const point of line) {
-        if (stack && this.isBar(index)) stacked.set(point.time, (stacked.get(point.time) ?? 0) + point.value);
-        else values.push(point.value);
+        if (stack && this.isBar(index)) {
+          if (!series[index].hidden) stacked.set(point.time, (stacked.get(point.time) ?? 0) + point.value);
+        } else values.push(point.value);
       }
     });
     values.push(...stacked.values());
@@ -1050,8 +1120,10 @@ class FrogDailyChart extends WellnessCard {
     const rows = this.config.series
       .map((line, index) => {
         if (p.isDay && line.day === false) return "";
+        if (this.config.toggle && line.hidden) return "";
         const points = this.lines[index];
         const value = p.isDay ? valueAt(points, time) : points.find((point) => point.time === day)?.value;
+        if (this.config.toggle && !value) return "";
         const shown = line.decimals === undefined ? formatValue(value) : Number(value).toFixed(line.decimals);
         const text = value === null || value === undefined ? "–" : `${shown}${line.unit ? ` ${line.unit}` : ""}`;
         return `<div><i style="background:${line.color}"></i>${line.name}: ${text}</div>`;
@@ -2341,6 +2413,12 @@ class FrogPeriodTotals extends WellnessCard {
   setConfig(config) {
     if (!Array.isArray(config.series)) throw new Error("series is required");
     super.setConfig(config);
+    this.hiddenNames = new Set(config.toggle ? loadHidden(this.key) : []);
+    this.colors = null;
+  }
+
+  get key() {
+    return this.config.key || this.config.title || "";
   }
 
   watched() {
@@ -2359,24 +2437,36 @@ class FrogPeriodTotals extends WellnessCard {
   render() {
     const root = this.shadowRoot;
     if (!root || !this.config || !this.period) return;
-    const { unit = "", decimals = 2 } = this.config;
+    const { unit = "", decimals = 2, toggle } = this.config;
+    if (this.config.energy_colors && !this.colors && this._hass) {
+      this.colors = new Map();
+      energyDevices(this._hass).then((devices) => {
+        for (const line of withEnergyColors(this, this.config.series, devices)) this.colors.set(line.entity, line.color);
+        this.render();
+      });
+    }
     const format = (value) => `${value.toFixed(decimals)}${unit ? ` ${unit}` : ""}`;
     let body;
     if (this.error) body = `<div class="note">${this.error}</div>`;
     else if (!this.data) body = `<div class="note">Loading…</div>`;
     else {
       const rows = this.config.series
-        .map((line) => ({ ...line, value: (this.data[line.entity] || []).reduce((sum, point) => sum + (point.change || 0), 0) }))
+        .map((line) => ({
+          ...line,
+          color: this.colors?.get(line.entity) || line.color,
+          hidden: this.hiddenNames.has(line.name),
+          value: (this.data[line.entity] || []).reduce((sum, point) => sum + (point.change || 0), 0),
+        }))
         .filter((row) => row.value > 0)
         .sort((a, b) => b.value - a.value);
-      const max = rows[0]?.value || 1;
-      const sum = rows.reduce((total, row) => total + row.value, 0);
+      const max = rows.find((row) => !row.hidden)?.value || 1;
+      const sum = rows.reduce((total, row) => total + (row.hidden ? 0 : row.value), 0);
       body = rows.length
         ? `<div class="sum">${periodLabel(this.period)} · ${format(sum)}</div>` +
           rows
             .map(
-              (row) => `<div class="row"><span class="name">${row.name || row.entity}</span>` +
-                `<span class="bar"><i style="width:${(row.value / max) * 100}%;background:${row.color || "var(--primary-color)"}"></i></span>` +
+              (row) => `<div class="row${toggle ? " toggle" : ""}${row.hidden ? " off" : ""}" data-name="${escape(row.name)}"><span class="name">${row.name || row.entity}</span>` +
+                `<span class="bar"><i style="width:${row.hidden ? 0 : Math.min((row.value / max) * 100, 100)}%;background:${row.color || "var(--primary-color)"}"></i></span>` +
                 `<span class="value">${format(row.value)}</span></div>`
             )
             .join("")
@@ -2388,9 +2478,21 @@ class FrogPeriodTotals extends WellnessCard {
       .bar { height: 10px; background: var(--divider-color); border-radius: 5px; overflow: hidden; }
       .bar i { display: block; height: 100%; border-radius: 5px; }
       .value { color: var(--secondary-text-color); font-variant-numeric: tabular-nums; }
-      .note { height: auto; padding: 16px 0; }`;
+      .note { height: auto; padding: 16px 0; }
+      .toggle { cursor: pointer; user-select: none; }
+      .toggle.off .name, .toggle.off .value { opacity: 0.4; text-decoration: line-through; }`;
     root.innerHTML = `<style>${STYLE}${style}</style><ha-card>${this.header()}${body}</ha-card>`;
     this.wire();
+    if (!toggle) return;
+    root.querySelectorAll(".row.toggle").forEach((node) =>
+      node.addEventListener("click", () => {
+        const name = node.dataset.name;
+        if (this.hiddenNames.has(name)) this.hiddenNames.delete(name);
+        else this.hiddenNames.add(name);
+        saveHidden(this.key, this.hiddenNames);
+        this.render();
+      })
+    );
   }
 }
 

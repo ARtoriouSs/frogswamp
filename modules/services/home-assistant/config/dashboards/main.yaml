@@ -7520,21 +7520,6 @@ views:
             icon: mdi:devices
             grid_options:
               columns: full
-          - type: heading
-            heading: Printer
-            heading_style: subtitle
-          # Its ink is on the Maintenance tab
-          - type: custom:mushroom-template-card
-            entity: sensor.office_printer
-            primary: Printer
-            secondary: "{{ states(entity) | capitalize }}"
-            icon: mdi:printer
-            color: "{{ 'disabled' if states(entity) in ['unavailable', 'off', 'unknown'] else 'green' }}"
-            grid_options:
-              columns: 12
-              rows: 1
-            tap_action:
-              action: more-info
           - type: custom:expander-card
             storage-id: monitor_server
             expanded: false
@@ -7600,27 +7585,22 @@ views:
                     secondary: "{{ states(entity) }} (5 min)"
                     icon: mdi:gauge
                     color: "{{ 'red' if states(entity) | float(0) >= 4 else ('amber' if states(entity) | float(0) >= 3 else 'green') }}"
-                  - type: grid
-                    columns: 2
-                    square: false
-                    cards:
-                      - &hall_restart_bridge
-                        type: custom:mushroom-template-card
-                        entity: button.zigbee2mqtt_bridge_restart
-                        primary: Restart bridge
-                        secondary: Hold to restart
-                        icon: mdi:restart
-                        color: blue
-                        grid_options:
-                          columns: 6
-                          rows: 1
-                        tap_action:
-                          action: none
-                        hold_action:
-                          action: perform-action
-                          perform_action: button.press
-                          target:
-                            entity_id: button.zigbee2mqtt_bridge_restart
+                  - type: custom:mushroom-template-card
+                    entity: button.zigbee2mqtt_bridge_restart
+                    primary: Restart bridge
+                    secondary: Hold to restart
+                    icon: mdi:restart
+                    color: blue
+                    grid_options:
+                      columns: 12
+                      rows: 1
+                    tap_action:
+                      action: none
+                    hold_action:
+                      action: perform-action
+                      perform_action: button.press
+                      target:
+                        entity_id: button.zigbee2mqtt_bridge_restart
           - type: custom:expander-card
             storage-id: monitor_network
             expanded: false
@@ -7687,17 +7667,39 @@ views:
                         grid_options:
                           columns: 6
                           rows: 1
-                      - &hall_slow_downloads
-                        <<: *toggle_base
-                        secondary: *toggle_secondary
-                        color: *toggle_color
-                        tap_action: *toggle_tap_action
-                        hold_action: *toggle_hold_action
-                        type: *toggle_type
-                        entity: switch.qbittorrent_alternative_speed
-                        primary: Slow downloads
+                      # Only with a lease, picked with the arrows (30 min steps, 1 h by default). A tap turns them on for it,
+                      # or off when on (packages/slow_downloads.yaml)
+                      - type: custom:bubble-card
+                        card_type: button
+                        button_type: state
+                        entity: sensor.slow_downloads_lease
+                        name: Slow downloads
                         icon: mdi:speedometer-slow
-                        vertical: false
+                        show_state: true
+                        button_action:
+                          tap_action:
+                            action: perform-action
+                            perform_action: script.slow_downloads_toggle
+                          hold_action:
+                            action: more-info
+                        tap_action:
+                          action: perform-action
+                          perform_action: script.slow_downloads_toggle
+                        sub_button:
+                          - icon: mdi:chevron-left
+                            tap_action:
+                              action: perform-action
+                              perform_action: input_number.decrement
+                              target:
+                                entity_id: input_number.slow_downloads_hours
+                          - icon: mdi:chevron-right
+                            tap_action:
+                              action: perform-action
+                              perform_action: input_number.increment
+                              target:
+                                entity_id: input_number.slow_downloads_hours
+                        styles: |
+                          .bubble-icon { color: ${hass.states['switch.qbittorrent_alternative_speed']?.state === 'on' ? 'var(--green-color)' : 'var(--disabled-text-color)'} !important; }
                         grid_options:
                           columns: 6
                           rows: 1
@@ -7797,6 +7799,21 @@ views:
             entity: sensor.google_pixel_watch_battery_temperature
             primary: Watch battery
             icon: mdi:watch
+          - type: heading
+            heading: Printer
+            heading_style: subtitle
+          # Its ink is on the Maintenance tab
+          - type: custom:mushroom-template-card
+            entity: sensor.office_printer
+            primary: Printer
+            secondary: "{{ states(entity) | capitalize }}"
+            icon: mdi:printer
+            color: "{{ 'disabled' if states(entity) in ['unavailable', 'off', 'unknown'] else 'green' }}"
+            grid_options:
+              columns: 12
+              rows: 1
+            tap_action:
+              action: more-info
 
       - type: grid
         column_span: 2
@@ -8030,39 +8047,36 @@ views:
             grid_options:
               columns: full
             title-card:
-              type: heading
+              type: custom:frog-hint-card
               heading: Usage by device
               icon: mdi:chart-bar
+              hint: |-
+                Measured by the device or its plug:
+                • Fridge
+                • Washing machine
+                • Dryer
+                • Balcony plug
+
+                Estimated by Powercalc, not measured:
+                • Master floor warming
+                • Guest floor warming
+                • Master towel heat
+                • Guest towel heat
+                • TV
+                • Printer
+                • Cube Matrix
+                • Twinkly tree
+                • Blinds
+                • Curtains
+                • Router
+                • Server
+                • PC
+                • PS5
+                • Coffee machine
+                • Robot vacuum dock
             cards:
               - type: vertical-stack
                 cards:
-                  - type: custom:frog-hint-card
-                    heading: Usage by device
-                    icon: mdi:chart-bar
-                    hint: |-
-                      Measured by the device or its plug:
-                      • Fridge
-                      • Washing machine
-                      • Dryer
-                      • Balcony plug
-
-                      Estimated by Powercalc, not measured:
-                      • Master floor warming
-                      • Guest floor warming
-                      • Master towel heat
-                      • Guest towel heat
-                      • TV
-                      • Printer
-                      • Cube Matrix
-                      • Twinkly tree
-                      • Blinds
-                      • Curtains
-                      • Router
-                      • Server
-                      • PC
-                      • PS5
-                      • Coffee machine
-                      • Robot vacuum dock
                   - type: energy-devices-detail-graph
                     grid_options:
                       columns: full
@@ -8082,10 +8096,13 @@ views:
             cards:
               - type: vertical-stack
                 cards:
-                  # The same as HA's two energy graphs above, in zł: per day stacked, and the period's total per device
+                  # The same as HA's two energy graphs above, in zł, with their colours and clickable names: per day stacked,
+                  # and the period's total per device
                   - type: custom:frog-daily-chart
                     range: input_select.energy_range
                     stack: true
+                    toggle: true
+                    energy_colors: true
                     title: Cost per day
                     series:
                       - entity: sensor.living_room_refrigerator_cost_total
@@ -8211,6 +8228,8 @@ views:
                   - type: custom:frog-period-totals
                     range: input_select.energy_range
                     title: Cost by device
+                    toggle: true
+                    energy_colors: true
                     unit: zł
                     series:
                       - entity: sensor.living_room_refrigerator_cost_total
@@ -8440,6 +8459,38 @@ views:
                         entity: sensor.balcony_plug_cost_month
                         primary: Balcony plug
                         icon: mdi:power-socket-eu
+                  - type: custom:frog-hint-card
+                    heading: Prices
+                    icon: mdi:cash
+                    hint: |-
+                      An estimate of the costs: only the devices listed here, and most of them are calculated, not measured. It won't match the bill.
+
+                      Only one flat price works, such as G11. Day/night tariffs like G12 are not supported.
+
+                      A new Per kWh price counts from that moment. A new Fixed amount counts from the next month. What was already counted stays.
+                  - type: custom:frog-hint-card
+                    items:
+                      - label: Per kWh
+                        hint: |-
+                          Gross price, with VAT. Invoice lines included:
+                          • Energia czynna
+                          • Opłata sieciowa zmienna
+                          • Opłata jakościowa
+                          • Opłata OZE
+                          • Opłata kogeneracyjna
+                      - label: Fixed
+                        hint: |-
+                          Gross price per month, with VAT. Invoice lines included:
+                          • Opłata sieciowa stała
+                          • Opłata handlowa
+                          • Opłata mocowa
+                          • Opłata abonamentowa
+                  - type: entities
+                    entities:
+                      - input_number.energy_price_per_kwh
+                      - input_number.energy_price_fixed
+                    grid_options:
+                      columns: full
 
       - type: grid
         column_span: 2
@@ -8612,38 +8663,6 @@ views:
       - type: grid
         column_span: 2
         cards:
-          - type: custom:frog-hint-card
-            heading: Prices
-            icon: mdi:cash
-            hint: |-
-              An estimate of the costs: only the devices listed here, and most of them are calculated, not measured. It won't match the bill.
-
-              Only one flat price works, such as G11. Day/night tariffs like G12 are not supported.
-
-              A new Per kWh price counts from that moment. A new Fixed amount counts from the next month. What was already counted stays.
-          - type: custom:frog-hint-card
-            items:
-              - label: Per kWh
-                hint: |-
-                  Gross price, with VAT. Invoice lines included:
-                  • Energia czynna
-                  • Opłata sieciowa zmienna
-                  • Opłata jakościowa
-                  • Opłata OZE
-                  • Opłata kogeneracyjna
-              - label: Fixed
-                hint: |-
-                  Gross price per month, with VAT. Invoice lines included:
-                  • Opłata sieciowa stała
-                  • Opłata handlowa
-                  • Opłata mocowa
-                  • Opłata abonamentowa
-          - type: entities
-            entities:
-              - input_number.energy_price_per_kwh
-              - input_number.energy_price_fixed
-            grid_options:
-              columns: full
           - type: heading
             heading: Compare devices
             icon: mdi:chart-bar
