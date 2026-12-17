@@ -176,7 +176,7 @@ card_templates:
       action: more-info
     # TV mode: the TV comes on with it, and the blind slats keep the sun out (automations/movie_mode.yaml)
     entity: &run_entity input_boolean.tv_mode
-    primary: &run_primary TV mode
+    primary: &run_primary Movie time
     secondary: &run_secondary "{{ 'On · TV on, slats keep the sun out' if is_state(entity, 'on') else 'Off' }}"
     icon: &run_icon mdi:television-shimmer
     color: &run_color "{{ 'purple' if is_state(entity, 'on') else 'disabled' }}"
@@ -4221,135 +4221,163 @@ views:
             icon: mdi:play-box-multiple
             grid_options:
               columns: full
-          - type: heading
-            heading: Living room · TV
-            icon: mdi:television
-          - &player
-            <<: &player_base
-              type: custom:mushroom-media-player-card
-              use_media_info: true
-              show_volume_level: true
-              collapsible_controls: false
-              grid_options:
-                columns: 12
-              tap_action:
-                action: more-info
-            entity: media_player.living_room_philips_tv
-            name: TV
-            icon: mdi:television
-            media_controls:
-              - on_off
-              - previous
-              - play_pause_stop
-              - next
-            volume_controls:
-              - volume_mute
-              - volume_buttons
-          - &tv_cast
-            <<: *player_base
-            entity: media_player.philips_tv_google_cast
-            name: Cast
-            icon: mdi:cast
-            media_controls:
-              - play_pause_stop
-            volume_controls: []
-          - &tv_cast_volume
-            <<: *bubble_slider_base
+          - type: custom:expander-card
+            storage-id: light_tv
+            expanded: false
+            title-card-clickable: true
             grid_options:
-              columns: 12
-              rows: 1
-            entity: media_player.philips_tv_google_cast
-            name: Cast volume
-            icon: mdi:volume-high
-            styles: |
-              .bubble-range-fill { background: var(--blue-color) !important; }
-            tap_action:
-              action: more-info
-          - &movie_mode
-            <<: &movie_mode_inner
-              <<: *run_base
-              hold_action:
-                action: more-info
-              entity: *run_entity
-              primary: *run_primary
-              secondary: *run_secondary
-              icon: *run_icon
-              color: *run_color
-              tap_action: *run_tap_action
+              columns: full
+            title-card:
+              type: heading
+              heading: Living room · TV
+              icon: mdi:television
+            cards:
+              - type: vertical-stack
+                cards:
+                  - &player
+                    <<: &player_base
+                      type: custom:mushroom-media-player-card
+                      use_media_info: true
+                      show_volume_level: true
+                      collapsible_controls: false
+                      grid_options:
+                        columns: 12
+                      tap_action:
+                        action: more-info
+                    entity: media_player.living_room_philips_tv
+                    name: TV
+                    icon: mdi:television
+                    media_controls:
+                      - on_off
+                      - previous
+                      - play_pause_stop
+                      - next
+                    volume_controls:
+                      - volume_mute
+                      - volume_buttons
+                  - &tv_cast
+                    <<: *player_base
+                    entity: media_player.philips_tv_google_cast
+                    name: Cast
+                    icon: mdi:cast
+                    media_controls:
+                      - play_pause_stop
+                    volume_controls: []
+                  - &tv_cast_volume
+                    <<: *bubble_slider_base
+                    grid_options:
+                      columns: 12
+                      rows: 1
+                    entity: media_player.philips_tv_google_cast
+                    name: Cast volume
+                    icon: mdi:volume-high
+                    styles: |
+                      .bubble-range-fill { background: var(--blue-color) !important; }
+                    tap_action:
+                      action: more-info
+                  - &movie_mode
+                    <<: &movie_mode_inner
+                      <<: *run_base
+                      hold_action:
+                        action: more-info
+                      entity: *run_entity
+                      primary: *run_primary
+                      secondary: *run_secondary
+                      icon: *run_icon
+                      color: *run_color
+                      tap_action: *run_tap_action
+                    grid_options:
+                      columns: 12
+                      rows: 1
+          - type: custom:expander-card
+            storage-id: light_ps5
+            expanded: false
+            title-card-clickable: true
             grid_options:
-              columns: 12
-              rows: 1
-
-          - type: heading
-            heading: PS5
-            heading_style: subtitle
-          - &ps5_power
-            <<: *toggle_base
-            tap_action: *toggle_tap_action
-            hold_action: *toggle_hold_action
-            type: *toggle_type
-            entity: switch.ps5_120_power
-            primary: PS5
-            secondary: "{{ {'on': 'Awake', 'off': 'Rest mode'}.get(states(entity), 'Fully off or not reachable') }}"
-            icon: mdi:sony-playstation
-            color: "{{ 'purple' if is_state(entity, 'on') else 'disabled' }}"
-            vertical: false
+              columns: full
+            title-card:
+              type: heading
+              heading: PS5
+              icon: mdi:sony-playstation
+            cards:
+              - type: vertical-stack
+                cards:
+                  - &ps5_power
+                    <<: *toggle_base
+                    tap_action: *toggle_tap_action
+                    hold_action: *toggle_hold_action
+                    type: *toggle_type
+                    entity: switch.ps5_120_power
+                    primary: PS5
+                    secondary: "{{ {'on': 'Awake', 'off': 'Rest mode'}.get(states(entity), 'Fully off or not reachable') }}"
+                    icon: mdi:sony-playstation
+                    color: "{{ 'purple' if is_state(entity, 'on') else 'disabled' }}"
+                    vertical: false
+                    grid_options:
+                      columns: 12
+                      rows: 1
+                  # The current game from PSN, it only shows and can't control anything
+                  - &ps5_game
+                    <<: *player_base
+                    entity: media_player.playstation_5
+                    name: Game
+                    icon: mdi:gamepad-variant
+                    media_controls: []
+                    volume_controls: []
+                  - &game_mode
+                    <<: *run_base
+                    hold_action:
+                      action: more-info
+                    entity: script.game_mode
+                    primary: Game time
+                    icon: mdi:sony-playstation
+                    color: purple
+                    grid_options:
+                      columns: 12
+                      rows: 1
+                    tap_action:
+                      action: perform-action
+                      perform_action: script.turn_on
+                      target:
+                        entity_id: script.game_mode
+          - type: custom:expander-card
+            storage-id: light_music
+            expanded: false
+            title-card-clickable: true
             grid_options:
-              columns: 12
-              rows: 1
-          # The current game from PSN, it only shows and can't control anything
-          - &ps5_game
-            <<: *player_base
-            entity: media_player.playstation_5
-            name: Game
-            icon: mdi:gamepad-variant
-            media_controls: []
-            volume_controls: []
-          - &game_mode
-            <<: *run_base
-            hold_action:
-              action: more-info
-            entity: script.game_mode
-            primary: Game time
-            icon: mdi:sony-playstation
-            color: purple
-            grid_options:
-              columns: 12
-              rows: 1
-            tap_action:
-              action: perform-action
-              perform_action: script.turn_on
-              target:
-                entity_id: script.game_mode
-
-          - type: heading
-            heading: Music
-            heading_style: subtitle
-          # Music Assistant player on the TV, voice commands play here too
-          - <<: *player_base
-            entity: media_player.tv_music
-            name: TV music
-            icon: mdi:music
-            media_controls:
-              - on_off
-              - shuffle
-              - previous
-              - play_pause_stop
-              - next
-              - repeat
-            volume_controls:
-              - volume_mute
-          - <<: *bubble_slider_base
-            grid_options:
-              columns: 12
-              rows: 1
-            entity: media_player.tv_music
-            name: TV music volume
-            icon: mdi:volume-high
-            styles: |
-              .bubble-range-fill { background: var(--blue-color) !important; }
-            tap_action:
-              action: more-info
+              columns: full
+            title-card:
+              type: heading
+              heading: Music
+              icon: mdi:music
+            cards:
+              - type: vertical-stack
+                cards:
+                  # Music Assistant player on the TV, voice commands play here too
+                  - <<: *player_base
+                    entity: media_player.tv_music
+                    name: TV music
+                    icon: mdi:music
+                    media_controls:
+                      - on_off
+                      - shuffle
+                      - previous
+                      - play_pause_stop
+                      - next
+                      - repeat
+                    volume_controls:
+                      - volume_mute
+                  - <<: *bubble_slider_base
+                    grid_options:
+                      columns: 12
+                      rows: 1
+                    entity: media_player.tv_music
+                    name: TV music volume
+                    icon: mdi:volume-high
+                    styles: |
+                      .bubble-range-fill { background: var(--blue-color) !important; }
+                    tap_action:
+                      action: more-info
           - type: heading
             heading: Assistant
             heading_style: subtitle
