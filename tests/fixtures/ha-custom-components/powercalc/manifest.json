@@ -1,0 +1,9 @@
+{
+  "domain": "powercalc",
+  "name": "Powercalc (ha-check stub)",
+  "version": "0.0.0",
+  "documentation": "https://docs.powercalc.nl",
+  "codeowners": [],
+  "requirements": [],
+  "iot_class": "calculated"
+}

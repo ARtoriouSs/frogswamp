@@ -152,13 +152,18 @@ ha-check:
     cp -r modules/services/home-assistant/config/. "$tmp/"
     cp tests/fixtures/ha-secrets.yaml "$tmp/secrets.yaml"
     cp modules/services/home-assistant/ui-snapshot/{automations,scripts,scenes}.yaml "$tmp/"
+    # The custom integrations set up in YAML: frogswamp_files from the repo (the server mounts it), stubs of the
+    # Marketplace ones, they exist on the server only
+    mkdir -p "$tmp/custom_components"
+    cp -r modules/services/nutrition/frogswamp_files "$tmp/custom_components/"
+    cp -r tests/fixtures/ha-custom-components/. "$tmp/custom_components/"
     # homeassistant.media_dirs must exist, the server mounts /srv/media folders there
     media="$(mktemp -d)"; trap 'rm -rf "$tmp" "$media"' EXIT
     mkdir "$media"/{inbox,movies,shows}
     # check_config exits 0 even when an integration's config is invalid, so also inspect its output
-    out="$("$runtime" run --rm -v "$tmp:/config" -v "$media:/media:ro" --entrypoint python3 "$image" -m homeassistant --script check_config --config /config 2>&1)" || { echo "$out"; exit 1; }
+    out="$("$runtime" run --rm -e PYTHONDONTWRITEBYTECODE=1 -v "$tmp:/config" -v "$media:/media:ro" --entrypoint python3 "$image" -m homeassistant --script check_config --config /config 2>&1)" || { echo "$out"; exit 1; }
     echo "$out"
-    if grep -qE 'Invalid config|Failed config|Fatal error' <<<"$out"; then echo "ha-check: invalid Home Assistant config" >&2; exit 1; fi
+    if grep -qE 'Invalid config|Incorrect config|Failed config|Fatal error' <<<"$out"; then echo "ha-check: invalid Home Assistant config" >&2; exit 1; fi
     echo "ha-check: configuration valid"
     "$runtime" run --rm -v "$tmp:/config:ro" -v "$PWD/modules/services/home-assistant/check_arm_mode.py:/check_arm_mode.py:ro" --entrypoint python3 "$image" /check_arm_mode.py /config
     "$runtime" run --rm -v "$tmp:/config:ro" -v "$PWD/modules/services/home-assistant/check_tree_map.py:/check_tree_map.py:ro" --entrypoint python3 "$image" /check_tree_map.py /config
