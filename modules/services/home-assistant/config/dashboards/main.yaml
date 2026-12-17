@@ -4718,168 +4718,205 @@ views:
     sections:
       - type: grid
         cards:
-          - type: custom:bubble-card
-            card_type: separator
-            name: Today
-            icon: mdi:calendar-today
+          - type: custom:expander-card
+            storage-id: schedules_modes
+            expanded: false
+            title-card-clickable: true
             grid_options:
               columns: full
-          - type: custom:mushroom-template-card
-            entity: binary_sensor.workday_sensor_pl
-            primary: "{{ 'Workday' if is_state(entity, 'on') else 'No work today' }}"
-            secondary: "{{ now().strftime('%A, %d.%m') }}"
-            icon: "{{ 'mdi:briefcase' if is_state(entity, 'on') else 'mdi:beach' }}"
-            color: light-blue
+            title-card:
+              type: heading
+              heading: Modes
+              icon: mdi:toggle-switch-outline
+            cards:
+              - type: vertical-stack
+                cards:
+                  - type: grid
+                    columns: 2
+                    square: false
+                    cards:
+                      - <<: *mode_day_off_base
+                        entity: *mode_day_off_entity
+                        primary: *mode_day_off_primary
+                        icon: *mode_day_off_icon
+                        tap_action: *mode_day_off_tap_action
+                        color: *mode_day_off_color
+                        grid_options: *mode_day_off_grid_options
+                        vertical: *mode_day_off_vertical
+                      - <<: *vacation_card
+                      - <<: *guests_card_base
+                        card: *guests_card_card
+                      - <<: *guests_room_base
+                        layout: *guests_room_layout
+                        grid_options: *guests_room_grid_options
+          - type: custom:expander-card
+            storage-id: schedules_dynamic_time
+            expanded: false
+            title-card-clickable: true
             grid_options:
-              columns: 12
-              rows: 1
-            tap_action:
-              action: more-info
-          - <<: *mode_day_off_base
-            entity: *mode_day_off_entity
-            primary: *mode_day_off_primary
-            icon: *mode_day_off_icon
-            tap_action: *mode_day_off_tap_action
-            color: *mode_day_off_color
-            grid_options: *mode_day_off_grid_options
-            vertical: *mode_day_off_vertical
-          - <<: *vacation_card
-          - <<: *guests_card_base
-            card: *guests_card_card
-          - <<: *guests_room_base
-            layout: *guests_room_layout
-            grid_options: *guests_room_grid_options
-          - type: heading
-            heading: ""
-          - type: heading
-            heading: Wakeup
-            icon: mdi:weather-sunset-up
-          - type: custom:mushroom-template-card
-            entity: sensor.first_wakeup
-            primary: Next wakeup
-            secondary: >-
-              {% set t = as_timestamp(states(entity), none) %}
-              {{ t | timestamp_custom('%a %d.%m, %H:%M') if t else 'Unknown' }}
-            icon: mdi:weather-sunset-up
-            color: amber
-            grid_options:
-              columns: 12
-              rows: 1
-            tap_action:
-              action: more-info
-          # input_datetime holds "07:30:00": the card shows hours and minutes
-          - &time
-            <<: &time_base
-              type: custom:mushroom-template-card
-              primary: "{{ states(entity)[:5] }}"
-              vertical: true
-              grid_options:
-                columns: 6
-                rows: 2
-              tap_action:
-                action: more-info
-            entity: input_datetime.wakeup_workday
-            secondary: Workday fallback
-            icon: mdi:briefcase-outline
-            color: &time_color amber
-          - <<: *time_base
-            color: *time_color
-            entity: input_datetime.wakeup_weekend
-            secondary: Weekend or holiday fallback
-            icon: mdi:beach
-          - type: custom:mushroom-template-card
-            entity: sensor.pixel_7_next_alarm
-            primary: Next phone alarm
-            secondary: >-
-              {% set t = as_timestamp(states(entity), none) %}
-              {{ t | timestamp_custom('%a %d.%m, %H:%M') if t else 'None set' }}
-            icon: mdi:alarm
-            color: "{{ 'amber' if as_timestamp(states(entity), none) else 'disabled' }}"
-            grid_options:
-              columns: 12
-              rows: 1
-            tap_action:
-              action: more-info
-          - type: heading
-            heading: ""
-          - type: custom:frog-hint-card
-            heading: Bedtime
-            icon: mdi:sleep
-            hint: |-
-              The times below are the planned bedtime. When the TV, PS5, PC or laptop is still on at that time, bedtime moves 30 min later and is checked again, until 04:00 at most. It is only for that night.
+              columns: full
+            title-card:
+              type: heading
+              heading: Dynamic time
+              icon: mdi:clock-start
+            cards:
+              - type: vertical-stack
+                cards:
+                  - type: heading
+                    heading: Wakeup
+                    heading_style: subtitle
+                    icon: mdi:weather-sunset-up
+                  - type: custom:mushroom-template-card
+                    entity: sensor.first_wakeup
+                    primary: Next wakeup
+                    secondary: >-
+                      {% set t = as_timestamp(states(entity), none) %}
+                      {{ t | timestamp_custom('%a %d.%m, %H:%M') if t else 'Unknown' }}
+                    icon: mdi:weather-sunset-up
+                    color: amber
+                    grid_options:
+                      columns: 12
+                      rows: 1
+                    tap_action:
+                      action: more-info
+                  - type: grid
+                    columns: 2
+                    square: false
+                    cards:
+                      # input_datetime holds "07:30:00": the card shows hours and minutes
+                      - &time
+                        <<: &time_base
+                          type: custom:mushroom-template-card
+                          primary: "{{ states(entity)[:5] }}"
+                          vertical: true
+                          grid_options:
+                            columns: 6
+                            rows: 2
+                          tap_action:
+                            action: more-info
+                        entity: input_datetime.wakeup_workday
+                        secondary: Workday fallback
+                        icon: mdi:briefcase-outline
+                        color: &time_color amber
+                      - <<: *time_base
+                        color: *time_color
+                        entity: input_datetime.wakeup_weekend
+                        secondary: Weekend or holiday fallback
+                        icon: mdi:beach
+                  - type: custom:mushroom-template-card
+                    entity: sensor.pixel_7_next_alarm
+                    primary: Next phone alarm
+                    secondary: >-
+                      {% set t = as_timestamp(states(entity), none) %}
+                      {{ t | timestamp_custom('%a %d.%m, %H:%M') if t else 'None set' }}
+                    icon: mdi:alarm
+                    color: "{{ 'amber' if as_timestamp(states(entity), none) else 'disabled' }}"
+                    grid_options:
+                      columns: 12
+                      rows: 1
+                    tap_action:
+                      action: more-info
+                  - type: custom:frog-hint-card
+                    heading: Bedtime
+                    icon: mdi:sleep
+                    hint: |-
+                      The times below are the planned bedtime. When the TV, PS5, PC or laptop is still on at that time, bedtime moves 30 min later and is checked again, until 04:00 at most. It is only for that night.
 
-              When they are all off for 10 min within 2 h before the planned time, bedtime starts then, and the night floors and towel heat start with it.
+                      When they are all off for 10 min within 2 h before the planned time, bedtime starts then, and the night floors and towel heat start with it.
 
-              In bed sets bedtime to the time it turns on, from 2 h before the planned time.
+                      In bed sets bedtime to the time it turns on, from 2 h before the planned time.
 
-              Cube night, the thermostat screens dim and the night heating follow this bedtime. The floors and the towel heat keep the planned time.
-          - <<: *time_base
-            entity: input_datetime.bedtime_workday
-            secondary: Before a workday
-            icon: mdi:briefcase-outline
-            color: deep-purple
-          - <<: *time_base
-            entity: input_datetime.bedtime_weekend
-            secondary: Before a weekend day or holiday
-            icon: mdi:beach
-            color: deep-purple
-          - type: custom:mushroom-template-card
-            entity: sensor.actual_bedtime
-            primary: Actual bedtime
-            secondary: >-
-              {% set at = as_datetime(states(entity), none) %}
-              {% set planned = as_datetime(state_attr(entity, 'planned'), none) %}
-              {% if at is none or planned is none %}Unknown
-              {% else %}
-                {% set late = ((at - planned).total_seconds() / 60) | round | int %}
-                {% set devices = state_attr('binary_sensor.bedtime_devices_on', 'devices') or [] %}
-                {{ as_local(at).strftime('%H:%M') }}{{ (', %s%d:%02d' % ('+' if late > 0 else '−', (late | abs) // 60, (late | abs) % 60)) if late != 0 else '' }} ·
-                {% if state_attr(entity, 'early') %}early{% elif state_attr(entity, 'final') %}final{% elif devices %}on: {{ devices | join(', ') }}{% else %}planned{% endif %}
-              {% endif %}
-            icon: mdi:bed-clock
-            color: "{{ 'deep-purple' if state_attr(entity, 'final') else 'disabled' }}"
-            grid_options:
-              columns: 12
-              rows: 1
-            tap_action:
-              action: more-info
-          - <<: *in_bed_base
-            vertical: false
-            grid_options:
-              columns: 12
-              rows: 1
-          - type: heading
-            heading: ""
-          - type: heading
-            heading: Sleep times
-            icon: mdi:chart-timeline-variant
-          - type: custom:frog-wellness-nav
-            range: input_select.sleep_range
-            ranges: [Week, Month, 3 months]
-          - type: custom:frog-sleep-times
-            title: Bedtime and wakeup
-            info: >-
-              The actual bedtime (later while screens were on, or the In bed press) to the wakeup (the first phone alarm
-              of the morning, or the fallback). The dashed tick is the planned bedtime. Kept for the last 90 nights
-            range: input_select.sleep_range
-            entity: sensor.sleep_history
+                      Cube night, the thermostat screens dim and the night heating follow this bedtime. The floors and the towel heat keep the planned time.
+                  - type: grid
+                    columns: 2
+                    square: false
+                    cards:
+                      - <<: *time_base
+                        entity: input_datetime.bedtime_workday
+                        secondary: Before a workday
+                        icon: mdi:briefcase-outline
+                        color: deep-purple
+                      - <<: *time_base
+                        entity: input_datetime.bedtime_weekend
+                        secondary: Before a weekend day or holiday
+                        icon: mdi:beach
+                        color: deep-purple
+                  - type: custom:mushroom-template-card
+                    entity: sensor.actual_bedtime
+                    primary: Actual bedtime
+                    secondary: >-
+                      {% set at = as_datetime(states(entity), none) %}
+                      {% set planned = as_datetime(state_attr(entity, 'planned'), none) %}
+                      {% if at is none or planned is none %}Unknown
+                      {% else %}
+                        {% set late = ((at - planned).total_seconds() / 60) | round | int %}
+                        {% set devices = state_attr('binary_sensor.bedtime_devices_on', 'devices') or [] %}
+                        {{ as_local(at).strftime('%H:%M') }}{{ (', %s%d:%02d' % ('+' if late > 0 else '−', (late | abs) // 60, (late | abs) % 60)) if late != 0 else '' }} ·
+                        {% if state_attr(entity, 'early') %}early{% elif state_attr(entity, 'final') %}final{% elif devices %}on: {{ devices | join(', ') }}{% else %}planned{% endif %}
+                      {% endif %}
+                    icon: mdi:bed-clock
+                    color: "{{ 'deep-purple' if state_attr(entity, 'final') else 'disabled' }}"
+                    grid_options:
+                      columns: 12
+                      rows: 1
+                    tap_action:
+                      action: more-info
+                  - <<: *in_bed_base
+                    vertical: false
+                    grid_options:
+                      columns: 12
+                      rows: 1
+                  - type: custom:mushroom-template-card
+                    entity: binary_sensor.workday_sensor_pl
+                    primary: "{{ 'Workday' if is_state(entity, 'on') else 'No work today' }}"
+                    secondary: "{{ now().strftime('%A, %d.%m') }}"
+                    icon: "{{ 'mdi:briefcase' if is_state(entity, 'on') else 'mdi:beach' }}"
+                    color: light-blue
+                    grid_options:
+                      columns: 12
+                      rows: 1
+                    tap_action:
+                      action: more-info
+                  - type: heading
+                    heading: Charts
+                    heading_style: subtitle
+                  - type: custom:frog-wellness-nav
+                    range: input_select.sleep_range
+                    ranges: [Week, Month, 3 months]
+                  - type: custom:frog-sleep-times
+                    title: Bedtime and wakeup
+                    info: >-
+                      The actual bedtime (later while screens were on, or the In bed press) to the wakeup (the first phone alarm
+                      of the morning, or the fallback). The dashed tick is the planned bedtime. Kept for the last 90 nights
+                    range: input_select.sleep_range
+                    entity: sensor.sleep_history
 
       - type: grid
         column_span: 2
         cards:
-          - type: heading
-            heading: Calendar
-            icon: mdi:calendar-month
-          # Public holidays, the days off and vacations, and the meetings that raise the desk
-          - type: calendar
-            initial_view: dayGridMonth
-            entities:
-              - calendar.holidays_in_poland
-              - calendar.home_assistant_events
-              - calendar.work_meetings
+          - type: custom:expander-card
+            storage-id: schedules_calendar
+            expanded: false
+            title-card-clickable: true
             grid_options:
               columns: full
-              rows: 10
+            title-card:
+              type: heading
+              heading: Calendar
+              icon: mdi:calendar-month
+            cards:
+              - type: vertical-stack
+                cards:
+                  # Public holidays, the days off and vacations, and the meetings that raise the desk
+                  - type: calendar
+                    initial_view: dayGridMonth
+                    entities:
+                      - calendar.holidays_in_poland
+                      - calendar.home_assistant_events
+                      - calendar.work_meetings
+                    grid_options:
+                      columns: full
+                      rows: 10
           - type: heading
             heading: Voice jobs
             icon: mdi:clipboard-clock-outline
@@ -5066,90 +5103,126 @@ views:
                 slot: 9
               confirmation:
                 text: "Cancel this job?"
-          # When the scheduled automations run: a set time, or wakeup, bedtime, sunset or sunrise with an adjustment.
-          # The right side shows the next time (packages/timings.yaml)
-          - type: heading
-            heading: Times
-            icon: mdi:clock-edit-outline
-          - type: custom:frog-time-pickers
+          - type: custom:expander-card
+            storage-id: schedules_times
+            expanded: false
+            title-card-clickable: true
             grid_options:
               columns: full
-            rows:
-              - key: blinds_close
-                name: Blinds evening close
-              - key: blinds_open
-                name: Blinds morning open
-              - key: curtains_close
-                name: Curtains close
-              - key: floor_master_morning
-                name: Master floor, morning
-                duration: true
-              - key: floor_master_night
-                name: Master floor, night
-                duration: true
-              - key: floor_guest_morning
-                name: Guest floor, morning
-                duration: true
-              - key: floor_guest_night
-                name: Guest floor, night
-                duration: true
-              - key: towel_master
-                name: Towel heat (guest too, with guests)
-                duration: true
-              - key: morning_target_start
-                name: Morning target start
-              - key: morning_target_end
-                name: Morning target end
-              - key: night_target_start
-                name: Night target start (ends at the morning start)
-              - key: screens_dim
-                name: Thermostat screens dim
-              - key: screens_bright
-                name: Thermostat screens bright
-              - key: cube_night_on
-                name: Cube night on
-              - key: cube_night_off
-                name: Cube night off
-              - key: cube_guests_quiet
-                name: Cube quiet, guests in the office
-              - key: cube_guests_back
-                name: Cube back, guests in the office
-              - key: blinds_night_close
-                name: Blinds night close
-              - key: night_clean
-                name: Robot night clean (kitchen, then the living room and office if due)
-              - key: night_clean_report
-                name: Night clean report (a quiet push, Notifications tab)
-              - key: weekly_report
-                name: Weekly report (Notifications tab)
-                weekday: true
-              - key: assistant_session
-                name: Assistant new session (each speaker starts a new conversation for the day)
-              - key: ice_quiet_start
-                name: Fridge ice maker quiet start
-              - key: ice_quiet_end
-                name: Fridge ice maker quiet end
-              - key: tree_on
-                name: Tree on (not on Vacation or with nobody home)
-              - key: tree_off
-                name: Tree off (also when In bed is pressed)
-              - key: balcony_lights_on
-                name: Balcony lights on (the last brightness and colour, 25 % from 00:00 to 06:00)
-              - key: balcony_lights_off
-                name: Balcony lights off
-              - key: birthday_mine
-                name: My birthday (Birthday scene on the balcony lights)
-                date: true
-              - key: birthday_partner
-                name: Partner's birthday (Birthday scene on the balcony lights)
-                date: true
-              - key: phone_battery_check
-                name: Phone battery check (also on the Notifications tab)
-              - key: car_part_check
-                name: Car part due check (also on the Notifications tab)
-              - key: meeting_sign
-                name: Meeting sign on the cube
-                before: 180
+            title-card:
+              type: heading
+              heading: Times
+              icon: mdi:clock-edit-outline
+            cards:
+              - type: vertical-stack
+                cards:
+                  # When the scheduled automations run: a set time, or wakeup, bedtime, sunset or sunrise with an adjustment.
+                  # The right side shows the next time (packages/timings.yaml)
+                  - type: heading
+                    heading: Blinds and curtains
+                    heading_style: subtitle
+                  - type: custom:frog-time-pickers
+                    rows:
+                      - key: blinds_open
+                        name: Blinds morning open
+                      - key: blinds_close
+                        name: Blinds evening close
+                      - key: blinds_night_close
+                        name: Blinds night close
+                      - key: curtains_close
+                        name: Curtains close
+                  - type: heading
+                    heading: Heating
+                    heading_style: subtitle
+                  - type: custom:frog-time-pickers
+                    rows:
+                      - key: floor_master_morning
+                        name: Master floor, morning
+                        duration: true
+                      - key: floor_master_night
+                        name: Master floor, night
+                        duration: true
+                      - key: floor_guest_morning
+                        name: Guest floor, morning
+                        duration: true
+                      - key: floor_guest_night
+                        name: Guest floor, night
+                        duration: true
+                      - key: towel_master
+                        name: Towel heat (guest too, with guests)
+                        duration: true
+                      - key: morning_target_start
+                        name: Morning target start
+                      - key: morning_target_end
+                        name: Morning target end
+                      - key: night_target_start
+                        name: Night target start (ends at the morning start)
+                  - type: heading
+                    heading: Light
+                    heading_style: subtitle
+                  - type: custom:frog-time-pickers
+                    rows:
+                      - key: screens_dim
+                        name: Thermostat screens dim
+                      - key: screens_bright
+                        name: Thermostat screens bright
+                      - key: cube_night_on
+                        name: Cube night on
+                      - key: cube_night_off
+                        name: Cube night off
+                      - key: cube_guests_quiet
+                        name: Cube quiet, guests in the office
+                      - key: cube_guests_back
+                        name: Cube back, guests in the office
+                      - key: tree_on
+                        name: Tree on (not on Vacation or with nobody home)
+                      - key: tree_off
+                        name: Tree off (also when In bed is pressed)
+                      - key: balcony_lights_on
+                        name: Balcony lights on (the last brightness and colour, 25 % from 00:00 to 06:00)
+                      - key: balcony_lights_off
+                        name: Balcony lights off
+                  - type: heading
+                    heading: Robot and fridge
+                    heading_style: subtitle
+                  - type: custom:frog-time-pickers
+                    rows:
+                      - key: night_clean
+                        name: Robot night clean (kitchen, then the living room and office if due)
+                      - key: night_clean_report
+                        name: Night clean report (a quiet push, Notifications tab)
+                      - key: ice_quiet_start
+                        name: Fridge ice maker quiet start
+                      - key: ice_quiet_end
+                        name: Fridge ice maker quiet end
+                  - type: heading
+                    heading: Reports and reminders
+                    heading_style: subtitle
+                  - type: custom:frog-time-pickers
+                    rows:
+                      - key: weekly_report
+                        name: Weekly report (Notifications tab)
+                        weekday: true
+                      - key: phone_battery_check
+                        name: Phone battery check (also on the Notifications tab)
+                      - key: car_part_check
+                        name: Car part due check (also on the Notifications tab)
+                      - key: meeting_sign
+                        name: Meeting sign on the cube
+                        before: 180
+                      - key: assistant_session
+                        name: Assistant new session (each speaker starts a new conversation for the day)
+                  - type: heading
+                    heading: Birthdays
+                    heading_style: subtitle
+                  - type: custom:frog-time-pickers
+                    rows:
+                      - key: birthday_mine
+                        name: My birthday (Birthday scene on the balcony lights)
+                        date: true
+                      - key: birthday_partner
+                        name: Partner's birthday (Birthday scene on the balcony lights)
+                        date: true
 
       - type: grid
         cards:
