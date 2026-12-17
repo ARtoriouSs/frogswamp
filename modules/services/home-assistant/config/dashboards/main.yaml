@@ -4688,7 +4688,9 @@ views:
                   - type: heading
                     heading: Charts
                     heading_style: subtitle
-                  # Tokens per day (all of them), the same as the Total chart on the Monitor tab, and its range there
+                  # Tokens per day (all of them), the same as the Total chart on the Monitor tab, with the same range
+                  - type: custom:frog-wellness-nav
+                    range: input_select.uptime_range
                   - type: custom:frog-daily-chart
                     range: input_select.uptime_range
                     title: Assistant tokens
@@ -7522,109 +7524,268 @@ views:
         cards:
           - type: custom:bubble-card
             card_type: separator
-            name: Range
-            icon: mdi:calendar-range
+            name: Devices
+            icon: mdi:devices
             grid_options:
               columns: full
-          # One range for the timelines of this tab, back and forward kept in this browser. Pinned under the top
-          # bar while scrolling, and hovering a timeline draws the same moment on all of them, see www/daily-chart.js.
-          # The uptime bars use the rolling day, week or month (3 months and Year show the month)
-          - type: custom:frog-wellness-nav
-            range: input_select.uptime_range
-          # empty heading: a gap before the next block
-          - type: heading
-            heading: ""
           - type: heading
             heading: Printer
             heading_style: subtitle
-          - &ink
-            <<: &ink_base
-              grid_options:
-                columns: 4
-                rows: 2
-              vertical: true
-              tap_action:
-                action: more-info
-            type: custom:mushroom-template-card
+          # Its ink is on the Maintenance tab
+          - type: custom:mushroom-template-card
             entity: sensor.office_printer
             primary: Printer
             secondary: "{{ states(entity) | capitalize }}"
             icon: mdi:printer
             color: "{{ 'disabled' if states(entity) in ['unavailable', 'off', 'unknown'] else 'green' }}"
-          - &printer_black
-            <<: *ink_base
-            type: custom:frog-bar-card
-            bar:
-              steps: {0: red, 15: grey}
-            entity: sensor.office_hp_tango_black_cartridge
-            primary: Black
-            secondary: "{{ states(entity) }} %"
-            icon: mdi:water
-            color: "{{ 'red' if states(entity) | int(100) < 15 else 'grey' }}"
-          - &printer_colour
-            <<: *ink_base
-            type: custom:frog-bar-card
-            bar:
-              steps: {0: red, 15: pink}
-            entity: sensor.office_printer_tri_color_cartridge
-            primary: Colour
-            secondary: "{{ states(entity) }} %"
-            icon: mdi:palette
-            color: "{{ 'red' if states(entity) | int(100) < 15 else 'pink' }}"
-          # empty heading: a gap before the next block
-          - type: heading
-            heading: ""
-          - type: heading
-            heading: Server
-            icon: mdi:server
-          # Usage cards have a bar, see www/bar-card.js. High is bad here
-          - &server_cpu
-            <<: &server_cpu_base
-              <<: *info_base
-              tap_action: *info_tap_action
-              type: custom:frog-bar-card
-              grid_options:
-                columns: 6
-                rows: 1
-            bar: &server_cpu_bar
-              steps: {0: green, 70: amber, 90: red}
-            entity: sensor.system_monitor_processor_use
-            primary: CPU
-            secondary: &server_cpu_secondary "{{ states(entity) }} %"
-            icon: mdi:cpu-64-bit
-            color: &server_cpu_color "{{ 'red' if states(entity) | float(0) >= 90 else ('amber' if states(entity) | float(0) >= 70 else 'green') }}"
-          - <<: *server_cpu_base
-            entity: sensor.system_monitor_processor_temperature
-            bar: null
-            primary: CPU temperature
-            secondary: "{{ states(entity) }} °C"
-            icon: mdi:thermometer
-            color: "{{ 'red' if states(entity) | float(0) >= 85 else ('amber' if states(entity) | float(0) >= 70 else 'green') }}"
-          - <<: *server_cpu_base
-            bar: *server_cpu_bar
-            secondary: *server_cpu_secondary
-            color: *server_cpu_color
-            entity: sensor.system_monitor_memory_usage
-            primary: RAM
-            icon: mdi:memory
-          - <<: *server_cpu_base
-            secondary: *server_cpu_secondary
-            entity: sensor.system_monitor_disk_usage_config
-            bar:
-              steps: {0: green, 70: amber, 85: red}
-            primary: Disk
-            icon: mdi:harddisk
-            color: "{{ 'red' if states(entity) | float(0) >= 85 else ('amber' if states(entity) | float(0) >= 70 else 'green') }}"
-          # The N100 has 4 cores, so a load above 4 means work is waiting
-          - <<: *info_base
-            grid_options: *info_grid_options
-            type: *info_type
-            tap_action: *info_tap_action
-            entity: sensor.system_monitor_load_5_min
-            primary: Load
-            secondary: "{{ states(entity) }} (5 min)"
-            icon: mdi:gauge
-            color: "{{ 'red' if states(entity) | float(0) >= 4 else ('amber' if states(entity) | float(0) >= 3 else 'green') }}"
+            grid_options:
+              columns: 12
+              rows: 1
+            tap_action:
+              action: more-info
+          - type: custom:expander-card
+            storage-id: monitor_server
+            expanded: false
+            title-card-clickable: true
+            grid_options:
+              columns: full
+            title-card:
+              type: heading
+              heading: Server
+              icon: mdi:server
+            cards:
+              - type: vertical-stack
+                cards:
+                  - type: grid
+                    columns: 2
+                    square: false
+                    cards:
+                      # Usage cards have a bar, see www/bar-card.js. High is bad here
+                      - &server_cpu
+                        <<: &server_cpu_base
+                          <<: *info_base
+                          tap_action: *info_tap_action
+                          type: custom:frog-bar-card
+                          grid_options:
+                            columns: 6
+                            rows: 1
+                        bar: &server_cpu_bar
+                          steps: {0: green, 70: amber, 90: red}
+                        entity: sensor.system_monitor_processor_use
+                        primary: CPU
+                        secondary: &server_cpu_secondary "{{ states(entity) }} %"
+                        icon: mdi:cpu-64-bit
+                        color: &server_cpu_color "{{ 'red' if states(entity) | float(0) >= 90 else ('amber' if states(entity) | float(0) >= 70 else 'green') }}"
+                      - <<: *server_cpu_base
+                        entity: sensor.system_monitor_processor_temperature
+                        bar: null
+                        primary: CPU temperature
+                        secondary: "{{ states(entity) }} °C"
+                        icon: mdi:thermometer
+                        color: "{{ 'red' if states(entity) | float(0) >= 85 else ('amber' if states(entity) | float(0) >= 70 else 'green') }}"
+                      - <<: *server_cpu_base
+                        bar: *server_cpu_bar
+                        secondary: *server_cpu_secondary
+                        color: *server_cpu_color
+                        entity: sensor.system_monitor_memory_usage
+                        primary: RAM
+                        icon: mdi:memory
+                      - <<: *server_cpu_base
+                        secondary: *server_cpu_secondary
+                        entity: sensor.system_monitor_disk_usage_config
+                        bar:
+                          steps: {0: green, 70: amber, 85: red}
+                        primary: Disk
+                        icon: mdi:harddisk
+                        color: "{{ 'red' if states(entity) | float(0) >= 85 else ('amber' if states(entity) | float(0) >= 70 else 'green') }}"
+                  # The N100 has 4 cores, so a load above 4 means work is waiting
+                  - <<: *info_base
+                    grid_options: *info_grid_options
+                    type: *info_type
+                    tap_action: *info_tap_action
+                    entity: sensor.system_monitor_load_5_min
+                    primary: Load
+                    secondary: "{{ states(entity) }} (5 min)"
+                    icon: mdi:gauge
+                    color: "{{ 'red' if states(entity) | float(0) >= 4 else ('amber' if states(entity) | float(0) >= 3 else 'green') }}"
+                  - type: grid
+                    columns: 2
+                    square: false
+                    cards:
+                      - &hall_restart_bridge
+                        type: custom:mushroom-template-card
+                        entity: button.zigbee2mqtt_bridge_restart
+                        primary: Restart bridge
+                        secondary: Hold to restart
+                        icon: mdi:restart
+                        color: blue
+                        grid_options:
+                          columns: 6
+                          rows: 1
+                        tap_action:
+                          action: none
+                        hold_action:
+                          action: perform-action
+                          perform_action: button.press
+                          target:
+                            entity_id: button.zigbee2mqtt_bridge_restart
+          - type: custom:expander-card
+            storage-id: monitor_network
+            expanded: false
+            title-card-clickable: true
+            grid_options:
+              columns: full
+            title-card:
+              type: heading
+              heading: Network
+              icon: mdi:lan
+            cards:
+              - type: vertical-stack
+                cards:
+                  - *info
+                  - &hall_router
+                    <<: *info_base
+                    grid_options: *info_grid_options
+                    type: *info_type
+                    tap_action: *info_tap_action
+                    entity: sensor.hall_router_donwload_speed
+                    primary: Router
+                    # KiB/s from the router: whole numbers from 10, MiB/s from 1024
+                    secondary: >-
+                      {% macro speed(id) %}{% set v = states(id) | float(0) %}
+                      {{- (v / 1024) | round(1) ~ ' MiB/s' if v >= 1024 else (v | round(0) | int if v >= 10 else v | round(1)) ~ ' KiB/s' }}{% endmacro %}
+                      {{ 'Unavailable' if states(entity) in ['unavailable', 'unknown'] else
+                         '↓ ' ~ speed(entity) ~ ' · ↑ ' ~ speed('sensor.hall_router_upload_speed') }}
+                    icon: mdi:router-wireless
+                    color: "{{ 'disabled' if states(entity) in ['unavailable', 'unknown'] else 'light-blue' }}"
+                  # A tap runs a test (~30 s), a hold shows the history
+                  - &hall_speedtest
+                    <<: *info_base
+                    grid_options: *info_grid_options
+                    type: *info_type
+                    entity: script.speedtest_run
+                    primary: Speed test
+                    secondary: >-
+                      {% if is_state(entity, 'on') %}Testing…
+                      {%- elif has_value('sensor.speedtest_download') %}↓ {{ states('sensor.speedtest_download') }} · ↑ {{ states('sensor.speedtest_upload') }} Mbit/s · {{ states('sensor.speedtest_ping') }} ms · {{ relative_time(states.sensor.speedtest_download.last_changed) }} ago
+                      {%- else %}Tap to test{% endif %}
+                    icon: mdi:speedometer
+                    color: "{{ 'green' if is_state(entity, 'on') else 'blue' }}"
+                    tap_action:
+                      action: perform-action
+                      perform_action: script.speedtest_run
+                    hold_action:
+                      action: more-info
+                      entity: sensor.speedtest_download
+                  - type: grid
+                    columns: 2
+                    square: false
+                    cards:
+                      - &hall_qbittorrent
+                        <<: *info_base
+                        type: *info_type
+                        tap_action: *info_tap_action
+                        entity: sensor.qbittorrent_status
+                        primary: qBittorrent
+                        secondary: >-
+                          ↓ {{ states('sensor.qbittorrent_download_speed') }} {{ state_attr('sensor.qbittorrent_download_speed', 'unit_of_measurement') }}
+                          · {{ states('sensor.qbittorrent_active_torrents') }} active
+                        icon: mdi:download
+                        color: "{{ 'disabled' if states(entity) in ['unavailable', 'unknown'] else 'purple' }}"
+                        grid_options:
+                          columns: 6
+                          rows: 1
+                      - &hall_slow_downloads
+                        <<: *toggle_base
+                        secondary: *toggle_secondary
+                        color: *toggle_color
+                        tap_action: *toggle_tap_action
+                        hold_action: *toggle_hold_action
+                        type: *toggle_type
+                        entity: switch.qbittorrent_alternative_speed
+                        primary: Slow downloads
+                        icon: mdi:speedometer-slow
+                        vertical: false
+                        grid_options:
+                          columns: 6
+                          rows: 1
+          - type: custom:expander-card
+            storage-id: monitor_integrations
+            expanded: false
+            title-card-clickable: true
+            grid_options:
+              columns: full
+            title-card:
+              type: heading
+              heading: Integrations
+              icon: mdi:puzzle-outline
+            cards:
+              - type: vertical-stack
+                cards:
+                  - &hall_failed_integrations
+                    <<: *info_base
+                    type: *info_type
+                    tap_action: *info_tap_action
+                    entity: sensor.failed_integrations
+                    primary: Failed integrations
+                    secondary: "{{ states(entity) }}"
+                    icon: mdi:alert-circle-outline
+                    color: "{{ 'green' if states(entity) | int(0) == 0 else 'red' }}"
+                    grid_options:
+                      columns: 12
+                      rows: 1
+                  - type: heading
+                    heading: Watchman
+                    heading_style: subtitle
+                  - type: grid
+                    columns: 2
+                    square: false
+                    cards:
+                      # A tap on the first two shows the list of items and where they are used
+                      - &watchman_missing
+                        <<: &watchman_missing_base
+                          <<: *info_base
+                          type: *info_type
+                          grid_options:
+                            columns: 6
+                            rows: 1
+                        tap_action: *info_tap_action
+                        entity: sensor.watchman_missing_entities
+                        primary: Missing entities
+                        secondary: &watchman_missing_secondary "{{ states(entity) }}"
+                        icon: mdi:shield-search
+                        color: &watchman_missing_color "{{ 'disabled' if not has_value(entity) else ('green' if states(entity) | int(0) == 0 else 'amber') }}"
+                      - <<: *watchman_missing_base
+                        secondary: *watchman_missing_secondary
+                        color: *watchman_missing_color
+                        tap_action: *info_tap_action
+                        entity: sensor.watchman_missing_actions
+                        primary: Missing actions
+                        icon: mdi:shield-alert-outline
+                      - <<: *watchman_missing_base
+                        tap_action: *info_tap_action
+                        entity: sensor.watchman_status
+                        primary: Status
+                        secondary: >-
+                          {{ states(entity) | replace('_', ' ') | capitalize }}
+                          {%- if has_value('sensor.watchman_last_parse') %} · {{ relative_time(states('sensor.watchman_last_parse') | as_datetime) }} ago{% endif %}
+                        icon: mdi:shield-sync-outline
+                        color: "{{ 'disabled' if not has_value(entity) else ('green' if is_state(entity, 'idle') else 'amber') }}"
+                      # The file is /config/watchman_report.txt, the button shows the time of the last report
+                      - <<: *watchman_missing_base
+                        entity: button.watchman_create_report_file
+                        primary: Create report
+                        secondary: >-
+                          {{ relative_time(states(entity) | as_datetime) ~ ' ago' if has_value(entity) else 'Tap to create' }}
+                        icon: mdi:file-document-outline
+                        color: blue
+                        tap_action:
+                          action: perform-action
+                          perform_action: button.press
+                          target:
+                            entity_id: button.watchman_create_report_file
+                        hold_action:
+                          action: none
           - type: heading
             heading: Phone & watch
             heading_style: subtitle
@@ -7644,152 +7805,21 @@ views:
             entity: sensor.google_pixel_watch_battery_temperature
             primary: Watch battery
             icon: mdi:watch
-          - type: heading
-            heading: Network
-            heading_style: subtitle
-          - *info
-          - &hall_router
-            <<: *info_base
-            grid_options: *info_grid_options
-            type: *info_type
-            tap_action: *info_tap_action
-            entity: sensor.hall_router_donwload_speed
-            primary: Router
-            # KiB/s from the router: whole numbers from 10, MiB/s from 1024
-            secondary: >-
-              {% macro speed(id) %}{% set v = states(id) | float(0) %}
-              {{- (v / 1024) | round(1) ~ ' MiB/s' if v >= 1024 else (v | round(0) | int if v >= 10 else v | round(1)) ~ ' KiB/s' }}{% endmacro %}
-              {{ 'Unavailable' if states(entity) in ['unavailable', 'unknown'] else
-                 '↓ ' ~ speed(entity) ~ ' · ↑ ' ~ speed('sensor.hall_router_upload_speed') }}
-            icon: mdi:router-wireless
-            color: "{{ 'disabled' if states(entity) in ['unavailable', 'unknown'] else 'light-blue' }}"
-          # A tap runs a test (~30 s), a hold shows the history
-          - &hall_speedtest
-            <<: *info_base
-            grid_options: *info_grid_options
-            type: *info_type
-            entity: script.speedtest_run
-            primary: Speed test
-            secondary: >-
-              {% if is_state(entity, 'on') %}Testing…
-              {%- elif has_value('sensor.speedtest_download') %}↓ {{ states('sensor.speedtest_download') }} · ↑ {{ states('sensor.speedtest_upload') }} Mbit/s · {{ states('sensor.speedtest_ping') }} ms · {{ relative_time(states.sensor.speedtest_download.last_changed) }} ago
-              {%- else %}Tap to test{% endif %}
-            icon: mdi:speedometer
-            color: "{{ 'green' if is_state(entity, 'on') else 'blue' }}"
-            tap_action:
-              action: perform-action
-              perform_action: script.speedtest_run
-            hold_action:
-              action: more-info
-              entity: sensor.speedtest_download
-          - &hall_qbittorrent
-            <<: *info_base
-            type: *info_type
-            tap_action: *info_tap_action
-            entity: sensor.qbittorrent_status
-            primary: qBittorrent
-            secondary: >-
-              ↓ {{ states('sensor.qbittorrent_download_speed') }} {{ state_attr('sensor.qbittorrent_download_speed', 'unit_of_measurement') }}
-              · {{ states('sensor.qbittorrent_active_torrents') }} active
-            icon: mdi:download
-            color: "{{ 'disabled' if states(entity) in ['unavailable', 'unknown'] else 'purple' }}"
-            grid_options:
-              columns: 6
-              rows: 1
-          - &hall_slow_downloads
-            <<: *toggle_base
-            secondary: *toggle_secondary
-            color: *toggle_color
-            tap_action: *toggle_tap_action
-            hold_action: *toggle_hold_action
-            type: *toggle_type
-            entity: switch.qbittorrent_alternative_speed
-            primary: Slow downloads
-            icon: mdi:speedometer-slow
-            vertical: false
-            grid_options:
-              columns: 6
-              rows: 1
-          - &hall_restart_bridge
-            type: custom:mushroom-template-card
-            entity: button.zigbee2mqtt_bridge_restart
-            primary: Restart bridge
-            secondary: Hold to restart
-            icon: mdi:restart
-            color: blue
-            grid_options:
-              columns: 6
-              rows: 1
-            tap_action:
-              action: none
-            hold_action:
-              action: perform-action
-              perform_action: button.press
-              target:
-                entity_id: button.zigbee2mqtt_bridge_restart
-          - &hall_failed_integrations
-            <<: *info_base
-            type: *info_type
-            tap_action: *info_tap_action
-            entity: sensor.failed_integrations
-            primary: Failed integrations
-            secondary: "{{ states(entity) }}"
-            icon: mdi:alert-circle-outline
-            color: "{{ 'green' if states(entity) | int(0) == 0 else 'red' }}"
-            grid_options:
-              columns: 12
-              rows: 1
-          - type: heading
-            heading: Watchman
-            heading_style: subtitle
-          # A tap on the first two shows the list of items and where they are used
-          - &watchman_missing
-            <<: &watchman_missing_base
-              <<: *info_base
-              type: *info_type
-              grid_options:
-                columns: 6
-                rows: 1
-            tap_action: *info_tap_action
-            entity: sensor.watchman_missing_entities
-            primary: Missing entities
-            secondary: &watchman_missing_secondary "{{ states(entity) }}"
-            icon: mdi:shield-search
-            color: &watchman_missing_color "{{ 'disabled' if not has_value(entity) else ('green' if states(entity) | int(0) == 0 else 'amber') }}"
-          - <<: *watchman_missing_base
-            secondary: *watchman_missing_secondary
-            color: *watchman_missing_color
-            tap_action: *info_tap_action
-            entity: sensor.watchman_missing_actions
-            primary: Missing actions
-            icon: mdi:shield-alert-outline
-          - <<: *watchman_missing_base
-            tap_action: *info_tap_action
-            entity: sensor.watchman_status
-            primary: Status
-            secondary: >-
-              {{ states(entity) | replace('_', ' ') | capitalize }}
-              {%- if has_value('sensor.watchman_last_parse') %} · {{ relative_time(states('sensor.watchman_last_parse') | as_datetime) }} ago{% endif %}
-            icon: mdi:shield-sync-outline
-            color: "{{ 'disabled' if not has_value(entity) else ('green' if is_state(entity, 'idle') else 'amber') }}"
-          # The file is /config/watchman_report.txt, the button shows the time of the last report
-          - <<: *watchman_missing_base
-            entity: button.watchman_create_report_file
-            primary: Create report
-            secondary: >-
-              {{ relative_time(states(entity) | as_datetime) ~ ' ago' if has_value(entity) else 'Tap to create' }}
-            icon: mdi:file-document-outline
-            color: blue
-            tap_action:
-              action: perform-action
-              perform_action: button.press
-              target:
-                entity_id: button.watchman_create_report_file
-            hold_action:
-              action: none
+
       - type: grid
         column_span: 2
         cards:
+          - type: custom:bubble-card
+            card_type: separator
+            name: Range
+            icon: mdi:calendar-range
+            grid_options:
+              columns: full
+          # One range for the timelines of this tab, back and forward kept in this browser. Pinned under the top
+          # bar while scrolling, and hovering a timeline draws the same moment on all of them, see www/daily-chart.js.
+          # The uptime bars use the rolling day, week or month (3 months and Year show the month)
+          - type: custom:frog-wellness-nav
+            range: input_select.uptime_range
           - type: heading
             heading: Living room
             icon: mdi:sofa
@@ -7978,601 +8008,6 @@ views:
             rows:
               - name: Audi
                 states: binary_sensor.audi_online
-      - type: grid
-        cards:
-          # A bar filled to the uptime, see www/bar-card.js
-          - type: custom:bubble-card
-            card_type: separator
-            name: Uptime
-            icon: mdi:percent
-            grid_options:
-              columns: full
-          - type: heading
-            heading: Living room
-            heading_style: subtitle
-          - type: custom:frog-bar-card
-            bar:
-              attribute: uptime
-              steps: {0: red, 95: amber, 99: green}
-            entity: binary_sensor.blinds_right_online
-            primary: Blinds right
-            secondary: "{% set u = state_attr(entity, 'uptime') %}{{ (u ~ ' %') if u is not none else '—' }} · {{ 'online' if is_state(entity, 'on') else 'offline' }}"
-            icon: mdi:blinds
-            color: "{% set u = state_attr(entity, 'uptime') %}{{ 'red' if is_state(entity, 'off') else ('disabled' if u is none else ('green' if u >= 99 else ('amber' if u >= 95 else 'red'))) }}"
-            grid_options:
-              columns: 6
-              rows: 1
-            tap_action:
-              action: more-info
-          - type: custom:frog-bar-card
-            bar:
-              attribute: uptime
-              steps: {0: red, 95: amber, 99: green}
-            entity: binary_sensor.blinds_middle_online
-            primary: Blinds middle
-            secondary: "{% set u = state_attr(entity, 'uptime') %}{{ (u ~ ' %') if u is not none else '—' }} · {{ 'online' if is_state(entity, 'on') else 'offline' }}"
-            icon: mdi:blinds
-            color: "{% set u = state_attr(entity, 'uptime') %}{{ 'red' if is_state(entity, 'off') else ('disabled' if u is none else ('green' if u >= 99 else ('amber' if u >= 95 else 'red'))) }}"
-            grid_options:
-              columns: 6
-              rows: 1
-            tap_action:
-              action: more-info
-          - type: custom:frog-bar-card
-            bar:
-              attribute: uptime
-              steps: {0: red, 95: amber, 99: green}
-            entity: binary_sensor.blinds_left_door_online
-            primary: Blinds left / door
-            secondary: "{% set u = state_attr(entity, 'uptime') %}{{ (u ~ ' %') if u is not none else '—' }} · {{ 'online' if is_state(entity, 'on') else 'offline' }}"
-            icon: mdi:blinds
-            color: "{% set u = state_attr(entity, 'uptime') %}{{ 'red' if is_state(entity, 'off') else ('disabled' if u is none else ('green' if u >= 99 else ('amber' if u >= 95 else 'red'))) }}"
-            grid_options:
-              columns: 6
-              rows: 1
-            tap_action:
-              action: more-info
-          - type: custom:frog-bar-card
-            bar:
-              attribute: uptime
-              steps: {0: red, 95: amber, 99: green}
-            entity: binary_sensor.tv_online
-            primary: TV
-            secondary: "{% set u = state_attr(entity, 'uptime') %}{{ (u ~ ' %') if u is not none else '—' }} · {{ 'online' if is_state(entity, 'on') else 'offline' }}"
-            icon: mdi:television
-            color: "{% set u = state_attr(entity, 'uptime') %}{{ 'red' if is_state(entity, 'off') else ('disabled' if u is none else ('green' if u >= 99 else ('amber' if u >= 95 else 'red'))) }}"
-            grid_options:
-              columns: 6
-              rows: 1
-            tap_action:
-              action: more-info
-          # Like the PC: off or in rest mode is normal
-          - type: custom:frog-bar-card
-            bar:
-              attribute: uptime
-              color: blue
-            entity: binary_sensor.ps5_online
-            primary: PS5
-            secondary: "{% set u = state_attr(entity, 'uptime') %}{{ (u ~ ' %') if u is not none else '—' }} · {{ 'on' if is_state(entity, 'on') else 'off' }}"
-            icon: mdi:sony-playstation
-            color: "{{ 'green' if is_state(entity, 'on') else 'disabled' }}"
-            grid_options:
-              columns: 6
-              rows: 1
-            tap_action:
-              action: more-info
-          - type: custom:frog-bar-card
-            bar:
-              attribute: uptime
-              color: blue
-            entity: binary_sensor.laptop_online
-            primary: Laptop
-            secondary: "{% set u = state_attr(entity, 'uptime') %}{{ (u ~ ' %') if u is not none else '—' }} · {{ 'online' if is_state(entity, 'on') else 'offline' }}"
-            icon: mdi:laptop
-            color: "{{ 'green' if is_state(entity, 'on') else 'disabled' }}"
-            grid_options:
-              columns: 6
-              rows: 1
-            tap_action:
-              action: more-info
-          - type: custom:frog-bar-card
-            bar:
-              attribute: uptime
-              steps: {0: red, 95: amber, 99: green}
-            entity: binary_sensor.fridge_online
-            primary: Fridge
-            secondary: "{% set u = state_attr(entity, 'uptime') %}{{ (u ~ ' %') if u is not none else '—' }} · {{ 'online' if is_state(entity, 'on') else 'offline' }}"
-            icon: mdi:fridge
-            color: "{% set u = state_attr(entity, 'uptime') %}{{ 'red' if is_state(entity, 'off') else ('disabled' if u is none else ('green' if u >= 99 else ('amber' if u >= 95 else 'red'))) }}"
-            grid_options:
-              columns: 6
-              rows: 1
-            tap_action:
-              action: more-info
-          - type: custom:frog-bar-card
-            bar:
-              attribute: uptime
-              steps: {0: red, 95: amber, 99: green}
-            entity: binary_sensor.coffee_machine_online
-            primary: Coffee machine
-            secondary: "{% set u = state_attr(entity, 'uptime') %}{{ (u ~ ' %') if u is not none else '—' }} · {{ 'online' if is_state(entity, 'on') else 'offline' }}"
-            icon: mdi:coffee-maker
-            color: "{% set u = state_attr(entity, 'uptime') %}{{ 'red' if is_state(entity, 'off') else ('disabled' if u is none else ('green' if u >= 99 else ('amber' if u >= 95 else 'red'))) }}"
-            grid_options:
-              columns: 6
-              rows: 1
-            tap_action:
-              action: more-info
-          - type: custom:frog-bar-card
-            bar:
-              attribute: uptime
-              steps: {0: red, 95: amber, 99: green}
-            entity: binary_sensor.twinkly_online
-            primary: Twinkly
-            secondary: "{% set u = state_attr(entity, 'uptime') %}{{ (u ~ ' %') if u is not none else '—' }} · {{ 'online' if is_state(entity, 'on') else 'offline' }}"
-            icon: mdi:string-lights
-            color: "{% set u = state_attr(entity, 'uptime') %}{{ 'red' if is_state(entity, 'off') else ('disabled' if u is none else ('green' if u >= 99 else ('amber' if u >= 95 else 'red'))) }}"
-            grid_options:
-              columns: 6
-              rows: 1
-            tap_action:
-              action: more-info
-          - type: custom:frog-bar-card
-            bar:
-              attribute: uptime
-              steps: {0: red, 95: amber, 99: green}
-            entity: binary_sensor.leak_sensor_kitchen_online
-            primary: Leak sensor
-            secondary: "{% set u = state_attr(entity, 'uptime') %}{{ (u ~ ' %') if u is not none else '—' }} · {{ 'online' if is_state(entity, 'on') else 'offline' }}"
-            icon: mdi:water-alert
-            color: "{% set u = state_attr(entity, 'uptime') %}{{ 'red' if is_state(entity, 'off') else ('disabled' if u is none else ('green' if u >= 99 else ('amber' if u >= 95 else 'red'))) }}"
-            grid_options:
-              columns: 6
-              rows: 1
-            tap_action:
-              action: more-info
-          - type: custom:frog-bar-card
-            bar:
-              attribute: uptime
-              steps: {0: red, 95: amber, 99: green}
-            entity: binary_sensor.living_room_screen_online
-            primary: Temp. screen
-            secondary: "{% set u = state_attr(entity, 'uptime') %}{{ (u ~ ' %') if u is not none else '—' }} · {{ 'online' if is_state(entity, 'on') else 'offline' }}"
-            icon: mdi:thermometer
-            color: "{% set u = state_attr(entity, 'uptime') %}{{ 'red' if is_state(entity, 'off') else ('disabled' if u is none else ('green' if u >= 99 else ('amber' if u >= 95 else 'red'))) }}"
-            grid_options:
-              columns: 6
-              rows: 1
-            tap_action:
-              action: more-info
-          - type: custom:frog-bar-card
-            bar:
-              attribute: uptime
-              steps: {0: red, 95: amber, 99: green}
-            entity: binary_sensor.living_room_balcony_trv_online
-            primary: Radiator balcony
-            secondary: "{% set u = state_attr(entity, 'uptime') %}{{ (u ~ ' %') if u is not none else '—' }} · {{ 'online' if is_state(entity, 'on') else 'offline' }}"
-            icon: mdi:radiator
-            color: "{% set u = state_attr(entity, 'uptime') %}{{ 'red' if is_state(entity, 'off') else ('disabled' if u is none else ('green' if u >= 99 else ('amber' if u >= 95 else 'red'))) }}"
-            grid_options:
-              columns: 6
-              rows: 1
-            tap_action:
-              action: more-info
-          - type: custom:frog-bar-card
-            bar:
-              attribute: uptime
-              steps: {0: red, 95: amber, 99: green}
-            entity: binary_sensor.living_room_kitchen_trv_online
-            primary: Radiator kitchen
-            secondary: "{% set u = state_attr(entity, 'uptime') %}{{ (u ~ ' %') if u is not none else '—' }} · {{ 'online' if is_state(entity, 'on') else 'offline' }}"
-            icon: mdi:radiator
-            color: "{% set u = state_attr(entity, 'uptime') %}{{ 'red' if is_state(entity, 'off') else ('disabled' if u is none else ('green' if u >= 99 else ('amber' if u >= 95 else 'red'))) }}"
-            grid_options:
-              columns: 6
-              rows: 1
-            tap_action:
-              action: more-info
-          - type: custom:frog-bar-card
-            bar:
-              attribute: uptime
-              steps: {0: red, 95: amber, 99: green}
-            entity: binary_sensor.living_room_balcony_window_online
-            primary: Window balcony
-            secondary: "{% set u = state_attr(entity, 'uptime') %}{{ (u ~ ' %') if u is not none else '—' }} · {{ 'online' if is_state(entity, 'on') else 'offline' }}"
-            icon: mdi:window-closed-variant
-            color: "{% set u = state_attr(entity, 'uptime') %}{{ 'red' if is_state(entity, 'off') else ('disabled' if u is none else ('green' if u >= 99 else ('amber' if u >= 95 else 'red'))) }}"
-            grid_options:
-              columns: 6
-              rows: 1
-            tap_action:
-              action: more-info
-          - type: custom:frog-bar-card
-            bar:
-              attribute: uptime
-              steps: {0: red, 95: amber, 99: green}
-            entity: binary_sensor.living_room_kitchen_window_online
-            primary: Window kitchen
-            secondary: "{% set u = state_attr(entity, 'uptime') %}{{ (u ~ ' %') if u is not none else '—' }} · {{ 'online' if is_state(entity, 'on') else 'offline' }}"
-            icon: mdi:window-closed-variant
-            color: "{% set u = state_attr(entity, 'uptime') %}{{ 'red' if is_state(entity, 'off') else ('disabled' if u is none else ('green' if u >= 99 else ('amber' if u >= 95 else 'red'))) }}"
-            grid_options:
-              columns: 6
-              rows: 1
-            tap_action:
-              action: more-info
-          - type: heading
-            heading: Bedroom
-            heading_style: subtitle
-          - type: custom:frog-bar-card
-            bar:
-              attribute: uptime
-              steps: {0: red, 95: amber, 99: green}
-            entity: binary_sensor.curtains_online
-            primary: Curtains
-            secondary: "{% set u = state_attr(entity, 'uptime') %}{{ (u ~ ' %') if u is not none else '—' }} · {{ 'online' if is_state(entity, 'on') else 'offline' }}"
-            icon: mdi:curtains
-            color: "{% set u = state_attr(entity, 'uptime') %}{{ 'red' if is_state(entity, 'off') else ('disabled' if u is none else ('green' if u >= 99 else ('amber' if u >= 95 else 'red'))) }}"
-            grid_options:
-              columns: 6
-              rows: 1
-            tap_action:
-              action: more-info
-          - type: custom:frog-bar-card
-            bar:
-              attribute: uptime
-              steps: {0: red, 95: amber, 99: green}
-            entity: binary_sensor.bedroom_trv_online
-            primary: Radiator
-            secondary: "{% set u = state_attr(entity, 'uptime') %}{{ (u ~ ' %') if u is not none else '—' }} · {{ 'online' if is_state(entity, 'on') else 'offline' }}"
-            icon: mdi:radiator
-            color: "{% set u = state_attr(entity, 'uptime') %}{{ 'red' if is_state(entity, 'off') else ('disabled' if u is none else ('green' if u >= 99 else ('amber' if u >= 95 else 'red'))) }}"
-            grid_options:
-              columns: 6
-              rows: 1
-            tap_action:
-              action: more-info
-          - type: custom:frog-bar-card
-            bar:
-              attribute: uptime
-              steps: {0: red, 95: amber, 99: green}
-            entity: binary_sensor.bedroom_window_online
-            primary: Window
-            secondary: "{% set u = state_attr(entity, 'uptime') %}{{ (u ~ ' %') if u is not none else '—' }} · {{ 'online' if is_state(entity, 'on') else 'offline' }}"
-            icon: mdi:window-closed-variant
-            color: "{% set u = state_attr(entity, 'uptime') %}{{ 'red' if is_state(entity, 'off') else ('disabled' if u is none else ('green' if u >= 99 else ('amber' if u >= 95 else 'red'))) }}"
-            grid_options:
-              columns: 6
-              rows: 1
-            tap_action:
-              action: more-info
-          - type: heading
-            heading: Office
-            heading_style: subtitle
-          - type: custom:frog-bar-card
-            bar:
-              attribute: uptime
-              steps: {0: red, 95: amber, 99: green}
-            entity: binary_sensor.desk_online
-            primary: Desk
-            secondary: "{% set u = state_attr(entity, 'uptime') %}{{ (u ~ ' %') if u is not none else '—' }} · {{ 'online' if is_state(entity, 'on') else 'offline' }}"
-            icon: mdi:desk
-            color: "{% set u = state_attr(entity, 'uptime') %}{{ 'red' if is_state(entity, 'off') else ('disabled' if u is none else ('green' if u >= 99 else ('amber' if u >= 95 else 'red'))) }}"
-            grid_options:
-              columns: 6
-              rows: 1
-            tap_action:
-              action: more-info
-          - type: custom:frog-bar-card
-            bar:
-              attribute: uptime
-              steps: {0: red, 95: amber, 99: green}
-            entity: binary_sensor.cube_online
-            primary: Cube
-            secondary: "{% set u = state_attr(entity, 'uptime') %}{{ (u ~ ' %') if u is not none else '—' }} · {{ 'online' if is_state(entity, 'on') else 'offline' }}"
-            icon: mdi:cube-outline
-            color: "{% set u = state_attr(entity, 'uptime') %}{{ 'red' if is_state(entity, 'off') else ('disabled' if u is none else ('green' if u >= 99 else ('amber' if u >= 95 else 'red'))) }}"
-            grid_options:
-              columns: 6
-              rows: 1
-            tap_action:
-              action: more-info
-          - type: custom:frog-bar-card
-            bar:
-              attribute: uptime
-              steps: {0: red, 95: amber, 99: green}
-            entity: binary_sensor.printer_online
-            primary: Printer
-            secondary: "{% set u = state_attr(entity, 'uptime') %}{{ (u ~ ' %') if u is not none else '—' }} · {{ 'online' if is_state(entity, 'on') else 'offline' }}"
-            icon: mdi:printer
-            color: "{% set u = state_attr(entity, 'uptime') %}{{ 'red' if is_state(entity, 'off') else ('disabled' if u is none else ('green' if u >= 99 else ('amber' if u >= 95 else 'red'))) }}"
-            grid_options:
-              columns: 6
-              rows: 1
-            tap_action:
-              action: more-info
-          # A PC that is off is normal, so no red and no uptime colours here
-          - type: custom:frog-bar-card
-            bar:
-              attribute: uptime
-              color: blue
-            entity: binary_sensor.pc_online
-            primary: PC
-            secondary: "{% set u = state_attr(entity, 'uptime') %}{{ (u ~ ' %') if u is not none else '—' }} · {{ 'online' if is_state(entity, 'on') else 'offline' }}"
-            icon: mdi:desktop-tower-monitor
-            color: "{{ 'green' if is_state(entity, 'on') else 'disabled' }}"
-            grid_options:
-              columns: 6
-              rows: 1
-            tap_action:
-              action: more-info
-          - type: custom:frog-bar-card
-            bar:
-              attribute: uptime
-              steps: {0: red, 95: amber, 99: green}
-            entity: binary_sensor.office_switch_online
-            primary: Switch
-            secondary: "{% set u = state_attr(entity, 'uptime') %}{{ (u ~ ' %') if u is not none else '—' }} · {{ 'online' if is_state(entity, 'on') else 'offline' }}"
-            icon: mdi:remote
-            color: "{% set u = state_attr(entity, 'uptime') %}{{ 'red' if is_state(entity, 'off') else ('disabled' if u is none else ('green' if u >= 99 else ('amber' if u >= 95 else 'red'))) }}"
-            grid_options:
-              columns: 6
-              rows: 1
-            tap_action:
-              action: more-info
-          - type: custom:frog-bar-card
-            bar:
-              attribute: uptime
-              steps: {0: red, 95: amber, 99: green}
-            entity: binary_sensor.office_trv_online
-            primary: Radiator
-            secondary: "{% set u = state_attr(entity, 'uptime') %}{{ (u ~ ' %') if u is not none else '—' }} · {{ 'online' if is_state(entity, 'on') else 'offline' }}"
-            icon: mdi:radiator
-            color: "{% set u = state_attr(entity, 'uptime') %}{{ 'red' if is_state(entity, 'off') else ('disabled' if u is none else ('green' if u >= 99 else ('amber' if u >= 95 else 'red'))) }}"
-            grid_options:
-              columns: 6
-              rows: 1
-            tap_action:
-              action: more-info
-          - type: custom:frog-bar-card
-            bar:
-              attribute: uptime
-              steps: {0: red, 95: amber, 99: green}
-            entity: binary_sensor.office_window_online
-            primary: Window
-            secondary: "{% set u = state_attr(entity, 'uptime') %}{{ (u ~ ' %') if u is not none else '—' }} · {{ 'online' if is_state(entity, 'on') else 'offline' }}"
-            icon: mdi:window-closed-variant
-            color: "{% set u = state_attr(entity, 'uptime') %}{{ 'red' if is_state(entity, 'off') else ('disabled' if u is none else ('green' if u >= 99 else ('amber' if u >= 95 else 'red'))) }}"
-            grid_options:
-              columns: 6
-              rows: 1
-            tap_action:
-              action: more-info
-          - type: heading
-            heading: Guest bathroom
-            heading_style: subtitle
-          - type: custom:frog-bar-card
-            bar:
-              attribute: uptime
-              steps: {0: red, 95: amber, 99: green}
-            entity: binary_sensor.guest_thermostat_online
-            primary: Thermostat
-            secondary: "{% set u = state_attr(entity, 'uptime') %}{{ (u ~ ' %') if u is not none else '—' }} · {{ 'online' if is_state(entity, 'on') else 'offline' }}"
-            icon: mdi:thermostat
-            color: "{% set u = state_attr(entity, 'uptime') %}{{ 'red' if is_state(entity, 'off') else ('disabled' if u is none else ('green' if u >= 99 else ('amber' if u >= 95 else 'red'))) }}"
-            grid_options:
-              columns: 6
-              rows: 1
-            tap_action:
-              action: more-info
-          - type: custom:frog-bar-card
-            bar:
-              attribute: uptime
-              steps: {0: red, 95: amber, 99: green}
-            entity: binary_sensor.guest_towel_heat_online
-            primary: Towel heat
-            secondary: "{% set u = state_attr(entity, 'uptime') %}{{ (u ~ ' %') if u is not none else '—' }} · {{ 'online' if is_state(entity, 'on') else 'offline' }}"
-            icon: mdi:radiator
-            color: "{% set u = state_attr(entity, 'uptime') %}{{ 'red' if is_state(entity, 'off') else ('disabled' if u is none else ('green' if u >= 99 else ('amber' if u >= 95 else 'red'))) }}"
-            grid_options:
-              columns: 6
-              rows: 1
-            tap_action:
-              action: more-info
-          - type: heading
-            heading: Master bathroom
-            heading_style: subtitle
-          - type: custom:frog-bar-card
-            bar:
-              attribute: uptime
-              steps: {0: red, 95: amber, 99: green}
-            entity: binary_sensor.master_thermostat_online
-            primary: Thermostat
-            secondary: "{% set u = state_attr(entity, 'uptime') %}{{ (u ~ ' %') if u is not none else '—' }} · {{ 'online' if is_state(entity, 'on') else 'offline' }}"
-            icon: mdi:thermostat
-            color: "{% set u = state_attr(entity, 'uptime') %}{{ 'red' if is_state(entity, 'off') else ('disabled' if u is none else ('green' if u >= 99 else ('amber' if u >= 95 else 'red'))) }}"
-            grid_options:
-              columns: 6
-              rows: 1
-            tap_action:
-              action: more-info
-          - type: custom:frog-bar-card
-            bar:
-              attribute: uptime
-              steps: {0: red, 95: amber, 99: green}
-            entity: binary_sensor.master_towel_heat_relay_online
-            primary: Towel heat relay
-            secondary: "{% set u = state_attr(entity, 'uptime') %}{{ (u ~ ' %') if u is not none else '—' }} · {{ 'online' if is_state(entity, 'on') else 'offline' }}"
-            icon: mdi:radiator
-            color: "{% set u = state_attr(entity, 'uptime') %}{{ 'red' if is_state(entity, 'off') else ('disabled' if u is none else ('green' if u >= 99 else ('amber' if u >= 95 else 'red'))) }}"
-            grid_options:
-              columns: 6
-              rows: 1
-            tap_action:
-              action: more-info
-          - type: custom:frog-bar-card
-            bar:
-              attribute: uptime
-              steps: {0: red, 95: amber, 99: green}
-            entity: binary_sensor.leak_sensor_master_bathroom_online
-            primary: Leak sensor
-            secondary: "{% set u = state_attr(entity, 'uptime') %}{{ (u ~ ' %') if u is not none else '—' }} · {{ 'online' if is_state(entity, 'on') else 'offline' }}"
-            icon: mdi:water-alert
-            color: "{% set u = state_attr(entity, 'uptime') %}{{ 'red' if is_state(entity, 'off') else ('disabled' if u is none else ('green' if u >= 99 else ('amber' if u >= 95 else 'red'))) }}"
-            grid_options:
-              columns: 6
-              rows: 1
-            tap_action:
-              action: more-info
-          - type: custom:frog-bar-card
-            bar:
-              attribute: uptime
-              steps: {0: red, 95: amber, 99: green}
-            entity: binary_sensor.master_bathroom_temp_sensor_online
-            primary: Temp. sensor
-            secondary: "{% set u = state_attr(entity, 'uptime') %}{{ (u ~ ' %') if u is not none else '—' }} · {{ 'online' if is_state(entity, 'on') else 'offline' }}"
-            icon: mdi:thermometer
-            color: "{% set u = state_attr(entity, 'uptime') %}{{ 'red' if is_state(entity, 'off') else ('disabled' if u is none else ('green' if u >= 99 else ('amber' if u >= 95 else 'red'))) }}"
-            grid_options:
-              columns: 6
-              rows: 1
-            tap_action:
-              action: more-info
-          - type: custom:frog-bar-card
-            bar:
-              attribute: uptime
-              steps: {0: red, 95: amber, 99: green}
-            entity: binary_sensor.washing_machine_plug_online
-            primary: Washing machine plug
-            secondary: "{% set u = state_attr(entity, 'uptime') %}{{ (u ~ ' %') if u is not none else '—' }} · {{ 'online' if is_state(entity, 'on') else 'offline' }}"
-            icon: mdi:power-socket-eu
-            color: "{% set u = state_attr(entity, 'uptime') %}{{ 'red' if is_state(entity, 'off') else ('disabled' if u is none else ('green' if u >= 99 else ('amber' if u >= 95 else 'red'))) }}"
-            grid_options:
-              columns: 6
-              rows: 1
-            tap_action:
-              action: more-info
-          - type: custom:frog-bar-card
-            bar:
-              attribute: uptime
-              steps: {0: red, 95: amber, 99: green}
-            entity: binary_sensor.dryer_plug_online
-            primary: Dryer plug
-            secondary: "{% set u = state_attr(entity, 'uptime') %}{{ (u ~ ' %') if u is not none else '—' }} · {{ 'online' if is_state(entity, 'on') else 'offline' }}"
-            icon: mdi:power-socket-eu
-            color: "{% set u = state_attr(entity, 'uptime') %}{{ 'red' if is_state(entity, 'off') else ('disabled' if u is none else ('green' if u >= 99 else ('amber' if u >= 95 else 'red'))) }}"
-            grid_options:
-              columns: 6
-              rows: 1
-            tap_action:
-              action: more-info
-          - type: heading
-            heading: Balcony
-            heading_style: subtitle
-          - type: custom:frog-bar-card
-            bar:
-              attribute: uptime
-              steps: {0: red, 95: amber, 99: green}
-            entity: binary_sensor.balcony_temp_sensor_online
-            primary: Temp. sensor
-            secondary: "{% set u = state_attr(entity, 'uptime') %}{{ (u ~ ' %') if u is not none else '—' }} · {{ 'online' if is_state(entity, 'on') else 'offline' }}"
-            icon: mdi:thermometer
-            color: "{% set u = state_attr(entity, 'uptime') %}{{ 'red' if is_state(entity, 'off') else ('disabled' if u is none else ('green' if u >= 99 else ('amber' if u >= 95 else 'red'))) }}"
-            grid_options:
-              columns: 6
-              rows: 1
-            tap_action:
-              action: more-info
-          - type: custom:frog-bar-card
-            bar:
-              attribute: uptime
-              steps: {0: red, 95: amber, 99: green}
-            entity: binary_sensor.balcony_plug_online
-            primary: Plug
-            secondary: "{% set u = state_attr(entity, 'uptime') %}{{ (u ~ ' %') if u is not none else '—' }} · {{ 'online' if is_state(entity, 'on') else 'offline' }}"
-            icon: mdi:power-socket-eu
-            color: "{% set u = state_attr(entity, 'uptime') %}{{ 'red' if is_state(entity, 'off') else ('disabled' if u is none else ('green' if u >= 99 else ('amber' if u >= 95 else 'red'))) }}"
-            grid_options:
-              columns: 6
-              rows: 1
-            tap_action:
-              action: more-info
-          - type: custom:frog-bar-card
-            bar:
-              attribute: uptime
-              steps: {0: red, 95: amber, 99: green}
-            entity: binary_sensor.balcony_string_lights_online
-            primary: String lights
-            secondary: "{% set u = state_attr(entity, 'uptime') %}{{ (u ~ ' %') if u is not none else '—' }} · {{ 'online' if is_state(entity, 'on') else 'offline' }}"
-            icon: mdi:string-lights
-            color: "{% set u = state_attr(entity, 'uptime') %}{{ 'red' if is_state(entity, 'off') else ('disabled' if u is none else ('green' if u >= 99 else ('amber' if u >= 95 else 'red'))) }}"
-            grid_options:
-              columns: 6
-              rows: 1
-            tap_action:
-              action: more-info
-          - type: heading
-            heading: Hall
-            heading_style: subtitle
-          - type: custom:frog-bar-card
-            bar:
-              attribute: uptime
-              steps: {0: red, 95: amber, 99: green}
-            entity: binary_sensor.router_online
-            primary: Router
-            secondary: "{% set u = state_attr(entity, 'uptime') %}{{ (u ~ ' %') if u is not none else '—' }} · {{ 'online' if is_state(entity, 'on') else 'offline' }}"
-            icon: mdi:router-wireless
-            color: "{% set u = state_attr(entity, 'uptime') %}{{ 'red' if is_state(entity, 'off') else ('disabled' if u is none else ('green' if u >= 99 else ('amber' if u >= 95 else 'red'))) }}"
-            grid_options:
-              columns: 6
-              rows: 1
-            tap_action:
-              action: more-info
-          - type: custom:frog-bar-card
-            bar:
-              attribute: uptime
-              steps: {0: red, 95: amber, 99: green}
-            entity: binary_sensor.zigbee_bridge_online
-            primary: Zigbee bridge
-            secondary: "{% set u = state_attr(entity, 'uptime') %}{{ (u ~ ' %') if u is not none else '—' }} · {{ 'online' if is_state(entity, 'on') else 'offline' }}"
-            icon: mdi:zigbee
-            color: "{% set u = state_attr(entity, 'uptime') %}{{ 'red' if is_state(entity, 'off') else ('disabled' if u is none else ('green' if u >= 99 else ('amber' if u >= 95 else 'red'))) }}"
-            grid_options:
-              columns: 6
-              rows: 1
-            tap_action:
-              action: more-info
-          - type: custom:frog-bar-card
-            bar:
-              attribute: uptime
-              steps: {0: red, 95: amber, 99: green}
-            entity: binary_sensor.robot_vacuum_online
-            primary: Robot vacuum
-            secondary: "{% set u = state_attr(entity, 'uptime') %}{{ (u ~ ' %') if u is not none else '—' }} · {{ 'online' if is_state(entity, 'on') else 'offline' }}"
-            icon: mdi:robot-vacuum
-            color: "{% set u = state_attr(entity, 'uptime') %}{{ 'red' if is_state(entity, 'off') else ('disabled' if u is none else ('green' if u >= 99 else ('amber' if u >= 95 else 'red'))) }}"
-            grid_options:
-              columns: 6
-              rows: 1
-            tap_action:
-              action: more-info
-          - type: heading
-            heading: Garage
-            heading_style: subtitle
-          - type: custom:frog-bar-card
-            bar:
-              attribute: uptime
-              steps: {0: red, 95: amber, 99: green}
-            entity: binary_sensor.audi_online
-            primary: Audi
-            secondary: "{% set u = state_attr(entity, 'uptime') %}{{ (u ~ ' %') if u is not none else '—' }} · {{ 'online' if is_state(entity, 'on') else 'offline' }}"
-            icon: mdi:car
-            color: "{% set u = state_attr(entity, 'uptime') %}{{ 'red' if is_state(entity, 'off') else ('disabled' if u is none else ('green' if u >= 99 else ('amber' if u >= 95 else 'red'))) }}"
-            grid_options:
-              columns: 6
-              rows: 1
-            tap_action:
-              action: more-info
       # Tokens per day or hour, and their price at API prices (the subscription doesn't charge it) on the right
       # scale and in the hover. From the voice bridge's totals (claude_bridge sensor.py), one chart per choice
       - type: grid
@@ -9872,9 +9307,40 @@ views:
           - type: heading
             heading: Printer ink
             icon: mdi:printer
-          - *ink
-          - *printer_black
-          - *printer_colour
+          - &ink
+            <<: &ink_base
+              grid_options:
+                columns: 4
+                rows: 2
+              vertical: true
+              tap_action:
+                action: more-info
+            type: custom:mushroom-template-card
+            entity: sensor.office_printer
+            primary: Printer
+            secondary: "{{ states(entity) | capitalize }}"
+            icon: mdi:printer
+            color: "{{ 'disabled' if states(entity) in ['unavailable', 'off', 'unknown'] else 'green' }}"
+          - &printer_black
+            <<: *ink_base
+            type: custom:frog-bar-card
+            bar:
+              steps: {0: red, 15: grey}
+            entity: sensor.office_hp_tango_black_cartridge
+            primary: Black
+            secondary: "{{ states(entity) }} %"
+            icon: mdi:water
+            color: "{{ 'red' if states(entity) | int(100) < 15 else 'grey' }}"
+          - &printer_colour
+            <<: *ink_base
+            type: custom:frog-bar-card
+            bar:
+              steps: {0: red, 15: pink}
+            entity: sensor.office_printer_tri_color_cartridge
+            primary: Colour
+            secondary: "{{ states(entity) }} %"
+            icon: mdi:palette
+            color: "{{ 'red' if states(entity) | int(100) < 15 else 'pink' }}"
           # Devices with a battery to replace, not charge
           - type: heading
             heading: Batteries
