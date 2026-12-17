@@ -1417,24 +1417,6 @@ views:
             icon: mdi:chart-box-outline
             grid_options:
               columns: full
-          # All the charts of this tab in one wide pop-up
-          - type: custom:bubble-card
-            card_type: button
-            button_type: name
-            name: Charts
-            icon: mdi:chart-multiple
-            button_action:
-              tap_action:
-                action: navigate
-                navigation_path: "#climate-charts"
-            tap_action:
-              action: navigate
-              navigation_path: "#climate-charts"
-            styles: |
-              .bubble-icon { color: var(--blue-color) !important; }
-            grid_options:
-              columns: full
-              rows: 1
           - type: custom:expander-card
             storage-id: climate_temperature
             expanded: false
@@ -2092,7 +2074,7 @@ views:
               - type: vertical-stack
                 cards:
                   - type: heading
-                    heading: Controls
+                    heading: Data
                     heading_style: subtitle
                   - type: grid
                     columns: 2
@@ -2149,9 +2131,13 @@ views:
             grid_options:
               columns: full
             title-card:
-              type: heading
+              type: custom:frog-hint-card
               heading: Room temperature sensors
               icon: mdi:thermometer-lines
+              hint: |-
+                A room's temperature is its picked sensor, or the average of the picked ones, plus the adjustment. All heating automations use it.
+                Radiator valves heat by it. A valve whose own sensor isn't picked gets the room temperature sent to it every time it changes and every 15 min (remote temperature). This is the stable way.
+                If you pick a valve's own sensor, the valve keeps using its own sensor and HA sets its calibration to the gap (room − own) instead. The average uses the valve's reading without that calibration. The valve sits on the radiator, so its reading jumps while it heats, and each jump makes a new calibration and a spike. Pick it only when the room has no other sensor.
             cards:
               - type: vertical-stack
                 cards:
@@ -2159,43 +2145,36 @@ views:
                   # adjustment is added. Every automation uses it (packages/room_temperature.yaml). A room lists the
                   # temperature sensors of its area, the thermostats also go to the bathrooms, the hall and the bedroom.
                   # The "?" says how the radiator valves use the picks (automations/radiator_valves.yaml)
-                  - type: custom:frog-hint-card
-                    hint: |-
-                      A room's temperature is its picked sensor, or the average of the picked ones, plus the adjustment. All heating automations use it.
-                      Radiator valves heat by it. A valve whose own sensor isn't picked gets the room temperature sent to it every time it changes and every 15 min (remote temperature). This is the stable way.
-                      If you pick a valve's own sensor, the valve keeps using its own sensor and HA sets its calibration to the gap (room − own) instead. The average uses the valve's reading without that calibration. The valve sits on the radiator, so its reading jumps while it heats, and each jump makes a new calibration and a spike. Pick it only when the room has no other sensor.
-                    card:
-                      type: custom:frog-room-sensors
-                      title: Room temperature sensors
-                      grid_options:
-                        columns: full
-                        rows: auto
-                      rooms:
-                        - room: living_room
-                          name: Living room
-                          area: gostinaia
-                          exclude:
-                            - sensor.living_room_refrigerator_fridge_temperature
-                            - sensor.living_room_refrigerator_freezer_temperature
-                        - room: bedroom
-                          name: Bedroom
-                          area: spalnia
-                          extra: &thermostats [climate.thermostat_master_local, climate.thermostat_guest_local]
-                        - room: office
-                          name: Office
-                          area: office
-                        - room: master_bathroom
-                          name: Master bath
-                          area: master_bathroom
-                          extra: *thermostats
-                        - room: guest_bathroom
-                          name: Guest bath
-                          area: guest_bathroom
-                          extra: *thermostats
-                        - room: hall
-                          name: Hall
-                          area: hall
-                          extra: *thermostats
+                  - type: custom:frog-room-sensors
+                    grid_options:
+                      columns: full
+                      rows: auto
+                    rooms:
+                      - room: living_room
+                        name: Living room
+                        area: gostinaia
+                        exclude:
+                          - sensor.living_room_refrigerator_fridge_temperature
+                          - sensor.living_room_refrigerator_freezer_temperature
+                      - room: bedroom
+                        name: Bedroom
+                        area: spalnia
+                        extra: &thermostats [climate.thermostat_master_local, climate.thermostat_guest_local]
+                      - room: office
+                        name: Office
+                        area: office
+                      - room: master_bathroom
+                        name: Master bath
+                        area: master_bathroom
+                        extra: *thermostats
+                      - room: guest_bathroom
+                        name: Guest bath
+                        area: guest_bathroom
+                        extra: *thermostats
+                      - room: hall
+                        name: Hall
+                        area: hall
+                        extra: *thermostats
           - type: custom:expander-card
             storage-id: climate_device_temperature_calibration
             expanded: false
@@ -2341,7 +2320,7 @@ views:
               columns: full
             title-card:
               type: heading
-              heading: Air · GIOŚ Grochowska
+              heading: Air Quality · GIOŚ Grochowska
               icon: mdi:air-filter
             cards:
               - type: vertical-stack
@@ -2390,7 +2369,7 @@ views:
                         entity: sensor.air_quality_nitrogen_dioxide
                         primary: NO₂
                         icon: mdi:car-side
-          # The pop-up of the Charts button: the range and every chart of this tab, as wide as the screen
+          # The pop-up of the Charts button in the bar: the range and every chart of this tab, as wide as the screen
           - type: custom:bubble-card
             card_type: pop-up
             hash: "#climate-charts"
@@ -2714,6 +2693,52 @@ views:
                   - name: Office
                     color: "#10b981"
                     states: binary_sensor.office_window_sensor_contact
+          # The targets and the Boost of every room, a row each (the Targets button of the bar below)
+          - type: custom:bubble-card
+            card_type: pop-up
+            hash: "#climate-targets"
+            name: Targets
+            icon: mdi:thermostat
+            cards:
+              - type: grid
+                columns: 2
+                square: false
+                cards:
+                  - *room_target
+                  - *room_boost_living_room
+              - type: grid
+                columns: 2
+                square: false
+                cards:
+                  - *room_target_bedroom
+                  - *room_boost_bedroom
+              - type: grid
+                columns: 2
+                square: false
+                cards:
+                  - *room_target_office
+                  - *room_boost_office
+              - type: grid
+                columns: 2
+                square: false
+                cards:
+                  - *room_target_master
+                  - *room_boost_master_bathroom
+              - type: grid
+                columns: 2
+                square: false
+                cards:
+                  - *room_target_guest
+                  - *room_boost_guest_bathroom
+          # Bubble Card bar at the bottom of the screen that opens the pop-ups (it must be the last card)
+          - type: custom:bubble-card
+            card_type: horizontal-buttons-stack
+            1_name: Charts
+            1_icon: mdi:chart-multiple
+            1_link: '#climate-charts'
+            2_name: Targets
+            2_icon: mdi:thermostat
+            2_link: '#climate-targets'
 
   # Lights and players. The Cube Matrix is the only smart light for now
   - title: Light & media
@@ -4620,29 +4645,67 @@ views:
                       .bubble-range-fill { background: var(--blue-color) !important; }
                     tap_action:
                       action: more-info
-          - type: heading
-            heading: Assistant
-            heading_style: subtitle
-          # Ask Claude to play something, e.g. "play Metallica"
-          - &assist
-            <<: &assist_base
-              type: custom:mushroom-template-card
+          - type: custom:expander-card
+            storage-id: light_assistant
+            expanded: false
+            title-card-clickable: true
+            grid_options:
+              columns: full
+            title-card:
+              type: heading
+              heading: Assistant
               icon: mdi:robot-outline
-              color: purple
-              grid_options:
-                columns: 6
-                rows: 1
-            primary: Claude RU
-            tap_action:
-              action: assist
-              pipeline_id: 01m5zm9azpze6aa3t4z44wmh41
-              start_listening: false
-          - <<: *assist_base
-            primary: Claude EN
-            tap_action:
-              action: assist
-              pipeline_id: 01m5zme405yy9kmsr49dbazjpq
-              start_listening: false
+            cards:
+              - type: vertical-stack
+                cards:
+                  - type: heading
+                    heading: Controls
+                    heading_style: subtitle
+                  - type: grid
+                    columns: 2
+                    square: false
+                    cards:
+                      # Ask Claude to play something, e.g. "play Metallica"
+                      - &assist
+                        <<: &assist_base
+                          type: custom:mushroom-template-card
+                          icon: mdi:robot-outline
+                          color: purple
+                          grid_options:
+                            columns: 6
+                            rows: 1
+                        primary: Claude RU
+                        tap_action:
+                          action: assist
+                          pipeline_id: 01m5zm9azpze6aa3t4z44wmh41
+                          start_listening: false
+                      - <<: *assist_base
+                        primary: Claude EN
+                        tap_action:
+                          action: assist
+                          pipeline_id: 01m5zme405yy9kmsr49dbazjpq
+                          start_listening: false
+                  - type: heading
+                    heading: Charts
+                    heading_style: subtitle
+                  # Tokens per day (all of them), the same as the Total chart on the Monitor tab, and its range there
+                  - type: custom:frog-daily-chart
+                    range: input_select.uptime_range
+                    title: Assistant tokens
+                    series:
+                      - entity: sensor.assistant_tokens
+                        stat: change
+                        name: Tokens
+                        color: "#3b82f6"
+                        bar: true
+                      - entity: sensor.assistant_cost
+                        stat: change
+                        name: Price
+                        unit: USD
+                        color: "#22c55e"
+                        axis: right
+                        hidden: true
+                        decimals: 2
 
   - title: Schedules and Automations
     path: schedule
