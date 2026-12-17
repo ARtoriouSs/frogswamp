@@ -7022,19 +7022,6 @@ views:
     max_columns: 3
     sections:
       - type: grid
-        column_span: 3
-        cards:
-          - type: custom:bubble-card
-            card_type: separator
-            name: Range
-            icon: mdi:calendar-range
-            grid_options:
-              columns: full
-          # One range for the charts of this tab (the standing hours and the fridge), back and forward kept in this browser
-          - type: custom:frog-wellness-nav
-            range: input_select.appliances_range
-
-      - type: grid
         cards:
           - type: custom:bubble-card
             card_type: separator
@@ -7145,9 +7132,11 @@ views:
                       rows: 1
                     tap_action:
                       action: more-info
-                  # Hours with the desk up per day, the same as on the Wellness tab without the goal
+                  # Hours with the desk up per day, the same as on the Wellness tab without the goal. Its own range
+                  - type: custom:frog-wellness-nav
+                    range: input_select.desk_chart_range
                   - type: custom:frog-daily-chart
-                    range: input_select.appliances_range
+                    range: input_select.desk_chart_range
                     title: Standing, h
                     info: >-
                       Time with the desk up, from HA's own up and down commands: the desk reports only its child lock, not its
@@ -7226,10 +7215,13 @@ views:
                   - type: heading
                     heading: Charts
                     heading_style: subtitle
-                  # Targets have no long-term statistics: raw states, the last 31 days only
+                  # Targets have no long-term statistics: raw states, the last 31 days only, so no 3 months or Year
+                  - type: custom:frog-wellness-nav
+                    range: input_select.fridge_chart_range
+                    ranges: [Day, Week, Month]
                   - type: custom:frog-climate-chart
                     title: Fridge targets
-                    range: input_select.appliances_range
+                    range: input_select.fridge_chart_range
                     unit: °C
                     series:
                       - entity: sensor.living_room_refrigerator_fridge_temperature
@@ -8008,167 +8000,6 @@ views:
             rows:
               - name: Audi
                 states: binary_sensor.audi_online
-      # Tokens per day or hour, and their price at API prices (the subscription doesn't charge it) on the right
-      # scale and in the hover. From the voice bridge's totals (claude_bridge sensor.py), one chart per choice
-      - type: grid
-        column_span: 2
-        cards:
-          - type: heading
-            heading: Assistant
-            icon: mdi:robot-outline
-          - type: tile
-            entity: input_select.assistant_usage_view
-            name: Show
-            features:
-              - type: select-options
-            grid_options:
-              columns: full
-          - &assistant_chart
-            <<: &assistant_chart_inner
-              type: custom:frog-daily-chart
-              range: input_select.uptime_range
-            series:
-              - entity: sensor.assistant_tokens
-                stat: change
-                name: Tokens
-                color: "#3b82f6"
-                bar: true
-              - entity: sensor.assistant_cost
-                stat: change
-                name: Price
-                unit: USD
-                color: "#22c55e"
-                axis: right
-                hidden: true
-                decimals: 2
-            visibility:
-              - condition: state
-                entity: input_select.assistant_usage_view
-                state: Total
-            title: "Assistant tokens"
-          - <<: *assistant_chart_inner
-            title: "Assistant tokens: Assist"
-            visibility:
-              - condition: state
-                entity: input_select.assistant_usage_view
-                state: Assist
-            series:
-              - entity: sensor.assistant_tokens_assist
-                stat: change
-                name: Tokens
-                color: "#3b82f6"
-                bar: true
-              - entity: sensor.assistant_cost_assist
-                stat: change
-                name: Price
-                unit: USD
-                color: "#22c55e"
-                axis: right
-                hidden: true
-                decimals: 2
-          - <<: *assistant_chart_inner
-            title: "Assistant tokens: Telegram"
-            visibility:
-              - condition: state
-                entity: input_select.assistant_usage_view
-                state: Telegram
-            series:
-              - entity: sensor.assistant_tokens_telegram
-                stat: change
-                name: Tokens
-                color: "#3b82f6"
-                bar: true
-              - entity: sensor.assistant_cost_telegram
-                stat: change
-                name: Price
-                unit: USD
-                color: "#22c55e"
-                axis: right
-                hidden: true
-                decimals: 2
-          - <<: *assistant_chart_inner
-            title: "Assistant tokens: Weekly report"
-            visibility:
-              - condition: state
-                entity: input_select.assistant_usage_view
-                state: Weekly report
-            series:
-              - entity: sensor.assistant_tokens_report
-                stat: change
-                name: Tokens
-                color: "#3b82f6"
-                bar: true
-              - entity: sensor.assistant_cost_report
-                stat: change
-                name: Price
-                unit: USD
-                color: "#22c55e"
-                axis: right
-                hidden: true
-                decimals: 2
-          - <<: *assistant_chart_inner
-            title: "Assistant tokens: Owner"
-            visibility:
-              - condition: state
-                entity: input_select.assistant_usage_view
-                state: Owner
-            series:
-              - entity: sensor.assistant_tokens_owner
-                stat: change
-                name: Tokens
-                color: "#3b82f6"
-                bar: true
-              - entity: sensor.assistant_cost_owner
-                stat: change
-                name: Price
-                unit: USD
-                color: "#22c55e"
-                axis: right
-                hidden: true
-                decimals: 2
-          - <<: *assistant_chart_inner
-            title: "Assistant tokens: Partner"
-            visibility:
-              - condition: state
-                entity: input_select.assistant_usage_view
-                state: Partner
-            series:
-              - entity: sensor.assistant_tokens_partner
-                stat: change
-                name: Tokens
-                color: "#3b82f6"
-                bar: true
-              - entity: sensor.assistant_cost_partner
-                stat: change
-                name: Price
-                unit: USD
-                color: "#22c55e"
-                axis: right
-                hidden: true
-                decimals: 2
-          - <<: *assistant_chart_inner
-            title: "Assistant tokens: Guest"
-            visibility:
-              - condition: state
-                entity: input_select.assistant_usage_view
-                state: Guest
-            series:
-              - entity: sensor.assistant_tokens_guest
-                stat: change
-                name: Tokens
-                color: "#3b82f6"
-                bar: true
-              - entity: sensor.assistant_cost_guest
-                stat: change
-                name: Price
-                unit: USD
-                color: "#22c55e"
-                axis: right
-                hidden: true
-                decimals: 2
-
-  # The usage cards are the same as on the built-in Energy page. Devices are set up there
-  # (Settings → Dashboards → Energy). Costs and prices: packages/energy_cost.yaml
   - title: Energy
     path: energy
     visible:
@@ -8176,9 +8007,10 @@ views:
       - user: 06ec04272df9426db1d4322dfc5bda92 # Natallia
     icon: mdi:lightning-bolt
     type: sections
-    max_columns: 2
+    max_columns: 4
     sections:
       - type: grid
+        column_span: 2
         cards:
           - type: custom:bubble-card
             card_type: separator
@@ -8191,41 +8023,426 @@ views:
           - type: custom:frog-wellness-nav
             range: input_select.energy_range
             energy: true
-          - type: custom:frog-hint-card
-            heading: Usage by device
-            icon: mdi:chart-bar
-            hint: |-
-              Measured by the device or its plug:
-              • Fridge
-              • Washing machine
-              • Dryer
-              • Balcony plug
+          - type: custom:expander-card
+            storage-id: energy_usage_by_device
+            expanded: false
+            title-card-clickable: true
+            grid_options:
+              columns: full
+            title-card:
+              type: heading
+              heading: Usage by device
+              icon: mdi:chart-bar
+            cards:
+              - type: vertical-stack
+                cards:
+                  - type: custom:frog-hint-card
+                    heading: Usage by device
+                    icon: mdi:chart-bar
+                    hint: |-
+                      Measured by the device or its plug:
+                      • Fridge
+                      • Washing machine
+                      • Dryer
+                      • Balcony plug
 
-              Estimated by Powercalc, not measured:
-              • Master floor warming
-              • Guest floor warming
-              • Master towel heat
-              • Guest towel heat
-              • TV
-              • Printer
-              • Cube Matrix
-              • Twinkly tree
-              • Blinds
-              • Curtains
-              • Router
-              • Server
-              • PC
-              • PS5
-              • Coffee machine
-              • Robot vacuum dock
-          - type: energy-devices-detail-graph
+                      Estimated by Powercalc, not measured:
+                      • Master floor warming
+                      • Guest floor warming
+                      • Master towel heat
+                      • Guest towel heat
+                      • TV
+                      • Printer
+                      • Cube Matrix
+                      • Twinkly tree
+                      • Blinds
+                      • Curtains
+                      • Router
+                      • Server
+                      • PC
+                      • PS5
+                      • Coffee machine
+                      • Robot vacuum dock
+                  - type: energy-devices-detail-graph
+                    grid_options:
+                      columns: full
+                  - type: energy-devices-graph
+                    grid_options:
+                      columns: full
+          - type: custom:expander-card
+            storage-id: energy_price_by_device
+            expanded: false
+            title-card-clickable: true
             grid_options:
               columns: full
-          - type: energy-devices-graph
-            grid_options:
-              columns: full
+            title-card:
+              type: heading
+              heading: Price by device
+              icon: mdi:cash-multiple
+            cards:
+              - type: vertical-stack
+                cards:
+                  # The same as HA's two energy graphs above, in zł: per day stacked, and the period's total per device
+                  - type: custom:frog-daily-chart
+                    range: input_select.energy_range
+                    stack: true
+                    title: Cost per day
+                    series:
+                      - entity: sensor.living_room_refrigerator_cost_total
+                        stat: change
+                        bar: true
+                        name: Fridge
+                        unit: zł
+                        color: "#3b82f6"
+                      - entity: sensor.tv_cost_total
+                        stat: change
+                        bar: true
+                        name: TV
+                        unit: zł
+                        color: "#ef4444"
+                      - entity: sensor.twinkly_tree_cost_total
+                        stat: change
+                        bar: true
+                        name: Twinkly tree
+                        unit: zł
+                        color: "#f59e0b"
+                      - entity: sensor.blinds_cost_total
+                        stat: change
+                        bar: true
+                        name: Blinds
+                        unit: zł
+                        color: "#10b981"
+                      - entity: sensor.ps5_cost_total
+                        stat: change
+                        bar: true
+                        name: PS5
+                        unit: zł
+                        color: "#8b5cf6"
+                      - entity: sensor.coffee_machine_cost_total
+                        stat: change
+                        bar: true
+                        name: Coffee machine
+                        unit: zł
+                        color: "#ec4899"
+                      - entity: sensor.curtains_cost_total
+                        stat: change
+                        bar: true
+                        name: Curtains
+                        unit: zł
+                        color: "#14b8a6"
+                      - entity: sensor.printer_cost_total
+                        stat: change
+                        bar: true
+                        name: Printer
+                        unit: zł
+                        color: "#f97316"
+                      - entity: sensor.cube_matrix_cost_total
+                        stat: change
+                        bar: true
+                        name: Cube Matrix
+                        unit: zł
+                        color: "#6366f1"
+                      - entity: sensor.pc_cost_total
+                        stat: change
+                        bar: true
+                        name: PC
+                        unit: zł
+                        color: "#84cc16"
+                      - entity: sensor.master_floor_warming_cost_total
+                        stat: change
+                        bar: true
+                        name: Master floor
+                        unit: zł
+                        color: "#06b6d4"
+                      - entity: sensor.master_towel_heat_cost_total
+                        stat: change
+                        bar: true
+                        name: Master towel
+                        unit: zł
+                        color: "#e11d48"
+                      - entity: sensor.washing_machine_cost_total
+                        stat: change
+                        bar: true
+                        name: Washing machine
+                        unit: zł
+                        color: "#a855f7"
+                      - entity: sensor.dryer_cost_total
+                        stat: change
+                        bar: true
+                        name: Dryer
+                        unit: zł
+                        color: "#22c55e"
+                      - entity: sensor.guest_floor_warming_cost_total
+                        stat: change
+                        bar: true
+                        name: Guest floor
+                        unit: zł
+                        color: "#eab308"
+                      - entity: sensor.guest_towel_heat_cost_total
+                        stat: change
+                        bar: true
+                        name: Guest towel
+                        unit: zł
+                        color: "#0ea5e9"
+                      - entity: sensor.router_cost_total
+                        stat: change
+                        bar: true
+                        name: Router
+                        unit: zł
+                        color: "#d946ef"
+                      - entity: sensor.server_cost_total
+                        stat: change
+                        bar: true
+                        name: Server
+                        unit: zł
+                        color: "#64748b"
+                      - entity: sensor.robot_vacuum_cost_total
+                        stat: change
+                        bar: true
+                        name: Robot vacuum
+                        unit: zł
+                        color: "#fb7185"
+                      - entity: sensor.balcony_plug_cost_total
+                        stat: change
+                        bar: true
+                        name: Balcony plug
+                        unit: zł
+                        color: "#a3a3a3"
+                  - type: custom:frog-period-totals
+                    range: input_select.energy_range
+                    title: Cost by device
+                    unit: zł
+                    series:
+                      - entity: sensor.living_room_refrigerator_cost_total
+                        name: Fridge
+                        color: "#3b82f6"
+                      - entity: sensor.tv_cost_total
+                        name: TV
+                        color: "#ef4444"
+                      - entity: sensor.twinkly_tree_cost_total
+                        name: Twinkly tree
+                        color: "#f59e0b"
+                      - entity: sensor.blinds_cost_total
+                        name: Blinds
+                        color: "#10b981"
+                      - entity: sensor.ps5_cost_total
+                        name: PS5
+                        color: "#8b5cf6"
+                      - entity: sensor.coffee_machine_cost_total
+                        name: Coffee machine
+                        color: "#ec4899"
+                      - entity: sensor.curtains_cost_total
+                        name: Curtains
+                        color: "#14b8a6"
+                      - entity: sensor.printer_cost_total
+                        name: Printer
+                        color: "#f97316"
+                      - entity: sensor.cube_matrix_cost_total
+                        name: Cube Matrix
+                        color: "#6366f1"
+                      - entity: sensor.pc_cost_total
+                        name: PC
+                        color: "#84cc16"
+                      - entity: sensor.master_floor_warming_cost_total
+                        name: Master floor
+                        color: "#06b6d4"
+                      - entity: sensor.master_towel_heat_cost_total
+                        name: Master towel
+                        color: "#e11d48"
+                      - entity: sensor.washing_machine_cost_total
+                        name: Washing machine
+                        color: "#a855f7"
+                      - entity: sensor.dryer_cost_total
+                        name: Dryer
+                        color: "#22c55e"
+                      - entity: sensor.guest_floor_warming_cost_total
+                        name: Guest floor
+                        color: "#eab308"
+                      - entity: sensor.guest_towel_heat_cost_total
+                        name: Guest towel
+                        color: "#0ea5e9"
+                      - entity: sensor.router_cost_total
+                        name: Router
+                        color: "#d946ef"
+                      - entity: sensor.server_cost_total
+                        name: Server
+                        color: "#64748b"
+                      - entity: sensor.robot_vacuum_cost_total
+                        name: Robot vacuum
+                        color: "#fb7185"
+                      - entity: sensor.balcony_plug_cost_total
+                        name: Balcony plug
+                        color: "#a3a3a3"
+                  - type: heading
+                    heading: Totals this month
+                    heading_style: subtitle
+                  - type: grid
+                    columns: 2
+                    square: false
+                    cards:
+                      - &cost_card
+                        <<: &cost_card_base
+                          type: custom:mushroom-template-card
+                          color: amber
+                          grid_options:
+                            columns: 6
+                            rows: 1
+                          tap_action:
+                            action: more-info
+                        entity: &cost_card_entity sensor.devices_cost_month
+                        primary: Total with fixed
+                        secondary: "{{ '%.2f' | format(states(entity) | float(0) + states('sensor.fixed_cost_month') | float(0)) }} zł"
+                        icon: mdi:sigma
+                      - <<: *cost_card_base
+                        entity: *cost_card_entity
+                        primary: Devices
+                        secondary: &cost_value "{{ '%.2f' | format(states(entity) | float(0)) }} zł"
+                        icon: mdi:power-plug
+                      - <<: *cost_card_base
+                        entity: sensor.climate_cost_month
+                        primary: Climate
+                        secondary: *cost_value
+                        icon: mdi:radiator
+                      - <<: *cost_card_base
+                        entity: sensor.fixed_cost_month
+                        primary: Fixed
+                        secondary: *cost_value
+                        icon: mdi:cash-lock
+                  - type: heading
+                    heading: Living room
+                    heading_style: subtitle
+                  - type: grid
+                    columns: 2
+                    square: false
+                    cards:
+                      - &device_cost
+                        <<: &device_cost_base
+                          <<: *cost_card_base
+                          secondary: *cost_value
+                        entity: sensor.living_room_refrigerator_cost_month
+                        primary: Fridge
+                        icon: mdi:fridge
+                      - <<: *device_cost_base
+                        entity: sensor.tv_cost_month
+                        primary: TV
+                        icon: mdi:television
+                      - <<: *device_cost_base
+                        entity: sensor.twinkly_tree_cost_month
+                        primary: Twinkly tree
+                        icon: mdi:pine-tree
+                      - <<: *device_cost_base
+                        entity: sensor.blinds_cost_month
+                        primary: Blinds
+                        icon: mdi:blinds
+                      - <<: *device_cost_base
+                        entity: sensor.ps5_cost_month
+                        primary: PS5
+                        icon: mdi:sony-playstation
+                      - <<: *device_cost_base
+                        entity: sensor.coffee_machine_cost_month
+                        primary: Coffee machine
+                        icon: mdi:coffee-maker
+                  - type: heading
+                    heading: Bedroom
+                    heading_style: subtitle
+                  - type: grid
+                    columns: 2
+                    square: false
+                    cards:
+                      - <<: *device_cost_base
+                        entity: sensor.curtains_cost_month
+                        primary: Curtains
+                        icon: mdi:curtains
+                  - type: heading
+                    heading: Office
+                    heading_style: subtitle
+                  - type: grid
+                    columns: 2
+                    square: false
+                    cards:
+                      - <<: *device_cost_base
+                        entity: sensor.printer_cost_month
+                        primary: Printer
+                        icon: mdi:printer
+                      - <<: *device_cost_base
+                        entity: sensor.cube_matrix_cost_month
+                        primary: Cube Matrix
+                        icon: mdi:cube-outline
+                      - <<: *device_cost_base
+                        entity: sensor.pc_cost_month
+                        primary: PC
+                        icon: mdi:desktop-tower-monitor
+                  - type: heading
+                    heading: Master bathroom
+                    heading_style: subtitle
+                  - type: grid
+                    columns: 2
+                    square: false
+                    cards:
+                      - <<: *device_cost_base
+                        entity: sensor.master_floor_warming_cost_month
+                        primary: Master floor
+                        icon: mdi:heating-coil
+                      - <<: *device_cost_base
+                        entity: sensor.master_towel_heat_cost_month
+                        primary: Master towel
+                        icon: mdi:radiator
+                      - <<: *device_cost_base
+                        entity: sensor.washing_machine_cost_month
+                        primary: Washing machine
+                        icon: mdi:washing-machine
+                      - <<: *device_cost_base
+                        entity: sensor.dryer_cost_month
+                        primary: Dryer
+                        icon: mdi:tumble-dryer
+                  - type: heading
+                    heading: Guest bathroom
+                    heading_style: subtitle
+                  - type: grid
+                    columns: 2
+                    square: false
+                    cards:
+                      - <<: *device_cost_base
+                        entity: sensor.guest_floor_warming_cost_month
+                        primary: Guest floor
+                        icon: mdi:heating-coil
+                      - <<: *device_cost_base
+                        entity: sensor.guest_towel_heat_cost_month
+                        primary: Guest towel
+                        icon: mdi:radiator
+                  - type: heading
+                    heading: Hall
+                    heading_style: subtitle
+                  - type: grid
+                    columns: 2
+                    square: false
+                    cards:
+                      - <<: *device_cost_base
+                        entity: sensor.router_cost_month
+                        primary: Router
+                        icon: mdi:router-wireless
+                      - <<: *device_cost_base
+                        entity: sensor.server_cost_month
+                        primary: Server
+                        icon: mdi:server
+                      - <<: *device_cost_base
+                        entity: sensor.robot_vacuum_cost_month
+                        primary: Robot vacuum
+                        icon: mdi:robot-vacuum
+                  - type: heading
+                    heading: Balcony
+                    heading_style: subtitle
+                  - type: grid
+                    columns: 2
+                    square: false
+                    cards:
+                      - <<: *device_cost_base
+                        entity: sensor.balcony_plug_cost_month
+                        primary: Balcony plug
+                        icon: mdi:power-socket-eu
 
       - type: grid
+        column_span: 2
         cards:
           - type: custom:bubble-card
             card_type: separator
@@ -8392,131 +8609,8 @@ views:
             grid_options:
               columns: full
 
-      # Counted from the 1st, the meters start again each month
       - type: grid
-        cards:
-          - type: custom:bubble-card
-            card_type: separator
-            name: Cost this month
-            icon: mdi:cash-multiple
-            grid_options:
-              columns: full
-          - &cost_card
-            <<: &cost_card_base
-              type: custom:mushroom-template-card
-              color: amber
-              grid_options:
-                columns: 6
-                rows: 1
-              tap_action:
-                action: more-info
-            entity: &cost_card_entity sensor.devices_cost_month
-            primary: Total with fixed
-            secondary: "{{ '%.2f' | format(states(entity) | float(0) + states('sensor.fixed_cost_month') | float(0)) }} zł"
-            icon: mdi:sigma
-          - <<: *cost_card_base
-            entity: *cost_card_entity
-            primary: Devices
-            secondary: &cost_value "{{ '%.2f' | format(states(entity) | float(0)) }} zł"
-            icon: mdi:power-plug
-          - <<: *cost_card_base
-            entity: sensor.climate_cost_month
-            primary: Climate
-            secondary: *cost_value
-            icon: mdi:radiator
-          - <<: *cost_card_base
-            entity: sensor.fixed_cost_month
-            primary: Fixed
-            secondary: *cost_value
-            icon: mdi:cash-lock
-          - type: heading
-            heading: By device
-            heading_style: subtitle
-          - &device_cost
-            <<: &device_cost_base
-              <<: *cost_card_base
-              secondary: *cost_value
-            entity: sensor.living_room_refrigerator_cost_month
-            primary: Fridge
-            icon: mdi:fridge
-          - <<: *device_cost_base
-            entity: sensor.master_floor_warming_cost_month
-            primary: Master floor
-            icon: mdi:heating-coil
-          - <<: *device_cost_base
-            entity: sensor.guest_floor_warming_cost_month
-            primary: Guest floor
-            icon: mdi:heating-coil
-          - <<: *device_cost_base
-            entity: sensor.master_towel_heat_cost_month
-            primary: Master towel
-            icon: mdi:radiator
-          - <<: *device_cost_base
-            entity: sensor.guest_towel_heat_cost_month
-            primary: Guest towel
-            icon: mdi:radiator
-          - <<: *device_cost_base
-            entity: sensor.tv_cost_month
-            primary: TV
-            icon: mdi:television
-          - <<: *device_cost_base
-            entity: sensor.printer_cost_month
-            primary: Printer
-            icon: mdi:printer
-          - <<: *device_cost_base
-            entity: sensor.cube_matrix_cost_month
-            primary: Cube Matrix
-            icon: mdi:cube-outline
-          - <<: *device_cost_base
-            entity: sensor.twinkly_tree_cost_month
-            primary: Twinkly tree
-            icon: mdi:pine-tree
-          - <<: *device_cost_base
-            entity: sensor.blinds_cost_month
-            primary: Blinds
-            icon: mdi:blinds
-          - <<: *device_cost_base
-            entity: sensor.curtains_cost_month
-            primary: Curtains
-            icon: mdi:curtains
-          - <<: *device_cost_base
-            entity: sensor.router_cost_month
-            primary: Router
-            icon: mdi:router-wireless
-          - <<: *device_cost_base
-            entity: sensor.server_cost_month
-            primary: Server
-            icon: mdi:server
-          - <<: *device_cost_base
-            entity: sensor.pc_cost_month
-            primary: PC
-            icon: mdi:desktop-tower-monitor
-          - <<: *device_cost_base
-            entity: sensor.ps5_cost_month
-            primary: PS5
-            icon: mdi:sony-playstation
-          - <<: *device_cost_base
-            entity: sensor.coffee_machine_cost_month
-            primary: Coffee machine
-            icon: mdi:coffee-maker
-          - <<: *device_cost_base
-            entity: sensor.robot_vacuum_cost_month
-            primary: Robot vacuum
-            icon: mdi:robot-vacuum
-          - <<: *device_cost_base
-            entity: sensor.washing_machine_cost_month
-            primary: Washing machine
-            icon: mdi:washing-machine
-          - <<: *device_cost_base
-            entity: sensor.dryer_cost_month
-            primary: Dryer
-            icon: mdi:tumble-dryer
-          - <<: *device_cost_base
-            entity: sensor.balcony_plug_cost_month
-            primary: Balcony plug
-            icon: mdi:power-socket-eu
-
-      - type: grid
+        column_span: 2
         cards:
           - type: custom:frog-hint-card
             heading: Prices

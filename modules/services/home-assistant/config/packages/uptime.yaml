@@ -39,18 +39,6 @@ input_select:
       - 3 months
       - Year
     initial: Day
-  # Which totals the Monitor tab's Assistant chart shows (sensor.assistant_tokens*, sensor.assistant_cost*)
-  assistant_usage_view:
-    name: Assistant usage view
-    icon: mdi:robot-outline
-    options:
-      - Total
-      - Assist
-      - Telegram
-      - Weekly report
-      - Owner
-      - Partner
-      - Guest
 
 template:
   # When HA last started: a trigger sensor keeps its state over a restart, so script.device_status can tell a real

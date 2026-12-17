@@ -6,9 +6,9 @@ timer:
     restore: true
 
 input_select:
-  # The range of the charts on the Appliances tab (desk standing hours, fridge temperatures)
-  appliances_range:
-    name: Appliances range
+  # Each chart on the Appliances tab has its own range: the desk standing hours and the fridge targets
+  desk_chart_range:
+    name: Desk chart range
     icon: mdi:calendar-range
     options:
       - Day
@@ -16,6 +16,14 @@ input_select:
       - Month
       - 3 months
       - Year
+    initial: Week
+  fridge_chart_range:
+    name: Fridge chart range
+    icon: mdi:calendar-range
+    options:
+      - Day
+      - Week
+      - Month
     initial: Week
 
 input_number:

@@ -30,6 +30,16 @@
 //   goal: sensor.desk_standing_goal       (8 on a working day, else 0; a day counts when its daily mean is 4 or more)
 //   hours: 8
 //
+//   type: custom:frog-period-totals       each entity's total change over the period, one bar per entity, the
+//   title: Cost by device                 largest first (statistics, so total_increasing sensors)
+//   range: input_select.energy_range
+//   unit: zł
+//   decimals: 2                           (optional, 2 by default)
+//   series:
+//     - entity: sensor.tv_cost_total
+//       name: TV
+//       color: "#8b5cf6"
+//
 //   type: custom:frog-daily-chart         one value per day, or a live line for Day
 //   title: Calories
 //   info: text                            (optional, an ⓘ next to the title shows it)
@@ -2326,6 +2336,64 @@ const RANGES = [
 
 // The range buttons, ◀ period ▶ and Today, for all the cards. A copy is pinned under the top bar once the card
 // scrolls away
+// Each series' change over the period as a bar, the largest first, the period's sum in the title
+class FrogPeriodTotals extends WellnessCard {
+  setConfig(config) {
+    if (!Array.isArray(config.series)) throw new Error("series is required");
+    super.setConfig(config);
+  }
+
+  watched() {
+    return [];
+  }
+
+  fetch(p) {
+    const end = Math.min(p.end, Date.now());
+    return statisticsRequest(this._hass, this.config.series.map((line) => line.entity), p.start, end, p.isDay ? "hour" : "day", ["change"]);
+  }
+
+  getCardSize() {
+    return 2 + Math.ceil((this.config?.series?.length ?? 0) / 2);
+  }
+
+  render() {
+    const root = this.shadowRoot;
+    if (!root || !this.config || !this.period) return;
+    const { unit = "", decimals = 2 } = this.config;
+    const format = (value) => `${value.toFixed(decimals)}${unit ? ` ${unit}` : ""}`;
+    let body;
+    if (this.error) body = `<div class="note">${this.error}</div>`;
+    else if (!this.data) body = `<div class="note">Loading…</div>`;
+    else {
+      const rows = this.config.series
+        .map((line) => ({ ...line, value: (this.data[line.entity] || []).reduce((sum, point) => sum + (point.change || 0), 0) }))
+        .filter((row) => row.value > 0)
+        .sort((a, b) => b.value - a.value);
+      const max = rows[0]?.value || 1;
+      const sum = rows.reduce((total, row) => total + row.value, 0);
+      body = rows.length
+        ? `<div class="sum">${periodLabel(this.period)} · ${format(sum)}</div>` +
+          rows
+            .map(
+              (row) => `<div class="row"><span class="name">${row.name || row.entity}</span>` +
+                `<span class="bar"><i style="width:${(row.value / max) * 100}%;background:${row.color || "var(--primary-color)"}"></i></span>` +
+                `<span class="value">${format(row.value)}</span></div>`
+            )
+            .join("")
+        : `<div class="note">Nothing in ${periodLabel(this.period)}</div>`;
+    }
+    const style = `
+      .sum { font-size: 12px; color: var(--secondary-text-color); margin-bottom: 6px; }
+      .row { display: grid; grid-template-columns: minmax(90px, 30%) 1fr auto; align-items: center; gap: 8px; font-size: 13px; padding: 2px 0; }
+      .bar { height: 10px; background: var(--divider-color); border-radius: 5px; overflow: hidden; }
+      .bar i { display: block; height: 100%; border-radius: 5px; }
+      .value { color: var(--secondary-text-color); font-variant-numeric: tabular-nums; }
+      .note { height: auto; padding: 16px 0; }`;
+    root.innerHTML = `<style>${STYLE}${style}</style><ha-card>${this.header()}${body}</ha-card>`;
+    this.wire();
+  }
+}
+
 class FrogWellnessNav extends HTMLElement {
   setConfig(config) {
     this.config = config;
@@ -2489,3 +2557,4 @@ defineWhenReady("frog-timeline", FrogTimeline);
 defineWhenReady("frog-sleep-times", FrogSleepTimes);
 defineWhenReady("frog-room-sensors", FrogRoomSensors);
 defineWhenReady("frog-time-pickers", FrogTimePickers);
+defineWhenReady("frog-period-totals", FrogPeriodTotals);
