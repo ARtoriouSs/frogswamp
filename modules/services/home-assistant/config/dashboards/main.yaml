@@ -738,20 +738,21 @@ card_templates:
       grid_options:
         columns: 6
         rows: 1
+    # Starts the drink when idle, pauses it while it runs; a hold stops the program
     entity: button.living_room_coffee_machine_start_pause_alt
-    primary: Start / pause
-    icon: mdi:play-pause
+    primary: >-
+      {{ 'Pause / stop' if is_state('sensor.living_room_coffee_machine_operation_state', 'run') else 'Start / stop' }}
+    icon: >-
+      {{ 'mdi:pause' if is_state('sensor.living_room_coffee_machine_operation_state', 'run') else 'mdi:play' }}
+    grid_options:
+      columns: 12
+      rows: 1
     tap_action:
       action: perform-action
       perform_action: button.press
       target:
         entity_id: button.living_room_coffee_machine_start_pause_alt
-  - &coffee_stop
-    <<: *coffee_button_base
-    entity: button.living_room_coffee_machine_stop_program
-    primary: Stop
-    icon: mdi:stop
-    tap_action:
+    hold_action:
       action: perform-action
       perform_action: button.press
       target:
@@ -1103,12 +1104,7 @@ views:
               - *coffee_amount
               - *coffee_milk
               - *coffee_two_cups
-              - type: grid
-                columns: 2
-                square: false
-                cards:
-                  - *coffee_button
-                  - *coffee_stop
+              - *coffee_button
               - type: grid
                 columns: 2
                 square: false
@@ -5843,42 +5839,64 @@ views:
               heading: Desk
               icon: mdi:desk
             cards:
-              - type: grid
-                columns: 2
-                square: false
+              - type: vertical-stack
                 cards:
-                  - &desk_up
-                    <<: *run_base
-                    entity: script.desk_up
-                    primary: Desk up
-                    icon: mdi:arrow-up-bold
-                    color: indigo
-                    tap_action:
-                      action: perform-action
-                      perform_action: script.turn_on
-                      target:
-                        entity_id: script.desk_up
-                    grid_options:
-                      columns: 6
-                      rows: 1
-                  - &desk_down
-                    <<: *run_base
-                    entity: script.desk_down
-                    primary: Desk down
-                    icon: mdi:arrow-down-bold
-                    color: indigo
-                    tap_action:
-                      action: perform-action
-                      perform_action: script.turn_on
-                      target:
-                        entity_id: script.desk_down
-                    grid_options:
-                      columns: 6
-                      rows: 1
-              - type: grid
-                columns: 2
-                square: false
-                cards:
+                  - type: grid
+                    columns: 2
+                    square: false
+                    cards:
+                      # Up, for the lease picked with the arrows (10 min steps, none by default; script.desk_up_for).
+                      # A hold ends a running lease, the desk stays up
+                      - &desk_up
+                        type: custom:bubble-card
+                        card_type: button
+                        button_type: state
+                        entity: sensor.desk_up_lease
+                        name: Desk up
+                        icon: mdi:arrow-up-bold
+                        show_state: true
+                        button_action:
+                          tap_action:
+                            action: perform-action
+                            perform_action: script.desk_up_for
+                          hold_action:
+                            action: perform-action
+                            perform_action: script.desk_lease_cancel
+                        tap_action:
+                          action: perform-action
+                          perform_action: script.desk_up_for
+                        sub_button:
+                          - icon: mdi:chevron-left
+                            tap_action:
+                              action: perform-action
+                              perform_action: input_number.decrement
+                              target:
+                                entity_id: input_number.desk_up_minutes
+                          - icon: mdi:chevron-right
+                            tap_action:
+                              action: perform-action
+                              perform_action: input_number.increment
+                              target:
+                                entity_id: input_number.desk_up_minutes
+                        styles: |
+                          .bubble-icon { color: var(--indigo-color) !important; }
+                        grid_options:
+                          columns: 6
+                          rows: 1
+                      - &desk_down
+                        <<: *run_base
+                        entity: script.desk_down
+                        primary: Desk down
+                        icon: mdi:arrow-down-bold
+                        color: indigo
+                        tap_action:
+                          action: perform-action
+                          perform_action: script.turn_on
+                          target:
+                            entity_id: script.desk_down
+                        grid_options:
+                          columns: 6
+                          rows: 1
                   # The desk ignores its buttons while on
                   - <<: *toggle_base
                     hold_action: *toggle_hold_action
@@ -5894,35 +5912,17 @@ views:
                       rows: 1
                     tap_action:
                       action: toggle
-                  # Up for a while, then down again (script.desk_lease, 30 min); hold ends it now
-                  - <<: *run_base
-                    entity: timer.desk_lease
-                    primary: Up for 30 min
-                    secondary: "{{ 'Down at ' ~ as_timestamp(state_attr(entity, 'finishes_at'), 0) | timestamp_custom('%H:%M') if is_state(entity, 'active') else 'Off' }}"
-                    icon: mdi:timer-arrow-up
-                    color: "{{ 'indigo' if is_state(entity, 'active') else 'disabled' }}"
+                  - type: custom:mushroom-template-card
+                    entity: binary_sensor.desk_standing
+                    primary: Standing
+                    secondary: "{{ ('Now' if is_state(entity, 'on') else 'Not now') ~ ' · today ' ~ states('sensor.desk_standing_today') | float(0) | round(1) ~ ' of ' ~ states('sensor.desk_standing_goal') ~ ' h' }}"
+                    icon: mdi:human-handsup
+                    color: "{{ 'green' if is_state(entity, 'on') else 'disabled' }}"
                     grid_options:
-                      columns: 6
+                      columns: 12
                       rows: 1
                     tap_action:
-                      action: perform-action
-                      perform_action: script.desk_lease
-                    hold_action:
-                      action: perform-action
-                      perform_action: script.desk_lease_cancel
-                      confirmation:
-                        text: "End the desk lease and bring it down?"
-              - type: custom:mushroom-template-card
-                entity: binary_sensor.desk_standing
-                primary: Standing
-                secondary: "{{ ('Now' if is_state(entity, 'on') else 'Not now') ~ ' · today ' ~ states('sensor.desk_standing_today') | float(0) | round(1) ~ ' of ' ~ states('sensor.desk_standing_goal') ~ ' h' }}"
-                icon: mdi:human-handsup
-                color: "{{ 'green' if is_state(entity, 'on') else 'disabled' }}"
-                grid_options:
-                  columns: 12
-                  rows: 1
-                tap_action:
-                  action: more-info
+                      action: more-info
 
       - type: grid
         cards:
@@ -5943,38 +5943,40 @@ views:
               heading: Fridge
               icon: mdi:fridge
             cards:
-              - type: grid
-                columns: 2
-                square: false
+              - type: vertical-stack
                 cards:
-                  - *fridge
-                  - &fridge_freezer
-                    <<: *fridge_base
-                    entity: number.living_room_refrigerator_freezer_temperature
-                    primary: >-
-                      Freezer
-                      {{- ' · door open' if is_state('binary_sensor.living_room_refrigerator_freezer_door', 'on')
-                          else (' · door closed' if is_state('binary_sensor.living_room_refrigerator_freezer_door', 'off')) }}
-                    secondary: "{{ states('sensor.living_room_refrigerator_freezer_temperature') }} °C · target {{ states(entity) }} °C"
-                    icon: mdi:fridge-top
-                    color: "{{ 'red' if is_state('binary_sensor.living_room_refrigerator_freezer_door', 'on') else 'blue' }}"
-              - type: grid
-                columns: 2
-                square: false
-                cards:
-                  - *fridge_rapid_fridge
-                  - *fridge_rapid_freezing
-              - type: grid
-                columns: 2
-                square: false
-                cards:
-                  - *fridge_ice_cubes
-                  - *fridge_brighten_gradually
-              - &fridge_door_alarm
-                <<: *remote_robot_setting_base
-                entity: select.living_room_refrigerator_door_alarm
-                primary: Door alarm
-                icon: mdi:bell-alert
+                  - type: grid
+                    columns: 2
+                    square: false
+                    cards:
+                      - *fridge
+                      - &fridge_freezer
+                        <<: *fridge_base
+                        entity: number.living_room_refrigerator_freezer_temperature
+                        primary: >-
+                          Freezer
+                          {{- ' · door open' if is_state('binary_sensor.living_room_refrigerator_freezer_door', 'on')
+                              else (' · door closed' if is_state('binary_sensor.living_room_refrigerator_freezer_door', 'off')) }}
+                        secondary: "{{ states('sensor.living_room_refrigerator_freezer_temperature') }} °C · target {{ states(entity) }} °C"
+                        icon: mdi:fridge-top
+                        color: "{{ 'red' if is_state('binary_sensor.living_room_refrigerator_freezer_door', 'on') else 'blue' }}"
+                  - type: grid
+                    columns: 2
+                    square: false
+                    cards:
+                      - *fridge_rapid_fridge
+                      - *fridge_rapid_freezing
+                  - type: grid
+                    columns: 2
+                    square: false
+                    cards:
+                      - *fridge_brighten_gradually
+                      - *fridge_ice_cubes
+                  - &fridge_door_alarm
+                    <<: *remote_robot_setting_base
+                    entity: select.living_room_refrigerator_door_alarm
+                    primary: Door alarm
+                    icon: mdi:bell-alert
           - type: custom:expander-card
             storage-id: appliances_coffee
             expanded: false
@@ -6027,57 +6029,59 @@ views:
               heading: Laundry
               icon: mdi:washing-machine
             cards:
-              - type: grid
-                columns: 2
-                square: false
+              - type: vertical-stack
                 cards:
-                  # Running from packages/laundry.yaml, its minutes count from when it started drawing power
-                  - &laundry_washer
-                    <<: *toggle_base
-                    hold_action: *toggle_hold_action
-                    type: *toggle_type
-                    entity: switch.master_bathroom_washing_machine_smart_plug
-                    primary: Washing machine
-                    secondary: >-
-                      {% set running = 'binary_sensor.washing_machine_running' %}
-                      {% set power = states(entity | replace('switch.', 'sensor.') ~ '_power') %}
-                      {% if is_state(running, 'on') %}Running · {{ power }} W · {{ ((now() - states[running].last_changed).total_seconds() / 60) | int }} min
-                      {% elif is_state(entity, 'on') %}On · {{ power }} W
-                      {% elif is_state(entity, 'off') %}Off
-                      {% else %}Unavailable
-                      {% endif %}
-                    icon: mdi:washing-machine
-                    color: "{{ 'green' if is_state('binary_sensor.washing_machine_running', 'on') else ('blue' if is_state(entity, 'on') else 'disabled') }}"
-                    vertical: false
-                    grid_options:
-                      columns: 6
-                      rows: 1
-                    tap_action:
-                      action: toggle
-                      confirmation:
-                        text: "Switch the washing machine plug?"
-                  - &laundry_dryer
-                    <<: *toggle_base
-                    hold_action: *toggle_hold_action
-                    type: *toggle_type
-                    entity: switch.master_bathroom_dryer_smart_plug
-                    primary: Dryer
-                    secondary: >-
-                      {% if is_state(entity, 'on') %}On · {{ states(entity | replace('switch.', 'sensor.') ~ '_power') }} W
-                      {% elif is_state(entity, 'off') %}Off
-                      {% else %}Unavailable
-                      {% endif %}
-                    icon: mdi:tumble-dryer
-                    color: "{{ 'blue' if is_state(entity, 'on') else 'disabled' }}"
-                    vertical: false
-                    grid_options:
-                      columns: 6
-                      rows: 1
-                    tap_action:
-                      action: toggle
-                      confirmation:
-                        text: "Switch the dryer plug?"
-              - *laundry_unloaded
+                  - type: grid
+                    columns: 2
+                    square: false
+                    cards:
+                      # Running from packages/laundry.yaml, its minutes count from when it started drawing power
+                      - &laundry_washer
+                        <<: *toggle_base
+                        hold_action: *toggle_hold_action
+                        type: *toggle_type
+                        entity: switch.master_bathroom_washing_machine_smart_plug
+                        primary: Washing machine
+                        secondary: >-
+                          {% set running = 'binary_sensor.washing_machine_running' %}
+                          {% set power = states(entity | replace('switch.', 'sensor.') ~ '_power') %}
+                          {% if is_state(running, 'on') %}Running · {{ power }} W · {{ ((now() - states[running].last_changed).total_seconds() / 60) | int }} min
+                          {% elif is_state(entity, 'on') %}On · {{ power }} W
+                          {% elif is_state(entity, 'off') %}Off
+                          {% else %}Unavailable
+                          {% endif %}
+                        icon: mdi:washing-machine
+                        color: "{{ 'green' if is_state('binary_sensor.washing_machine_running', 'on') else ('blue' if is_state(entity, 'on') else 'disabled') }}"
+                        vertical: false
+                        grid_options:
+                          columns: 6
+                          rows: 1
+                        tap_action:
+                          action: toggle
+                          confirmation:
+                            text: "Switch the washing machine plug?"
+                      - &laundry_dryer
+                        <<: *toggle_base
+                        hold_action: *toggle_hold_action
+                        type: *toggle_type
+                        entity: switch.master_bathroom_dryer_smart_plug
+                        primary: Dryer
+                        secondary: >-
+                          {% if is_state(entity, 'on') %}On · {{ states(entity | replace('switch.', 'sensor.') ~ '_power') }} W
+                          {% elif is_state(entity, 'off') %}Off
+                          {% else %}Unavailable
+                          {% endif %}
+                        icon: mdi:tumble-dryer
+                        color: "{{ 'blue' if is_state(entity, 'on') else 'disabled' }}"
+                        vertical: false
+                        grid_options:
+                          columns: 6
+                          rows: 1
+                        tap_action:
+                          action: toggle
+                          confirmation:
+                            text: "Switch the dryer plug?"
+                  - *laundry_unloaded
 
   - title: Garage
     path: garage
@@ -9663,7 +9667,6 @@ views:
           - *coffee_milk
           - *coffee_two_cups
           - *coffee_button
-          - *coffee_stop
           - *coffee_calc_n_clean
           - *coffee_rinse_milk
           - type: heading
@@ -10832,7 +10835,6 @@ views:
           - *coffee_milk
           - *coffee_two_cups
           - *coffee_button
-          - *coffee_stop
           - <<: *coffee_rinse_milk
             grid_options:
               columns: 12

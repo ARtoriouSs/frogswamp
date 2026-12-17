@@ -86,6 +86,36 @@ desk_up:
       data:
         direction: up
 
+# The Desk up button: up for good with no lease picked, else up for the picked time (input_number.desk_up_minutes) and
+# down at its end (automations/desk.yaml). The picker goes back to no lease
+desk_up_for:
+  alias: "Desk: up, for the picked time"
+  icon: mdi:arrow-up-bold
+  variables:
+    minutes: "{{ states('input_number.desk_up_minutes') | int(0) }}"
+  sequence:
+    - if: "{{ minutes == 0 }}"
+      then:
+        - action: script.desk_up
+      else:
+        - action: script.desk_lease_cancel
+        - action: input_boolean.turn_on
+          target:
+            entity_id: input_boolean.desk_lease_run
+        - action: timer.start
+          target:
+            entity_id: timer.desk_lease
+          data:
+            duration: "{{ minutes * 60 }}"
+        - action: script.desk_move_with_unlock
+          data:
+            direction: up
+    - action: input_number.set_value
+      target:
+        entity_id: input_number.desk_up_minutes
+      data:
+        value: 0
+
 desk_down:
   alias: "Desk: down"
   icon: mdi:arrow-down-bold
