@@ -2487,521 +2487,908 @@ views:
     sections:
       - type: grid
         cards:
-          - type: custom:bubble-card
-            card_type: separator
-            name: Living room · Blinds
-            icon: mdi:blinds
+          - type: custom:expander-card
+            storage-id: light_blinds
+            expanded: false
+            title-card-clickable: true
             grid_options:
               columns: full
-          # Drawn from the cover position and the slat sensors (packages/blind_slats.yaml)
-          - &blinds_card
-            type: custom:frog-blinds-card
-            blinds:
-              - name: Left (door)
-                cover: cover.blinds_left_door_local
-                slats: sensor.blind_slats_left_door
-              - name: Middle
-                cover: cover.blinds_middle_local
-                slats: sensor.blind_slats_middle
-              - name: Right
-                cover: cover.blinds_right_local
-                slats: sensor.blind_slats_right
-          - &scene
-            <<: &scene_base
-              type: custom:mushroom-template-card
-              grid_options:
-                columns: 6
-                rows: 1
-            entity: script.blinds_full_close
-            primary: Close
-            icon: mdi:roller-shade-closed
-            color: &scene_color blue
-            tap_action:
-              action: perform-action
-              perform_action: script.turn_on
-              target:
-                entity_id: script.blinds_full_close
-          - &blinds_open_card
-            <<: *scene_base
-            color: *scene_color
-            entity: script.blinds_full_close_open
-            primary: Open
-            icon: mdi:roller-shade
-            tap_action:
-              action: perform-action
-              perform_action: script.turn_on
-              target:
-                entity_id: script.blinds_full_close_open
-          - &blinds_toggle_balcony_card
-            <<: *scene_base
-            entity: script.blinds_balcony_toggle
-            primary: Toggle balcony
-            icon: mdi:door-open
-            color: blue
-            tap_action:
-              action: perform-action
-              perform_action: script.turn_on
-              target:
-                entity_id: script.blinds_balcony_toggle
-          - &blinds_stop_card
-            <<: *scene_base
-            entity: script.blinds_stop
-            primary: Stop
-            icon: mdi:stop
-            color: blue
-            tap_action:
-              action: perform-action
-              perform_action: script.turn_on
-              target:
-                entity_id: script.blinds_stop
-          - &blinds_slats_open_card
-            <<: *scene_base
-            color: *scene_color
-            entity: script.blinds_slats_open
-            primary: Blinds ^
-            icon: mdi:blinds-open
-            tap_action:
-              action: perform-action
-              perform_action: script.turn_on
-              target:
-                entity_id: script.blinds_slats_open
-          - &blinds_slats_close_card
-            <<: *scene_base
-            color: *scene_color
-            entity: script.blinds_slats_close
-            primary: Blinds v
-            icon: mdi:blinds
-            tap_action:
-              action: perform-action
-              perform_action: script.turn_on
-              target:
-                entity_id: script.blinds_slats_close
-          - type: heading
-            heading: Automations
-            heading_style: subtitle
-          - <<: *sched_toggle_base
-            secondary: *toggle_secondary
-            color: *toggle_color
-            tap_action: *toggle_tap_action
-            hold_action: *toggle_hold_action
-            type: *toggle_type
-            vertical: false
-            grid_options:
-              columns: 6
-              rows: 1
-            entity: automation.blinds_open_1_h_after_sunrise
-            primary: Morning open
-            icon: mdi:blinds-open
-          - <<: *sched_toggle_base
-            secondary: *toggle_secondary
-            color: *toggle_color
-            tap_action: *toggle_tap_action
-            hold_action: *toggle_hold_action
-            type: *toggle_type
-            vertical: false
-            grid_options:
-              columns: 6
-              rows: 1
-            entity: automation.blinds_full_close_2_h_after_sunset
-            primary: Evening close
-            icon: mdi:blinds
-          - <<: *sched_toggle_base
-            secondary: *toggle_secondary
-            color: *toggle_color
-            tap_action: *toggle_tap_action
-            hold_action: *toggle_hold_action
-            type: *toggle_type
-            vertical: false
-            grid_options:
-              columns: 6
-              rows: 1
-            entity: automation.blinds_full_close_at_02_00
-            primary: Night close
-            icon: mdi:blinds
-          - <<: *sched_toggle_base
-            secondary: *toggle_secondary
-            color: *toggle_color
-            tap_action: *toggle_tap_action
-            hold_action: *toggle_hold_action
-            type: *toggle_type
-            vertical: false
-            grid_options:
-              columns: 6
-              rows: 1
-            entity: automation.blinds_up_while_the_robot_cleans_the_living_room
-            primary: Up for the robot
-            icon: mdi:robot-vacuum
-          - <<: *sched_toggle_base
-            secondary: *toggle_secondary
-            color: *toggle_color
-            tap_action: *toggle_tap_action
-            hold_action: *toggle_hold_action
-            type: *toggle_type
-            vertical: false
-            grid_options:
-              columns: 12
-              rows: 1
-            entity: automation.blinds_follow_the_sun
-            primary: Slats follow the sun
-            icon: mdi:sun-angle
-          # The balcony door blind doesn't move while the balcony window is open (scripts/blinds.yaml). On means paused
-          - <<: *sched_toggle_base
-            tap_action: *toggle_tap_action
-            hold_action: *toggle_hold_action
-            type: *toggle_type
-            vertical: false
-            grid_options:
-              columns: 12
-              rows: 1
-            entity: input_boolean.balcony_blind_hold_paused
-            primary: Balcony blind window check
-            secondary: "{{ 'Off' if is_state(entity, 'on') else 'On' }}"
-            icon: mdi:window-open-variant
-            color: "{{ 'disabled' if is_state(entity, 'on') else 'green' }}"
-          - type: custom:bubble-card
-            card_type: separator
-            name: Bedroom · Curtains
-            icon: mdi:curtains
+            title-card:
+              type: heading
+              heading: Living room · Blinds
+              icon: mdi:blinds
+            cards:
+              - type: vertical-stack
+                cards:
+                  # Drawn from the cover position and the slat sensors (packages/blind_slats.yaml)
+                  - &blinds_card
+                    type: custom:frog-blinds-card
+                    blinds:
+                      - name: Left (door)
+                        cover: cover.blinds_left_door_local
+                        slats: sensor.blind_slats_left_door
+                      - name: Middle
+                        cover: cover.blinds_middle_local
+                        slats: sensor.blind_slats_middle
+                      - name: Right
+                        cover: cover.blinds_right_local
+                        slats: sensor.blind_slats_right
+                  - type: grid
+                    columns: 2
+                    square: false
+                    cards:
+                      - &scene
+                        <<: &scene_base
+                          type: custom:mushroom-template-card
+                          grid_options:
+                            columns: 6
+                            rows: 1
+                        entity: script.blinds_full_close
+                        primary: Close
+                        icon: mdi:roller-shade-closed
+                        color: &scene_color blue
+                        tap_action:
+                          action: perform-action
+                          perform_action: script.turn_on
+                          target:
+                            entity_id: script.blinds_full_close
+                      - &blinds_open_card
+                        <<: *scene_base
+                        color: *scene_color
+                        entity: script.blinds_full_close_open
+                        primary: Open
+                        icon: mdi:roller-shade
+                        tap_action:
+                          action: perform-action
+                          perform_action: script.turn_on
+                          target:
+                            entity_id: script.blinds_full_close_open
+                  - type: grid
+                    columns: 2
+                    square: false
+                    cards:
+                      - &blinds_toggle_balcony_card
+                        <<: *scene_base
+                        entity: script.blinds_balcony_toggle
+                        primary: Toggle balcony
+                        icon: mdi:door-open
+                        color: blue
+                        tap_action:
+                          action: perform-action
+                          perform_action: script.turn_on
+                          target:
+                            entity_id: script.blinds_balcony_toggle
+                      - &blinds_stop_card
+                        <<: *scene_base
+                        entity: script.blinds_stop
+                        primary: Stop
+                        icon: mdi:stop
+                        color: blue
+                        tap_action:
+                          action: perform-action
+                          perform_action: script.turn_on
+                          target:
+                            entity_id: script.blinds_stop
+                  - type: grid
+                    columns: 2
+                    square: false
+                    cards:
+                      - &blinds_slats_open_card
+                        <<: *scene_base
+                        color: *scene_color
+                        entity: script.blinds_slats_open
+                        primary: Blinds ^
+                        icon: mdi:blinds-open
+                        tap_action:
+                          action: perform-action
+                          perform_action: script.turn_on
+                          target:
+                            entity_id: script.blinds_slats_open
+                      - &blinds_slats_close_card
+                        <<: *scene_base
+                        color: *scene_color
+                        entity: script.blinds_slats_close
+                        primary: Blinds v
+                        icon: mdi:blinds
+                        tap_action:
+                          action: perform-action
+                          perform_action: script.turn_on
+                          target:
+                            entity_id: script.blinds_slats_close
+                  - type: heading
+                    heading: Automations
+                    heading_style: subtitle
+                  - type: grid
+                    columns: 2
+                    square: false
+                    cards:
+                      - <<: *sched_toggle_base
+                        secondary: *toggle_secondary
+                        color: *toggle_color
+                        tap_action: *toggle_tap_action
+                        hold_action: *toggle_hold_action
+                        type: *toggle_type
+                        vertical: false
+                        grid_options:
+                          columns: 6
+                          rows: 1
+                        entity: automation.blinds_open_1_h_after_sunrise
+                        primary: Morning open
+                        icon: mdi:blinds-open
+                      - <<: *sched_toggle_base
+                        secondary: *toggle_secondary
+                        color: *toggle_color
+                        tap_action: *toggle_tap_action
+                        hold_action: *toggle_hold_action
+                        type: *toggle_type
+                        vertical: false
+                        grid_options:
+                          columns: 6
+                          rows: 1
+                        entity: automation.blinds_full_close_2_h_after_sunset
+                        primary: Evening close
+                        icon: mdi:blinds
+                  - type: grid
+                    columns: 2
+                    square: false
+                    cards:
+                      - <<: *sched_toggle_base
+                        secondary: *toggle_secondary
+                        color: *toggle_color
+                        tap_action: *toggle_tap_action
+                        hold_action: *toggle_hold_action
+                        type: *toggle_type
+                        vertical: false
+                        grid_options:
+                          columns: 6
+                          rows: 1
+                        entity: automation.blinds_full_close_at_02_00
+                        primary: Night close
+                        icon: mdi:blinds
+                      - <<: *sched_toggle_base
+                        secondary: *toggle_secondary
+                        color: *toggle_color
+                        tap_action: *toggle_tap_action
+                        hold_action: *toggle_hold_action
+                        type: *toggle_type
+                        vertical: false
+                        grid_options:
+                          columns: 6
+                          rows: 1
+                        entity: automation.blinds_up_while_the_robot_cleans_the_living_room
+                        primary: Up for the robot
+                        icon: mdi:robot-vacuum
+                  - <<: *sched_toggle_base
+                    secondary: *toggle_secondary
+                    color: *toggle_color
+                    tap_action: *toggle_tap_action
+                    hold_action: *toggle_hold_action
+                    type: *toggle_type
+                    vertical: false
+                    grid_options:
+                      columns: 12
+                      rows: 1
+                    entity: automation.blinds_follow_the_sun
+                    primary: Slats follow the sun
+                    icon: mdi:sun-angle
+                  # The balcony door blind doesn't move while the balcony window is open (scripts/blinds.yaml). On means paused
+                  - <<: *sched_toggle_base
+                    tap_action: *toggle_tap_action
+                    hold_action: *toggle_hold_action
+                    type: *toggle_type
+                    vertical: false
+                    grid_options:
+                      columns: 12
+                      rows: 1
+                    entity: input_boolean.balcony_blind_hold_paused
+                    primary: Balcony blind window check
+                    secondary: "{{ 'Off' if is_state(entity, 'on') else 'On' }}"
+                    icon: mdi:window-open-variant
+                    color: "{{ 'disabled' if is_state(entity, 'on') else 'green' }}"
+          - type: custom:expander-card
+            storage-id: light_curtains
+            expanded: false
+            title-card-clickable: true
             grid_options:
               columns: full
-          - &curtains_cover
-            <<: *cover_base
-            entity: cover.bedroom_curtains_local
-            primary: Curtains
-            icon: mdi:curtains
-          # The bedroom curtains' toggle: closes them when open, opens them when closed
-          - type: custom:mushroom-template-card
-            tap_action:
-              action: toggle
-            hold_action:
-              action: more-info
-            entity: switch.bedroom_curtains_toggle
-            primary: Toggle curtains
-            secondary: "{{ 'Closed' if is_state(entity, 'on') else 'Open' }}"
-            icon: "{{ 'mdi:curtains-closed' if is_state(entity, 'on') else 'mdi:curtains' }}"
-            color: "{{ 'deep-purple' if is_state(entity, 'on') else 'amber' }}"
-            grid_options:
-              columns: 12
-              rows: 1
-          - type: heading
-            heading: Automations
-            heading_style: subtitle
-          - <<: *sched_toggle_base
-            secondary: *toggle_secondary
-            color: *toggle_color
-            tap_action: *toggle_tap_action
-            hold_action: *toggle_hold_action
-            type: *toggle_type
-            vertical: false
-            grid_options:
-              columns: 6
-              rows: 1
-            entity: automation.curtains_close_at_sunset
-            primary: At sunset
-            icon: mdi:curtains-closed
-          - <<: *sched_toggle_base
-            secondary: *toggle_secondary
-            color: *toggle_color
-            tap_action: *toggle_tap_action
-            hold_action: *toggle_hold_action
-            type: *toggle_type
-            vertical: false
-            grid_options:
-              columns: 6
-              rows: 1
-            entity: automation.curtains_open_at_15_00
-            primary: At 15:00
-            icon: mdi:curtains
-          - <<: *sched_toggle_base
-            secondary: *toggle_secondary
-            color: *toggle_color
-            tap_action: *toggle_tap_action
-            hold_action: *toggle_hold_action
-            type: *toggle_type
-            vertical: false
-            grid_options:
-              columns: 12
-              rows: 1
-            entity: automation.curtains_open_while_the_robot_cleans_the_bedroom
-            primary: Open for the robot
-            icon: mdi:robot-vacuum
+            title-card:
+              type: heading
+              heading: Bedroom · Curtains
+              icon: mdi:curtains
+            cards:
+              - type: vertical-stack
+                cards:
+                  - &curtains_cover
+                    <<: *cover_base
+                    entity: cover.bedroom_curtains_local
+                    primary: Curtains
+                    icon: mdi:curtains
+                  # The bedroom curtains' toggle: closes them when open, opens them when closed
+                  - type: custom:mushroom-template-card
+                    tap_action:
+                      action: toggle
+                    hold_action:
+                      action: more-info
+                    entity: switch.bedroom_curtains_toggle
+                    primary: Toggle curtains
+                    secondary: "{{ 'Closed' if is_state(entity, 'on') else 'Open' }}"
+                    icon: "{{ 'mdi:curtains-closed' if is_state(entity, 'on') else 'mdi:curtains' }}"
+                    color: "{{ 'deep-purple' if is_state(entity, 'on') else 'amber' }}"
+                    grid_options:
+                      columns: 12
+                      rows: 1
+                  - type: heading
+                    heading: Automations
+                    heading_style: subtitle
+                  - type: grid
+                    columns: 2
+                    square: false
+                    cards:
+                      - <<: *sched_toggle_base
+                        secondary: *toggle_secondary
+                        color: *toggle_color
+                        tap_action: *toggle_tap_action
+                        hold_action: *toggle_hold_action
+                        type: *toggle_type
+                        vertical: false
+                        grid_options:
+                          columns: 6
+                          rows: 1
+                        entity: automation.curtains_close_at_sunset
+                        primary: At sunset
+                        icon: mdi:curtains-closed
+                      - <<: *sched_toggle_base
+                        secondary: *toggle_secondary
+                        color: *toggle_color
+                        tap_action: *toggle_tap_action
+                        hold_action: *toggle_hold_action
+                        type: *toggle_type
+                        vertical: false
+                        grid_options:
+                          columns: 6
+                          rows: 1
+                        entity: automation.curtains_open_at_15_00
+                        primary: At 15:00
+                        icon: mdi:curtains
+                  - <<: *sched_toggle_base
+                    secondary: *toggle_secondary
+                    color: *toggle_color
+                    tap_action: *toggle_tap_action
+                    hold_action: *toggle_hold_action
+                    type: *toggle_type
+                    vertical: false
+                    grid_options:
+                      columns: 12
+                      rows: 1
+                    entity: automation.curtains_open_while_the_robot_cleans_the_bedroom
+                    primary: Open for the robot
+                    icon: mdi:robot-vacuum
 
       - type: grid
         cards:
-          - type: custom:bubble-card
-            card_type: separator
-            name: Home light
-            icon: mdi:home-lightbulb
+          - type: custom:expander-card
+            storage-id: light_home
+            expanded: false
+            title-card-clickable: true
             grid_options:
               columns: full
-          - type: heading
-            heading: Living room · Fridge
-            icon: mdi:fridge
-          # The light inside comes on slowly when a door opens. The same card is on the Appliances tab
-          - &fridge_brighten_gradually
-            <<: *fridge_switch_base
-            grid_options:
-              columns: 12
-              rows: 1
-            tap_action:
-              action: toggle
-            entity: switch.living_room_refrigerator_brighten_gradually
-            primary: Light brightens gradually
-            icon: mdi:lightbulb-on-50
-          - type: heading
-            heading: Thermostat screens
-            heading_style: subtitle
-          - &backlight_slider
-            <<: *bubble_slider_base
-            entity: light.thermostat_master_local_backlight
-            name: Master bathroom
-            icon: mdi:brightness-6
-            styles: |
-              .bubble-range-fill { background: var(--amber-color) !important; }
-            tap_action:
-              action: more-info
-            grid_options:
-              columns: 6
-              rows: 1
-          - <<: *bubble_slider_base
-            entity: light.thermostat_guest_local_backlight
-            name: Guest bathroom
-            icon: mdi:brightness-6
-            styles: |
-              .bubble-range-fill { background: var(--amber-color) !important; }
-            tap_action:
-              action: more-info
-            grid_options:
-              columns: 6
-              rows: 1
-          - <<: *toggle_base
-            tap_action: *toggle_tap_action
-            hold_action: *toggle_hold_action
-            type: *toggle_type
-            entity: automation.thermostat_screens_night_and_day_brightness
-            primary: Night dim and wakeup
-            secondary: "{{ 'On' if is_state(entity, 'on') else 'Off, screens stay as they are' }}"
-            icon: mdi:weather-night
-            color: "{{ 'green' if is_state(entity, 'on') else 'disabled' }}"
-            vertical: false
-            grid_options:
-              columns: 12
-              rows: 1
-          # Used at the next change: wakeup, 1 h after bedtime, Vacation on or off
-          - type: heading
-            heading: Scheduled brightness
-            heading_style: subtitle
-          - <<: *bubble_slider_base
-            entity: input_number.thermostat_backlight_master_day
-            name: Master · day
-            icon: mdi:brightness-6
-            styles: |
-              .bubble-range-fill { background: var(--yellow-color) !important; }
-            tap_action:
-              action: more-info
-            grid_options:
-              columns: 6
-              rows: 1
-          - <<: *bubble_slider_base
-            entity: input_number.thermostat_backlight_guest_day
-            name: Guest · day
-            icon: mdi:brightness-6
-            styles: |
-              .bubble-range-fill { background: var(--yellow-color) !important; }
-            tap_action:
-              action: more-info
-            grid_options:
-              columns: 6
-              rows: 1
-          - <<: *bubble_slider_base
-            entity: input_number.thermostat_backlight_master_night
-            name: Master · night
-            icon: mdi:brightness-6
-            styles: |
-              .bubble-range-fill { background: var(--yellow-color) !important; }
-            tap_action:
-              action: more-info
-            grid_options:
-              columns: 6
-              rows: 1
-          - <<: *bubble_slider_base
-            entity: input_number.thermostat_backlight_guest_night
-            name: Guest · night
-            icon: mdi:brightness-6
-            styles: |
-              .bubble-range-fill { background: var(--yellow-color) !important; }
-            tap_action:
-              action: more-info
-            grid_options:
-              columns: 6
-              rows: 1
-          - <<: *bubble_slider_base
-            entity: input_number.thermostat_backlight_master_vacation
-            name: Master · vacation
-            icon: mdi:brightness-6
-            styles: |
-              .bubble-range-fill { background: var(--yellow-color) !important; }
-            tap_action:
-              action: more-info
-            grid_options:
-              columns: 6
-              rows: 1
-          - <<: *bubble_slider_base
-            entity: input_number.thermostat_backlight_guest_vacation
-            name: Guest · vacation
-            icon: mdi:brightness-6
-            styles: |
-              .bubble-range-fill { background: var(--yellow-color) !important; }
-            tap_action:
-              action: more-info
-            grid_options:
-              columns: 6
-              rows: 1
+            title-card:
+              type: heading
+              heading: Home light
+              icon: mdi:home-lightbulb
+            cards:
+              - type: vertical-stack
+                cards:
+                  - type: heading
+                    heading: Living room · Fridge
+                    icon: mdi:fridge
+                  # The light inside comes on slowly when a door opens. The same card is on the Appliances tab
+                  - &fridge_brighten_gradually
+                    <<: *fridge_switch_base
+                    grid_options:
+                      columns: 12
+                      rows: 1
+                    tap_action:
+                      action: toggle
+                    entity: switch.living_room_refrigerator_brighten_gradually
+                    primary: Light brightens gradually
+                    icon: mdi:lightbulb-on-50
+                  - type: heading
+                    heading: Thermostat screens
+                    heading_style: subtitle
+                  - type: grid
+                    columns: 2
+                    square: false
+                    cards:
+                      - &backlight_slider
+                        <<: *bubble_slider_base
+                        entity: light.thermostat_master_local_backlight
+                        name: Master bathroom
+                        icon: mdi:brightness-6
+                        styles: |
+                          .bubble-range-fill { background: var(--amber-color) !important; }
+                        tap_action:
+                          action: more-info
+                        grid_options:
+                          columns: 6
+                          rows: 1
+                      - <<: *bubble_slider_base
+                        entity: light.thermostat_guest_local_backlight
+                        name: Guest bathroom
+                        icon: mdi:brightness-6
+                        styles: |
+                          .bubble-range-fill { background: var(--amber-color) !important; }
+                        tap_action:
+                          action: more-info
+                        grid_options:
+                          columns: 6
+                          rows: 1
+                  - <<: *toggle_base
+                    tap_action: *toggle_tap_action
+                    hold_action: *toggle_hold_action
+                    type: *toggle_type
+                    entity: automation.thermostat_screens_night_and_day_brightness
+                    primary: Night dim and wakeup
+                    secondary: "{{ 'On' if is_state(entity, 'on') else 'Off, screens stay as they are' }}"
+                    icon: mdi:weather-night
+                    color: "{{ 'green' if is_state(entity, 'on') else 'disabled' }}"
+                    vertical: false
+                    grid_options:
+                      columns: 12
+                      rows: 1
+                  # Used at the next change: wakeup, 1 h after bedtime, Vacation on or off
+                  - type: heading
+                    heading: Scheduled brightness
+                    heading_style: subtitle
+                  - type: grid
+                    columns: 2
+                    square: false
+                    cards:
+                      - <<: *bubble_slider_base
+                        entity: input_number.thermostat_backlight_master_day
+                        name: Master · day
+                        icon: mdi:brightness-6
+                        styles: |
+                          .bubble-range-fill { background: var(--yellow-color) !important; }
+                        tap_action:
+                          action: more-info
+                        grid_options:
+                          columns: 6
+                          rows: 1
+                      - <<: *bubble_slider_base
+                        entity: input_number.thermostat_backlight_guest_day
+                        name: Guest · day
+                        icon: mdi:brightness-6
+                        styles: |
+                          .bubble-range-fill { background: var(--yellow-color) !important; }
+                        tap_action:
+                          action: more-info
+                        grid_options:
+                          columns: 6
+                          rows: 1
+                  - type: grid
+                    columns: 2
+                    square: false
+                    cards:
+                      - <<: *bubble_slider_base
+                        entity: input_number.thermostat_backlight_master_night
+                        name: Master · night
+                        icon: mdi:brightness-6
+                        styles: |
+                          .bubble-range-fill { background: var(--yellow-color) !important; }
+                        tap_action:
+                          action: more-info
+                        grid_options:
+                          columns: 6
+                          rows: 1
+                      - <<: *bubble_slider_base
+                        entity: input_number.thermostat_backlight_guest_night
+                        name: Guest · night
+                        icon: mdi:brightness-6
+                        styles: |
+                          .bubble-range-fill { background: var(--yellow-color) !important; }
+                        tap_action:
+                          action: more-info
+                        grid_options:
+                          columns: 6
+                          rows: 1
+                  - type: grid
+                    columns: 2
+                    square: false
+                    cards:
+                      - <<: *bubble_slider_base
+                        entity: input_number.thermostat_backlight_master_vacation
+                        name: Master · vacation
+                        icon: mdi:brightness-6
+                        styles: |
+                          .bubble-range-fill { background: var(--yellow-color) !important; }
+                        tap_action:
+                          action: more-info
+                        grid_options:
+                          columns: 6
+                          rows: 1
+                      - <<: *bubble_slider_base
+                        entity: input_number.thermostat_backlight_guest_vacation
+                        name: Guest · vacation
+                        icon: mdi:brightness-6
+                        styles: |
+                          .bubble-range-fill { background: var(--yellow-color) !important; }
+                        tap_action:
+                          action: more-info
+                        grid_options:
+                          columns: 6
+                          rows: 1
 
       - type: grid
         cards:
-          # The Govee string lights (Govee cloud API, packages/balcony_lights.yaml) and the left socket of the balcony
-          # plug, which powers them. Hold the light for its colour.
-          # A change takes 3-5 s, the state is read every minute
-          - type: custom:bubble-card
-            card_type: separator
-            name: Balcony · Outdoor lights
-            icon: mdi:string-lights
+          - type: custom:expander-card
+            storage-id: light_balcony
+            expanded: false
+            title-card-clickable: true
             grid_options:
               columns: full
-          - &balcony_string_lights
-            type: custom:mushroom-template-card
-            entity: light.balcony_string_lights
-            primary: String lights
-            secondary: >-
-              {% if is_state(entity, 'on') %}{{ [1, (state_attr(entity, 'brightness') | int(0) / 2.55) | round] | max }} %
-              {% elif is_state(entity, 'off') %}Off
-              {% elif is_state('switch.balcony_plug_1', 'off') %}No power, the socket is off
-              {% else %}Unavailable
-              {% endif %}
-            icon: mdi:string-lights
-            color: "{{ 'yellow' if is_state(entity, 'on') else 'disabled' }}"
-            grid_options:
-              columns: 12
-              rows: 2
-            features_position: bottom
-            # Favourite colours are set in the light's more-info (hold), one colour for the whole string.
-            # No colour temperature slider: dragging it sends many commands, each takes seconds in the cloud
-            features:
-              - type: light-color-favorites
-            tap_action:
-              action: toggle
-            hold_action:
-              action: more-info
-          - &balcony_string_lights_slider
-            <<: *bubble_slider_base
-            grid_options:
-              columns: 12
-              rows: 1
-            entity: light.balcony_string_lights
-            name: Brightness
-            icon: mdi:brightness-6
-            styles: |
-              .bubble-range-fill { background: var(--yellow-color) !important; }
-            tap_action:
-              action: toggle
-            hold_action:
-              action: more-info
-          # Govee scenes (automations/balcony_lights.yaml), also the light's effects. Off goes back to the kept
-          # colour, a colour or brightness change and the off end the scene too
-          - &balcony_lights_scene
-            type: custom:mushroom-template-card
-            entity: input_select.balcony_lights_scene
-            primary: Scene
-            secondary: "{{ states(entity) }}"
-            icon: mdi:palette-swatch-variant
-            color: "{{ 'yellow' if not is_state(entity, 'Off') else 'disabled' }}"
-            features_position: bottom
-            features:
-              - type: select-options
-            grid_options:
-              columns: 12
-              rows: 2
-            tap_action:
-              action: more-info
-          # Music mode (automations/balcony_lights.yaml): the lights react to sound from their microphone on the
-          # balcony. A scene, a colour change and the off end it, Off goes back to the kept colour
-          - &balcony_lights_music
-            type: custom:mushroom-template-card
-            entity: input_select.balcony_lights_music
-            primary: Music mode
-            secondary: "{{ states(entity) }}"
-            icon: mdi:music-note
-            color: "{{ 'yellow' if not is_state(entity, 'Off') else 'disabled' }}"
-            features_position: bottom
-            features:
-              - type: select-options
-            grid_options:
-              columns: 12
-              rows: 2
-            tap_action:
-              action: more-info
-          - &balcony_lights_music_sensitivity
-            <<: *bubble_slider_base
-            entity: input_number.balcony_lights_music_sensitivity
-            name: Sensitivity
-            icon: mdi:microphone
-            styles: |
-              .bubble-range-fill { background: var(--yellow-color) !important; }
-            tap_action:
-              action: more-info
-            grid_options:
-              columns: 6
-              rows: 1
-          - &balcony_lights_music_auto_color
-            <<: *toggle_base
-            hold_action: *toggle_hold_action
-            type: *toggle_type
-            entity: input_boolean.balcony_lights_music_auto_color
-            primary: Music mode
-            secondary: "{{ 'Lights pick' if is_state(entity, 'on') else 'Light colour' }}"
-            icon: mdi:palette
-            color: "{{ 'yellow' if is_state(entity, 'on') else 'disabled' }}"
-            vertical: false
-            grid_options:
-              columns: 6
-              rows: 2
-            tap_action:
-              action: toggle
-          - <<: *toggle_base
-            hold_action: *toggle_hold_action
-            type: *toggle_type
-            entity: switch.balcony_plug_1
-            primary: Power (left socket)
-            secondary: >-
-              {% if is_state(entity, 'on') %}On · {{ states('sensor.balcony_plug_power') }} W
-              {% elif is_state(entity, 'off') %}Off
-              {% else %}Unavailable
-              {% endif %}
-            icon: mdi:string-lights
-            color: "{{ 'yellow' if is_state(entity, 'on') else 'disabled' }}"
-            vertical: false
-            grid_options:
-              columns: 6
-              rows: 1
-            tap_action:
-              action: toggle
-          # The tree effect -> balcony scene table of Match the tree, the current effect is coloured
-          - type: custom:bubble-card
-            card_type: button
-            button_type: name
-            name: Tree effect → balcony scene
-            icon: mdi:pine-tree
-            button_action:
-              tap_action:
-                action: navigate
-                navigation_path: "#tree-balcony"
-            tap_action:
-              action: navigate
-              navigation_path: "#tree-balcony"
-            grid_options:
-              columns: 12
-              rows: 1
+            title-card:
+              type: heading
+              heading: Balcony · Outdoor lights
+              icon: mdi:string-lights
+            cards:
+              - type: vertical-stack
+                cards:
+                  - &balcony_string_lights
+                    type: custom:mushroom-template-card
+                    entity: light.balcony_string_lights
+                    primary: String lights
+                    secondary: >-
+                      {% if is_state(entity, 'on') %}{{ [1, (state_attr(entity, 'brightness') | int(0) / 2.55) | round] | max }} %
+                      {% elif is_state(entity, 'off') %}Off
+                      {% elif is_state('switch.balcony_plug_1', 'off') %}No power, the socket is off
+                      {% else %}Unavailable
+                      {% endif %}
+                    icon: mdi:string-lights
+                    color: "{{ 'yellow' if is_state(entity, 'on') else 'disabled' }}"
+                    grid_options:
+                      columns: 12
+                      rows: 2
+                    features_position: bottom
+                    # Favourite colours are set in the light's more-info (hold), one colour for the whole string.
+                    # No colour temperature slider: dragging it sends many commands, each takes seconds in the cloud
+                    features:
+                      - type: light-color-favorites
+                    tap_action:
+                      action: toggle
+                    hold_action:
+                      action: more-info
+                  - &balcony_string_lights_slider
+                    <<: *bubble_slider_base
+                    grid_options:
+                      columns: 12
+                      rows: 1
+                    entity: light.balcony_string_lights
+                    name: Brightness
+                    icon: mdi:brightness-6
+                    styles: |
+                      .bubble-range-fill { background: var(--yellow-color) !important; }
+                    tap_action:
+                      action: toggle
+                    hold_action:
+                      action: more-info
+                  # Govee scenes (automations/balcony_lights.yaml), also the light's effects. Off goes back to the kept
+                  # colour, a colour or brightness change and the off end the scene too
+                  - &balcony_lights_scene
+                    type: custom:mushroom-template-card
+                    entity: input_select.balcony_lights_scene
+                    primary: Scene
+                    secondary: "{{ states(entity) }}"
+                    icon: mdi:palette-swatch-variant
+                    color: "{{ 'yellow' if not is_state(entity, 'Off') else 'disabled' }}"
+                    features_position: bottom
+                    features:
+                      - type: select-options
+                    grid_options:
+                      columns: 12
+                      rows: 2
+                    tap_action:
+                      action: more-info
+                  # Music mode (automations/balcony_lights.yaml): the lights react to sound from their microphone on the
+                  # balcony. A scene, a colour change and the off end it, Off goes back to the kept colour
+                  - &balcony_lights_music
+                    type: custom:mushroom-template-card
+                    entity: input_select.balcony_lights_music
+                    primary: Music mode
+                    secondary: "{{ states(entity) }}"
+                    icon: mdi:music-note
+                    color: "{{ 'yellow' if not is_state(entity, 'Off') else 'disabled' }}"
+                    features_position: bottom
+                    features:
+                      - type: select-options
+                    grid_options:
+                      columns: 12
+                      rows: 2
+                    tap_action:
+                      action: more-info
+                  - type: grid
+                    columns: 2
+                    square: false
+                    cards:
+                      - &balcony_lights_music_sensitivity
+                        <<: *bubble_slider_base
+                        entity: input_number.balcony_lights_music_sensitivity
+                        name: Sensitivity
+                        icon: mdi:microphone
+                        styles: |
+                          .bubble-range-fill { background: var(--yellow-color) !important; }
+                        tap_action:
+                          action: more-info
+                        grid_options:
+                          columns: 6
+                          rows: 1
+                      - &balcony_lights_music_auto_color
+                        <<: *toggle_base
+                        hold_action: *toggle_hold_action
+                        type: *toggle_type
+                        entity: input_boolean.balcony_lights_music_auto_color
+                        primary: Music mode
+                        secondary: "{{ 'Lights pick' if is_state(entity, 'on') else 'Light colour' }}"
+                        icon: mdi:palette
+                        color: "{{ 'yellow' if is_state(entity, 'on') else 'disabled' }}"
+                        vertical: false
+                        grid_options:
+                          columns: 6
+                          rows: 2
+                        tap_action:
+                          action: toggle
+                  - type: grid
+                    columns: 2
+                    square: false
+                    cards:
+                      - <<: *toggle_base
+                        hold_action: *toggle_hold_action
+                        type: *toggle_type
+                        entity: switch.balcony_plug_1
+                        primary: Power (left socket)
+                        secondary: >-
+                          {% if is_state(entity, 'on') %}On · {{ states('sensor.balcony_plug_power') }} W
+                          {% elif is_state(entity, 'off') %}Off
+                          {% else %}Unavailable
+                          {% endif %}
+                        icon: mdi:string-lights
+                        color: "{{ 'yellow' if is_state(entity, 'on') else 'disabled' }}"
+                        vertical: false
+                        grid_options:
+                          columns: 6
+                          rows: 1
+                        tap_action:
+                          action: toggle
+                  # The tree effect -> balcony scene table of Match the tree, the current effect is coloured
+                  - type: custom:bubble-card
+                    card_type: button
+                    button_type: name
+                    name: Tree effect → balcony scene
+                    icon: mdi:pine-tree
+                    button_action:
+                      tap_action:
+                        action: navigate
+                        navigation_path: "#tree-balcony"
+                    tap_action:
+                      action: navigate
+                      navigation_path: "#tree-balcony"
+                    grid_options:
+                      columns: 12
+                      rows: 1
+                  # The balcony lights' automations, the same switches as on the Schedules tab (they are defined here)
+                  - type: heading
+                    heading: Automations
+                    heading_style: subtitle
+                  - type: grid
+                    columns: 2
+                    square: false
+                    cards:
+                      - &balcony_auto_on_in_the_evening_off_before_sunrise
+                        <<: *sched_toggle_base
+                        tap_action: *toggle_tap_action
+                        hold_action: *toggle_hold_action
+                        type: *toggle_type
+                        entity: automation.balcony_lights_on_in_the_evening_off_before_sunrise
+                        primary: Balcony lights schedule
+                        secondary: >-
+                          {{ 'Balcony · ' ~ ('Off' if is_state(entity, 'off') else 'On · ' ~ as_timestamp(states('sensor.time_balcony_lights_on'), 0) | timestamp_custom('%H:%M')
+                             ~ '–' ~ as_timestamp(states('sensor.time_balcony_lights_off'), 0) | timestamp_custom('%H:%M')) }}
+                        color: *toggle_color
+                        icon: mdi:string-lights
+                        vertical: false
+                        grid_options:
+                          columns: 6
+                          rows: 1
+                      - &balcony_auto_10_on_vacation
+                        <<: *sched_toggle_base
+                        tap_action: *toggle_tap_action
+                        hold_action: *toggle_hold_action
+                        type: *toggle_type
+                        entity: automation.balcony_lights_10_on_vacation
+                        primary: Balcony lights 10 % on Vacation
+                        secondary: "{{ 'Balcony · ' ~ ('On' if is_state(entity, 'on') else 'Off') }}"
+                        color: *toggle_color
+                        icon: mdi:airplane
+                        vertical: false
+                        grid_options:
+                          columns: 6
+                          rows: 1
+                  - type: grid
+                    columns: 2
+                    square: false
+                    cards:
+                      # Event scenes of the balcony lights (automations/balcony_lights.yaml), the list and order are in the hint
+                      - &balcony_auto_match_the_tree
+                        <<: *sched_toggle_base
+                        tap_action: *toggle_tap_action
+                        hold_action: *toggle_hold_action
+                        type: custom:frog-bar-card
+                        bar: null
+                        hint: |-
+                          The balcony lights play the scene the table below gives for the Twinkly tree's effect, and the next one when the tree changes it.
+                          Only while the tree is online and the lights' schedule runs (Times), and the blinds are open by their schedule (Times) or the hookah's coals heat or their lease runs.
+                          On 24-26.12, 31.12 and 01.01 all the time, the blinds and coals don't count. An effect without a scene, the tree off or offline, or outside those times: the events pick the scene.
+                          It replaces only a scene the automations picked, not one picked by hand
+                        entity: automation.balcony_lights_match_the_tree
+                        primary: Match the tree
+                        secondary: >-
+                          {% set scene = states('input_select.balcony_lights_tree_' ~ (states('input_select.twinkly_effect') | slugify)) %}
+                          {{ 'Off' if is_state(entity, 'off') else 'On · ' ~ states('input_select.twinkly_effect') ~ ' → ' ~ (scene if scene not in ['Off', 'unknown'] else 'no scene') }}
+                        color: *toggle_color
+                        icon: mdi:pine-tree
+                        vertical: false
+                        grid_options:
+                          columns: 6
+                          rows: 1
+                      - &balcony_auto_new_year
+                        <<: *sched_toggle_base
+                        tap_action: *toggle_tap_action
+                        hold_action: *toggle_hold_action
+                        type: custom:frog-bar-card
+                        bar: null
+                        hint: |-
+                          With the tree's New Year countdown on 31.12: the New Year DIY scene from 23:59:50 to 00:00:05, Fireworks for 30 s, then the scene from before.
+                          Govee commands go out 3 s early, as the cloud takes a few seconds
+                        entity: automation.balcony_lights_new_year
+                        primary: New Year
+                        secondary: "{{ 'Balcony · ' ~ ('On' if is_state(entity, 'on') else 'Off') }}"
+                        color: *toggle_color
+                        icon: mdi:party-popper
+                        vertical: false
+                        grid_options:
+                          columns: 6
+                          rows: 1
+                  - type: grid
+                    columns: 2
+                    square: false
+                    cards:
+                      - &balcony_auto_event_christmas_gift
+                        <<: *sched_toggle_base
+                        tap_action: *toggle_tap_action
+                        hold_action: *toggle_hold_action
+                        type: custom:frog-bar-card
+                        bar: null
+                        hint: &balcony_events_hint |-
+                          The balcony lights' event scenes, at every turn on, the first one from the top that applies and has its switch on.
+                          Above all of them: the tree's effect, while Match the tree is on (its table on the Light & media tab):
+                          1. Christmas Gift: Christmas 24-26.12 and New Year 31.12-01.01
+                          2. Birthday: the two birthdays under Times
+                          3. Polish flag (DIY scene): Independence Day 11.11 and the majówka 01-03.05
+                          4. White-red-white (snapshot bchb): 25.03
+                          5. Halloween: 31.10 and 01.11
+                          6. Easter: the Saturday before to Easter Monday
+                          7. Valentine's Day: 14.02
+                          8. Beer Festival: Oktoberfest, the Saturday after 15.09 to the first Sunday of October (at least 03.10)
+                          9. Thunderstorm: while met.no shows lightning at home
+                          10. Christmas Decor: all December and January
+                          11. Fall: all October
+                          12. White Light: any other day
+                          When an event starts or ends while the lights are on, the scene changes only if the events picked the running one
+                        entity: automation.balcony_lights_event_christmas_gift
+                        primary: "Christmas Gift"
+                        secondary: "{{ 'Balcony scene · ' ~ ('On' if is_state(entity, 'on') else 'Off') }}"
+                        color: *toggle_color
+                        icon: mdi:gift
+                        vertical: false
+                        grid_options:
+                          columns: 6
+                          rows: 1
+                      - &balcony_auto_event_birthday
+                        <<: *sched_toggle_base
+                        tap_action: *toggle_tap_action
+                        hold_action: *toggle_hold_action
+                        type: custom:frog-bar-card
+                        bar: null
+                        hint: *balcony_events_hint
+                        entity: automation.balcony_lights_event_birthday
+                        primary: "Birthday"
+                        secondary: "{{ 'Balcony scene · ' ~ ('On' if is_state(entity, 'on') else 'Off') }}"
+                        color: *toggle_color
+                        icon: mdi:cake-variant
+                        vertical: false
+                        grid_options:
+                          columns: 6
+                          rows: 1
+                  - type: grid
+                    columns: 2
+                    square: false
+                    cards:
+                      - &balcony_auto_event_polish_flag
+                        <<: *sched_toggle_base
+                        tap_action: *toggle_tap_action
+                        hold_action: *toggle_hold_action
+                        type: custom:frog-bar-card
+                        bar: null
+                        hint: *balcony_events_hint
+                        entity: automation.balcony_lights_event_polish_flag
+                        primary: "Polish flag"
+                        secondary: "{{ 'Balcony scene · ' ~ ('On' if is_state(entity, 'on') else 'Off') }}"
+                        color: *toggle_color
+                        icon: mdi:flag
+                        vertical: false
+                        grid_options:
+                          columns: 6
+                          rows: 1
+                      - &balcony_auto_event_march_25
+                        <<: *sched_toggle_base
+                        tap_action: *toggle_tap_action
+                        hold_action: *toggle_hold_action
+                        type: custom:frog-bar-card
+                        bar: null
+                        hint: *balcony_events_hint
+                        entity: automation.balcony_lights_event_march_25
+                        primary: "25 March"
+                        secondary: "{{ 'Balcony scene · ' ~ ('On' if is_state(entity, 'on') else 'Off') }}"
+                        color: *toggle_color
+                        icon: mdi:flag-variant
+                        vertical: false
+                        grid_options:
+                          columns: 6
+                          rows: 1
+                  - type: grid
+                    columns: 2
+                    square: false
+                    cards:
+                      - &balcony_auto_event_halloween
+                        <<: *sched_toggle_base
+                        tap_action: *toggle_tap_action
+                        hold_action: *toggle_hold_action
+                        type: custom:frog-bar-card
+                        bar: null
+                        hint: *balcony_events_hint
+                        entity: automation.balcony_lights_event_halloween
+                        primary: "Halloween"
+                        secondary: "{{ 'Balcony scene · ' ~ ('On' if is_state(entity, 'on') else 'Off') }}"
+                        color: *toggle_color
+                        icon: mdi:halloween
+                        vertical: false
+                        grid_options:
+                          columns: 6
+                          rows: 1
+                      - &balcony_auto_event_easter
+                        <<: *sched_toggle_base
+                        tap_action: *toggle_tap_action
+                        hold_action: *toggle_hold_action
+                        type: custom:frog-bar-card
+                        bar: null
+                        hint: *balcony_events_hint
+                        entity: automation.balcony_lights_event_easter
+                        primary: "Easter"
+                        secondary: "{{ 'Balcony scene · ' ~ ('On' if is_state(entity, 'on') else 'Off') }}"
+                        color: *toggle_color
+                        icon: mdi:egg-easter
+                        vertical: false
+                        grid_options:
+                          columns: 6
+                          rows: 1
+                  - type: grid
+                    columns: 2
+                    square: false
+                    cards:
+                      - &balcony_auto_event_valentine
+                        <<: *sched_toggle_base
+                        tap_action: *toggle_tap_action
+                        hold_action: *toggle_hold_action
+                        type: custom:frog-bar-card
+                        bar: null
+                        hint: *balcony_events_hint
+                        entity: automation.balcony_lights_event_valentine
+                        primary: "Valentine's Day"
+                        secondary: "{{ 'Balcony scene · ' ~ ('On' if is_state(entity, 'on') else 'Off') }}"
+                        color: *toggle_color
+                        icon: mdi:heart
+                        vertical: false
+                        grid_options:
+                          columns: 6
+                          rows: 1
+                      - &balcony_auto_event_oktoberfest
+                        <<: *sched_toggle_base
+                        tap_action: *toggle_tap_action
+                        hold_action: *toggle_hold_action
+                        type: custom:frog-bar-card
+                        bar: null
+                        hint: *balcony_events_hint
+                        entity: automation.balcony_lights_event_oktoberfest
+                        primary: "Oktoberfest"
+                        secondary: "{{ 'Balcony scene · ' ~ ('On' if is_state(entity, 'on') else 'Off') }}"
+                        color: *toggle_color
+                        icon: mdi:glass-mug-variant
+                        vertical: false
+                        grid_options:
+                          columns: 6
+                          rows: 1
+                  - type: grid
+                    columns: 2
+                    square: false
+                    cards:
+                      - &balcony_auto_event_thunderstorm
+                        <<: *sched_toggle_base
+                        tap_action: *toggle_tap_action
+                        hold_action: *toggle_hold_action
+                        type: custom:frog-bar-card
+                        bar: null
+                        hint: *balcony_events_hint
+                        entity: automation.balcony_lights_event_thunderstorm
+                        primary: "Thunderstorm"
+                        secondary: "{{ 'Balcony scene · ' ~ ('On' if is_state(entity, 'on') else 'Off') }}"
+                        color: *toggle_color
+                        icon: mdi:weather-lightning
+                        vertical: false
+                        grid_options:
+                          columns: 6
+                          rows: 1
+                      - &balcony_auto_event_christmas_decor
+                        <<: *sched_toggle_base
+                        tap_action: *toggle_tap_action
+                        hold_action: *toggle_hold_action
+                        type: custom:frog-bar-card
+                        bar: null
+                        hint: *balcony_events_hint
+                        entity: automation.balcony_lights_event_christmas_decor
+                        primary: "Christmas Decor"
+                        secondary: "{{ 'Balcony scene · ' ~ ('On' if is_state(entity, 'on') else 'Off') }}"
+                        color: *toggle_color
+                        icon: mdi:pine-tree
+                        vertical: false
+                        grid_options:
+                          columns: 6
+                          rows: 1
+                  - type: grid
+                    columns: 2
+                    square: false
+                    cards:
+                      - &balcony_auto_event_fall
+                        <<: *sched_toggle_base
+                        tap_action: *toggle_tap_action
+                        hold_action: *toggle_hold_action
+                        type: custom:frog-bar-card
+                        bar: null
+                        hint: *balcony_events_hint
+                        entity: automation.balcony_lights_event_fall
+                        primary: "Fall"
+                        secondary: "{{ 'Balcony scene · ' ~ ('On' if is_state(entity, 'on') else 'Off') }}"
+                        color: *toggle_color
+                        icon: mdi:leaf-maple
+                        vertical: false
+                        grid_options:
+                          columns: 6
+                          rows: 1
+                      - &balcony_auto_event_white_light
+                        <<: *sched_toggle_base
+                        tap_action: *toggle_tap_action
+                        hold_action: *toggle_hold_action
+                        type: custom:frog-bar-card
+                        bar: null
+                        hint: *balcony_events_hint
+                        entity: automation.balcony_lights_event_white_light
+                        primary: "White Light"
+                        secondary: "{{ 'Balcony scene · ' ~ ('On' if is_state(entity, 'on') else 'Off') }}"
+                        color: *toggle_color
+                        icon: mdi:lightbulb-on-outline
+                        vertical: false
+                        grid_options:
+                          columns: 6
+                          rows: 1
           - type: custom:bubble-card
             card_type: pop-up
             hash: "#tree-balcony"
@@ -3222,820 +3609,578 @@ views:
                       rows: 2
                     tap_action:
                       action: more-info
-          # The balcony lights' automations, the same switches as on the Schedules tab (they are defined here)
-          - type: heading
-            heading: Automations
-            heading_style: subtitle
-          - &balcony_auto_on_in_the_evening_off_before_sunrise
-            <<: *sched_toggle_base
-            tap_action: *toggle_tap_action
-            hold_action: *toggle_hold_action
-            type: *toggle_type
-            entity: automation.balcony_lights_on_in_the_evening_off_before_sunrise
-            primary: Balcony lights schedule
-            secondary: >-
-              {{ 'Balcony · ' ~ ('Off' if is_state(entity, 'off') else 'On · ' ~ as_timestamp(states('sensor.time_balcony_lights_on'), 0) | timestamp_custom('%H:%M')
-                 ~ '–' ~ as_timestamp(states('sensor.time_balcony_lights_off'), 0) | timestamp_custom('%H:%M')) }}
-            color: *toggle_color
-            icon: mdi:string-lights
-            vertical: false
-            grid_options:
-              columns: 6
-              rows: 1
-          - &balcony_auto_10_on_vacation
-            <<: *sched_toggle_base
-            tap_action: *toggle_tap_action
-            hold_action: *toggle_hold_action
-            type: *toggle_type
-            entity: automation.balcony_lights_10_on_vacation
-            primary: Balcony lights 10 % on Vacation
-            secondary: "{{ 'Balcony · ' ~ ('On' if is_state(entity, 'on') else 'Off') }}"
-            color: *toggle_color
-            icon: mdi:airplane
-            vertical: false
-            grid_options:
-              columns: 6
-              rows: 1
-          # Event scenes of the balcony lights (automations/balcony_lights.yaml), the list and order are in the hint
-          - &balcony_auto_match_the_tree
-            <<: *sched_toggle_base
-            tap_action: *toggle_tap_action
-            hold_action: *toggle_hold_action
-            type: custom:frog-bar-card
-            bar: null
-            hint: |-
-              The balcony lights play the scene the table below gives for the Twinkly tree's effect, and the next one when the tree changes it.
-              Only while the tree is online and the lights' schedule runs (Times), and the blinds are open by their schedule (Times) or the hookah's coals heat or their lease runs.
-              On 24-26.12, 31.12 and 01.01 all the time, the blinds and coals don't count. An effect without a scene, the tree off or offline, or outside those times: the events pick the scene.
-              It replaces only a scene the automations picked, not one picked by hand
-            entity: automation.balcony_lights_match_the_tree
-            primary: Match the tree
-            secondary: >-
-              {% set scene = states('input_select.balcony_lights_tree_' ~ (states('input_select.twinkly_effect') | slugify)) %}
-              {{ 'Off' if is_state(entity, 'off') else 'On · ' ~ states('input_select.twinkly_effect') ~ ' → ' ~ (scene if scene not in ['Off', 'unknown'] else 'no scene') }}
-            color: *toggle_color
-            icon: mdi:pine-tree
-            vertical: false
-            grid_options:
-              columns: 6
-              rows: 1
-          - &balcony_auto_new_year
-            <<: *sched_toggle_base
-            tap_action: *toggle_tap_action
-            hold_action: *toggle_hold_action
-            type: custom:frog-bar-card
-            bar: null
-            hint: |-
-              With the tree's New Year countdown on 31.12: the New Year DIY scene from 23:59:50 to 00:00:05, Fireworks for 30 s, then the scene from before.
-              Govee commands go out 3 s early, as the cloud takes a few seconds
-            entity: automation.balcony_lights_new_year
-            primary: New Year
-            secondary: "{{ 'Balcony · ' ~ ('On' if is_state(entity, 'on') else 'Off') }}"
-            color: *toggle_color
-            icon: mdi:party-popper
-            vertical: false
-            grid_options:
-              columns: 6
-              rows: 1
-          - &balcony_auto_event_christmas_gift
-            <<: *sched_toggle_base
-            tap_action: *toggle_tap_action
-            hold_action: *toggle_hold_action
-            type: custom:frog-bar-card
-            bar: null
-            hint: &balcony_events_hint |-
-              The balcony lights' event scenes, at every turn on, the first one from the top that applies and has its switch on.
-              Above all of them: the tree's effect, while Match the tree is on (its table on the Light & media tab):
-              1. Christmas Gift: Christmas 24-26.12 and New Year 31.12-01.01
-              2. Birthday: the two birthdays under Times
-              3. Polish flag (DIY scene): Independence Day 11.11 and the majówka 01-03.05
-              4. White-red-white (snapshot bchb): 25.03
-              5. Halloween: 31.10 and 01.11
-              6. Easter: the Saturday before to Easter Monday
-              7. Valentine's Day: 14.02
-              8. Beer Festival: Oktoberfest, the Saturday after 15.09 to the first Sunday of October (at least 03.10)
-              9. Thunderstorm: while met.no shows lightning at home
-              10. Christmas Decor: all December and January
-              11. Fall: all October
-              12. White Light: any other day
-              When an event starts or ends while the lights are on, the scene changes only if the events picked the running one
-            entity: automation.balcony_lights_event_christmas_gift
-            primary: "Christmas Gift"
-            secondary: "{{ 'Balcony scene · ' ~ ('On' if is_state(entity, 'on') else 'Off') }}"
-            color: *toggle_color
-            icon: mdi:gift
-            vertical: false
-            grid_options:
-              columns: 6
-              rows: 1
-          - &balcony_auto_event_birthday
-            <<: *sched_toggle_base
-            tap_action: *toggle_tap_action
-            hold_action: *toggle_hold_action
-            type: custom:frog-bar-card
-            bar: null
-            hint: *balcony_events_hint
-            entity: automation.balcony_lights_event_birthday
-            primary: "Birthday"
-            secondary: "{{ 'Balcony scene · ' ~ ('On' if is_state(entity, 'on') else 'Off') }}"
-            color: *toggle_color
-            icon: mdi:cake-variant
-            vertical: false
-            grid_options:
-              columns: 6
-              rows: 1
-          - &balcony_auto_event_polish_flag
-            <<: *sched_toggle_base
-            tap_action: *toggle_tap_action
-            hold_action: *toggle_hold_action
-            type: custom:frog-bar-card
-            bar: null
-            hint: *balcony_events_hint
-            entity: automation.balcony_lights_event_polish_flag
-            primary: "Polish flag"
-            secondary: "{{ 'Balcony scene · ' ~ ('On' if is_state(entity, 'on') else 'Off') }}"
-            color: *toggle_color
-            icon: mdi:flag
-            vertical: false
-            grid_options:
-              columns: 6
-              rows: 1
-          - &balcony_auto_event_march_25
-            <<: *sched_toggle_base
-            tap_action: *toggle_tap_action
-            hold_action: *toggle_hold_action
-            type: custom:frog-bar-card
-            bar: null
-            hint: *balcony_events_hint
-            entity: automation.balcony_lights_event_march_25
-            primary: "25 March"
-            secondary: "{{ 'Balcony scene · ' ~ ('On' if is_state(entity, 'on') else 'Off') }}"
-            color: *toggle_color
-            icon: mdi:flag-variant
-            vertical: false
-            grid_options:
-              columns: 6
-              rows: 1
-          - &balcony_auto_event_halloween
-            <<: *sched_toggle_base
-            tap_action: *toggle_tap_action
-            hold_action: *toggle_hold_action
-            type: custom:frog-bar-card
-            bar: null
-            hint: *balcony_events_hint
-            entity: automation.balcony_lights_event_halloween
-            primary: "Halloween"
-            secondary: "{{ 'Balcony scene · ' ~ ('On' if is_state(entity, 'on') else 'Off') }}"
-            color: *toggle_color
-            icon: mdi:halloween
-            vertical: false
-            grid_options:
-              columns: 6
-              rows: 1
-          - &balcony_auto_event_easter
-            <<: *sched_toggle_base
-            tap_action: *toggle_tap_action
-            hold_action: *toggle_hold_action
-            type: custom:frog-bar-card
-            bar: null
-            hint: *balcony_events_hint
-            entity: automation.balcony_lights_event_easter
-            primary: "Easter"
-            secondary: "{{ 'Balcony scene · ' ~ ('On' if is_state(entity, 'on') else 'Off') }}"
-            color: *toggle_color
-            icon: mdi:egg-easter
-            vertical: false
-            grid_options:
-              columns: 6
-              rows: 1
-          - &balcony_auto_event_valentine
-            <<: *sched_toggle_base
-            tap_action: *toggle_tap_action
-            hold_action: *toggle_hold_action
-            type: custom:frog-bar-card
-            bar: null
-            hint: *balcony_events_hint
-            entity: automation.balcony_lights_event_valentine
-            primary: "Valentine's Day"
-            secondary: "{{ 'Balcony scene · ' ~ ('On' if is_state(entity, 'on') else 'Off') }}"
-            color: *toggle_color
-            icon: mdi:heart
-            vertical: false
-            grid_options:
-              columns: 6
-              rows: 1
-          - &balcony_auto_event_oktoberfest
-            <<: *sched_toggle_base
-            tap_action: *toggle_tap_action
-            hold_action: *toggle_hold_action
-            type: custom:frog-bar-card
-            bar: null
-            hint: *balcony_events_hint
-            entity: automation.balcony_lights_event_oktoberfest
-            primary: "Oktoberfest"
-            secondary: "{{ 'Balcony scene · ' ~ ('On' if is_state(entity, 'on') else 'Off') }}"
-            color: *toggle_color
-            icon: mdi:glass-mug-variant
-            vertical: false
-            grid_options:
-              columns: 6
-              rows: 1
-          - &balcony_auto_event_thunderstorm
-            <<: *sched_toggle_base
-            tap_action: *toggle_tap_action
-            hold_action: *toggle_hold_action
-            type: custom:frog-bar-card
-            bar: null
-            hint: *balcony_events_hint
-            entity: automation.balcony_lights_event_thunderstorm
-            primary: "Thunderstorm"
-            secondary: "{{ 'Balcony scene · ' ~ ('On' if is_state(entity, 'on') else 'Off') }}"
-            color: *toggle_color
-            icon: mdi:weather-lightning
-            vertical: false
-            grid_options:
-              columns: 6
-              rows: 1
-          - &balcony_auto_event_christmas_decor
-            <<: *sched_toggle_base
-            tap_action: *toggle_tap_action
-            hold_action: *toggle_hold_action
-            type: custom:frog-bar-card
-            bar: null
-            hint: *balcony_events_hint
-            entity: automation.balcony_lights_event_christmas_decor
-            primary: "Christmas Decor"
-            secondary: "{{ 'Balcony scene · ' ~ ('On' if is_state(entity, 'on') else 'Off') }}"
-            color: *toggle_color
-            icon: mdi:pine-tree
-            vertical: false
-            grid_options:
-              columns: 6
-              rows: 1
-          - &balcony_auto_event_fall
-            <<: *sched_toggle_base
-            tap_action: *toggle_tap_action
-            hold_action: *toggle_hold_action
-            type: custom:frog-bar-card
-            bar: null
-            hint: *balcony_events_hint
-            entity: automation.balcony_lights_event_fall
-            primary: "Fall"
-            secondary: "{{ 'Balcony scene · ' ~ ('On' if is_state(entity, 'on') else 'Off') }}"
-            color: *toggle_color
-            icon: mdi:leaf-maple
-            vertical: false
-            grid_options:
-              columns: 6
-              rows: 1
-          - &balcony_auto_event_white_light
-            <<: *sched_toggle_base
-            tap_action: *toggle_tap_action
-            hold_action: *toggle_hold_action
-            type: custom:frog-bar-card
-            bar: null
-            hint: *balcony_events_hint
-            entity: automation.balcony_lights_event_white_light
-            primary: "White Light"
-            secondary: "{{ 'Balcony scene · ' ~ ('On' if is_state(entity, 'on') else 'Off') }}"
-            color: *toggle_color
-            icon: mdi:lightbulb-on-outline
-            vertical: false
-            grid_options:
-              columns: 6
-              rows: 1
-          - type: custom:bubble-card
-            card_type: separator
-            name: Office · Cube Matrix
-            icon: mdi:cube-outline
+          - type: custom:expander-card
+            storage-id: light_cube
+            expanded: false
+            title-card-clickable: true
             grid_options:
               columns: full
-          # Live pixels from the integration's own card (v0.2.0+), it loads by itself
-          - type: custom:cubematrix-card
-            entity: light.cube_matrix_192_168_101_121
-            grid_options:
-              columns: 6
-              rows: 3
-          - &cube_slider
-            <<: *bubble_slider_base
-            entity: light.cube_matrix_192_168_101_121
-            name: Cube Matrix
-            icon: mdi:cube-outline
-            styles: |
-              .bubble-range-fill { background: var(--yellow-color) !important; }
-            tap_action:
-              action: toggle
-            hold_action:
-              action: more-info
-            grid_options:
-              columns: 6
-              rows: 1
-          - type: custom:mushroom-template-card
-            entity: select.cube_matrix_192_168_101_121_background
-            primary: Background
-            secondary: "{{ states(entity) }}"
-            icon: mdi:image-filter-hdr
-            color: yellow
-            features_position: bottom
-            features:
-              - type: select-options
-            tap_action:
-              action: more-info
-            grid_options:
-              columns: 6
-              rows: 2
-          - <<: *run_base
-            hold_action:
-              action: more-info
-            entity: script.cube_wake
-            primary: Frogs
-            icon: frog:frog-face
-            color: blue
-            tap_action:
-              action: perform-action
-              perform_action: script.turn_on
-              target:
-                entity_id: script.cube_wake
-            grid_options:
-              columns: 12
-              rows: 1
-          - type: heading
-            heading: Automations
-            heading_style: subtitle
-          - &cube_automation
-            <<: &cube_automation_base
-              <<: *toggle_base
-              tap_action: *toggle_tap_action
-              hold_action: *toggle_hold_action
-              vertical: false
-            grid_options:
-              columns: 6
-              rows: 1
-            type: *toggle_type
-            color: *toggle_color
-            secondary: *toggle_secondary
-            entity: automation.cube_another_frog_every_hour
-            primary: Frog every hour
-            icon: frog:frog-face
-          # On means paused: the switch shows On while the signs play
-          - <<: *cube_automation_base
-            grid_options:
-              columns: 6
-              rows: 1
-            entity: input_boolean.cube_events_paused
-            primary: Event animations
-            icon: mdi:animation-play
-            secondary: &paused_secondary "{{ 'Off' if is_state(entity, 'on') else 'On' }}"
-            color: &paused_color "{{ 'disabled' if is_state(entity, 'on') else 'green' }}"
-            # frog-bar-card for its hint, no bar
-            type: custom:frog-bar-card
-            bar: null
-            hint: &cube_event_animations_hint |-
-              A short animation on the cube (and the Twinkly tree, where it is picked) when:
-              • the desk goes up or down
-              • the blinds move, any move from HA (also the door, the slats and the robot raising them)
-              • the curtains open or close
-              • Day off, Vacation or Guests is turned on or off by hand
-              • the TV starts playing a cast
-              • the coffee is ready
-              • the robot vacuum finished its job
-              • the printer starts printing
-              Each one is a row on the Notifications tab: its cube and tree animations, how long, and who else gets it.
-              The washing machine, the dryer, the robot's errors and the meeting sign have their own rows there and don't need this switch
-          - <<: *cube_automation_base
-            grid_options:
-              columns: 6
-              rows: 1
-            type: *toggle_type
-            color: *toggle_color
-            secondary: *toggle_secondary
-            entity: automation.cube_green_dot_at_night_and_on_vacation
-            primary: Night mode schedule
-            icon: mdi:weather-night
-          - <<: *cube_automation_base
-            grid_options:
-              columns: 6
-              rows: 1
-            type: *toggle_type
-            color: *toggle_color
-            secondary: *toggle_secondary
-            entity: automation.cube_integration_and_server_problems
-            primary: Problem alerts
-            icon: mdi:alert-outline
-          - type: custom:bubble-card
-            card_type: separator
-            name: Living room · Twinkly
-            icon: mdi:string-lights
-            grid_options:
-              columns: full
-          # Movie and Playlist play what was applied in the Twinkly app before
-          - &twinkly_mode
-            type: custom:mushroom-template-card
-            entity: select.living_room_twinkly_654f59_mode
-            primary: Mode
-            secondary: "{{ states(entity) | capitalize }}"
-            icon: mdi:animation-play
-            color: yellow
-            features_position: bottom
-            features:
-              - type: select-options
-            grid_options:
-              columns: 6
-              rows: 2
-            tap_action:
-              action: more-info
-          # Live effects from the twinkly-stream service (packages/twinkly.yaml), Off gives the string back to its Mode
-          - &twinkly_effect
-            type: custom:mushroom-template-card
-            entity: input_select.twinkly_effect
-            primary: Effect
-            secondary: >-
-              {% set stream = 'sensor.twinkly_stream' %}
-              {% if states(stream) in ['unavailable', 'unknown'] %}Service not running
-              {%- elif not state_attr(stream, 'connected') %}Can't reach the string
-              {%- elif states(entity) == 'Off' %}Off, the string plays its Mode
-              {%- else %}{{ states(entity) }}{% endif %}
-            icon: mdi:auto-fix
-            color: "{{ 'disabled' if is_state(entity, 'Off') else 'yellow' }}"
-            features_position: bottom
-            features:
-              - type: select-options
-            grid_options:
-              columns: 6
-              rows: 2
-            tap_action:
-              action: more-info
-          # The light's brightness and the effect speed on the next line
-          - &twinkly
-            <<: *bubble_slider_base
-            grid_options:
-              columns: 12
-              rows: 1
-            entity: light.living_room_twinkly_654f59
-            name: Twinkly
-            icon: mdi:string-lights
-            styles: |
-              .bubble-range-fill { background: var(--yellow-color) !important; }
-            tap_action:
-              action: toggle
-            hold_action:
-              action: more-info
-          - &twinkly_speed
-            <<: *bubble_slider_base
-            grid_options:
-              columns: 12
-              rows: 1
-            entity: input_number.twinkly_effect_speed
-            name: Effect speed
-            icon: mdi:speedometer
-            styles: |
-              .bubble-range-fill { background: var(--purple-color) !important; }
-            tap_action:
-              action: more-info
-          - type: heading
-            heading: Automations
-            heading_style: subtitle
-          # The hourly rotation (packages/twinkly.yaml): a tap on an effect puts it in or takes it out, the slider is
-          # its speed in the rotation
-          - &twinkly_rotation
-            <<: *cube_automation_base
-            type: *toggle_type
-            color: *toggle_color
-            entity: automation.twinkly_effect_rotation_every_hour
-            primary: Effect every hour
-            icon: mdi:playlist-play
-            secondary: >-
-              {% set picked = states('input_text.twinkly_rotation_effects') %}
-              {% set count = 0 if picked in ['', 'unknown', 'unavailable'] else picked.split(',') | count %}
-              {{ ('On' if is_state(entity, 'on') else 'Off') ~ ' · ' ~ count ~ (' effect' if count == 1 else ' effects') }}
-            grid_options:
-              columns: 12
-              rows: 1
-          - &twinkly_rotation_effects
-            type: grid
-            columns: 2
-            square: false
-            grid_options:
-              columns: full
+            title-card:
+              type: heading
+              heading: Office · Cube Matrix
+              icon: mdi:cube-outline
             cards:
-              - <<: *bubble_slider_base
-                grid_options:
-                  columns: 12
-                  rows: 1
-                entity: input_number.twinkly_rotation_speed_red_core
-                name: Red core
-                icon: mdi:circle-slice-8
-                tap_action:
-                  action: perform-action
-                  perform_action: script.twinkly_rotation_toggle
-                  data:
-                    effect: red_core
-                hold_action:
-                  action: more-info
-                styles: |
-                  .bubble-range-fill { background: ${hass.states['input_text.twinkly_rotation_effects'].state.split(',').includes('red_core') ? 'var(--purple-color)' : 'var(--disabled-text-color)'} !important; }
-                  .bubble-icon { color: ${hass.states['input_text.twinkly_rotation_effects'].state.split(',').includes('red_core') ? 'var(--purple-color)' : 'var(--disabled-text-color)'} !important; }
-              - <<: *bubble_slider_base
-                grid_options:
-                  columns: 12
-                  rows: 1
-                entity: input_number.twinkly_rotation_speed_rainbow
-                name: Rainbow
-                icon: mdi:looks
-                tap_action:
-                  action: perform-action
-                  perform_action: script.twinkly_rotation_toggle
-                  data:
-                    effect: rainbow
-                hold_action:
-                  action: more-info
-                styles: |
-                  .bubble-range-fill { background: ${hass.states['input_text.twinkly_rotation_effects'].state.split(',').includes('rainbow') ? 'var(--purple-color)' : 'var(--disabled-text-color)'} !important; }
-                  .bubble-icon { color: ${hass.states['input_text.twinkly_rotation_effects'].state.split(',').includes('rainbow') ? 'var(--purple-color)' : 'var(--disabled-text-color)'} !important; }
-              - <<: *bubble_slider_base
-                grid_options:
-                  columns: 12
-                  rows: 1
-                entity: input_number.twinkly_rotation_speed_candy
-                name: Candy cane
-                icon: mdi:candycane
-                tap_action:
-                  action: perform-action
-                  perform_action: script.twinkly_rotation_toggle
-                  data:
-                    effect: candy
-                hold_action:
-                  action: more-info
-                styles: |
-                  .bubble-range-fill { background: ${hass.states['input_text.twinkly_rotation_effects'].state.split(',').includes('candy') ? 'var(--purple-color)' : 'var(--disabled-text-color)'} !important; }
-                  .bubble-icon { color: ${hass.states['input_text.twinkly_rotation_effects'].state.split(',').includes('candy') ? 'var(--purple-color)' : 'var(--disabled-text-color)'} !important; }
-              - <<: *bubble_slider_base
-                grid_options:
-                  columns: 12
-                  rows: 1
-                entity: input_number.twinkly_rotation_speed_fire
-                name: Fire
-                icon: mdi:fire
-                tap_action:
-                  action: perform-action
-                  perform_action: script.twinkly_rotation_toggle
-                  data:
-                    effect: fire
-                hold_action:
-                  action: more-info
-                styles: |
-                  .bubble-range-fill { background: ${hass.states['input_text.twinkly_rotation_effects'].state.split(',').includes('fire') ? 'var(--purple-color)' : 'var(--disabled-text-color)'} !important; }
-                  .bubble-icon { color: ${hass.states['input_text.twinkly_rotation_effects'].state.split(',').includes('fire') ? 'var(--purple-color)' : 'var(--disabled-text-color)'} !important; }
-              - <<: *bubble_slider_base
-                grid_options:
-                  columns: 12
-                  rows: 1
-                entity: input_number.twinkly_rotation_speed_fire2
-                name: Fire2
-                icon: mdi:fire-circle
-                tap_action:
-                  action: perform-action
-                  perform_action: script.twinkly_rotation_toggle
-                  data:
-                    effect: fire2
-                hold_action:
-                  action: more-info
-                styles: |
-                  .bubble-range-fill { background: ${hass.states['input_text.twinkly_rotation_effects'].state.split(',').includes('fire2') ? 'var(--purple-color)' : 'var(--disabled-text-color)'} !important; }
-                  .bubble-icon { color: ${hass.states['input_text.twinkly_rotation_effects'].state.split(',').includes('fire2') ? 'var(--purple-color)' : 'var(--disabled-text-color)'} !important; }
-              - <<: *bubble_slider_base
-                grid_options:
-                  columns: 12
-                  rows: 1
-                entity: input_number.twinkly_rotation_speed_snow
-                name: Snow
-                icon: mdi:snowflake
-                tap_action:
-                  action: perform-action
-                  perform_action: script.twinkly_rotation_toggle
-                  data:
-                    effect: snow
-                hold_action:
-                  action: more-info
-                styles: |
-                  .bubble-range-fill { background: ${hass.states['input_text.twinkly_rotation_effects'].state.split(',').includes('snow') ? 'var(--purple-color)' : 'var(--disabled-text-color)'} !important; }
-                  .bubble-icon { color: ${hass.states['input_text.twinkly_rotation_effects'].state.split(',').includes('snow') ? 'var(--purple-color)' : 'var(--disabled-text-color)'} !important; }
-              - <<: *bubble_slider_base
-                grid_options:
-                  columns: 12
-                  rows: 1
-                entity: input_number.twinkly_rotation_speed_lighthouse
-                name: Lighthouse
-                icon: mdi:lighthouse
-                tap_action:
-                  action: perform-action
-                  perform_action: script.twinkly_rotation_toggle
-                  data:
-                    effect: lighthouse
-                hold_action:
-                  action: more-info
-                styles: |
-                  .bubble-range-fill { background: ${hass.states['input_text.twinkly_rotation_effects'].state.split(',').includes('lighthouse') ? 'var(--purple-color)' : 'var(--disabled-text-color)'} !important; }
-                  .bubble-icon { color: ${hass.states['input_text.twinkly_rotation_effects'].state.split(',').includes('lighthouse') ? 'var(--purple-color)' : 'var(--disabled-text-color)'} !important; }
-              - <<: *bubble_slider_base
-                grid_options:
-                  columns: 12
-                  rows: 1
-                entity: input_number.twinkly_rotation_speed_twinkle
-                name: Twinkle
-                icon: mdi:star-four-points
-                tap_action:
-                  action: perform-action
-                  perform_action: script.twinkly_rotation_toggle
-                  data:
-                    effect: twinkle
-                hold_action:
-                  action: more-info
-                styles: |
-                  .bubble-range-fill { background: ${hass.states['input_text.twinkly_rotation_effects'].state.split(',').includes('twinkle') ? 'var(--purple-color)' : 'var(--disabled-text-color)'} !important; }
-                  .bubble-icon { color: ${hass.states['input_text.twinkly_rotation_effects'].state.split(',').includes('twinkle') ? 'var(--purple-color)' : 'var(--disabled-text-color)'} !important; }
-              - <<: *bubble_slider_base
-                grid_options:
-                  columns: 12
-                  rows: 1
-                entity: input_number.twinkly_rotation_speed_aurora
-                name: Aurora
-                icon: mdi:wave
-                tap_action:
-                  action: perform-action
-                  perform_action: script.twinkly_rotation_toggle
-                  data:
-                    effect: aurora
-                hold_action:
-                  action: more-info
-                styles: |
-                  .bubble-range-fill { background: ${hass.states['input_text.twinkly_rotation_effects'].state.split(',').includes('aurora') ? 'var(--purple-color)' : 'var(--disabled-text-color)'} !important; }
-                  .bubble-icon { color: ${hass.states['input_text.twinkly_rotation_effects'].state.split(',').includes('aurora') ? 'var(--purple-color)' : 'var(--disabled-text-color)'} !important; }
-              - <<: *bubble_slider_base
-                grid_options:
-                  columns: 12
-                  rows: 1
-                entity: input_number.twinkly_rotation_speed_breathe
-                name: Breathe
-                icon: mdi:lungs
-                tap_action:
-                  action: perform-action
-                  perform_action: script.twinkly_rotation_toggle
-                  data:
-                    effect: breathe
-                hold_action:
-                  action: more-info
-                styles: |
-                  .bubble-range-fill { background: ${hass.states['input_text.twinkly_rotation_effects'].state.split(',').includes('breathe') ? 'var(--purple-color)' : 'var(--disabled-text-color)'} !important; }
-                  .bubble-icon { color: ${hass.states['input_text.twinkly_rotation_effects'].state.split(',').includes('breathe') ? 'var(--purple-color)' : 'var(--disabled-text-color)'} !important; }
-              - <<: *bubble_slider_base
-                grid_options:
-                  columns: 12
-                  rows: 1
-                entity: input_number.twinkly_rotation_speed_equalizer
-                name: Equalizer
-                icon: mdi:equalizer
-                tap_action:
-                  action: perform-action
-                  perform_action: script.twinkly_rotation_toggle
-                  data:
-                    effect: equalizer
-                hold_action:
-                  action: more-info
-                styles: |
-                  .bubble-range-fill { background: ${hass.states['input_text.twinkly_rotation_effects'].state.split(',').includes('equalizer') ? 'var(--purple-color)' : 'var(--disabled-text-color)'} !important; }
-                  .bubble-icon { color: ${hass.states['input_text.twinkly_rotation_effects'].state.split(',').includes('equalizer') ? 'var(--purple-color)' : 'var(--disabled-text-color)'} !important; }
-              - <<: *bubble_slider_base
-                grid_options:
-                  columns: 12
-                  rows: 1
-                entity: input_number.twinkly_rotation_speed_matrix
-                name: Matrix
-                icon: mdi:matrix
-                tap_action:
-                  action: perform-action
-                  perform_action: script.twinkly_rotation_toggle
-                  data:
-                    effect: matrix
-                hold_action:
-                  action: more-info
-                styles: |
-                  .bubble-range-fill { background: ${hass.states['input_text.twinkly_rotation_effects'].state.split(',').includes('matrix') ? 'var(--purple-color)' : 'var(--disabled-text-color)'} !important; }
-                  .bubble-icon { color: ${hass.states['input_text.twinkly_rotation_effects'].state.split(',').includes('matrix') ? 'var(--purple-color)' : 'var(--disabled-text-color)'} !important; }
-              - <<: *bubble_slider_base
-                grid_options:
-                  columns: 12
-                  rows: 1
-                entity: input_number.twinkly_rotation_speed_fireworks
-                name: Fireworks
-                icon: mdi:firework
-                tap_action:
-                  action: perform-action
-                  perform_action: script.twinkly_rotation_toggle
-                  data:
-                    effect: fireworks
-                hold_action:
-                  action: more-info
-                styles: |
-                  .bubble-range-fill { background: ${hass.states['input_text.twinkly_rotation_effects'].state.split(',').includes('fireworks') ? 'var(--purple-color)' : 'var(--disabled-text-color)'} !important; }
-                  .bubble-icon { color: ${hass.states['input_text.twinkly_rotation_effects'].state.split(',').includes('fireworks') ? 'var(--purple-color)' : 'var(--disabled-text-color)'} !important; }
-              - <<: *bubble_slider_base
-                grid_options:
-                  columns: 12
-                  rows: 1
-                entity: input_number.twinkly_rotation_speed_lava_lamp
-                name: Lava lamp
-                icon: mdi:lava-lamp
-                tap_action:
-                  action: perform-action
-                  perform_action: script.twinkly_rotation_toggle
-                  data:
-                    effect: lava_lamp
-                hold_action:
-                  action: more-info
-                styles: |
-                  .bubble-range-fill { background: ${hass.states['input_text.twinkly_rotation_effects'].state.split(',').includes('lava_lamp') ? 'var(--purple-color)' : 'var(--disabled-text-color)'} !important; }
-                  .bubble-icon { color: ${hass.states['input_text.twinkly_rotation_effects'].state.split(',').includes('lava_lamp') ? 'var(--purple-color)' : 'var(--disabled-text-color)'} !important; }
-              - <<: *bubble_slider_base
-                grid_options:
-                  columns: 12
-                  rows: 1
-                entity: input_number.twinkly_rotation_speed_scanner
-                name: Scanner
-                icon: mdi:line-scan
-                tap_action:
-                  action: perform-action
-                  perform_action: script.twinkly_rotation_toggle
-                  data:
-                    effect: scanner
-                hold_action:
-                  action: more-info
-                styles: |
-                  .bubble-range-fill { background: ${hass.states['input_text.twinkly_rotation_effects'].state.split(',').includes('scanner') ? 'var(--purple-color)' : 'var(--disabled-text-color)'} !important; }
-                  .bubble-icon { color: ${hass.states['input_text.twinkly_rotation_effects'].state.split(',').includes('scanner') ? 'var(--purple-color)' : 'var(--disabled-text-color)'} !important; }
-          # The tree's notification signs (Tree column on the Notifications tab). On means paused
-          - <<: *cube_automation_base
+              - type: vertical-stack
+                cards:
+                  - type: grid
+                    columns: 2
+                    square: false
+                    cards:
+                      # Live pixels from the integration's own card (v0.2.0+), it loads by itself
+                      - type: custom:cubematrix-card
+                        entity: light.cube_matrix_192_168_101_121
+                        grid_options:
+                          columns: 6
+                          rows: 3
+                      - type: vertical-stack
+                        cards:
+                          - &cube_slider
+                            <<: *bubble_slider_base
+                            entity: light.cube_matrix_192_168_101_121
+                            name: Cube Matrix
+                            icon: mdi:cube-outline
+                            styles: |
+                              .bubble-range-fill { background: var(--yellow-color) !important; }
+                            tap_action:
+                              action: toggle
+                            hold_action:
+                              action: more-info
+                            grid_options:
+                              columns: 6
+                              rows: 1
+                          - type: custom:mushroom-template-card
+                            entity: select.cube_matrix_192_168_101_121_background
+                            primary: Background
+                            secondary: "{{ states(entity) }}"
+                            icon: mdi:image-filter-hdr
+                            color: yellow
+                            features_position: bottom
+                            features:
+                              - type: select-options
+                            tap_action:
+                              action: more-info
+                            grid_options:
+                              columns: 6
+                              rows: 2
+                  - <<: *run_base
+                    hold_action:
+                      action: more-info
+                    entity: script.cube_wake
+                    primary: Frogs
+                    icon: frog:frog-face
+                    color: blue
+                    tap_action:
+                      action: perform-action
+                      perform_action: script.turn_on
+                      target:
+                        entity_id: script.cube_wake
+                    grid_options:
+                      columns: 12
+                      rows: 1
+                  - type: heading
+                    heading: Automations
+                    heading_style: subtitle
+                  - type: grid
+                    columns: 2
+                    square: false
+                    cards:
+                      - &cube_automation
+                        <<: &cube_automation_base
+                          <<: *toggle_base
+                          tap_action: *toggle_tap_action
+                          hold_action: *toggle_hold_action
+                          vertical: false
+                        grid_options:
+                          columns: 6
+                          rows: 1
+                        type: *toggle_type
+                        color: *toggle_color
+                        secondary: *toggle_secondary
+                        entity: automation.cube_another_frog_every_hour
+                        primary: Frog every hour
+                        icon: frog:frog-face
+                      # On means paused: the switch shows On while the signs play
+                      - <<: *cube_automation_base
+                        grid_options:
+                          columns: 6
+                          rows: 1
+                        entity: input_boolean.cube_events_paused
+                        primary: Event animations
+                        icon: mdi:animation-play
+                        secondary: &paused_secondary "{{ 'Off' if is_state(entity, 'on') else 'On' }}"
+                        color: &paused_color "{{ 'disabled' if is_state(entity, 'on') else 'green' }}"
+                        # frog-bar-card for its hint, no bar
+                        type: custom:frog-bar-card
+                        bar: null
+                        hint: &cube_event_animations_hint |-
+                          A short animation on the cube (and the Twinkly tree, where it is picked) when:
+                          • the desk goes up or down
+                          • the blinds move, any move from HA (also the door, the slats and the robot raising them)
+                          • the curtains open or close
+                          • Day off, Vacation or Guests is turned on or off by hand
+                          • the TV starts playing a cast
+                          • the coffee is ready
+                          • the robot vacuum finished its job
+                          • the printer starts printing
+                          Each one is a row on the Notifications tab: its cube and tree animations, how long, and who else gets it.
+                          The washing machine, the dryer, the robot's errors and the meeting sign have their own rows there and don't need this switch
+                  - type: grid
+                    columns: 2
+                    square: false
+                    cards:
+                      - <<: *cube_automation_base
+                        grid_options:
+                          columns: 6
+                          rows: 1
+                        type: *toggle_type
+                        color: *toggle_color
+                        secondary: *toggle_secondary
+                        entity: automation.cube_green_dot_at_night_and_on_vacation
+                        primary: Night mode schedule
+                        icon: mdi:weather-night
+                      - <<: *cube_automation_base
+                        grid_options:
+                          columns: 6
+                          rows: 1
+                        type: *toggle_type
+                        color: *toggle_color
+                        secondary: *toggle_secondary
+                        entity: automation.cube_integration_and_server_problems
+                        primary: Problem alerts
+                        icon: mdi:alert-outline
+          - type: custom:expander-card
+            storage-id: light_twinkly
+            expanded: false
+            title-card-clickable: true
             grid_options:
-              columns: 6
-              rows: 1
-            entity: input_boolean.tree_events_paused
-            primary: Tree events
-            icon: mdi:pine-tree
-            secondary: *paused_secondary
-            color: *paused_color
-            type: custom:frog-bar-card
-            bar: null
-            hint: &tree_events_hint |-
-              The tree's animations for home events: the blinds and curtains moving, the desk, modes turned on or off by hand,
-              a TV cast, coffee ready, the robot done, the printer starting.
-              Which animation each one plays is in the Tree column on the Notifications tab
-          - <<: *cube_automation_base
-            grid_options:
-              columns: 6
-              rows: 1
-            entity: input_boolean.tree_alerts_paused
-            primary: Tree alerts
-            icon: mdi:alarm-light
-            secondary: *paused_secondary
-            color: *paused_color
-            type: custom:frog-bar-card
-            bar: null
-            hint: &tree_alerts_hint |-
-              The tree's animations for every other notification picked in the Tree column on the Notifications tab:
-              the errors (red blinking), the water leak (red and blue while it lasts) and any other you turn on there
-          # automations/tree.yaml, the times are on the Schedules tab
-          - <<: *cube_automation_base
-            type: *toggle_type
-            color: *toggle_color
-            secondary: *toggle_secondary
-            entity: automation.tree_50_while_the_tv_is_on
-            primary: Tree 25 % with the TV
-            icon: mdi:television
-            grid_options:
-              columns: 6
-              rows: 1
-          - <<: *cube_automation_base
-            type: *toggle_type
-            color: *toggle_color
-            entity: automation.tree_on_at_wakeup_off_at_night
-            primary: Tree schedule
-            icon: mdi:pine-tree
-            secondary: >-
-              {{ 'Off' if is_state(entity, 'off') else 'On · ' ~ as_timestamp(states('sensor.time_tree_on'), 0) | timestamp_custom('%H:%M')
-                 ~ '–' ~ as_timestamp(states('sensor.time_tree_off'), 0) | timestamp_custom('%H:%M') }}
-            grid_options:
-              columns: 6
-              rows: 1
-          - <<: *cube_automation_base
-            type: *toggle_type
-            color: *toggle_color
-            entity: automation.tree_new_year_countdown
-            primary: New Year countdown
-            icon: mdi:party-popper
-            secondary: "{{ 'Off' if is_state(entity, 'off') else 'On · 31.12 from 23:59:50' }}"
-            grid_options:
-              columns: 12
-              rows: 1
+              columns: full
+            title-card:
+              type: heading
+              heading: Living room · Twinkly
+              icon: mdi:string-lights
+            cards:
+              - type: vertical-stack
+                cards:
+                  - type: grid
+                    columns: 2
+                    square: false
+                    cards:
+                      # Movie and Playlist play what was applied in the Twinkly app before
+                      - &twinkly_mode
+                        type: custom:mushroom-template-card
+                        entity: select.living_room_twinkly_654f59_mode
+                        primary: Mode
+                        secondary: "{{ states(entity) | capitalize }}"
+                        icon: mdi:animation-play
+                        color: yellow
+                        features_position: bottom
+                        features:
+                          - type: select-options
+                        grid_options:
+                          columns: 6
+                          rows: 2
+                        tap_action:
+                          action: more-info
+                      # Live effects from the twinkly-stream service (packages/twinkly.yaml), Off gives the string back to its Mode
+                      - &twinkly_effect
+                        type: custom:mushroom-template-card
+                        entity: input_select.twinkly_effect
+                        primary: Effect
+                        secondary: >-
+                          {% set stream = 'sensor.twinkly_stream' %}
+                          {% if states(stream) in ['unavailable', 'unknown'] %}Service not running
+                          {%- elif not state_attr(stream, 'connected') %}Can't reach the string
+                          {%- elif states(entity) == 'Off' %}Off, the string plays its Mode
+                          {%- else %}{{ states(entity) }}{% endif %}
+                        icon: mdi:auto-fix
+                        color: "{{ 'disabled' if is_state(entity, 'Off') else 'yellow' }}"
+                        features_position: bottom
+                        features:
+                          - type: select-options
+                        grid_options:
+                          columns: 6
+                          rows: 2
+                        tap_action:
+                          action: more-info
+                  # The light's brightness and the effect speed on the next line
+                  - &twinkly
+                    <<: *bubble_slider_base
+                    grid_options:
+                      columns: 12
+                      rows: 1
+                    entity: light.living_room_twinkly_654f59
+                    name: Twinkly
+                    icon: mdi:string-lights
+                    styles: |
+                      .bubble-range-fill { background: var(--yellow-color) !important; }
+                    tap_action:
+                      action: toggle
+                    hold_action:
+                      action: more-info
+                  - &twinkly_speed
+                    <<: *bubble_slider_base
+                    grid_options:
+                      columns: 12
+                      rows: 1
+                    entity: input_number.twinkly_effect_speed
+                    name: Effect speed
+                    icon: mdi:speedometer
+                    styles: |
+                      .bubble-range-fill { background: var(--purple-color) !important; }
+                    tap_action:
+                      action: more-info
+                  - type: heading
+                    heading: Automations
+                    heading_style: subtitle
+                  # The hourly rotation (packages/twinkly.yaml): a tap on an effect puts it in or takes it out, the slider is
+                  # its speed in the rotation
+                  - &twinkly_rotation
+                    <<: *cube_automation_base
+                    type: *toggle_type
+                    color: *toggle_color
+                    entity: automation.twinkly_effect_rotation_every_hour
+                    primary: Effect every hour
+                    icon: mdi:playlist-play
+                    secondary: >-
+                      {% set picked = states('input_text.twinkly_rotation_effects') %}
+                      {% set count = 0 if picked in ['', 'unknown', 'unavailable'] else picked.split(',') | count %}
+                      {{ ('On' if is_state(entity, 'on') else 'Off') ~ ' · ' ~ count ~ (' effect' if count == 1 else ' effects') }}
+                    grid_options:
+                      columns: 12
+                      rows: 1
+                  - &twinkly_rotation_effects
+                    type: grid
+                    columns: 2
+                    square: false
+                    grid_options:
+                      columns: full
+                    cards:
+                      - <<: *bubble_slider_base
+                        grid_options:
+                          columns: 12
+                          rows: 1
+                        entity: input_number.twinkly_rotation_speed_red_core
+                        name: Red core
+                        icon: mdi:circle-slice-8
+                        tap_action:
+                          action: perform-action
+                          perform_action: script.twinkly_rotation_toggle
+                          data:
+                            effect: red_core
+                        hold_action:
+                          action: more-info
+                        styles: |
+                          .bubble-range-fill { background: ${hass.states['input_text.twinkly_rotation_effects'].state.split(',').includes('red_core') ? 'var(--purple-color)' : 'var(--disabled-text-color)'} !important; }
+                          .bubble-icon { color: ${hass.states['input_text.twinkly_rotation_effects'].state.split(',').includes('red_core') ? 'var(--purple-color)' : 'var(--disabled-text-color)'} !important; }
+                      - <<: *bubble_slider_base
+                        grid_options:
+                          columns: 12
+                          rows: 1
+                        entity: input_number.twinkly_rotation_speed_rainbow
+                        name: Rainbow
+                        icon: mdi:looks
+                        tap_action:
+                          action: perform-action
+                          perform_action: script.twinkly_rotation_toggle
+                          data:
+                            effect: rainbow
+                        hold_action:
+                          action: more-info
+                        styles: |
+                          .bubble-range-fill { background: ${hass.states['input_text.twinkly_rotation_effects'].state.split(',').includes('rainbow') ? 'var(--purple-color)' : 'var(--disabled-text-color)'} !important; }
+                          .bubble-icon { color: ${hass.states['input_text.twinkly_rotation_effects'].state.split(',').includes('rainbow') ? 'var(--purple-color)' : 'var(--disabled-text-color)'} !important; }
+                      - <<: *bubble_slider_base
+                        grid_options:
+                          columns: 12
+                          rows: 1
+                        entity: input_number.twinkly_rotation_speed_candy
+                        name: Candy cane
+                        icon: mdi:candycane
+                        tap_action:
+                          action: perform-action
+                          perform_action: script.twinkly_rotation_toggle
+                          data:
+                            effect: candy
+                        hold_action:
+                          action: more-info
+                        styles: |
+                          .bubble-range-fill { background: ${hass.states['input_text.twinkly_rotation_effects'].state.split(',').includes('candy') ? 'var(--purple-color)' : 'var(--disabled-text-color)'} !important; }
+                          .bubble-icon { color: ${hass.states['input_text.twinkly_rotation_effects'].state.split(',').includes('candy') ? 'var(--purple-color)' : 'var(--disabled-text-color)'} !important; }
+                      - <<: *bubble_slider_base
+                        grid_options:
+                          columns: 12
+                          rows: 1
+                        entity: input_number.twinkly_rotation_speed_fire
+                        name: Fire
+                        icon: mdi:fire
+                        tap_action:
+                          action: perform-action
+                          perform_action: script.twinkly_rotation_toggle
+                          data:
+                            effect: fire
+                        hold_action:
+                          action: more-info
+                        styles: |
+                          .bubble-range-fill { background: ${hass.states['input_text.twinkly_rotation_effects'].state.split(',').includes('fire') ? 'var(--purple-color)' : 'var(--disabled-text-color)'} !important; }
+                          .bubble-icon { color: ${hass.states['input_text.twinkly_rotation_effects'].state.split(',').includes('fire') ? 'var(--purple-color)' : 'var(--disabled-text-color)'} !important; }
+                      - <<: *bubble_slider_base
+                        grid_options:
+                          columns: 12
+                          rows: 1
+                        entity: input_number.twinkly_rotation_speed_fire2
+                        name: Fire2
+                        icon: mdi:fire-circle
+                        tap_action:
+                          action: perform-action
+                          perform_action: script.twinkly_rotation_toggle
+                          data:
+                            effect: fire2
+                        hold_action:
+                          action: more-info
+                        styles: |
+                          .bubble-range-fill { background: ${hass.states['input_text.twinkly_rotation_effects'].state.split(',').includes('fire2') ? 'var(--purple-color)' : 'var(--disabled-text-color)'} !important; }
+                          .bubble-icon { color: ${hass.states['input_text.twinkly_rotation_effects'].state.split(',').includes('fire2') ? 'var(--purple-color)' : 'var(--disabled-text-color)'} !important; }
+                      - <<: *bubble_slider_base
+                        grid_options:
+                          columns: 12
+                          rows: 1
+                        entity: input_number.twinkly_rotation_speed_snow
+                        name: Snow
+                        icon: mdi:snowflake
+                        tap_action:
+                          action: perform-action
+                          perform_action: script.twinkly_rotation_toggle
+                          data:
+                            effect: snow
+                        hold_action:
+                          action: more-info
+                        styles: |
+                          .bubble-range-fill { background: ${hass.states['input_text.twinkly_rotation_effects'].state.split(',').includes('snow') ? 'var(--purple-color)' : 'var(--disabled-text-color)'} !important; }
+                          .bubble-icon { color: ${hass.states['input_text.twinkly_rotation_effects'].state.split(',').includes('snow') ? 'var(--purple-color)' : 'var(--disabled-text-color)'} !important; }
+                      - <<: *bubble_slider_base
+                        grid_options:
+                          columns: 12
+                          rows: 1
+                        entity: input_number.twinkly_rotation_speed_lighthouse
+                        name: Lighthouse
+                        icon: mdi:lighthouse
+                        tap_action:
+                          action: perform-action
+                          perform_action: script.twinkly_rotation_toggle
+                          data:
+                            effect: lighthouse
+                        hold_action:
+                          action: more-info
+                        styles: |
+                          .bubble-range-fill { background: ${hass.states['input_text.twinkly_rotation_effects'].state.split(',').includes('lighthouse') ? 'var(--purple-color)' : 'var(--disabled-text-color)'} !important; }
+                          .bubble-icon { color: ${hass.states['input_text.twinkly_rotation_effects'].state.split(',').includes('lighthouse') ? 'var(--purple-color)' : 'var(--disabled-text-color)'} !important; }
+                      - <<: *bubble_slider_base
+                        grid_options:
+                          columns: 12
+                          rows: 1
+                        entity: input_number.twinkly_rotation_speed_twinkle
+                        name: Twinkle
+                        icon: mdi:star-four-points
+                        tap_action:
+                          action: perform-action
+                          perform_action: script.twinkly_rotation_toggle
+                          data:
+                            effect: twinkle
+                        hold_action:
+                          action: more-info
+                        styles: |
+                          .bubble-range-fill { background: ${hass.states['input_text.twinkly_rotation_effects'].state.split(',').includes('twinkle') ? 'var(--purple-color)' : 'var(--disabled-text-color)'} !important; }
+                          .bubble-icon { color: ${hass.states['input_text.twinkly_rotation_effects'].state.split(',').includes('twinkle') ? 'var(--purple-color)' : 'var(--disabled-text-color)'} !important; }
+                      - <<: *bubble_slider_base
+                        grid_options:
+                          columns: 12
+                          rows: 1
+                        entity: input_number.twinkly_rotation_speed_aurora
+                        name: Aurora
+                        icon: mdi:wave
+                        tap_action:
+                          action: perform-action
+                          perform_action: script.twinkly_rotation_toggle
+                          data:
+                            effect: aurora
+                        hold_action:
+                          action: more-info
+                        styles: |
+                          .bubble-range-fill { background: ${hass.states['input_text.twinkly_rotation_effects'].state.split(',').includes('aurora') ? 'var(--purple-color)' : 'var(--disabled-text-color)'} !important; }
+                          .bubble-icon { color: ${hass.states['input_text.twinkly_rotation_effects'].state.split(',').includes('aurora') ? 'var(--purple-color)' : 'var(--disabled-text-color)'} !important; }
+                      - <<: *bubble_slider_base
+                        grid_options:
+                          columns: 12
+                          rows: 1
+                        entity: input_number.twinkly_rotation_speed_breathe
+                        name: Breathe
+                        icon: mdi:lungs
+                        tap_action:
+                          action: perform-action
+                          perform_action: script.twinkly_rotation_toggle
+                          data:
+                            effect: breathe
+                        hold_action:
+                          action: more-info
+                        styles: |
+                          .bubble-range-fill { background: ${hass.states['input_text.twinkly_rotation_effects'].state.split(',').includes('breathe') ? 'var(--purple-color)' : 'var(--disabled-text-color)'} !important; }
+                          .bubble-icon { color: ${hass.states['input_text.twinkly_rotation_effects'].state.split(',').includes('breathe') ? 'var(--purple-color)' : 'var(--disabled-text-color)'} !important; }
+                      - <<: *bubble_slider_base
+                        grid_options:
+                          columns: 12
+                          rows: 1
+                        entity: input_number.twinkly_rotation_speed_equalizer
+                        name: Equalizer
+                        icon: mdi:equalizer
+                        tap_action:
+                          action: perform-action
+                          perform_action: script.twinkly_rotation_toggle
+                          data:
+                            effect: equalizer
+                        hold_action:
+                          action: more-info
+                        styles: |
+                          .bubble-range-fill { background: ${hass.states['input_text.twinkly_rotation_effects'].state.split(',').includes('equalizer') ? 'var(--purple-color)' : 'var(--disabled-text-color)'} !important; }
+                          .bubble-icon { color: ${hass.states['input_text.twinkly_rotation_effects'].state.split(',').includes('equalizer') ? 'var(--purple-color)' : 'var(--disabled-text-color)'} !important; }
+                      - <<: *bubble_slider_base
+                        grid_options:
+                          columns: 12
+                          rows: 1
+                        entity: input_number.twinkly_rotation_speed_matrix
+                        name: Matrix
+                        icon: mdi:matrix
+                        tap_action:
+                          action: perform-action
+                          perform_action: script.twinkly_rotation_toggle
+                          data:
+                            effect: matrix
+                        hold_action:
+                          action: more-info
+                        styles: |
+                          .bubble-range-fill { background: ${hass.states['input_text.twinkly_rotation_effects'].state.split(',').includes('matrix') ? 'var(--purple-color)' : 'var(--disabled-text-color)'} !important; }
+                          .bubble-icon { color: ${hass.states['input_text.twinkly_rotation_effects'].state.split(',').includes('matrix') ? 'var(--purple-color)' : 'var(--disabled-text-color)'} !important; }
+                      - <<: *bubble_slider_base
+                        grid_options:
+                          columns: 12
+                          rows: 1
+                        entity: input_number.twinkly_rotation_speed_fireworks
+                        name: Fireworks
+                        icon: mdi:firework
+                        tap_action:
+                          action: perform-action
+                          perform_action: script.twinkly_rotation_toggle
+                          data:
+                            effect: fireworks
+                        hold_action:
+                          action: more-info
+                        styles: |
+                          .bubble-range-fill { background: ${hass.states['input_text.twinkly_rotation_effects'].state.split(',').includes('fireworks') ? 'var(--purple-color)' : 'var(--disabled-text-color)'} !important; }
+                          .bubble-icon { color: ${hass.states['input_text.twinkly_rotation_effects'].state.split(',').includes('fireworks') ? 'var(--purple-color)' : 'var(--disabled-text-color)'} !important; }
+                      - <<: *bubble_slider_base
+                        grid_options:
+                          columns: 12
+                          rows: 1
+                        entity: input_number.twinkly_rotation_speed_lava_lamp
+                        name: Lava lamp
+                        icon: mdi:lava-lamp
+                        tap_action:
+                          action: perform-action
+                          perform_action: script.twinkly_rotation_toggle
+                          data:
+                            effect: lava_lamp
+                        hold_action:
+                          action: more-info
+                        styles: |
+                          .bubble-range-fill { background: ${hass.states['input_text.twinkly_rotation_effects'].state.split(',').includes('lava_lamp') ? 'var(--purple-color)' : 'var(--disabled-text-color)'} !important; }
+                          .bubble-icon { color: ${hass.states['input_text.twinkly_rotation_effects'].state.split(',').includes('lava_lamp') ? 'var(--purple-color)' : 'var(--disabled-text-color)'} !important; }
+                      - <<: *bubble_slider_base
+                        grid_options:
+                          columns: 12
+                          rows: 1
+                        entity: input_number.twinkly_rotation_speed_scanner
+                        name: Scanner
+                        icon: mdi:line-scan
+                        tap_action:
+                          action: perform-action
+                          perform_action: script.twinkly_rotation_toggle
+                          data:
+                            effect: scanner
+                        hold_action:
+                          action: more-info
+                        styles: |
+                          .bubble-range-fill { background: ${hass.states['input_text.twinkly_rotation_effects'].state.split(',').includes('scanner') ? 'var(--purple-color)' : 'var(--disabled-text-color)'} !important; }
+                          .bubble-icon { color: ${hass.states['input_text.twinkly_rotation_effects'].state.split(',').includes('scanner') ? 'var(--purple-color)' : 'var(--disabled-text-color)'} !important; }
+                  - type: grid
+                    columns: 2
+                    square: false
+                    cards:
+                      # The tree's notification signs (Tree column on the Notifications tab). On means paused
+                      - <<: *cube_automation_base
+                        grid_options:
+                          columns: 6
+                          rows: 1
+                        entity: input_boolean.tree_events_paused
+                        primary: Tree events
+                        icon: mdi:pine-tree
+                        secondary: *paused_secondary
+                        color: *paused_color
+                        type: custom:frog-bar-card
+                        bar: null
+                        hint: &tree_events_hint |-
+                          The tree's animations for home events: the blinds and curtains moving, the desk, modes turned on or off by hand,
+                          a TV cast, coffee ready, the robot done, the printer starting.
+                          Which animation each one plays is in the Tree column on the Notifications tab
+                      - <<: *cube_automation_base
+                        grid_options:
+                          columns: 6
+                          rows: 1
+                        entity: input_boolean.tree_alerts_paused
+                        primary: Tree alerts
+                        icon: mdi:alarm-light
+                        secondary: *paused_secondary
+                        color: *paused_color
+                        type: custom:frog-bar-card
+                        bar: null
+                        hint: &tree_alerts_hint |-
+                          The tree's animations for every other notification picked in the Tree column on the Notifications tab:
+                          the errors (red blinking), the water leak (red and blue while it lasts) and any other you turn on there
+                  - type: grid
+                    columns: 2
+                    square: false
+                    cards:
+                      # automations/tree.yaml, the times are on the Schedules tab
+                      - <<: *cube_automation_base
+                        type: *toggle_type
+                        color: *toggle_color
+                        secondary: *toggle_secondary
+                        entity: automation.tree_50_while_the_tv_is_on
+                        primary: Tree 25 % with the TV
+                        icon: mdi:television
+                        grid_options:
+                          columns: 6
+                          rows: 1
+                      - <<: *cube_automation_base
+                        type: *toggle_type
+                        color: *toggle_color
+                        entity: automation.tree_on_at_wakeup_off_at_night
+                        primary: Tree schedule
+                        icon: mdi:pine-tree
+                        secondary: >-
+                          {{ 'Off' if is_state(entity, 'off') else 'On · ' ~ as_timestamp(states('sensor.time_tree_on'), 0) | timestamp_custom('%H:%M')
+                             ~ '–' ~ as_timestamp(states('sensor.time_tree_off'), 0) | timestamp_custom('%H:%M') }}
+                        grid_options:
+                          columns: 6
+                          rows: 1
+                  - <<: *cube_automation_base
+                    type: *toggle_type
+                    color: *toggle_color
+                    entity: automation.tree_new_year_countdown
+                    primary: New Year countdown
+                    icon: mdi:party-popper
+                    secondary: "{{ 'Off' if is_state(entity, 'off') else 'On · 31.12 from 23:59:50' }}"
+                    grid_options:
+                      columns: 12
+                      rows: 1
 
   # Mushroom cards. The times are set in packages/schedule.yaml: a change made here is reset on the next HA restart
 
@@ -6578,50 +6723,63 @@ views:
             icon: mdi:balcony
             grid_options:
               columns: full
-          # The right socket of the balcony plug (the hookah's coals), its meter counts both sockets
-          - <<: *toggle_base
-            hold_action: *toggle_hold_action
-            type: *toggle_type
-            entity: switch.balcony_plug_2
-            primary: Socket right
-            secondary: >-
-              {% if is_state(entity, 'on') %}On · {{ states('sensor.balcony_plug_power') }} W
-              {% elif is_state(entity, 'off') %}Off
-              {% else %}Unavailable
-              {% endif %}
-            icon: mdi:power-socket-eu
-            color: "{{ 'green' if is_state(entity, 'on') else 'disabled' }}"
-            vertical: false
-            tap_action:
-              action: toggle
+          - type: custom:expander-card
+            storage-id: appliances_balcony_plug
+            expanded: false
+            title-card-clickable: true
             grid_options:
-              columns: 12
-              rows: 1
-          - type: heading
-            heading: Automations
-            heading_style: subtitle
-          # Open and the automatic closes leave the balcony door blind open while this plug draws over 500 W
-          # or the lease after the coals runs (scripts/blinds.yaml, automations/blinds.yaml). On means paused
-          - <<: *sched_toggle_base
-            tap_action: *toggle_tap_action
-            hold_action: *toggle_hold_action
-            type: *toggle_type
-            vertical: false
-            grid_options:
-              columns: 12
-              rows: 1
-            entity: input_boolean.balcony_blind_power_hold_paused
-            primary: Block balcony door when the socket is powered
-            secondary: >-
-              {% set lease = state_attr('input_datetime.balcony_door_lease_until', 'timestamp') or 0 %}
-              {% set pending = ' · door waits' if is_state('input_boolean.balcony_door_skipped', 'on') else '' %}
-              {% if is_state(entity, 'on') %}Off
-              {% elif states('sensor.balcony_plug_power') | float(0) > 500 %}On · powered, {{ states('sensor.balcony_plug_power') }} W{{ pending }}
-              {% elif lease > now().timestamp() %}On · open until {{ lease | timestamp_custom('%H:%M') }}{{ pending }}
-              {% else %}On{{ pending }}
-              {% endif %}
-            icon: mdi:fire
-            color: "{{ 'disabled' if is_state(entity, 'on') else 'green' }}"
+              columns: full
+            title-card:
+              type: heading
+              heading: Balcony plug
+              icon: mdi:power-socket-eu
+            cards:
+              - type: vertical-stack
+                cards:
+                  # The right socket of the balcony plug (the hookah's coals), its meter counts both sockets
+                  - <<: *toggle_base
+                    hold_action: *toggle_hold_action
+                    type: *toggle_type
+                    entity: switch.balcony_plug_2
+                    primary: Socket right
+                    secondary: >-
+                      {% if is_state(entity, 'on') %}On · {{ states('sensor.balcony_plug_power') }} W
+                      {% elif is_state(entity, 'off') %}Off
+                      {% else %}Unavailable
+                      {% endif %}
+                    icon: mdi:power-socket-eu
+                    color: "{{ 'green' if is_state(entity, 'on') else 'disabled' }}"
+                    vertical: false
+                    tap_action:
+                      action: toggle
+                    grid_options:
+                      columns: 12
+                      rows: 1
+                  - type: heading
+                    heading: Automations
+                    heading_style: subtitle
+                  # Open and the automatic closes leave the balcony door blind open while this plug draws over 500 W
+                  # or the lease after the coals runs (scripts/blinds.yaml, automations/blinds.yaml). On means paused
+                  - <<: *sched_toggle_base
+                    tap_action: *toggle_tap_action
+                    hold_action: *toggle_hold_action
+                    type: *toggle_type
+                    vertical: false
+                    grid_options:
+                      columns: 12
+                      rows: 1
+                    entity: input_boolean.balcony_blind_power_hold_paused
+                    primary: Block balcony door when the socket is powered
+                    secondary: >-
+                      {% set lease = state_attr('input_datetime.balcony_door_lease_until', 'timestamp') or 0 %}
+                      {% set pending = ' · door waits' if is_state('input_boolean.balcony_door_skipped', 'on') else '' %}
+                      {% if is_state(entity, 'on') %}Off
+                      {% elif states('sensor.balcony_plug_power') | float(0) > 500 %}On · powered, {{ states('sensor.balcony_plug_power') }} W{{ pending }}
+                      {% elif lease > now().timestamp() %}On · open until {{ lease | timestamp_custom('%H:%M') }}{{ pending }}
+                      {% else %}On{{ pending }}
+                      {% endif %}
+                    icon: mdi:fire
+                    color: "{{ 'disabled' if is_state(entity, 'on') else 'green' }}"
 
   - title: Garage
     path: garage
