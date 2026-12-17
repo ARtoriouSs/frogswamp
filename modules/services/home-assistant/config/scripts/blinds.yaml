@@ -154,6 +154,9 @@ blind_run_left_door:
         # Read before the command: the position data point is also the target, so it can jump to 0 at once
         start: "{{ state_attr(blind, 'current_position') | int(100) }}"
         slats_known: "{{ (state_attr(slat_sensor, 'machine') or {}).get('known', false) }}"
+        # After a down press (Close ends with one) the motor uses the next position command up only to turn the
+        # slats back and doesn't travel, so a move up presses once first. Not needed when the last one went up
+        turn_first: "{{ (state_attr(slat_sensor, 'machine') or {}).get('last_dir') != 'open' }}"
         # Where the slats end (packages/blind_slats.yaml): Reset, Slats reset and the robot's raise by day leave them
         # at the default open (9). Close has no target: its single position command shuts them at 0. Open and Open
         # door neither: on a blind gathered at the top the angle doesn't show, and each press would lower it a bit
@@ -212,6 +215,12 @@ blind_run_left_door:
           sequence:
             - if: "{{ start < 98 }}"
               then:
+                - if: "{{ turn_first }}"
+                  then:
+                    - action: cover.open_cover
+                      target:
+                        entity_id: "{{ blind }}"
+                    - delay: "00:00:02"
                 - action: cover.set_cover_position
                   target:
                     entity_id: "{{ blind }}"
@@ -226,10 +235,12 @@ blind_run_left_door:
             - if: "{{ start >= 20 }}"
               then:
                 - stop: Already up
-            - action: cover.open_cover
-              target:
-                entity_id: "{{ blind }}"
-            - delay: "00:00:02"
+            - if: "{{ turn_first }}"
+              then:
+                - action: cover.open_cover
+                  target:
+                    entity_id: "{{ blind }}"
+                - delay: "00:00:02"
             - action: cover.set_cover_position
               target:
                 entity_id: "{{ blind }}"
@@ -242,12 +253,12 @@ blind_run_left_door:
           sequence:
             - variables:
                 start: "{{ state_attr(blind, 'current_position') | int(0) }}"
-            # After Close ends with a slat step, the motor uses the next position command only
-            # to turn the slats back and doesn't travel. This slat step turns them first
-            - action: cover.open_cover
-              target:
-                entity_id: "{{ blind }}"
-            - delay: "00:00:02"
+            - if: "{{ turn_first }}"
+              then:
+                - action: cover.open_cover
+                  target:
+                    entity_id: "{{ blind }}"
+                - delay: "00:00:02"
             - action: cover.set_cover_position
               target:
                 entity_id: "{{ blind }}"
