@@ -1413,15 +1413,15 @@ views:
         cards:
           - type: custom:bubble-card
             card_type: separator
-            name: Charts
-            icon: mdi:chart-multiple
+            name: Data
+            icon: mdi:chart-box-outline
             grid_options:
               columns: full
-          # All the charts of this tab in one wide pop-up, with the joint temperature chart
+          # All the charts of this tab in one wide pop-up
           - type: custom:bubble-card
             card_type: button
             button_type: name
-            name: All charts
+            name: Charts
             icon: mdi:chart-multiple
             button_action:
               tap_action:
@@ -1435,148 +1435,176 @@ views:
             grid_options:
               columns: full
               rows: 1
-          - type: heading
-            heading: Temperature
-            icon: mdi:thermometer
-          # Blue under 18 °C, green up to 24 °C, orange above
-          - &temperature
-            <<: &temperature_base
-              type: custom:mushroom-template-card
-            entity: &temperature_entity sensor.home_temperature
-            primary: &temperature_primary Home
-            secondary: &temperature_secondary "{{ 'Unavailable' if states(entity) in ['unavailable', 'unknown'] else states(entity) ~ ' °C · average of the rooms' }}"
-            icon: &temperature_icon mdi:home-thermometer
-            color: &temperature_color "{{ 'disabled' if states(entity) | float(none) is none else 'light-blue' }}"
-            grid_options: &temperature_grid_options
-              columns: 12
-              rows: 1
-            tap_action: &temperature_tap_action
-              action: more-info
-          # Each room's temperature from the sensors picked for it under Room temperature sensors below
-          - &room_temperature
-            <<: &room_temperature_base
-              <<: *temperature_base
-              tap_action:
-                action: more-info
-            color: *temperature_color
-            entity: sensor.room_temperature_bedroom
-            primary: Bedroom
-            # Only the value here
-            secondary: &room_temperature_secondary_2 "{{ 'Unavailable' if states(entity) in ['unavailable', 'unknown'] else states(entity) ~ ' °C' }}"
-            icon: mdi:bed
-            vertical: &room_temperature_vertical false
-            grid_options: &room_temperature_grid_options
-              columns: 4
-              rows: 1
-          - <<: *room_temperature_base
-            grid_options: *room_temperature_grid_options
-            color: *temperature_color
-            secondary: *room_temperature_secondary_2
-            vertical: *room_temperature_vertical
-            entity: sensor.room_temperature_living_room
-            primary: Living room
-            icon: mdi:sofa
-          - <<: *room_temperature_base
-            grid_options: *room_temperature_grid_options
-            color: *temperature_color
-            secondary: *room_temperature_secondary_2
-            vertical: *room_temperature_vertical
-            entity: sensor.room_temperature_office
-            primary: Office
-            icon: mdi:chair-rolling
-          - <<: *room_temperature_base
-            grid_options: *room_temperature_grid_options
-            color: *temperature_color
-            secondary: *room_temperature_secondary_2
-            vertical: *room_temperature_vertical
-            entity: sensor.room_temperature_hall
-            primary: Hall
-            icon: mdi:wardrobe-outline
-          - <<: *room_temperature_base
-            grid_options: *room_temperature_grid_options
-            color: *temperature_color
-            secondary: *room_temperature_secondary_2
-            vertical: *room_temperature_vertical
-            entity: sensor.room_temperature_master_bathroom
-            primary: Master bath
-            icon: mdi:shower-head
-          - <<: *room_temperature_base
-            grid_options: *room_temperature_grid_options
-            color: *temperature_color
-            secondary: *room_temperature_secondary_2
-            vertical: *room_temperature_vertical
-            entity: sensor.room_temperature_guest_bathroom
-            primary: Guest bath
-            icon: mdi:shower
-          - <<: *room_temperature_base
-            secondary: *room_temperature_secondary_2
-            vertical: *room_temperature_vertical
-            entity: sensor.balcony_temperature_sensor_temperature
-            primary: Balcony
-            icon: mdi:balcony
-            color: light-blue
+          - type: custom:expander-card
+            storage-id: climate_temperature
+            expanded: false
+            title-card-clickable: true
             grid_options:
-              columns: 4
-              rows: 1
-          - <<: *room_temperature_base
-            secondary: *room_temperature_secondary_2
-            vertical: *room_temperature_vertical
-            entity: sensor.garage_audi_a5_sportback_outside_temperature
-            primary: Garage / Car
-            icon: mdi:car
-            color: light-blue
+              columns: full
+            title-card:
+              type: heading
+              heading: Temperature
+              icon: mdi:thermometer
+            cards:
+              - type: vertical-stack
+                cards:
+                  # Blue under 18 °C, green up to 24 °C, orange above
+                  - &temperature
+                    <<: &temperature_base
+                      type: custom:mushroom-template-card
+                    entity: &temperature_entity sensor.home_temperature
+                    primary: &temperature_primary Home
+                    secondary: &temperature_secondary "{{ 'Unavailable' if states(entity) in ['unavailable', 'unknown'] else states(entity) ~ ' °C · average of the rooms' }}"
+                    icon: &temperature_icon mdi:home-thermometer
+                    color: &temperature_color "{{ 'disabled' if states(entity) | float(none) is none else 'light-blue' }}"
+                    grid_options: &temperature_grid_options
+                      columns: 12
+                      rows: 1
+                    tap_action: &temperature_tap_action
+                      action: more-info
+                  - type: grid
+                    columns: 3
+                    square: false
+                    cards:
+                      # Each room's temperature from the sensors picked for it under Room temperature sensors below
+                      - &room_temperature
+                        <<: &room_temperature_base
+                          <<: *temperature_base
+                          tap_action:
+                            action: more-info
+                        color: *temperature_color
+                        entity: sensor.room_temperature_bedroom
+                        primary: Bedroom
+                        # Only the value here
+                        secondary: &room_temperature_secondary_2 "{{ 'Unavailable' if states(entity) in ['unavailable', 'unknown'] else states(entity) ~ ' °C' }}"
+                        icon: mdi:bed
+                        vertical: &room_temperature_vertical false
+                        grid_options: &room_temperature_grid_options
+                          columns: 4
+                          rows: 1
+                      - <<: *room_temperature_base
+                        grid_options: *room_temperature_grid_options
+                        color: *temperature_color
+                        secondary: *room_temperature_secondary_2
+                        vertical: *room_temperature_vertical
+                        entity: sensor.room_temperature_living_room
+                        primary: Living room
+                        icon: mdi:sofa
+                      - <<: *room_temperature_base
+                        grid_options: *room_temperature_grid_options
+                        color: *temperature_color
+                        secondary: *room_temperature_secondary_2
+                        vertical: *room_temperature_vertical
+                        entity: sensor.room_temperature_office
+                        primary: Office
+                        icon: mdi:chair-rolling
+                      - <<: *room_temperature_base
+                        grid_options: *room_temperature_grid_options
+                        color: *temperature_color
+                        secondary: *room_temperature_secondary_2
+                        vertical: *room_temperature_vertical
+                        entity: sensor.room_temperature_hall
+                        primary: Hall
+                        icon: mdi:wardrobe-outline
+                      - <<: *room_temperature_base
+                        grid_options: *room_temperature_grid_options
+                        color: *temperature_color
+                        secondary: *room_temperature_secondary_2
+                        vertical: *room_temperature_vertical
+                        entity: sensor.room_temperature_master_bathroom
+                        primary: Master bath
+                        icon: mdi:shower-head
+                      - <<: *room_temperature_base
+                        grid_options: *room_temperature_grid_options
+                        color: *temperature_color
+                        secondary: *room_temperature_secondary_2
+                        vertical: *room_temperature_vertical
+                        entity: sensor.room_temperature_guest_bathroom
+                        primary: Guest bath
+                        icon: mdi:shower
+                      - <<: *room_temperature_base
+                        secondary: *room_temperature_secondary_2
+                        vertical: *room_temperature_vertical
+                        entity: sensor.balcony_temperature_sensor_temperature
+                        primary: Balcony
+                        icon: mdi:balcony
+                        color: light-blue
+                        grid_options:
+                          columns: 4
+                          rows: 1
+                      - <<: *room_temperature_base
+                        secondary: *room_temperature_secondary_2
+                        vertical: *room_temperature_vertical
+                        entity: sensor.garage_audi_a5_sportback_outside_temperature
+                        primary: Garage / Car
+                        icon: mdi:car
+                        color: light-blue
+                        grid_options:
+                          columns: 4
+                          rows: 1
+                      - <<: *room_temperature_base
+                        vertical: *room_temperature_vertical
+                        entity: weather.forecast_home_assistant
+                        primary: Forecast
+                        secondary: "{{ state_attr(entity, 'temperature') }} °C"
+                        icon: mdi:weather-partly-cloudy
+                        color: light-blue
+                        grid_options:
+                          columns: 4
+                          rows: 1
+          - type: custom:expander-card
+            storage-id: climate_humidity
+            expanded: false
+            title-card-clickable: true
             grid_options:
-              columns: 4
-              rows: 1
-          - <<: *room_temperature_base
-            vertical: *room_temperature_vertical
-            entity: weather.forecast_home_assistant
-            primary: Forecast
-            secondary: "{{ state_attr(entity, 'temperature') }} °C"
-            icon: mdi:weather-partly-cloudy
-            color: light-blue
-            grid_options:
-              columns: 4
-              rows: 1
-          - type: heading
-            heading: Humidity
-            icon: mdi:water-percent
-          # Orange when dry under 30 %, green up to 60 %, blue above
-          - &humidity
-            <<: &humidity_base
-              <<: *temperature_base
-              tap_action: *temperature_tap_action
-              color: >-
-                {% set value = states(entity) | float(none) %}
-                {{ 'disabled' if value is none else ('orange' if value < 30 else ('green' if value <= 60 else 'blue')) }}
-            grid_options: *temperature_grid_options
-            entity: sensor.home_humidity
-            primary: Home
-            secondary: "{{ 'Unavailable' if states(entity) in ['unavailable', 'unknown'] else states(entity) ~ ' % · average of the rooms' }}"
-            icon: mdi:home-percent
-          - &room_humidity
-            <<: &room_humidity_base
-              <<: *humidity_base
-              secondary: "{{ 'Unavailable' if states(entity) in ['unavailable', 'unknown'] else states(entity) ~ ' %' }}"
-              vertical: false
-              grid_options:
-                columns: 4
-                rows: 1
-            entity: sensor.living_room_temperature_screen_humidity
-            primary: Living room
-            icon: mdi:sofa
-          - <<: *room_humidity_base
-            entity: sensor.master_bathroom_temperature_sensor_humidity
-            primary: Master bath
-            icon: mdi:shower-head
-          - <<: *room_humidity_base
-            entity: sensor.balcony_temperature_sensor_humidity
-            primary: Balcony
-            icon: mdi:balcony
-          - <<: *room_humidity_base
-            entity: sensor.outside_humidity
-            primary: Forecast
-            icon: mdi:weather-partly-cloudy
+              columns: full
+            title-card:
+              type: heading
+              heading: Humidity
+              icon: mdi:water-percent
+            cards:
+              - type: vertical-stack
+                cards:
+                  # Orange when dry under 30 %, green up to 60 %, blue above
+                  - &humidity
+                    <<: &humidity_base
+                      <<: *temperature_base
+                      tap_action: *temperature_tap_action
+                      color: >-
+                        {% set value = states(entity) | float(none) %}
+                        {{ 'disabled' if value is none else ('orange' if value < 30 else ('green' if value <= 60 else 'blue')) }}
+                    grid_options: *temperature_grid_options
+                    entity: sensor.home_humidity
+                    primary: Home
+                    secondary: "{{ 'Unavailable' if states(entity) in ['unavailable', 'unknown'] else states(entity) ~ ' % · average of the rooms' }}"
+                    icon: mdi:home-percent
+                  - type: grid
+                    columns: 3
+                    square: false
+                    cards:
+                      - &room_humidity
+                        <<: &room_humidity_base
+                          <<: *humidity_base
+                          secondary: "{{ 'Unavailable' if states(entity) in ['unavailable', 'unknown'] else states(entity) ~ ' %' }}"
+                          vertical: false
+                          grid_options:
+                            columns: 4
+                            rows: 1
+                        entity: sensor.living_room_temperature_screen_humidity
+                        primary: Living room
+                        icon: mdi:sofa
+                      - <<: *room_humidity_base
+                        entity: sensor.master_bathroom_temperature_sensor_humidity
+                        primary: Master bath
+                        icon: mdi:shower-head
+                      - <<: *room_humidity_base
+                        entity: sensor.balcony_temperature_sensor_humidity
+                        primary: Balcony
+                        icon: mdi:balcony
+                      - <<: *room_humidity_base
+                        entity: sensor.outside_humidity
+                        primary: Forecast
+                        icon: mdi:weather-partly-cloudy
 
       - type: grid
         cards:
@@ -1586,573 +1614,775 @@ views:
             icon: mdi:thermostat
             grid_options:
               columns: full
-          - type: heading
-            heading: General
-            heading_style: subtitle
-          # Added to every room's target in these hours, the target cards keep the set one (packages/room_targets.yaml)
-          - &target_change_night
-            <<: &target_change_night_base
-              type: custom:mushroom-template-card
-              features_position: bottom
-              features:
-                - type: numeric-input
-                  style: buttons
-              hold_action:
-                action: more-info
-              grid_options:
-                columns: 6
-                rows: 2
-            # A tap turns it on or off (input_boolean.room_target_change_night_paused), the buttons set the change
-            tap_action:
-              action: perform-action
-              perform_action: input_boolean.toggle
-              target:
-                entity_id: input_boolean.room_target_change_night_paused
-            entity: input_number.room_target_change_night
-            primary: >-
-              Night target · {{ 'disabled' if is_state('input_boolean.room_target_change_night_paused', 'on') else 'enabled' }}
-            secondary: >-
-              {% set start = as_timestamp(states('sensor.time_night_target_start'), none) %}
-              {% set end = as_timestamp(states('sensor.time_morning_target_start'), none) %}
-              {{ '%+.1f' | format(states(entity) | float(0)) }} °C
-              {%- if start and end %} · {{ start | timestamp_custom('%H:%M') }}–{{ end | timestamp_custom('%H:%M') }}{% endif %}
-              {{- ' · on' if is_state('binary_sensor.night_heating', 'on') and is_state('input_boolean.room_target_change_night_paused', 'off') }}
-            icon: mdi:weather-night
-            # Coloured while enabled, grey while disabled
-            color: "{{ 'disabled' if is_state('input_boolean.room_target_change_night_paused', 'on') else 'deep-purple' }}"
-          - <<: *target_change_night_base
-            tap_action:
-              action: perform-action
-              perform_action: input_boolean.toggle
-              target:
-                entity_id: input_boolean.room_target_change_morning_paused
-            entity: input_number.room_target_change_morning
-            primary: >-
-              Morning target · {{ 'disabled' if is_state('input_boolean.room_target_change_morning_paused', 'on') else 'enabled' }}
-            secondary: >-
-              {% set start = as_timestamp(states('sensor.time_morning_target_start'), none) %}
-              {% set end = as_timestamp(states('sensor.time_morning_target_end'), none) %}
-              {{ '%+.1f' | format(states(entity) | float(0)) }} °C
-              {%- if start and end %} · {{ start | timestamp_custom('%H:%M') }}–{{ end | timestamp_custom('%H:%M') }}{% endif %}
-              {{- ' · on' if is_state('binary_sensor.morning_warmup', 'on') and is_state('input_boolean.room_target_change_morning_paused', 'off') }}
-            icon: mdi:weather-sunset-up
-            color: "{{ 'disabled' if is_state('input_boolean.room_target_change_morning_paused', 'on') else 'yellow' }}"
-          # The monthly calibration of the radiator valves in summer, so their pins don't stick
-          - <<: *toggle_base
-            color: *toggle_color
-            tap_action: *toggle_tap_action
-            hold_action: *toggle_hold_action
-            type: *toggle_type
-            entity: automation.radiator_valves_summer_pin_exercise
-            primary: Valve pin exercise
-            secondary: "{{ 'On · May to Sep, last day of the month' if is_state(entity, 'on') else 'Off' }}"
-            icon: mdi:valve
-            vertical: false
+          - type: custom:expander-card
+            storage-id: climate_general
+            expanded: false
+            title-card-clickable: true
             grid_options:
-              columns: 12
-              rows: 1
-          # A window open for 1 min turns its room's valves off until it closes (packages/window_time.yaml)
-          - <<: *toggle_base
-            tap_action: *toggle_tap_action
-            hold_action: *toggle_hold_action
-            type: *toggle_type
-            entity: input_boolean.window_valves_paused
-            primary: Open window turns valves off
-            secondary: >-
-              {%- set ns = namespace(rooms=[]) %}
-              {%- for room in ['living_room', 'bedroom', 'office'] %}
-                {%- if is_state('binary_sensor.window_valves_off_' ~ room, 'on') %}{% set ns.rooms = ns.rooms + [room | replace('_', ' ')] %}{% endif %}
-              {%- endfor %}
-              {{- 'Off' if is_state(entity, 'on') else 'On' }}
-              {{- ' · valves off: ' ~ ns.rooms | join(', ') if ns.rooms }}
-            icon: mdi:window-open-variant
-            color: "{{ 'disabled' if is_state(entity, 'on') else 'green' }}"
-            vertical: false
+              columns: full
+            title-card:
+              type: heading
+              heading: General
+              icon: mdi:tune
+            cards:
+              - type: vertical-stack
+                cards:
+                  - type: heading
+                    heading: Controls
+                    heading_style: subtitle
+                  - type: grid
+                    columns: 2
+                    square: false
+                    cards:
+                      # Added to every room's target in these hours, the target cards keep the set one (packages/room_targets.yaml)
+                      - &target_change_night
+                        <<: &target_change_night_base
+                          type: custom:mushroom-template-card
+                          features_position: bottom
+                          features:
+                            - type: numeric-input
+                              style: buttons
+                          hold_action:
+                            action: more-info
+                          grid_options:
+                            columns: 6
+                            rows: 2
+                        # A tap turns it on or off (input_boolean.room_target_change_night_paused), the buttons set the change
+                        tap_action:
+                          action: perform-action
+                          perform_action: input_boolean.toggle
+                          target:
+                            entity_id: input_boolean.room_target_change_night_paused
+                        entity: input_number.room_target_change_night
+                        primary: >-
+                          Night target · {{ 'disabled' if is_state('input_boolean.room_target_change_night_paused', 'on') else 'enabled' }}
+                        secondary: >-
+                          {% set start = as_timestamp(states('sensor.time_night_target_start'), none) %}
+                          {% set end = as_timestamp(states('sensor.time_morning_target_start'), none) %}
+                          {{ '%+.1f' | format(states(entity) | float(0)) }} °C
+                          {%- if start and end %} · {{ start | timestamp_custom('%H:%M') }}–{{ end | timestamp_custom('%H:%M') }}{% endif %}
+                          {{- ' · on' if is_state('binary_sensor.night_heating', 'on') and is_state('input_boolean.room_target_change_night_paused', 'off') }}
+                        icon: mdi:weather-night
+                        # Coloured while enabled, grey while disabled
+                        color: "{{ 'disabled' if is_state('input_boolean.room_target_change_night_paused', 'on') else 'deep-purple' }}"
+                      - <<: *target_change_night_base
+                        tap_action:
+                          action: perform-action
+                          perform_action: input_boolean.toggle
+                          target:
+                            entity_id: input_boolean.room_target_change_morning_paused
+                        entity: input_number.room_target_change_morning
+                        primary: >-
+                          Morning target · {{ 'disabled' if is_state('input_boolean.room_target_change_morning_paused', 'on') else 'enabled' }}
+                        secondary: >-
+                          {% set start = as_timestamp(states('sensor.time_morning_target_start'), none) %}
+                          {% set end = as_timestamp(states('sensor.time_morning_target_end'), none) %}
+                          {{ '%+.1f' | format(states(entity) | float(0)) }} °C
+                          {%- if start and end %} · {{ start | timestamp_custom('%H:%M') }}–{{ end | timestamp_custom('%H:%M') }}{% endif %}
+                          {{- ' · on' if is_state('binary_sensor.morning_warmup', 'on') and is_state('input_boolean.room_target_change_morning_paused', 'off') }}
+                        icon: mdi:weather-sunset-up
+                        color: "{{ 'disabled' if is_state('input_boolean.room_target_change_morning_paused', 'on') else 'yellow' }}"
+                  - type: heading
+                    heading: Automations
+                    heading_style: subtitle
+                  # The monthly calibration of the radiator valves in summer, so their pins don't stick
+                  - <<: *toggle_base
+                    color: *toggle_color
+                    tap_action: *toggle_tap_action
+                    hold_action: *toggle_hold_action
+                    type: *toggle_type
+                    entity: automation.radiator_valves_summer_pin_exercise
+                    primary: Valve pin exercise
+                    secondary: "{{ 'On · May to Sep, last day of the month' if is_state(entity, 'on') else 'Off' }}"
+                    icon: mdi:valve
+                    vertical: false
+                    grid_options:
+                      columns: 12
+                      rows: 1
+                  # A window open for 1 min turns its room's valves off until it closes (packages/window_time.yaml)
+                  - <<: *toggle_base
+                    tap_action: *toggle_tap_action
+                    hold_action: *toggle_hold_action
+                    type: *toggle_type
+                    entity: input_boolean.window_valves_paused
+                    primary: Open window turns valves off
+                    secondary: >-
+                      {%- set ns = namespace(rooms=[]) %}
+                      {%- for room in ['living_room', 'bedroom', 'office'] %}
+                        {%- if is_state('binary_sensor.window_valves_off_' ~ room, 'on') %}{% set ns.rooms = ns.rooms + [room | replace('_', ' ')] %}{% endif %}
+                      {%- endfor %}
+                      {{- 'Off' if is_state(entity, 'on') else 'On' }}
+                      {{- ' · valves off: ' ~ ns.rooms | join(', ') if ns.rooms }}
+                    icon: mdi:window-open-variant
+                    color: "{{ 'disabled' if is_state(entity, 'on') else 'green' }}"
+                    vertical: false
+                    grid_options:
+                      columns: 12
+                      rows: 1
+          - type: custom:expander-card
+            storage-id: climate_living_room
+            expanded: false
+            title-card-clickable: true
             grid_options:
-              columns: 12
-              rows: 1
-          - type: heading
-            heading: Living room
-            heading_style: subtitle
-          # How warm each room should be: the valves heat to it, the bathrooms switch floor and towel heat
-          # (automations/room_targets.yaml). Boost runs at full heat (2 h by default), Heating pauses the room (May to October)
-          - <<: *room_target_base
-            entity: *room_target_entity
-            primary: *room_target_primary
-            secondary: *room_target_secondary
-            icon: *room_target_icon
+              columns: full
+            title-card:
+              type: heading
+              heading: Living room
+              icon: mdi:sofa
+            cards:
+              - type: vertical-stack
+                cards:
+                  - type: heading
+                    heading: Controls
+                    heading_style: subtitle
+                  - type: grid
+                    columns: 2
+                    square: false
+                    cards:
+                      # How warm each room should be: the valves heat to it, the bathrooms switch floor and towel heat
+                      # (automations/room_targets.yaml). Boost runs at full heat (2 h by default), Heating pauses the room (May to October)
+                      - <<: *room_target_base
+                        entity: *room_target_entity
+                        primary: *room_target_primary
+                        secondary: *room_target_secondary
+                        icon: *room_target_icon
+                        grid_options:
+                          columns: 6
+                          rows: 1
+                      - <<: *room_boost_living_room_base
+                        entity: *room_boost_living_room_entity
+                        tap_action: *room_boost_living_room_tap_action
+                        primary: *room_boost_living_room_primary
+                        features_position: *room_boost_living_room_features_position
+                        grid_options:
+                          columns: 6
+                          rows: 1
+                      - *window_living_room_balcony
+                      - *window_living_room_kitchen
+                      - *fridge
+                      - <<: *fridge_base
+                        entity: number.living_room_refrigerator_freezer_temperature
+                        primary: >-
+                          Freezer
+                          {{- ' · door open' if is_state('binary_sensor.living_room_refrigerator_freezer_door', 'on')
+                              else (' · door closed' if is_state('binary_sensor.living_room_refrigerator_freezer_door', 'off')) }}
+                        secondary: "{{ states('sensor.living_room_refrigerator_freezer_temperature') }} °C · target {{ states(entity) }} °C"
+                        icon: mdi:fridge-top
+                        color: "{{ 'red' if is_state('binary_sensor.living_room_refrigerator_freezer_door', 'on') else 'light-blue' }}"
+                      # Rapid cooling runs at full power and turns itself off: the fridge after about 2.5 h, the freezer after about 50 h
+                      - &fridge_rapid_fridge
+                        <<: &fridge_switch_base
+                          <<: *toggle_base
+                          secondary: *toggle_secondary
+                          color: *toggle_color
+                          hold_action: *toggle_hold_action
+                          type: *toggle_type
+                          vertical: false
+                        grid_options:
+                          columns: 6
+                          rows: 1
+                        tap_action:
+                          action: toggle
+                        entity: switch.living_room_refrigerator_power_cool
+                        primary: Rapid fridge
+                        icon: mdi:snowflake-alert
+                      - &fridge_rapid_freezing
+                        <<: *fridge_switch_base
+                        grid_options:
+                          columns: 6
+                          rows: 1
+                        tap_action:
+                          action: toggle
+                        entity: switch.living_room_refrigerator_power_freeze
+                        primary: Rapid freezing
+                        icon: mdi:snowflake-variant
+                  - &fridge_ice_cubes
+                    <<: *fridge_switch_base
+                    grid_options:
+                      columns: 12
+                      rows: 1
+                    entity: switch.living_room_refrigerator_cubed_ice
+                    primary: Ice cubes
+                    icon: mdi:cube-outline
+                    tap_action:
+                      action: toggle
+                      confirmation:
+                        text: "Switch ice cubes?"
+                  - type: heading
+                    heading: Automations
+                    heading_style: subtitle
+                  - *room_heating_living_room
+          - type: custom:expander-card
+            storage-id: climate_bedroom
+            expanded: false
+            title-card-clickable: true
             grid_options:
-              columns: 6
-              rows: 1
-          - <<: *room_boost_living_room_base
-            entity: *room_boost_living_room_entity
-            tap_action: *room_boost_living_room_tap_action
-            primary: *room_boost_living_room_primary
-            features_position: *room_boost_living_room_features_position
+              columns: full
+            title-card:
+              type: heading
+              heading: Bedroom
+              icon: mdi:bed
+            cards:
+              - type: vertical-stack
+                cards:
+                  - type: heading
+                    heading: Controls
+                    heading_style: subtitle
+                  - type: grid
+                    columns: 2
+                    square: false
+                    cards:
+                      - <<: *room_target_bedroom_base
+                        primary: *room_target_bedroom_primary
+                        grid_options:
+                          columns: 6
+                          rows: 1
+                      - <<: *room_boost_bedroom_base
+                        primary: *room_boost_living_room_primary
+                        features_position: *room_boost_living_room_features_position
+                        grid_options:
+                          columns: 6
+                          rows: 1
+                  - *window_bedroom
+                  - type: heading
+                    heading: Automations
+                    heading_style: subtitle
+                  - *room_heating_bedroom
+          - type: custom:expander-card
+            storage-id: climate_office
+            expanded: false
+            title-card-clickable: true
             grid_options:
-              columns: 6
-              rows: 1
-          - *window_living_room_balcony
-          - *window_living_room_kitchen
-          - *room_heating_living_room
-          - *fridge
-          - <<: *fridge_base
-            entity: number.living_room_refrigerator_freezer_temperature
-            primary: >-
-              Freezer
-              {{- ' · door open' if is_state('binary_sensor.living_room_refrigerator_freezer_door', 'on')
-                  else (' · door closed' if is_state('binary_sensor.living_room_refrigerator_freezer_door', 'off')) }}
-            secondary: "{{ states('sensor.living_room_refrigerator_freezer_temperature') }} °C · target {{ states(entity) }} °C"
-            icon: mdi:fridge-top
-            color: "{{ 'red' if is_state('binary_sensor.living_room_refrigerator_freezer_door', 'on') else 'light-blue' }}"
-          # Rapid cooling runs at full power and turns itself off: the fridge after about 2.5 h, the freezer after about 50 h
-          - &fridge_rapid_fridge
-            <<: &fridge_switch_base
-              <<: *toggle_base
-              secondary: *toggle_secondary
-              color: *toggle_color
-              hold_action: *toggle_hold_action
-              type: *toggle_type
-              vertical: false
+              columns: full
+            title-card:
+              type: heading
+              heading: Office
+              icon: mdi:chair-rolling
+            cards:
+              - type: vertical-stack
+                cards:
+                  - type: heading
+                    heading: Controls
+                    heading_style: subtitle
+                  - type: grid
+                    columns: 2
+                    square: false
+                    cards:
+                      - <<: *room_target_office_base
+                        primary: *room_target_office_primary
+                        grid_options:
+                          columns: 6
+                          rows: 1
+                      - <<: *room_boost_office_base
+                        primary: *room_boost_living_room_primary
+                        features_position: *room_boost_living_room_features_position
+                        grid_options:
+                          columns: 6
+                          rows: 1
+                  - *window_office
+                  - type: heading
+                    heading: Automations
+                    heading_style: subtitle
+                  - *room_heating_office
+          - type: custom:expander-card
+            storage-id: climate_master_bathroom
+            expanded: false
+            title-card-clickable: true
             grid_options:
-              columns: 6
-              rows: 1
-            tap_action:
-              action: toggle
-            entity: switch.living_room_refrigerator_power_cool
-            primary: Rapid fridge
-            icon: mdi:snowflake-alert
-          - &fridge_rapid_freezing
-            <<: *fridge_switch_base
+              columns: full
+            title-card:
+              type: custom:frog-hint-card
+              heading: Master bathroom
+              hint: &bathroom_heating_hint |-
+                The bathrooms heat by Boost: floor warming and towel heat together.
+                Boost turns on by itself when the room is more than 2 °C under the target, and off when it reaches the target. The gap is 2 °C, not 1 °C: the bathrooms can't be heated reliably by temperature alone.
+                The schedules (Floor and Towel schedule) run their full time even when the room is warm enough. Outside them only the 2 °C rule heats.
+            cards:
+              - type: vertical-stack
+                cards:
+                  - type: heading
+                    heading: Controls
+                    heading_style: subtitle
+                  - type: grid
+                    columns: 2
+                    square: false
+                    cards:
+                      - <<: *room_target_master_base
+                        primary: *room_target_master_primary
+                        grid_options:
+                          columns: 6
+                          rows: 1
+                      - <<: *room_boost_master_bathroom_base
+                        primary: *room_boost_living_room_primary
+                        features_position: *room_boost_living_room_features_position
+                        grid_options:
+                          columns: 6
+                          rows: 1
+                      - <<: *toggle_base
+                        secondary: *toggle_secondary
+                        tap_action: *toggle_tap_action
+                        hold_action: *toggle_hold_action
+                        type: *toggle_type
+                        entity: switch.master_floor_warming
+                        primary: Floor warming
+                        icon: mdi:heating-coil
+                        color: "{{ 'deep-orange' if is_state(entity, 'on') else 'disabled' }}"
+                        grid_options:
+                          columns: 6
+                          rows: 1
+                        vertical: false
+                      - <<: *timed_floor_master_base
+                        grid_options:
+                          columns: 6
+                          rows: 1
+                        vertical: false
+                        features_position: inline
+                  - <<: *timed_towel_master_row_base
+                    grid_options:
+                      columns: 12
+                      rows: 1
+                    vertical: false
+                    features_position: inline
+                  - type: heading
+                    heading: Automations
+                    heading_style: subtitle
+                  - *room_heating_master_bathroom
+                  - type: grid
+                    columns: 2
+                    square: false
+                    cards:
+                      - <<: *toggle_base
+                        secondary: *toggle_secondary
+                        color: *toggle_color
+                        tap_action: *toggle_tap_action
+                        hold_action: *toggle_hold_action
+                        type: *toggle_type
+                        entity: automation.floor_warming_master_schedule
+                        primary: Floor schedule
+                        icon: mdi:calendar-clock
+                        vertical: false
+                        grid_options:
+                          columns: 6
+                          rows: 1
+                      - <<: *toggle_base
+                        secondary: *toggle_secondary
+                        color: *toggle_color
+                        tap_action: *toggle_tap_action
+                        hold_action: *toggle_hold_action
+                        type: *toggle_type
+                        entity: automation.towel_heat_master_schedule
+                        primary: Towel schedule
+                        icon: mdi:calendar-clock
+                        vertical: false
+                        grid_options:
+                          columns: 6
+                          rows: 1
+          - type: custom:expander-card
+            storage-id: climate_guest_bathroom
+            expanded: false
+            title-card-clickable: true
             grid_options:
-              columns: 6
-              rows: 1
-            tap_action:
-              action: toggle
-            entity: switch.living_room_refrigerator_power_freeze
-            primary: Rapid freezing
-            icon: mdi:snowflake-variant
-          - &fridge_ice_cubes
-            <<: *fridge_switch_base
+              columns: full
+            title-card:
+              type: custom:frog-hint-card
+              heading: Guest bathroom
+              hint: *bathroom_heating_hint
+            cards:
+              - type: vertical-stack
+                cards:
+                  - type: heading
+                    heading: Controls
+                    heading_style: subtitle
+                  - type: grid
+                    columns: 2
+                    square: false
+                    cards:
+                      - <<: *room_target_guest_base
+                        primary: *room_target_guest_primary
+                        grid_options:
+                          columns: 6
+                          rows: 1
+                      - <<: *room_boost_guest_bathroom_base
+                        primary: *room_boost_living_room_primary
+                        features_position: *room_boost_living_room_features_position
+                        grid_options:
+                          columns: 6
+                          rows: 1
+                      - <<: *toggle_base
+                        secondary: *toggle_secondary
+                        tap_action: *toggle_tap_action
+                        hold_action: *toggle_hold_action
+                        type: *toggle_type
+                        entity: switch.guest_floor_warming
+                        primary: Floor warming
+                        icon: mdi:heating-coil
+                        color: "{{ 'deep-orange' if is_state(entity, 'on') else 'disabled' }}"
+                        grid_options:
+                          columns: 6
+                          rows: 1
+                        vertical: false
+                      - <<: *timed_floor_guest_base
+                        grid_options:
+                          columns: 6
+                          rows: 1
+                        vertical: false
+                        features_position: inline
+                  - &timed_towel_guest_row
+                    <<: &timed_towel_guest_row_base
+                      <<: *timed_towel_guest_base
+                      primary: *timed_towel_master_primary
+                    grid_options:
+                      columns: 12
+                      rows: 1
+                    vertical: false
+                    features_position: inline
+                  - type: heading
+                    heading: Automations
+                    heading_style: subtitle
+                  - *room_heating_guest_bathroom
+                  - type: grid
+                    columns: 2
+                    square: false
+                    cards:
+                      - <<: *toggle_base
+                        secondary: *toggle_secondary
+                        color: *toggle_color
+                        tap_action: *toggle_tap_action
+                        hold_action: *toggle_hold_action
+                        type: *toggle_type
+                        entity: automation.floor_warming_guest_schedule
+                        primary: Floor schedule
+                        icon: mdi:calendar-clock
+                        vertical: false
+                        grid_options:
+                          columns: 6
+                          rows: 1
+                      - <<: *toggle_base
+                        secondary: *toggle_secondary
+                        color: *toggle_color
+                        tap_action: *toggle_tap_action
+                        hold_action: *toggle_hold_action
+                        type: *toggle_type
+                        entity: automation.towel_heat_guest_schedule
+                        primary: Towel schedule
+                        icon: mdi:calendar-clock
+                        vertical: false
+                        grid_options:
+                          columns: 6
+                          rows: 1
+          - type: custom:expander-card
+            storage-id: climate_garage
+            expanded: false
+            title-card-clickable: true
             grid_options:
-              columns: 12
-              rows: 1
-            entity: switch.living_room_refrigerator_cubed_ice
-            primary: Ice cubes
-            icon: mdi:cube-outline
-            tap_action:
-              action: toggle
-              confirmation:
-                text: "Switch ice cubes?"
-          - type: heading
-            heading: Bedroom
-            heading_style: subtitle
-          - <<: *room_target_bedroom_base
-            primary: *room_target_bedroom_primary
-            grid_options:
-              columns: 6
-              rows: 1
-          - <<: *room_boost_bedroom_base
-            primary: *room_boost_living_room_primary
-            features_position: *room_boost_living_room_features_position
-            grid_options:
-              columns: 6
-              rows: 1
-          - *window_bedroom
-          - *room_heating_bedroom
-          - type: heading
-            heading: Office
-            heading_style: subtitle
-          - <<: *room_target_office_base
-            primary: *room_target_office_primary
-            grid_options:
-              columns: 6
-              rows: 1
-          - <<: *room_boost_office_base
-            primary: *room_boost_living_room_primary
-            features_position: *room_boost_living_room_features_position
-            grid_options:
-              columns: 6
-              rows: 1
-          - *window_office
-          - *room_heating_office
-          # The heading's "?" says how the bathroom target works (automations/room_targets.yaml)
-          - type: custom:frog-hint-card
-            heading: Master bathroom
-            hint: &bathroom_heating_hint |-
-              The bathrooms heat by Boost: floor warming and towel heat together.
+              columns: full
+            title-card:
+              type: heading
+              heading: Garage
+              icon: mdi:car
+            cards:
+              - type: vertical-stack
+                cards:
+                  - type: heading
+                    heading: Controls
+                    heading_style: subtitle
+                  - type: grid
+                    columns: 2
+                    square: false
+                    cards:
+                      - &climate_car_window
+                        <<: &climate_car_window_base
+                          <<: *info_base
+                          type: *info_type
+                          tap_action: *info_tap_action
+                          secondary: "{{ 'Open' if is_state(entity, 'on') else ('Closed' if is_state(entity, 'off') else 'Unavailable') }}"
+                          color: "{{ 'red' if is_state(entity, 'on') else ('green' if is_state(entity, 'off') else 'disabled') }}"
+                        entity: binary_sensor.garage_audi_a5_sportback_window_front_left
+                        primary: Front left
+                        icon: &climate_car_window_icon "{{ 'mdi:window-open-variant' if is_state(entity, 'on') else 'mdi:window-closed-variant' }}"
+                        grid_options: &climate_car_window_grid_options
+                          columns: 6
+                          rows: 1
+                      - <<: *climate_car_window_base
+                        icon: *climate_car_window_icon
+                        grid_options: *climate_car_window_grid_options
+                        entity: binary_sensor.garage_audi_a5_sportback_window_front_right
+                        primary: Front right
+                      - <<: *climate_car_window_base
+                        icon: *climate_car_window_icon
+                        grid_options: *climate_car_window_grid_options
+                        entity: binary_sensor.garage_audi_a5_sportback_window_rear_left
+                        primary: Rear left
+                      - <<: *climate_car_window_base
+                        icon: *climate_car_window_icon
+                        grid_options: *climate_car_window_grid_options
+                        entity: binary_sensor.garage_audi_a5_sportback_window_rear_right
+                        primary: Rear right
+                  - <<: *climate_car_window_base
+                    entity: binary_sensor.garage_audi_a5_sportback_sunroof_open
+                    primary: Sunroof
+                    icon: mdi:car-select
+                    grid_options:
+                      columns: 12
+                      rows: 1
 
-              Boost turns on by itself when the room is more than 2 °C under the target, and off when it reaches the target. The gap is 2 °C, not 1 °C: the bathrooms can't be heated reliably by temperature alone.
-
-              The schedules (Floor and Towel schedule) run their full time even when the room is warm enough. Outside them only the 2 °C rule heats.
-          - <<: *room_target_master_base
-            primary: *room_target_master_primary
+      - type: grid
+        cards:
+          - type: custom:bubble-card
+            card_type: separator
+            name: Config
+            icon: mdi:cog-outline
             grid_options:
-              columns: 6
-              rows: 1
-          - <<: *room_boost_master_bathroom_base
-            primary: *room_boost_living_room_primary
-            features_position: *room_boost_living_room_features_position
+              columns: full
+          - type: custom:expander-card
+            storage-id: climate_room_temperature_sensors
+            expanded: false
+            title-card-clickable: true
             grid_options:
-              columns: 6
-              rows: 1
-          - *room_heating_master_bathroom
-          - <<: *toggle_base
-            secondary: *toggle_secondary
-            tap_action: *toggle_tap_action
-            hold_action: *toggle_hold_action
-            type: *toggle_type
-            entity: switch.master_floor_warming
-            primary: Floor warming
-            icon: mdi:heating-coil
-            color: "{{ 'deep-orange' if is_state(entity, 'on') else 'disabled' }}"
+              columns: full
+            title-card:
+              type: heading
+              heading: Room temperature sensors
+              icon: mdi:thermometer-lines
+            cards:
+              - type: vertical-stack
+                cards:
+                  # Which sensors make each room's temperature: one gives its value, more their average, then the
+                  # adjustment is added. Every automation uses it (packages/room_temperature.yaml). A room lists the
+                  # temperature sensors of its area, the thermostats also go to the bathrooms, the hall and the bedroom.
+                  # The "?" says how the radiator valves use the picks (automations/radiator_valves.yaml)
+                  - type: custom:frog-hint-card
+                    hint: |-
+                      A room's temperature is its picked sensor, or the average of the picked ones, plus the adjustment. All heating automations use it.
+                      Radiator valves heat by it. A valve whose own sensor isn't picked gets the room temperature sent to it every time it changes and every 15 min (remote temperature). This is the stable way.
+                      If you pick a valve's own sensor, the valve keeps using its own sensor and HA sets its calibration to the gap (room − own) instead. The average uses the valve's reading without that calibration. The valve sits on the radiator, so its reading jumps while it heats, and each jump makes a new calibration and a spike. Pick it only when the room has no other sensor.
+                    card:
+                      type: custom:frog-room-sensors
+                      title: Room temperature sensors
+                      grid_options:
+                        columns: full
+                        rows: auto
+                      rooms:
+                        - room: living_room
+                          name: Living room
+                          area: gostinaia
+                          exclude:
+                            - sensor.living_room_refrigerator_fridge_temperature
+                            - sensor.living_room_refrigerator_freezer_temperature
+                        - room: bedroom
+                          name: Bedroom
+                          area: spalnia
+                          extra: &thermostats [climate.thermostat_master_local, climate.thermostat_guest_local]
+                        - room: office
+                          name: Office
+                          area: office
+                        - room: master_bathroom
+                          name: Master bath
+                          area: master_bathroom
+                          extra: *thermostats
+                        - room: guest_bathroom
+                          name: Guest bath
+                          area: guest_bathroom
+                          extra: *thermostats
+                        - room: hall
+                          name: Hall
+                          area: hall
+                          extra: *thermostats
+          - type: custom:expander-card
+            storage-id: climate_device_temperature_calibration
+            expanded: false
+            title-card-clickable: true
             grid_options:
-              columns: 6
-              rows: 1
-            vertical: false
-          - <<: *timed_floor_master_base
-            grid_options:
-              columns: 6
-              rows: 1
-            vertical: false
-            features_position: inline
-          - <<: *timed_towel_master_row_base
-            grid_options:
-              columns: 12
-              rows: 1
-            vertical: false
-            features_position: inline
-          - <<: *toggle_base
-            secondary: *toggle_secondary
-            color: *toggle_color
-            tap_action: *toggle_tap_action
-            hold_action: *toggle_hold_action
-            type: *toggle_type
-            entity: automation.floor_warming_master_schedule
-            primary: Floor schedule
-            icon: mdi:calendar-clock
-            vertical: false
-            grid_options:
-              columns: 6
-              rows: 1
-          - <<: *toggle_base
-            secondary: *toggle_secondary
-            color: *toggle_color
-            tap_action: *toggle_tap_action
-            hold_action: *toggle_hold_action
-            type: *toggle_type
-            entity: automation.towel_heat_master_schedule
-            primary: Towel schedule
-            icon: mdi:calendar-clock
-            vertical: false
-            grid_options:
-              columns: 6
-              rows: 1
-          - type: custom:frog-hint-card
-            heading: Guest bathroom
-            hint: *bathroom_heating_hint
-          - <<: *room_target_guest_base
-            primary: *room_target_guest_primary
-            grid_options:
-              columns: 6
-              rows: 1
-          - <<: *room_boost_guest_bathroom_base
-            primary: *room_boost_living_room_primary
-            features_position: *room_boost_living_room_features_position
-            grid_options:
-              columns: 6
-              rows: 1
-          - *room_heating_guest_bathroom
-          - <<: *toggle_base
-            secondary: *toggle_secondary
-            tap_action: *toggle_tap_action
-            hold_action: *toggle_hold_action
-            type: *toggle_type
-            entity: switch.guest_floor_warming
-            primary: Floor warming
-            icon: mdi:heating-coil
-            color: "{{ 'deep-orange' if is_state(entity, 'on') else 'disabled' }}"
-            grid_options:
-              columns: 6
-              rows: 1
-            vertical: false
-          - <<: *timed_floor_guest_base
-            grid_options:
-              columns: 6
-              rows: 1
-            vertical: false
-            features_position: inline
-          - &timed_towel_guest_row
-            <<: &timed_towel_guest_row_base
-              <<: *timed_towel_guest_base
-              primary: *timed_towel_master_primary
-            grid_options:
-              columns: 12
-              rows: 1
-            vertical: false
-            features_position: inline
-          - <<: *toggle_base
-            secondary: *toggle_secondary
-            color: *toggle_color
-            tap_action: *toggle_tap_action
-            hold_action: *toggle_hold_action
-            type: *toggle_type
-            entity: automation.floor_warming_guest_schedule
-            primary: Floor schedule
-            icon: mdi:calendar-clock
-            vertical: false
-            grid_options:
-              columns: 6
-              rows: 1
-          - <<: *toggle_base
-            secondary: *toggle_secondary
-            color: *toggle_color
-            tap_action: *toggle_tap_action
-            hold_action: *toggle_hold_action
-            type: *toggle_type
-            entity: automation.towel_heat_guest_schedule
-            primary: Towel schedule
-            icon: mdi:calendar-clock
-            vertical: false
-            grid_options:
-              columns: 6
-              rows: 1
-          - type: heading
-            heading: ""
-          - type: heading
-            heading: Garage
-            icon: mdi:car
-          - &climate_car_window
-            <<: &climate_car_window_base
-              <<: *info_base
-              type: *info_type
-              tap_action: *info_tap_action
-              secondary: "{{ 'Open' if is_state(entity, 'on') else ('Closed' if is_state(entity, 'off') else 'Unavailable') }}"
-              color: "{{ 'red' if is_state(entity, 'on') else ('green' if is_state(entity, 'off') else 'disabled') }}"
-            entity: binary_sensor.garage_audi_a5_sportback_window_front_left
-            primary: Front left
-            icon: &climate_car_window_icon "{{ 'mdi:window-open-variant' if is_state(entity, 'on') else 'mdi:window-closed-variant' }}"
-            grid_options: &climate_car_window_grid_options
-              columns: 6
-              rows: 1
-          - <<: *climate_car_window_base
-            icon: *climate_car_window_icon
-            grid_options: *climate_car_window_grid_options
-            entity: binary_sensor.garage_audi_a5_sportback_window_front_right
-            primary: Front right
-          - <<: *climate_car_window_base
-            icon: *climate_car_window_icon
-            grid_options: *climate_car_window_grid_options
-            entity: binary_sensor.garage_audi_a5_sportback_window_rear_left
-            primary: Rear left
-          - <<: *climate_car_window_base
-            icon: *climate_car_window_icon
-            grid_options: *climate_car_window_grid_options
-            entity: binary_sensor.garage_audi_a5_sportback_window_rear_right
-            primary: Rear right
-          - <<: *climate_car_window_base
-            entity: binary_sensor.garage_audi_a5_sportback_sunroof_open
-            primary: Sunroof
-            icon: mdi:car-select
-            grid_options:
-              columns: 12
-              rows: 1
-          # Which sensors make each room's temperature: one gives its value, more their average, then the
-          # adjustment is added. Every automation uses it (packages/room_temperature.yaml). A room lists the
-          # temperature sensors of its area, the thermostats also go to the bathrooms, the hall and the bedroom.
-          # The "?" says how the radiator valves use the picks (automations/radiator_valves.yaml)
-          - type: custom:frog-hint-card
-            hint: |-
-              A room's temperature is its picked sensor, or the average of the picked ones, plus the adjustment. All heating automations use it.
-
-              Radiator valves heat by it. A valve whose own sensor isn't picked gets the room temperature sent to it every time it changes and every 15 min (remote temperature). This is the stable way.
-
-              If you pick a valve's own sensor, the valve keeps using its own sensor and HA sets its calibration to the gap (room − own) instead. The average uses the valve's reading without that calibration. The valve sits on the radiator, so its reading jumps while it heats, and each jump makes a new calibration and a spike. Pick it only when the room has no other sensor.
-            card:
-              type: custom:frog-room-sensors
-              title: Room temperature sensors
-              grid_options:
-                columns: full
-                rows: auto
-              rooms:
-                - room: living_room
-                  name: Living room
-                  area: gostinaia
-                  exclude:
-                    - sensor.living_room_refrigerator_fridge_temperature
-                    - sensor.living_room_refrigerator_freezer_temperature
-                - room: bedroom
-                  name: Bedroom
-                  area: spalnia
-                  extra: &thermostats [climate.thermostat_master_local, climate.thermostat_guest_local]
-                - room: office
-                  name: Office
-                  area: office
-                - room: master_bathroom
-                  name: Master bath
-                  area: master_bathroom
-                  extra: *thermostats
-                - room: guest_bathroom
-                  name: Guest bath
-                  area: guest_bathroom
-                  extra: *thermostats
-                - room: hall
-                  name: Hall
-                  area: hall
-                  extra: *thermostats
-          # The devices' own correction of what their sensor reads, kept in the device. Only the ones nothing sets by
-          # itself: HA sets the radiator valves' one (automations/radiator_valves.yaml), so they aren't here
-          - type: custom:frog-hint-card
-            heading: Device temperature calibration
-            icon: mdi:thermometer-plus
-            hint: |-
-              Added by the device itself to what its sensor reads, so the device and HA see the corrected value.
-              The thermostats and the towel heater go in steps of 1 °C, the sensors 0.1 °C.
-              The radiator valves aren't here: HA sets their calibration to the room temperature by itself
-          - &device_calibration
-            <<: &device_calibration_base
-              type: custom:mushroom-template-card
-              secondary: "{{ '%+g' | format(states(entity) | float(0)) }} °C"
-              color: "{{ 'disabled' if states(entity) | float(0) == 0 else 'amber' }}"
-              features_position: bottom
-              features:
-                - type: numeric-input
-                  style: buttons
-              grid_options:
-                columns: 6
-                rows: 2
-              tap_action:
-                action: more-info
-            entity: number.thermostat_master_local_temperature_calibration
-            primary: Master floor thermostat
-            icon: mdi:thermostat
-          - <<: *device_calibration_base
-            entity: number.thermostat_guest_local_temperature_calibration
-            primary: Guest floor thermostat
-            icon: mdi:thermostat
-          - <<: *device_calibration_base
-            entity: number.towel_heat_guest_temperature_correction
-            primary: Guest towel heat
-            icon: mdi:radiator
-          - <<: *device_calibration_base
-            entity: number.living_room_temperature_screen_temperature_calibration
-            primary: Living room screen
-            icon: mdi:thermometer
-          - <<: *device_calibration_base
-            entity: number.master_bathroom_temperature_sensor_temperature_calibration
-            primary: Master bathroom sensor
-            icon: mdi:thermometer
-          - <<: *device_calibration_base
-            entity: number.balcony_temperature_sensor_temperature_calibration
-            primary: Balcony sensor
-            icon: mdi:thermometer
+              columns: full
+            title-card:
+              type: custom:frog-hint-card
+              heading: Device temperature calibration
+              icon: mdi:thermometer-plus
+              hint: |-
+                Added by the device itself to what its sensor reads, so the device and HA see the corrected value.
+                The thermostats and the towel heater go in steps of 1 °C, the sensors 0.1 °C.
+                The radiator valves aren't here: HA sets their calibration to the room temperature by itself
+            cards:
+              - type: vertical-stack
+                cards:
+                  - type: grid
+                    columns: 2
+                    square: false
+                    cards:
+                      - &device_calibration
+                        <<: &device_calibration_base
+                          type: custom:mushroom-template-card
+                          secondary: "{{ '%+g' | format(states(entity) | float(0)) }} °C"
+                          color: "{{ 'disabled' if states(entity) | float(0) == 0 else 'amber' }}"
+                          features_position: bottom
+                          features:
+                            - type: numeric-input
+                              style: buttons
+                          grid_options:
+                            columns: 6
+                            rows: 2
+                          tap_action:
+                            action: more-info
+                        entity: number.thermostat_master_local_temperature_calibration
+                        primary: Master floor thermostat
+                        icon: mdi:thermostat
+                      - <<: *device_calibration_base
+                        entity: number.thermostat_guest_local_temperature_calibration
+                        primary: Guest floor thermostat
+                        icon: mdi:thermostat
+                      - <<: *device_calibration_base
+                        entity: number.towel_heat_guest_temperature_correction
+                        primary: Guest towel heat
+                        icon: mdi:radiator
+                      - <<: *device_calibration_base
+                        entity: number.living_room_temperature_screen_temperature_calibration
+                        primary: Living room screen
+                        icon: mdi:thermometer
+                      - <<: *device_calibration_base
+                        entity: number.master_bathroom_temperature_sensor_temperature_calibration
+                        primary: Master bathroom sensor
+                        icon: mdi:thermometer
+                      - <<: *device_calibration_base
+                        entity: number.balcony_temperature_sensor_temperature_calibration
+                        primary: Balcony sensor
+                        icon: mdi:thermometer
 
       - type: grid
         cards:
           - type: custom:bubble-card
             card_type: separator
             name: Weather
+            icon: mdi:weather-partly-cloudy
             grid_options:
               columns: full
-          - type: weather-forecast
-            entity: weather.forecast_home_assistant
-            forecast_type: daily
+          - type: custom:expander-card
+            storage-id: climate_weather
+            expanded: false
+            title-card-clickable: true
             grid_options:
               columns: full
-          - type: weather-forecast
-            entity: weather.forecast_home_assistant
-            forecast_type: hourly
-            show_current: false
+            title-card:
+              type: heading
+              heading: Weather
+              icon: mdi:weather-partly-cloudy
+            cards:
+              - type: vertical-stack
+                cards:
+                  - type: weather-forecast
+                    entity: weather.forecast_home_assistant
+                    forecast_type: daily
+                    grid_options:
+                      columns: full
+                  - type: weather-forecast
+                    entity: weather.forecast_home_assistant
+                    forecast_type: hourly
+                    show_current: false
+                    grid_options:
+                      columns: full
+                  # Grey up to 20 %, light blue below 50 %, blue from 50 %
+                  - &rain_chance
+                    type: custom:mushroom-template-card
+                    entity: sensor.rain_chance_next_3_hours
+                    primary: Rain chance
+                    secondary: "{{ 'Unavailable' if states(entity) in ['unavailable', 'unknown'] else states(entity) ~ ' % · next 3 hours' }}"
+                    icon: mdi:weather-rainy
+                    color: "{{ 'disabled' if states(entity) | float(none) is none else 'light-blue' }}"
+                    grid_options:
+                      columns: 12
+                      rows: 1
+                    tap_action:
+                      action: more-info
+                  - &rain_map
+                    type: custom:weather-radar-card
+                    show_zoom: true
+                    height: 450px
+                    grid_options:
+                      columns: full
+                  - type: grid
+                    columns: 2
+                    square: false
+                    cards:
+                      # next_rising and next_setting jump to tomorrow once the sun has risen or set
+                      - &sun
+                        <<: &sun_base
+                          type: custom:mushroom-template-card
+                          entity: sun.sun
+                          grid_options:
+                            columns: 6
+                            rows: 1
+                          tap_action:
+                            action: more-info
+                        primary: Sunrise
+                        secondary: >-
+                          {% set time = as_local(as_datetime(state_attr(entity, 'next_rising'))) %}
+                          {{ time.strftime('%H:%M') }}{{ ' tomorrow' if time.date() != now().date() }}
+                        icon: mdi:weather-sunset-up
+                        color: amber
+                      - <<: *sun_base
+                        primary: Sunset
+                        secondary: >-
+                          {% set time = as_local(as_datetime(state_attr(entity, 'next_setting'))) %}
+                          {{ time.strftime('%H:%M') }}{{ ' tomorrow' if time.date() != now().date() }}
+                        icon: mdi:weather-sunset-down
+                        color: deep-purple
+          - type: custom:expander-card
+            storage-id: climate_air_quality
+            expanded: false
+            title-card-clickable: true
             grid_options:
               columns: full
-          # Grey up to 20 %, light blue below 50 %, blue from 50 %
-          - &rain_chance
-            type: custom:mushroom-template-card
-            entity: sensor.rain_chance_next_3_hours
-            primary: Rain chance
-            secondary: "{{ 'Unavailable' if states(entity) in ['unavailable', 'unknown'] else states(entity) ~ ' % · next 3 hours' }}"
-            icon: mdi:weather-rainy
-            color: "{{ 'disabled' if states(entity) | float(none) is none else 'light-blue' }}"
-            grid_options:
-              columns: 12
-              rows: 1
-            tap_action:
-              action: more-info
-          - &rain_map
-            type: custom:weather-radar-card
-            show_zoom: true
-            height: 450px
-            grid_options:
-              columns: full
-          # next_rising and next_setting jump to tomorrow once the sun has risen or set
-          - &sun
-            <<: &sun_base
-              type: custom:mushroom-template-card
-              entity: sun.sun
-              grid_options:
-                columns: 6
-                rows: 1
-              tap_action:
-                action: more-info
-            primary: Sunrise
-            secondary: >-
-              {% set time = as_local(as_datetime(state_attr(entity, 'next_rising'))) %}
-              {{ time.strftime('%H:%M') }}{{ ' tomorrow' if time.date() != now().date() }}
-            icon: mdi:weather-sunset-up
-            color: amber
-          - <<: *sun_base
-            primary: Sunset
-            secondary: >-
-              {% set time = as_local(as_datetime(state_attr(entity, 'next_setting'))) %}
-              {{ time.strftime('%H:%M') }}{{ ' tomorrow' if time.date() != now().date() }}
-            icon: mdi:weather-sunset-down
-            color: deep-purple
-          - type: heading
-            heading: Air · GIOŚ Grochowska
-            heading_style: subtitle
-          # Colours follow the GIOŚ index, from very good (green) to very bad (brown)
-          - &air_quality
-            type: custom:mushroom-template-card
-            entity: sensor.air_quality_air_quality_index
-            primary: Air quality
-            secondary: "{{ 'Unavailable' if states(entity) in ['unavailable', 'unknown'] else states(entity) | replace('_', ' ') | capitalize }}"
-            icon: mdi:air-filter
-            color: >-
-              {{ {'very_good': 'green', 'good': 'light-green', 'moderate': 'yellow', 'sufficient': 'orange', 'bad': 'red', 'very_bad': 'brown'}
-                 .get(states(entity), 'disabled') }}
-            grid_options:
-              columns: 12
-              rows: 1
-            tap_action:
-              action: more-info
-          # Each pollutant has its own index sensor with the same name and _index at the end
-          - &pollutant
-            <<: &pollutant_base
-              type: custom:mushroom-template-card
-              secondary: "{{ 'Unavailable' if states(entity) in ['unavailable', 'unknown'] else states(entity) ~ ' µg/m³' }}"
-              color: >-
-                {{ {'very_good': 'green', 'good': 'light-green', 'moderate': 'yellow', 'sufficient': 'orange', 'bad': 'red', 'very_bad': 'brown'}
-                   .get(states(entity ~ '_index'), 'disabled') }}
-              vertical: true
-              grid_options:
-                columns: 4
-                rows: 2
-              tap_action:
-                action: more-info
-            entity: sensor.air_quality_pm2_5
-            primary: PM2.5
-            icon: mdi:blur
-          - <<: *pollutant_base
-            entity: sensor.air_quality_pm10
-            primary: PM10
-            icon: mdi:blur-radial
-          - <<: *pollutant_base
-            entity: sensor.air_quality_nitrogen_dioxide
-            primary: NO₂
-            icon: mdi:car-side
-
-  # Lights and players. The Cube Matrix is the only smart light for now
-          # The pop-up of the All charts button: the range and every chart of this tab, as wide as the screen
+            title-card:
+              type: heading
+              heading: Air · GIOŚ Grochowska
+              icon: mdi:air-filter
+            cards:
+              - type: vertical-stack
+                cards:
+                  # Colours follow the GIOŚ index, from very good (green) to very bad (brown)
+                  - &air_quality
+                    type: custom:mushroom-template-card
+                    entity: sensor.air_quality_air_quality_index
+                    primary: Air quality
+                    secondary: "{{ 'Unavailable' if states(entity) in ['unavailable', 'unknown'] else states(entity) | replace('_', ' ') | capitalize }}"
+                    icon: mdi:air-filter
+                    color: >-
+                      {{ {'very_good': 'green', 'good': 'light-green', 'moderate': 'yellow', 'sufficient': 'orange', 'bad': 'red', 'very_bad': 'brown'}
+                         .get(states(entity), 'disabled') }}
+                    grid_options:
+                      columns: 12
+                      rows: 1
+                    tap_action:
+                      action: more-info
+                  - type: grid
+                    columns: 3
+                    square: false
+                    cards:
+                      # Each pollutant has its own index sensor with the same name and _index at the end
+                      - &pollutant
+                        <<: &pollutant_base
+                          type: custom:mushroom-template-card
+                          secondary: "{{ 'Unavailable' if states(entity) in ['unavailable', 'unknown'] else states(entity) ~ ' µg/m³' }}"
+                          color: >-
+                            {{ {'very_good': 'green', 'good': 'light-green', 'moderate': 'yellow', 'sufficient': 'orange', 'bad': 'red', 'very_bad': 'brown'}
+                               .get(states(entity ~ '_index'), 'disabled') }}
+                          vertical: true
+                          grid_options:
+                            columns: 4
+                            rows: 2
+                          tap_action:
+                            action: more-info
+                        entity: sensor.air_quality_pm2_5
+                        primary: PM2.5
+                        icon: mdi:blur
+                      - <<: *pollutant_base
+                        entity: sensor.air_quality_pm10
+                        primary: PM10
+                        icon: mdi:blur-radial
+                      - <<: *pollutant_base
+                        entity: sensor.air_quality_nitrogen_dioxide
+                        primary: NO₂
+                        icon: mdi:car-side
+          # The pop-up of the Charts button: the range and every chart of this tab, as wide as the screen
           - type: custom:bubble-card
             card_type: pop-up
             hash: "#climate-charts"
@@ -2476,6 +2706,8 @@ views:
                   - name: Office
                     color: "#10b981"
                     states: binary_sensor.office_window_sensor_contact
+
+  # Lights and players. The Cube Matrix is the only smart light for now
   - title: Light & media
     path: light-media
     visible:
