@@ -287,8 +287,9 @@ blind_run_left_door:
             - action: "cover.{{ 'open' if move == 'slats_open' else 'close' }}_cover"
               target:
                 entity_id: "{{ blind }}"
-    # The slats to their target from the angle the slat sensor knows, exactly.
-    # With the angle unknown, the fixed presses from before: 5 up from shut give the default open, 10 reach the end.
+    # The slats to their target from the angle the slat sensor knows, exactly. With the angle unknown a lowered
+    # blind shuts first (one position 0 command, which makes it known at 0), a raised one gets the fixed presses
+    # from before: 5 up from shut give the default open, 10 reach the end.
     # After the robot's raise travel up leaves them at 18, so that is known
     - if: "{{ slat_target is not none }}"
       then:
@@ -296,7 +297,8 @@ blind_run_left_door:
         - variables:
             planned: >-
               {% from 'blind_slats.jinja' import slats_to %}
-              {{ slats_to(state_attr(slat_sensor, 'machine') or {}, slat_target) | from_json }}
+              {{ slats_to(state_attr(slat_sensor, 'machine') or {}, slat_target,
+                          position=state_attr(blind, 'current_position')) | from_json }}
             presses: "{{ planned if planned is not none else ['open'] * (10 if slat_target == 18 else 5) }}"
         # At most 40 steps (blind_slats.jinja's MAX_PRESSES), whatever the plan says. `shut` is a position 0
         # command: on a lowered blind it shuts the slats at 0 in one go, quicker than pressing all the way

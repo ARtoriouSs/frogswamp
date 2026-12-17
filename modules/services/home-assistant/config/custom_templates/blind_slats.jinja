@@ -188,12 +188,20 @@
 
 {#- The steps that take the slats to within `tolerance` of `target`: slat presses (`open`/`close`), on a lowered
     blind maybe first `shut`, a position 0 command that shuts them at 0 in one go, when that is quicker than
-    pressing all the way. [] when they are there already, none when the angle is unknown or no plan fits in
-    MAX_PRESSES. Used by scripts/blinds.yaml -#}
-{%- macro slats_to(state, target, tolerance=ANGLE_TOLERANCE) -%}
+    pressing all the way. With the angle unknown a lowered blind (`position`, the cover's live one, else the last
+    one the machine saw) shuts first, which makes the angle known at 0. [] when they are there already, none when
+    the angle is unknown on a raised blind or no plan fits in MAX_PRESSES. Used by scripts/blinds.yaml -#}
+{%- macro slats_to(state, target, tolerance=ANGLE_TOLERANCE, position=none) -%}
 {%- set result = namespace(presses=none) -%}
 {%- set tilt = state.get('tilt') or STEP_SETTING -%}
-{%- if state.get('known', false) and state.get('angle') is not none -%}
+{%- set position = position if position is number else state.get('pos') -%}
+{%- if not (state.get('known', false) and state.get('angle') is not none) -%}
+  {%- if position is number and position <= DOWN_LIMIT -%}
+    {%- set from_shut = [] if target <= tolerance
+        else _flat(_reach(0, 'close', target, tolerance, tilt) | from_json) | from_json -%}
+    {%- if from_shut or target <= tolerance -%}{%- set result.presses = ['shut'] + from_shut -%}{%- endif -%}
+  {%- endif -%}
+{%- elif true -%}
   {%- if (state.angle - target) | abs <= tolerance -%}
     {%- set result.presses = [] -%}
   {%- else -%}

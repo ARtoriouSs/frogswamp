@@ -162,12 +162,23 @@ def test_short_unavailable_keeps_state():
     assert (s["angle"], s["known"]) == (9, True)
 
 
-def slats_to(state, target):
-    return json.loads(str(macros.slats_to(state, target)))
+def slats_to(state, target, **kwargs):
+    return json.loads(str(macros.slats_to(state, target, **kwargs)))
 
 
-def test_slats_to_unknown_gives_none():
-    assert slats_to(UNKNOWN_AT(0), 9) is None
+def test_slats_to_unknown_on_a_raised_blind_gives_none():
+    assert slats_to(UNKNOWN_AT(60), 9) is None
+
+
+def test_slats_to_unknown_on_a_lowered_blind_shuts_first():
+    assert slats_to(UNKNOWN_AT(0), 9) == ["shut"] + ["open"] * 5
+    assert slats_to(UNKNOWN_AT(2), 0) == ["shut"]
+
+
+def test_slats_to_live_position_wins_over_the_last_seen():
+    # the cover says it's up now: no position 0 command
+    assert slats_to(UNKNOWN_AT(0), 9, position=100) is None
+    assert slats_to(UNKNOWN_AT(60), 9, position=1) == ["shut"] + ["open"] * 5
 
 
 def test_slats_to_already_there_gives_no_presses():
