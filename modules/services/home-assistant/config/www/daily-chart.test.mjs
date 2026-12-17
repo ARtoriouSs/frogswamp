@@ -316,6 +316,37 @@ test("climate chart: a hidden series is not drawn and its values don't set the s
   assert.ok(!card.hoverAt(p.start + 1500).html.includes("B:"));
 });
 
+test("climate chart: a band shades the background while on, in the hover, and hides like a series", () => {
+  const card = new t.FrogClimateChart();
+  card.setConfig({
+    title: "Joint",
+    series: [{ entity: "sensor.a", name: "A", color: "#f00" }],
+    bands: [{ name: "Heat", states: ["binary_sensor.a", "binary_sensor.b"], color: "#0f0" }],
+  });
+  const p = t.period("Day", 1);
+  card.period = p;
+  const on = (hour) => (p.start + hour * 3600000) / 1000;
+  card.data = {
+    statPeriod: "5minute",
+    stats: {},
+    history: {},
+    bandHistory: {
+      "binary_sensor.a": [{ s: "on", lu: on(2) }, { s: "off", lu: on(4) }],
+      "binary_sensor.b": [{ s: "on", lu: on(3) }, { s: "off", lu: on(5) }],
+    },
+  };
+  card.drawn = [[{ time: p.start + 3600000, value: 20 }, { time: p.start + 6 * 3600000, value: 21 }]];
+  let svg = card.chart(600, p, card.drawn);
+  assert.equal((svg.match(/fill="#0f0"/g) || []).length, 1);
+  assert.ok(card.hoverAt(p.start + 3.5 * 3600000).html.includes("Heat"));
+  assert.ok(!card.hoverAt(p.start + 5.5 * 3600000).html.includes("Heat"));
+  card.hiddenNames.add("Heat");
+  svg = card.chart(600, p, card.drawn);
+  assert.ok(!svg.includes('fill="#0f0"'));
+  card.setConfig({ title: "Bars", bars: true, series: [{ entity: "sensor.a", name: "A" }], bands: [{ name: "Heat", states: "binary_sensor.a", color: "#0f0" }] });
+  assert.equal(card.bands.length, 0);
+});
+
 test("on time: entities merged into blocks while any is on", () => {
   const history = {
     "binary_sensor.a": [{ s: "off", lu: at(10, 0) / 1000 }, { s: "on", lu: at(10, 8) / 1000 }, { s: "off", lu: at(10, 10) / 1000 }],

@@ -1497,7 +1497,12 @@ const saveHidden = (key, hidden) => {
 //                                         the statistics have data)
 //     - total: true                       (bars only, the sum of the other series)
 //       name: Total
-// A tap on a name in the legend hides or shows its series, kept in this browser
+//   bands:                                (optional, not with bars: the background is shaded while any of a band's
+//     - name: Living room heating          entities is on, from the raw states, so the last 31 days only)
+//       states: [binary_sensor.a, binary_sensor.b]
+//       color: "#f59e0b"
+//       opacity: 0.15                     (optional)
+// A tap on a name in the legend hides or shows its series or band, kept in this browser
 class FrogClimateChart extends WellnessCard {
   setConfig(config) {
     if (!Array.isArray(config.series)) throw new Error("series is required");
@@ -1545,7 +1550,10 @@ class FrogClimateChart extends WellnessCard {
     // Attributes need the full states
     const attributes = raw.some((line) => line.attribute);
     const history = historyRequest(this._hass, raw.map((line) => line.entity), p.start, until, { attributes });
-    return Promise.all([stats, history]).then(([stats, history]) => ({ stats, history, statPeriod }));
+    const bands = this.bands.length
+      ? historyRequest(this._hass, this.bands.map((band) => band.states), Math.max(p.start, rawFrom()), until)
+      : Promise.resolve({});
+    return Promise.all([stats, history, bands]).then(([stats, history, bandHistory]) => ({ stats, history, statPeriod, bandHistory }));
   }
 
   lines(p) {
@@ -1587,6 +1595,17 @@ class FrogClimateChart extends WellnessCard {
     return !this.hiddenNames.has(this.config.series[index].name);
   }
 
+  get bands() {
+    return this.config.bars ? [] : this.config.bands || [];
+  }
+
+  // Each band's on blocks in the period, empty while hidden
+  bandBlocks(p) {
+    const until = Math.min(Date.now(), p.end);
+    const history = this.data?.bandHistory || {};
+    return this.bands.map((band) => (this.hiddenNames.has(band.name) ? [] : onIntervals(history, band.states, p.start, until)));
+  }
+
   render() {
     const root = this.shadowRoot;
     if (!root || !this.config || !this.period) return;
@@ -1607,16 +1626,24 @@ class FrogClimateChart extends WellnessCard {
         const dot = line.dashed ? `background:transparent;border:2px dashed ${line.color};box-sizing:border-box` : `background:${line.color}`;
         return `<span class="toggle${this.visible(index) ? "" : " off"}" data-index="${index}"><i style="${dot}"></i>${line.name}</span>`;
       })
+      .concat(
+        this.bands.map(
+          (band) =>
+            `<span class="toggle${this.hiddenNames.has(band.name) ? " off" : ""}" data-band="${band.name}"><i style="background:${band.color};opacity:0.5;border-radius:2px"></i>${band.name}</span>`
+        )
+      )
       .join("");
+    const bandHint =
+      this.bands.length && p.start < rawFrom() ? `<div class="hint">The shaded periods are only for the last ${RAW_DAYS} days: HA keeps raw states that long</div>` : "";
     root.innerHTML = `<style>${STYLE}
       .note { height: ${this.height}px; }
       .toggle { cursor: pointer; user-select: none; }
       .toggle.off { opacity: 0.4; text-decoration: line-through; }
-    </style><ha-card>${this.header()}<div class="legend">${legend}</div>${body}</ha-card>`;
+    </style><ha-card>${this.header()}<div class="legend">${legend}</div>${bandHint}${body}</ha-card>`;
     this.wire();
     root.querySelectorAll(".toggle").forEach((node) =>
       node.addEventListener("click", () => {
-        const { name } = this.config.series[node.dataset.index];
+        const name = node.dataset.band ?? this.config.series[node.dataset.index].name;
         if (this.hiddenNames.has(name)) this.hiddenNames.delete(name);
         else this.hiddenNames.add(name);
         saveHidden(this.key, this.hiddenNames);
@@ -1644,6 +1671,13 @@ class FrogClimateChart extends WellnessCard {
     this.plot = { p, left: PAD.left, width: plotWidth, top: PAD.top, bottom: PAD.top + plotHeight, svgWidth: width, x };
 
     let svg = "";
+    // The bands under everything else
+    this.drawnBands = this.bandBlocks(p);
+    this.drawnBands.forEach((blocks, index) => {
+      const { color, opacity = 0.15 } = this.bands[index];
+      for (const block of blocks)
+        svg += `<rect x="${x(block.from)}" y="${PAD.top}" width="${Math.max(1, x(block.to) - x(block.from))}" height="${plotHeight}" fill="${color}" fill-opacity="${opacity}"/>`;
+    });
     for (let i = 0; i <= 4; i++) {
       const top = PAD.top + (plotHeight * (4 - i)) / 4;
       svg += `<line class="grid" x1="${PAD.left}" x2="${width - PAD.right}" y1="${top}" y2="${top}"/>`;
@@ -1706,7 +1740,14 @@ class FrogClimateChart extends WellnessCard {
         else value = valueAt(points, time);
         return `<div><i style="background:${line.color}"></i>${line.name}: ${this.format(value, line)}</div>`;
       })
-      .join("");
+      .join("") +
+      (this.drawnBands || [])
+        .map((blocks, index) =>
+          blocks.some((block) => block.from <= time && time < block.to)
+            ? `<div><i style="background:${this.bands[index].color};border-radius:2px"></i>${this.bands[index].name}</div>`
+            : ""
+        )
+        .join("");
     let label;
     if (bars) {
       const bucket = BUCKETS[p.range];
