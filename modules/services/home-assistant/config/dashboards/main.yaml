@@ -5181,11 +5181,16 @@ views:
                       - key: tree_off
                         name: Tree off (also when In bed is pressed)
                       - key: balcony_lights_on
-                        name: Balcony lights on (the last brightness and colour, 25 % from 00:00 to 06:00)
+                        name: Balcony lights on
+                      - key: balcony_lights_dim
+                        name: Balcony lights night dim (25 % until 06:00)
                       - key: balcony_lights_off
                         name: Balcony lights off
+                      - key: meeting_sign
+                        name: Meeting sign on the cube
+                        before: 180
                   - type: heading
-                    heading: Robot and fridge
+                    heading: Robot
                     heading_style: subtitle
                   - type: custom:frog-time-pickers
                     rows:
@@ -5193,6 +5198,11 @@ views:
                         name: Robot night clean (kitchen, then the living room and office if due)
                       - key: night_clean_report
                         name: Night clean report (a quiet push, Notifications tab)
+                  - type: heading
+                    heading: Fridge
+                    heading_style: subtitle
+                  - type: custom:frog-time-pickers
+                    rows:
                       - key: ice_quiet_start
                         name: Fridge ice maker quiet start
                       - key: ice_quiet_end
@@ -5209,9 +5219,6 @@ views:
                         name: Phone battery check (also on the Notifications tab)
                       - key: car_part_check
                         name: Car part due check (also on the Notifications tab)
-                      - key: meeting_sign
-                        name: Meeting sign on the cube
-                        before: 180
                       - key: assistant_session
                         name: Assistant new session (each speaker starts a new conversation for the day)
                   - type: heading
@@ -6987,12 +6994,12 @@ views:
               grid_options:
                 columns: 6
             icon: "{{ 'mdi:bell-off' if is_state(entity, 'on') else 'mdi:bell' }}"
-            secondary: "{{ 'Muted' if is_state(entity, 'on') else 'Push, Telegram, the Satellite1, the cube and the tree' }}"
+            secondary: "{{ 'Muted' if is_state(entity, 'on') else 'Push, Telegram, the voice assistants, the cube and the tree' }}"
             primary: All notifications
             entity: input_boolean.notifications_muted
           - <<: *mute_all_inner
             entity: input_boolean.notifications_satellite_muted
-            primary: Satellite1
+            primary: Voice assistants
             secondary: "{{ 'Muted' if is_state(entity, 'on') else 'Voice notifications, also with guests' }}"
             icon: "{{ 'mdi:speaker-off' if is_state(entity, 'on') else 'mdi:speaker-message' }}"
       - type: grid
@@ -7462,7 +7469,6 @@ views:
             secondary: *odometer_km
             icon: mdi:counter
             color: light-blue
-          - *car_refresh
 
       # The locks and the car sensors from the Security tab
       - type: grid
@@ -7483,6 +7489,25 @@ views:
           - *security_door_rear_right
           - *security_trunk_open
           - *security_hood_open
+          # Opening it presses Refresh car data, the card shows when the car last reported (a tap presses it again)
+          - type: custom:bubble-card
+            card_type: pop-up
+            hash: "#car-refresh"
+            name: Refresh car data
+            icon: mdi:refresh
+            open_action:
+              action: perform-action
+              perform_action: button.press
+              target:
+                entity_id: button.garage_audi_a5_sportback_refresh_data
+            cards:
+              - *car_refresh
+          # Bubble Card bar at the bottom of the screen that opens the pop-ups (it must be the last card)
+          - type: custom:bubble-card
+            card_type: horizontal-buttons-stack
+            1_name: Refresh car data
+            1_icon: mdi:refresh
+            1_link: '#car-refresh'
 
   - title: Monitor
     path: monitor

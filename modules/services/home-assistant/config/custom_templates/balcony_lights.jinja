@@ -1,10 +1,10 @@
 {# The brightness (0-255) the balcony lights should have now: 10 % on Vacation (automation.balcony_lights_10_on_vacation),
-   25 % from 00:00 to 06:00 (part of the schedule, automation.balcony_lights_on_in_the_evening_off_before_sunrise),
+   25 % from the night dim time to 06:00 (binary_sensor.balcony_lights_night_dim, part of the schedule, automation.balcony_lights_on_in_the_evening_off_before_sunrise),
    otherwise the kept one. The dimmed ones are never kept (automations/balcony_lights.yaml) #}
 {% macro balcony_lights_brightness() -%}
 {%- if is_state('input_boolean.vacation', 'on') and is_state('automation.balcony_lights_10_on_vacation', 'on') -%}
 26
-{%- elif now().hour < 6 and is_state('automation.balcony_lights_on_in_the_evening_off_before_sunrise', 'on') -%}
+{%- elif is_state('binary_sensor.balcony_lights_night_dim', 'on') and is_state('automation.balcony_lights_on_in_the_evening_off_before_sunrise', 'on') -%}
 64
 {%- else -%}
 {{ states('input_number.balcony_lights_brightness') | int(0) }}
@@ -14,7 +14,7 @@
 {# True while the brightness is the kept one, so a change can be kept #}
 {% macro balcony_lights_brightness_kept() -%}
 {{ not (is_state('input_boolean.vacation', 'on') and is_state('automation.balcony_lights_10_on_vacation', 'on'))
-   and not (now().hour < 6 and is_state('automation.balcony_lights_on_in_the_evening_off_before_sunrise', 'on')) }}
+   and not (is_state('binary_sensor.balcony_lights_night_dim', 'on') and is_state('automation.balcony_lights_on_in_the_evening_off_before_sunrise', 'on')) }}
 {%- endmacro %}
 
 {# The event scene for now: the tree's effect from the table first (see below), then from the event automations

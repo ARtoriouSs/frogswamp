@@ -418,6 +418,7 @@ script:
             {% set automations = {
               'balcony_lights_on': 'automation.balcony_lights_on_in_the_evening_off_before_sunrise',
               'balcony_lights_off': 'automation.balcony_lights_on_in_the_evening_off_before_sunrise',
+              'balcony_lights_dim': 'automation.balcony_lights_on_in_the_evening_off_before_sunrise',
               'blinds_open': 'automation.blinds_open_1_h_after_sunrise',
               'blinds_close': 'automation.blinds_full_close_2_h_after_sunset',
               'blinds_night_close': 'automation.blinds_full_close_at_02_00',

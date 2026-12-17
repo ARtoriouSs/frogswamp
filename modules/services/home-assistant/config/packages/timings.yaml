@@ -278,6 +278,15 @@ input_select:
       - Bedtime
       - Sunset
       - Sunrise
+  time_anchor_balcony_lights_dim:
+    name: Balcony lights night dim anchor
+    icon: mdi:string-lights
+    options:
+      - Time
+      - Wakeup
+      - Bedtime
+      - Sunset
+      - Sunrise
   time_anchor_phone_battery_check:
     name: Phone battery check anchor
     icon: mdi:cellphone-charging
@@ -442,6 +451,11 @@ input_datetime:
   time_at_balcony_lights_off:
     name: Balcony lights off set time
     icon: mdi:string-lights-off
+    has_date: false
+    has_time: true
+  time_at_balcony_lights_dim:
+    name: Balcony lights night dim set time
+    icon: mdi:string-lights
     has_date: false
     has_time: true
   time_at_phone_battery_check:
@@ -688,6 +702,14 @@ input_number:
     step: 5
     mode: box
     unit_of_measurement: min
+  time_offset_balcony_lights_dim:
+    name: Balcony lights night dim adjustment
+    icon: mdi:clock-plus-outline
+    min: -600
+    max: 600
+    step: 5
+    mode: box
+    unit_of_measurement: min
   time_offset_phone_battery_check:
     name: Phone battery check adjustment
     icon: mdi:clock-plus-outline
@@ -788,6 +810,9 @@ input_boolean:
     icon: mdi:check
   timings_curtains_open_ready:
     name: Curtains open time picker set up
+    icon: mdi:check
+  timings_balcony_lights_dim_ready:
+    name: Balcony lights night dim time picker set up
     icon: mdi:check
 
 template:
@@ -1038,6 +1063,13 @@ template:
         icon: mdi:string-lights-off
         state: "{% from 'timings.jinja' import next_time %}{{ next_time('balcony_lights_off') or none }}"
         availability: "{% from 'timings.jinja' import next_time %}{{ next_time('balcony_lights_off') != '' }}"
+      - device_class: timestamp
+        name: Balcony lights night dim time
+        unique_id: repo_time_balcony_lights_dim
+        default_entity_id: sensor.time_balcony_lights_dim
+        icon: mdi:string-lights
+        state: "{% from 'timings.jinja' import next_time %}{{ next_time('balcony_lights_dim') or none }}"
+        availability: "{% from 'timings.jinja' import next_time %}{{ next_time('balcony_lights_dim') != '' }}"
       - device_class: timestamp
         name: Phone battery check time
         unique_id: repo_time_phone_battery_check

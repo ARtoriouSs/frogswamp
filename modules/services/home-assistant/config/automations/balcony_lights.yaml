@@ -1,8 +1,9 @@
 # The Govee string lights on the balcony (packages/balcony_lights.yaml). The switch of the schedule is on the
 # Schedules tab, under Light
 
-# On at sunset + 2 h, off at sunrise - 2 h by default. The times are on the Schedule tab (Times). From 00:00 to
-# 06:00 the lights are at 25 % (custom_templates/balcony_lights.jinja), at 06:00 the kept brightness comes back
+# On at sunset + 2 h, off at sunrise - 2 h by default. The times are on the Schedule tab (Times). From the night dim
+# time (00:00 by default) to 06:00 the lights are at 25 % (binary_sensor.balcony_lights_night_dim,
+# custom_templates/balcony_lights.jinja), at 06:00 the kept brightness comes back
 - id: repo_balcony_lights_schedule
   alias: "Balcony lights: on in the evening, off before sunrise"
   mode: queued
@@ -13,11 +14,10 @@
     - trigger: time
       at: sensor.time_balcony_lights_off
       id: "off"
-    - trigger: time
-      at: "00:00:00"
-      id: night
-    - trigger: time
-      at: "06:00:00"
+    - trigger: state
+      entity_id: binary_sensor.balcony_lights_night_dim
+      from: ["on", "off"]
+      to: ["on", "off"]
       id: night
   actions:
     - if: "{{ trigger.id in ['on', 'off'] }}"
