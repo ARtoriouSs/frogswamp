@@ -36,7 +36,7 @@
       target:
         entity_id: switch.living_room_coffee_machine_power
 
-# The amount and milk entities follow the drink selected on the machine, so a pick on the Living room tab
+# The amount and milk entities follow the drink selected on the machine, so a pick on the dashboard
 # selects it there too, and so does turning the machine on: it comes back with its own last drink.
 # It changes the machine only while it is ready, so a drink picked on the machine itself stays until the next pick
 - id: repo_coffee_machine_select_drink

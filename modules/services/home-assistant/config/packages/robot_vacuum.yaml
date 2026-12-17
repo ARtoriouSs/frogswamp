@@ -57,7 +57,7 @@ template:
           days_left: >-
             {% set changed = states('input_datetime.robot_dust_bag_changed') | as_datetime(none) %}
             {{ [0, 49 - (now() - changed | as_local).days] | max if changed is not none else 0 }}
-  # The suction as a select, for the Hall tab: the vacuum entity has it only as fan_speed
+  # The suction as a select, for the robot controls: the vacuum entity has it only as fan_speed
   - select:
       - name: Robot vacuum suction
         unique_id: repo_robot_vacuum_suction

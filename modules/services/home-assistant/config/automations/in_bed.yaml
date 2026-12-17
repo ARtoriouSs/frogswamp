@@ -1,4 +1,4 @@
-# "In bed" (input_boolean.in_bed, packages/in_bed.yaml): the buttons on the Remote, Schedule and Bedroom tabs, and the
+# "In bed" (input_boolean.in_bed, packages/in_bed.yaml): the buttons on the Remote and Schedule tabs, and the
 # voice assistant through script.in_bed. Turning it on ends both floors, cuts a towel heat lease to 1 h at most, turns
 # off the TV, the PS5 (rest mode) and the coffee machine, puts the cube in quiet mode and closes the curtains. From 2 h
 # before the planned bedtime it also sets tonight's actual bedtime to now (sensor.actual_bedtime in packages/schedule.yaml).

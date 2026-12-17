@@ -248,7 +248,7 @@ script:
           duration: "{{ 'while' if duration | default(5) | string == 'while' else duration | default(5) | float(5) }}"
           at: "{{ at | default(none) }}"
 
-  # A tap on an effect under Every hour (Light & media and Living room tabs): in the rotation or out of it
+  # A tap on an effect under Every hour (Light & media tab): in the rotation or out of it
   twinkly_rotation_toggle:
     alias: "Twinkly: effect in the rotation or out"
     icon: mdi:playlist-check

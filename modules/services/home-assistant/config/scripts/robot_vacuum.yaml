@@ -55,7 +55,7 @@ robot_clean_room:
           - segments: "{{ segments }}"
             repeat: 1
 
-# Start on the Hall tab: the rooms and zones picked there, or the whole home with none (packages/robot_vacuum.yaml). Rooms and
+# Start in the robot controls (Remote pop-up, Appliances tab): the rooms and zones picked there, or the whole home with none (packages/robot_vacuum.yaml). Rooms and
 # zones need different commands, so the zones go first and the rooms after the robot has finished them.
 # A zone is [x1, y1, x2, y2] in the robot's map (mm), read at two opposite corners with
 # roborock.get_vacuum_current_position: the robot's center, so the real edge is about 17 cm further out
@@ -66,7 +66,7 @@ robot_clean_selected:
   fields:
     area_keys:
       description: >-
-        Area keys to clean in place of the picked ones (the Living room tab's zone buttons, script.robot_run_plan),
+        Area keys to clean in place of the picked ones (script.robot_run_plan),
         whole_home for all
       example: "[kitchen]"
       selector:
