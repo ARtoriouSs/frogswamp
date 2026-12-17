@@ -9328,114 +9328,207 @@ views:
     sections:
       - type: grid
         cards:
-          - type: custom:bubble-card
-            card_type: separator
-            name: Charge
-            icon: mdi:battery-charging
+          - type: custom:expander-card
+            storage-id: maintenance_charge
+            expanded: false
+            title-card-clickable: true
             grid_options:
               columns: full
-          # Each device has a _battery_level and a _battery_state sensor with the same start.
-          # A bar filled to the level, see www/bar-card.js
-          - &battery
-            <<: &battery_base
-              type: custom:frog-bar-card
-              bar:
-                steps: {0: red, 25: yellow, 75: green}
-              color: >-
-                {% set level = states(entity) | float(-1) %}
-                {{ 'disabled' if level < 0 else ('red' if level < 25 else ('yellow' if level < 75 else 'green')) }}
-              tap_action:
-                action: more-info
-            # Estimated from the cycle count, see packages/battery_wear.yaml
-            entity: sensor.pixel_7_battery_level
-            primary: Phone
-            secondary: &battery_secondary >-
-              {% if states(entity) in ['unavailable', 'unknown'] %}Unavailable
-              {% else %}{{ states(entity) }}%{{ ' · charging' if is_state(entity | replace('_level', '_state'), 'charging') }}
-              {% endif %}
-            icon: mdi:cellphone
-            grid_options: &battery_grid_options
-              columns: 6
-              rows: 1
-          - &battery_wear
-            <<: &battery_wear_base
-              type: custom:frog-bar-card
-              bar:
-                steps: {0: red, 70: yellow, 80: green}
-              primary: Battery health
-              secondary: >-
-                {{ 'Unavailable' if states(entity) in ['unavailable', 'unknown']
-                   else '~' ~ states(entity) ~ '% · ' ~ state_attr(entity, 'cycles') ~ ' cycles' }}
-              icon: mdi:battery-heart-variant
-              color: >-
-                {% set level = states(entity) | float(-1) %}
-                {{ 'disabled' if level < 0 else ('red' if level < 70 else ('yellow' if level < 80 else 'green')) }}
-              grid_options:
-                columns: 6
-                rows: 1
-              tap_action:
-                action: more-info
-            entity: sensor.phone_battery_capacity_estimate
-            hint: |-
-              An estimate from the cycle count, not measured.
-              Pixel 7 is rated for 80% after ~800 cycles. Below 80% wear speeds up: shorter days, sudden shutdowns.
-              Heat and long time at 100% wear it the most
-          - <<: *battery_base
-            secondary: *battery_secondary
-            grid_options: *battery_grid_options
-            entity: sensor.google_pixel_watch_battery_level
-            primary: Watch
-            icon: mdi:watch
-          - <<: *battery_wear_base
-            entity: sensor.watch_battery_capacity_estimate
-            hint: |-
-              An estimate from the cycle count, not measured.
-              No official number for the Pixel Watch: 80% after 500-800 cycles is usual, 600 is used here.
-              Heat and long time at 100% wear it the most
-          # iOS reports Charging, Not Charging or Full, with capitals
-          - <<: *battery_base
-            entity: sensor.iphone_battery_level
-            primary: iPhone
-            secondary: >-
-              {% if states(entity) in ['unavailable', 'unknown'] %}Unavailable
-              {% else %}{{ states(entity) }}%{{ ' · charging' if is_state('sensor.iphone_battery_state', 'Charging') }}
-              {% endif %}
-            icon: mdi:cellphone
+            title-card:
+              type: heading
+              heading: Charge
+              icon: mdi:battery-charging
+            cards:
+              - type: vertical-stack
+                cards:
+                  - type: grid
+                    columns: 2
+                    square: false
+                    cards:
+                      # Each device has a _battery_level and a _battery_state sensor with the same start.
+                      # A bar filled to the level, see www/bar-card.js
+                      - &battery
+                        <<: &battery_base
+                          type: custom:frog-bar-card
+                          bar:
+                            steps: {0: red, 25: yellow, 75: green}
+                          color: >-
+                            {% set level = states(entity) | float(-1) %}
+                            {{ 'disabled' if level < 0 else ('red' if level < 25 else ('yellow' if level < 75 else 'green')) }}
+                          tap_action:
+                            action: more-info
+                        # Estimated from the cycle count, see packages/battery_wear.yaml
+                        entity: sensor.pixel_7_battery_level
+                        primary: Phone
+                        secondary: &battery_secondary >-
+                          {% if states(entity) in ['unavailable', 'unknown'] %}Unavailable
+                          {% else %}{{ states(entity) }}%{{ ' · charging' if is_state(entity | replace('_level', '_state'), 'charging') }}
+                          {% endif %}
+                        icon: mdi:cellphone
+                        grid_options: &battery_grid_options
+                          columns: 6
+                          rows: 1
+                      - &battery_wear
+                        <<: &battery_wear_base
+                          type: custom:frog-bar-card
+                          bar:
+                            steps: {0: red, 70: yellow, 80: green}
+                          primary: Battery health
+                          secondary: >-
+                            {{ 'Unavailable' if states(entity) in ['unavailable', 'unknown']
+                               else '~' ~ states(entity) ~ '% · ' ~ state_attr(entity, 'cycles') ~ ' cycles' }}
+                          icon: mdi:battery-heart-variant
+                          color: >-
+                            {% set level = states(entity) | float(-1) %}
+                            {{ 'disabled' if level < 0 else ('red' if level < 70 else ('yellow' if level < 80 else 'green')) }}
+                          grid_options:
+                            columns: 6
+                            rows: 1
+                          tap_action:
+                            action: more-info
+                        entity: sensor.phone_battery_capacity_estimate
+                        hint: |-
+                          An estimate from the cycle count, not measured.
+                          Pixel 7 is rated for 80% after ~800 cycles. Below 80% wear speeds up: shorter days, sudden shutdowns.
+                          Heat and long time at 100% wear it the most
+                      - <<: *battery_base
+                        secondary: *battery_secondary
+                        grid_options: *battery_grid_options
+                        entity: sensor.google_pixel_watch_battery_level
+                        primary: Watch
+                        icon: mdi:watch
+                      - <<: *battery_wear_base
+                        entity: sensor.watch_battery_capacity_estimate
+                        hint: |-
+                          An estimate from the cycle count, not measured.
+                          No official number for the Pixel Watch: 80% after 500-800 cycles is usual, 600 is used here.
+                          Heat and long time at 100% wear it the most
+                  # iOS reports Charging, Not Charging or Full, with capitals
+                  - <<: *battery_base
+                    entity: sensor.iphone_battery_level
+                    primary: iPhone
+                    secondary: >-
+                      {% if states(entity) in ['unavailable', 'unknown'] %}Unavailable
+                      {% else %}{{ states(entity) }}%{{ ' · charging' if is_state('sensor.iphone_battery_state', 'Charging') }}
+                      {% endif %}
+                    icon: mdi:cellphone
+                    grid_options:
+                      columns: 12
+                      rows: 1
+                  # Charging comes from its own sensor, the robot has no _battery_state
+                  - <<: *battery_base
+                    entity: sensor.roborock_qrevo_5ae_battery
+                    primary: Robot vacuum
+                    secondary: >-
+                      {% if states(entity) in ['unavailable', 'unknown'] %}Unavailable
+                      {% else %}{{ states(entity) }}%{{ ' · charging' if is_state('binary_sensor.roborock_qrevo_5ae_charging', 'on') }}
+                      {% endif %}
+                    icon: mdi:robot-vacuum
+                    grid_options:
+                      columns: 12
+                      rows: 1
+          - type: custom:expander-card
+            storage-id: maintenance_batteries
+            expanded: false
+            title-card-clickable: true
             grid_options:
-              columns: 12
-              rows: 1
-          # Charging comes from its own sensor, the robot has no _battery_state
-          - <<: *battery_base
-            entity: sensor.roborock_qrevo_5ae_battery
-            primary: Robot vacuum
-            secondary: >-
-              {% if states(entity) in ['unavailable', 'unknown'] %}Unavailable
-              {% else %}{{ states(entity) }}%{{ ' · charging' if is_state('binary_sensor.roborock_qrevo_5ae_charging', 'on') }}
-              {% endif %}
-            icon: mdi:robot-vacuum
-            grid_options:
-              columns: 12
-              rows: 1
-          # The same cards as on the Monitor tab
+              columns: full
+            title-card:
+              type: heading
+              heading: Batteries
+              icon: mdi:battery
+            cards:
+              - type: vertical-stack
+                cards:
+                  # Devices with a battery to replace, not charge
+                  - type: heading
+                    heading: Living room
+                    heading_style: subtitle
+                  - &replaceable_battery
+                    <<: &replaceable_battery_base
+                      type: custom:frog-bar-card
+                      bar:
+                        steps: {0: red, 25: yellow, 75: green}
+                      secondary: "{{ 'Unavailable' if states(entity) in ['unavailable', 'unknown'] else states(entity) ~ '%' }}"
+                      color: >-
+                        {% set level = states(entity) | float(-1) %}
+                        {{ 'disabled' if level < 0 else ('red' if level < 25 else ('yellow' if level < 75 else 'green')) }}
+                      grid_options:
+                        columns: 12
+                        rows: 1
+                      tap_action:
+                        action: more-info
+                    entity: sensor.living_room_temperature_screen_battery
+                    primary: Temp. screen
+                    icon: mdi:thermometer
+                  - <<: *replaceable_battery_base
+                    entity: sensor.leak_sensor_kitchen_battery
+                    primary: Leak sensor kitchen
+                    icon: mdi:water-alert
+                  - <<: *replaceable_battery_base
+                    entity: sensor.living_room_balcony_window_sensor_battery
+                    primary: Window balcony
+                    icon: mdi:window-closed-variant
+                  - <<: *replaceable_battery_base
+                    entity: sensor.living_room_kitchen_window_sensor_battery
+                    primary: Window kitchen
+                    icon: mdi:window-closed-variant
+                  - <<: *replaceable_battery_base
+                    entity: sensor.living_room_balcony_trv_battery
+                    primary: Radiator balcony
+                    icon: mdi:radiator
+                  - <<: *replaceable_battery_base
+                    entity: sensor.living_room_kitchen_trv_battery
+                    primary: Radiator kitchen
+                    icon: mdi:radiator
+                  - type: heading
+                    heading: Bedroom
+                    heading_style: subtitle
+                  - <<: *replaceable_battery_base
+                    entity: sensor.bedroom_window_sensor_battery
+                    primary: Window
+                    icon: mdi:window-closed-variant
+                  - <<: *replaceable_battery_base
+                    entity: sensor.bedroom_trv_battery
+                    primary: Radiator
+                    icon: mdi:radiator
+                  - type: heading
+                    heading: Office
+                    heading_style: subtitle
+                  - <<: *replaceable_battery_base
+                    entity: sensor.office_switch_battery
+                    primary: Switch
+                    icon: mdi:remote
+                  - <<: *replaceable_battery_base
+                    entity: sensor.office_window_sensor_battery
+                    primary: Window
+                    icon: mdi:window-closed-variant
+                  - <<: *replaceable_battery_base
+                    entity: sensor.office_trv_battery
+                    primary: Radiator
+                    icon: mdi:radiator
+                  - type: heading
+                    heading: Master bathroom
+                    heading_style: subtitle
+                  - <<: *replaceable_battery_base
+                    entity: sensor.leak_sensor_master_bathroom_battery
+                    primary: Leak sensor
+                    icon: mdi:water-alert
+                  - <<: *replaceable_battery_base
+                    entity: sensor.master_bathroom_temperature_sensor_battery
+                    primary: Temp. sensor
+                    icon: mdi:thermometer
+                  - type: heading
+                    heading: Balcony
+                    heading_style: subtitle
+                  - <<: *replaceable_battery_base
+                    entity: sensor.balcony_temperature_sensor_battery
+                    primary: Temp. sensor
+                    icon: mdi:thermometer
           - type: heading
             heading: Printer ink
-            icon: mdi:printer
-          - &ink
-            <<: &ink_base
-              grid_options:
-                columns: 4
-                rows: 2
-              vertical: true
-              tap_action:
-                action: more-info
-            type: custom:mushroom-template-card
-            entity: sensor.office_printer
-            primary: Printer
-            secondary: "{{ states(entity) | capitalize }}"
-            icon: mdi:printer
-            color: "{{ 'disabled' if states(entity) in ['unavailable', 'off', 'unknown'] else 'green' }}"
-          - &printer_black
-            <<: *ink_base
+            heading_style: subtitle
+          -
             type: custom:frog-bar-card
             bar:
               steps: {0: red, 15: grey}
@@ -9444,8 +9537,13 @@ views:
             secondary: "{{ states(entity) }} %"
             icon: mdi:water
             color: "{{ 'red' if states(entity) | int(100) < 15 else 'grey' }}"
-          - &printer_colour
-            <<: *ink_base
+            grid_options:
+              columns: 6
+              rows: 1
+            vertical: false
+            tap_action:
+              action: more-info
+          -
             type: custom:frog-bar-card
             bar:
               steps: {0: red, 15: pink}
@@ -9454,255 +9552,384 @@ views:
             secondary: "{{ states(entity) }} %"
             icon: mdi:palette
             color: "{{ 'red' if states(entity) | int(100) < 15 else 'pink' }}"
-          # Devices with a battery to replace, not charge
-          - type: heading
-            heading: Batteries
-            icon: mdi:battery
-          - type: heading
-            heading: Living room
-            heading_style: subtitle
-          - &replaceable_battery
-            <<: &replaceable_battery_base
-              type: custom:frog-bar-card
-              bar:
-                steps: {0: red, 25: yellow, 75: green}
-              secondary: "{{ 'Unavailable' if states(entity) in ['unavailable', 'unknown'] else states(entity) ~ '%' }}"
-              color: >-
-                {% set level = states(entity) | float(-1) %}
-                {{ 'disabled' if level < 0 else ('red' if level < 25 else ('yellow' if level < 75 else 'green')) }}
-              grid_options:
-                columns: 12
-                rows: 1
-              tap_action:
-                action: more-info
-            entity: sensor.living_room_temperature_screen_battery
-            primary: Temp. screen
-            icon: mdi:thermometer
-          - <<: *replaceable_battery_base
-            entity: sensor.leak_sensor_kitchen_battery
-            primary: Leak sensor kitchen
-            icon: mdi:water-alert
-          - <<: *replaceable_battery_base
-            entity: sensor.living_room_balcony_window_sensor_battery
-            primary: Window balcony
-            icon: mdi:window-closed-variant
-          - <<: *replaceable_battery_base
-            entity: sensor.living_room_kitchen_window_sensor_battery
-            primary: Window kitchen
-            icon: mdi:window-closed-variant
-          - <<: *replaceable_battery_base
-            entity: sensor.living_room_balcony_trv_battery
-            primary: Radiator balcony
-            icon: mdi:radiator
-          - <<: *replaceable_battery_base
-            entity: sensor.living_room_kitchen_trv_battery
-            primary: Radiator kitchen
-            icon: mdi:radiator
-          - type: heading
-            heading: Bedroom
-            heading_style: subtitle
-          - <<: *replaceable_battery_base
-            entity: sensor.bedroom_window_sensor_battery
-            primary: Window
-            icon: mdi:window-closed-variant
-          - <<: *replaceable_battery_base
-            entity: sensor.bedroom_trv_battery
-            primary: Radiator
-            icon: mdi:radiator
-          - type: heading
-            heading: Office
-            heading_style: subtitle
-          - <<: *replaceable_battery_base
-            entity: sensor.office_switch_battery
-            primary: Switch
-            icon: mdi:remote
-          - <<: *replaceable_battery_base
-            entity: sensor.office_window_sensor_battery
-            primary: Window
-            icon: mdi:window-closed-variant
-          - <<: *replaceable_battery_base
-            entity: sensor.office_trv_battery
-            primary: Radiator
-            icon: mdi:radiator
-          - type: heading
-            heading: Master bathroom
-            heading_style: subtitle
-          - <<: *replaceable_battery_base
-            entity: sensor.leak_sensor_master_bathroom_battery
-            primary: Leak sensor
-            icon: mdi:water-alert
-          - <<: *replaceable_battery_base
-            entity: sensor.master_bathroom_temperature_sensor_battery
-            primary: Temp. sensor
-            icon: mdi:thermometer
-          - type: heading
-            heading: Balcony
-            heading_style: subtitle
-          - <<: *replaceable_battery_base
-            entity: sensor.balcony_temperature_sensor_battery
-            primary: Temp. sensor
-            icon: mdi:thermometer
-      - type: grid
-        cards:
-          - type: custom:bubble-card
-            card_type: separator
-            name: Water filter
-            icon: mdi:filter
-            grid_options:
-              columns: full
-          - type: custom:frog-bar-card
-            bar:
-              steps: {0: red, 10: yellow, 40: green}
-            entity: sensor.fridge_filter_capacity
-            primary: Filter capacity
-            secondary: >-
-              {% set changed = states('input_datetime.fridge_filter_changed') | as_datetime(none) %}
-              {{ 'Unavailable' if changed is none else (states(entity) | float(0) | round(0) | int) ~ '% · changed ' ~ changed.strftime('%d.%m.%Y') }}
-            icon: mdi:filter
-            color: >-
-              {% set capacity = states(entity) | float(-1) %}
-              {{ 'disabled' if capacity < 0 else ('red' if capacity < 10 else ('yellow' if capacity < 40 else 'green')) }}
-            grid_options:
-              columns: 12
-              rows: 1
-            tap_action:
-              action: perform-action
-              perform_action: script.turn_on
-              target:
-                entity_id: script.fridge_filter_reset
-              confirmation:
-                text: Filter changed? This sets the capacity back to 100% and resets the fridge's own filter counter.
-            hold_action:
-              action: more-info
-          # Counts for a Samsung filter, so it's only for comparison with the card above. Filter changed above resets it too
-          - type: custom:frog-bar-card
-            bar:
-              color: grey
-            entity: sensor.living_room_refrigerator_water_filter_usage
-            primary: Samsung filter sensor
-            secondary: >-
-              {% if states(entity) in ['unavailable', 'unknown'] %}Unavailable
-              {% else %}{% set status = states('sensor.living_room_refrigerator_filter_status') %}
-                {{- states(entity) }}% used{{ ' · asks for a change' if status == 'replace' else (' · asks for a wash' if status == 'wash') }}
-              {% endif %}
-            icon: mdi:fridge-outline
-            color: light-blue
-            grid_options:
-              columns: 12
-              rows: 1
-            tap_action:
-              action: more-info
-          # Sums up its event sensors (countdown, due, overdue, blocked), see custom_templates/coffee_machine.jinja.
-          # This machine has one combined program, so no Descaling and Cleaning cards. The tap opens the Due sensor
-          - type: heading
-            heading: Coffee machine
-            icon: mdi:coffee-maker
-          - type: custom:mushroom-template-card
-            entity: sensor.living_room_coffee_machine_device_should_be_calc_n_cleaned
-            primary: Calc'n'Clean
-            secondary: "{% from 'coffee_machine.jinja' import care %}{{ care('calc_n_clean', 'calc_n_cleaned') }}"
-            icon: mdi:shimmer
-            color: "{% from 'coffee_machine.jinja' import care, care_color %}{{ care_color(care('calc_n_clean', 'calc_n_cleaned')) }}"
-            grid_options:
-              columns: 12
-              rows: 1
-            tap_action:
-              action: more-info
-          # Present or confirmed (seen on the machine) both mean it still needs doing
-          - &coffee_supply
-            <<: &coffee_supply_base
-              type: custom:mushroom-template-card
             grid_options:
               columns: 6
               rows: 1
-            entity: sensor.living_room_coffee_machine_bean_container_empty
-            primary: Beans
-            secondary: "{{ 'Unavailable' if not has_value(entity) else ('Empty' if states(entity) in ['present', 'confirmed'] else 'OK') }}"
-            icon: mdi:seed
-            color: "{{ 'disabled' if not has_value(entity) else ('red' if states(entity) in ['present', 'confirmed'] else 'green') }}"
-            tap_action: &coffee_supply_tap_action
-              action: more-info
-          # Home Connect Local, or the official sensor while Local is unavailable
-          - <<: *coffee_supply_base
-            grid_options:
-              columns: 6
-              rows: 1
-            tap_action: *coffee_supply_tap_action
-            entity: sensor.living_room_coffee_machine_local_water_tank
-            primary: Water tank
-            secondary: "{% from 'coffee_machine.jinja' import supply %}{{ supply(entity, 'sensor.living_room_coffee_machine_water_tank_empty', 'Empty') }}"
-            icon: mdi:cup-water
-            color: "{% from 'coffee_machine.jinja' import supply, supply_color %}{{ supply_color(supply(entity, 'sensor.living_room_coffee_machine_water_tank_empty', 'Empty')) }}"
-          - <<: *coffee_supply_base
-            entity: sensor.living_room_coffee_machine_local_drip_tray
-            tap_action: *coffee_supply_tap_action
-            grid_options:
-              columns: 12
-              rows: 1
-            primary: Drip tray
-            secondary: "{% from 'coffee_machine.jinja' import supply %}{{ supply(entity, 'sensor.living_room_coffee_machine_drip_tray_full', 'Full') }}"
-            icon: mdi:tray-full
-            color: "{% from 'coffee_machine.jinja' import supply, supply_color %}{{ supply_color(supply(entity, 'sensor.living_room_coffee_machine_drip_tray_full', 'Full')) }}"
-          # The wash and the drying from packages/laundry.yaml. Finished stays until the next run starts
-          - type: heading
-            heading: Laundry
-            icon: mdi:washing-machine
-          - type: custom:mushroom-template-card
-            entity: binary_sensor.washing_machine_running
-            primary: Washing machine
-            secondary: >-
-              {% set finished = states('sensor.washing_machine_finished') | as_datetime(none) %}
-              {% if is_state(entity, 'on') %}Running since {{ as_local(states[entity].last_changed).strftime('%H:%M') }} · {{ states('sensor.master_bathroom_washing_machine_smart_plug_power') }} W
-              {% elif is_state(entity, 'unavailable') %}Unavailable
-              {% elif finished %}Finished {{ as_local(finished).strftime('%d.%m %H:%M') }}
-              {% else %}No wash yet
-              {% endif %}
-            icon: "{{ 'mdi:washing-machine' if is_state(entity, 'on') else 'mdi:washing-machine-off' }}"
-            color: "{{ 'green' if is_state(entity, 'on') else 'disabled' }}"
-            grid_options:
-              columns: 6
-              rows: 1
+            vertical: false
             tap_action:
               action: more-info
-          - type: custom:mushroom-template-card
-            entity: binary_sensor.dryer_running
-            primary: Dryer
-            secondary: >-
-              {% set finished = states('sensor.dryer_finished') | as_datetime(none) %}
-              {% if is_state(entity, 'on') %}Running since {{ as_local(states[entity].last_changed).strftime('%H:%M') }} · {{ states('sensor.master_bathroom_dryer_smart_plug_power') }} W
-              {% elif is_state(entity, 'unavailable') %}Unavailable
-              {% elif finished %}Finished {{ as_local(finished).strftime('%d.%m %H:%M') }}
-              {% else %}No drying yet
-              {% endif %}
-            icon: "{{ 'mdi:tumble-dryer' if is_state(entity, 'on') else 'mdi:tumble-dryer-off' }}"
-            color: "{{ 'green' if is_state(entity, 'on') else 'disabled' }}"
-            grid_options:
-              columns: 6
-              rows: 1
-            tap_action:
-              action: more-info
-          # Marks both machines as unloaded (script.laundry_unloaded), so the second reminder isn't sent
-          - *laundry_unloaded
 
-      # The Garage tab uses the same cards
       - type: grid
         cards:
-          - type: custom:bubble-card
-            card_type: separator
-            name: Cleaning
-            icon: mdi:broom
+          - type: custom:expander-card
+            storage-id: maintenance_water_filter
+            expanded: false
+            title-card-clickable: true
             grid_options:
               columns: full
-          # The cards of the Schedule tab's Robot vacuum, a tap marks the room as cleaned now
-          - *cleaned_living_room
-          - *cleaned_bedroom
-          - *cleaned_office
-          - *cleaned_hall
-          - *cleaned_master_bathroom
-          - *cleaned_guest_bathroom
-          - *cleaned_kitchen
-          - *cleaned_around_the_table
-          - *cleaned_couch
+            title-card:
+              type: heading
+              heading: Water filter
+              icon: mdi:filter
+            cards:
+              - type: vertical-stack
+                cards:
+                  - type: custom:frog-bar-card
+                    bar:
+                      steps: {0: red, 10: yellow, 40: green}
+                    entity: sensor.fridge_filter_capacity
+                    primary: Filter capacity
+                    secondary: >-
+                      {% set changed = states('input_datetime.fridge_filter_changed') | as_datetime(none) %}
+                      {{ 'Unavailable' if changed is none else (states(entity) | float(0) | round(0) | int) ~ '% · changed ' ~ changed.strftime('%d.%m.%Y') }}
+                    icon: mdi:filter
+                    color: >-
+                      {% set capacity = states(entity) | float(-1) %}
+                      {{ 'disabled' if capacity < 0 else ('red' if capacity < 10 else ('yellow' if capacity < 40 else 'green')) }}
+                    grid_options:
+                      columns: 12
+                      rows: 1
+                    tap_action:
+                      action: perform-action
+                      perform_action: script.turn_on
+                      target:
+                        entity_id: script.fridge_filter_reset
+                      confirmation:
+                        text: Filter changed? This sets the capacity back to 100% and resets the fridge's own filter counter.
+                    hold_action:
+                      action: more-info
+                  # Counts for a Samsung filter, so it's only for comparison with the card above. Filter changed above resets it too
+                  - type: custom:frog-bar-card
+                    bar:
+                      color: grey
+                    entity: sensor.living_room_refrigerator_water_filter_usage
+                    primary: Samsung filter sensor
+                    secondary: >-
+                      {% if states(entity) in ['unavailable', 'unknown'] %}Unavailable
+                      {% else %}{% set status = states('sensor.living_room_refrigerator_filter_status') %}
+                        {{- states(entity) }}% used{{ ' · asks for a change' if status == 'replace' else (' · asks for a wash' if status == 'wash') }}
+                      {% endif %}
+                    icon: mdi:fridge-outline
+                    color: light-blue
+                    grid_options:
+                      columns: 12
+                      rows: 1
+                    tap_action:
+                      action: more-info
+          - type: custom:expander-card
+            storage-id: maintenance_coffee
+            expanded: false
+            title-card-clickable: true
+            grid_options:
+              columns: full
+            title-card:
+              type: heading
+              heading: Coffee machine
+              icon: mdi:coffee-maker
+            cards:
+              - type: vertical-stack
+                cards:
+                  # Sums up its event sensors (countdown, due, overdue, blocked), see custom_templates/coffee_machine.jinja.
+                  # This machine has one combined program, so no Descaling and Cleaning cards. The tap opens the Due sensor
+                  - type: custom:mushroom-template-card
+                    entity: sensor.living_room_coffee_machine_device_should_be_calc_n_cleaned
+                    primary: Calc'n'Clean
+                    secondary: "{% from 'coffee_machine.jinja' import care %}{{ care('calc_n_clean', 'calc_n_cleaned') }}"
+                    icon: mdi:shimmer
+                    color: "{% from 'coffee_machine.jinja' import care, care_color %}{{ care_color(care('calc_n_clean', 'calc_n_cleaned')) }}"
+                    grid_options:
+                      columns: 12
+                      rows: 1
+                    tap_action:
+                      action: more-info
+                  - type: grid
+                    columns: 2
+                    square: false
+                    cards:
+                      # Present or confirmed (seen on the machine) both mean it still needs doing
+                      - &coffee_supply
+                        <<: &coffee_supply_base
+                          type: custom:mushroom-template-card
+                        grid_options:
+                          columns: 6
+                          rows: 1
+                        entity: sensor.living_room_coffee_machine_bean_container_empty
+                        primary: Beans
+                        secondary: "{{ 'Unavailable' if not has_value(entity) else ('Empty' if states(entity) in ['present', 'confirmed'] else 'OK') }}"
+                        icon: mdi:seed
+                        color: "{{ 'disabled' if not has_value(entity) else ('red' if states(entity) in ['present', 'confirmed'] else 'green') }}"
+                        tap_action: &coffee_supply_tap_action
+                          action: more-info
+                      # Home Connect Local, or the official sensor while Local is unavailable
+                      - <<: *coffee_supply_base
+                        grid_options:
+                          columns: 6
+                          rows: 1
+                        tap_action: *coffee_supply_tap_action
+                        entity: sensor.living_room_coffee_machine_local_water_tank
+                        primary: Water tank
+                        secondary: "{% from 'coffee_machine.jinja' import supply %}{{ supply(entity, 'sensor.living_room_coffee_machine_water_tank_empty', 'Empty') }}"
+                        icon: mdi:cup-water
+                        color: "{% from 'coffee_machine.jinja' import supply, supply_color %}{{ supply_color(supply(entity, 'sensor.living_room_coffee_machine_water_tank_empty', 'Empty')) }}"
+                  - <<: *coffee_supply_base
+                    entity: sensor.living_room_coffee_machine_local_drip_tray
+                    tap_action: *coffee_supply_tap_action
+                    grid_options:
+                      columns: 12
+                      rows: 1
+                    primary: Drip tray
+                    secondary: "{% from 'coffee_machine.jinja' import supply %}{{ supply(entity, 'sensor.living_room_coffee_machine_drip_tray_full', 'Full') }}"
+                    icon: mdi:tray-full
+                    color: "{% from 'coffee_machine.jinja' import supply, supply_color %}{{ supply_color(supply(entity, 'sensor.living_room_coffee_machine_drip_tray_full', 'Full')) }}"
+          - type: custom:expander-card
+            storage-id: maintenance_laundry
+            expanded: false
+            title-card-clickable: true
+            grid_options:
+              columns: full
+            title-card:
+              type: heading
+              heading: Laundry
+              icon: mdi:washing-machine
+            cards:
+              - type: vertical-stack
+                cards:
+                  # The wash and the drying from packages/laundry.yaml. Finished stays until the next run starts
+                  - type: grid
+                    columns: 2
+                    square: false
+                    cards:
+                      - type: custom:mushroom-template-card
+                        entity: binary_sensor.washing_machine_running
+                        primary: Washing machine
+                        secondary: >-
+                          {% set finished = states('sensor.washing_machine_finished') | as_datetime(none) %}
+                          {% if is_state(entity, 'on') %}Running since {{ as_local(states[entity].last_changed).strftime('%H:%M') }} · {{ states('sensor.master_bathroom_washing_machine_smart_plug_power') }} W
+                          {% elif is_state(entity, 'unavailable') %}Unavailable
+                          {% elif finished %}Finished {{ as_local(finished).strftime('%d.%m %H:%M') }}
+                          {% else %}No wash yet
+                          {% endif %}
+                        icon: "{{ 'mdi:washing-machine' if is_state(entity, 'on') else 'mdi:washing-machine-off' }}"
+                        color: "{{ 'green' if is_state(entity, 'on') else 'disabled' }}"
+                        grid_options:
+                          columns: 6
+                          rows: 1
+                        tap_action:
+                          action: more-info
+                      - type: custom:mushroom-template-card
+                        entity: binary_sensor.dryer_running
+                        primary: Dryer
+                        secondary: >-
+                          {% set finished = states('sensor.dryer_finished') | as_datetime(none) %}
+                          {% if is_state(entity, 'on') %}Running since {{ as_local(states[entity].last_changed).strftime('%H:%M') }} · {{ states('sensor.master_bathroom_dryer_smart_plug_power') }} W
+                          {% elif is_state(entity, 'unavailable') %}Unavailable
+                          {% elif finished %}Finished {{ as_local(finished).strftime('%d.%m %H:%M') }}
+                          {% else %}No drying yet
+                          {% endif %}
+                        icon: "{{ 'mdi:tumble-dryer' if is_state(entity, 'on') else 'mdi:tumble-dryer-off' }}"
+                        color: "{{ 'green' if is_state(entity, 'on') else 'disabled' }}"
+                        grid_options:
+                          columns: 6
+                          rows: 1
+                        tap_action:
+                          action: more-info
+                  # Marks both machines as unloaded (script.laundry_unloaded), so the second reminder isn't sent
+                  - *laundry_unloaded
+
+      - type: grid
+        cards:
+          - type: custom:expander-card
+            storage-id: maintenance_cleaning
+            expanded: false
+            title-card-clickable: true
+            grid_options:
+              columns: full
+            title-card:
+              type: heading
+              heading: Cleaning
+              icon: mdi:broom
+            cards:
+              - type: vertical-stack
+                cards:
+                  - type: grid
+                    columns: 2
+                    square: false
+                    cards:
+                      # The cards of the Schedule tab's Robot vacuum, a tap marks the room as cleaned now
+                      - *cleaned_living_room
+                      - *cleaned_bedroom
+                      - *cleaned_office
+                      - *cleaned_hall
+                      - *cleaned_master_bathroom
+                      - *cleaned_guest_bathroom
+                      - *cleaned_kitchen
+                      - *cleaned_around_the_table
+                      - *cleaned_couch
+          - type: custom:expander-card
+            storage-id: maintenance_robot
+            expanded: false
+            title-card-clickable: true
+            grid_options:
+              columns: full
+            title-card:
+              type: heading
+              heading: Robot vacuum
+              icon: mdi:robot-vacuum
+            cards:
+              - type: vertical-stack
+                cards:
+                  # The bars are the share of a new part's hours, see packages/robot_vacuum.yaml. Tap one and confirm after
+                  # the change: it resets the robot's own count
+                  - &robot_part
+                    <<: &robot_part_base
+                      type: custom:frog-bar-card
+                      bar:
+                        steps: {0: red, 10: yellow, 40: green}
+                      color: >-
+                        {% set left = states(entity) | float(-1) %}
+                        {{ 'disabled' if left < 0 else ('red' if left < 10 else ('yellow' if left < 40 else 'green')) }}
+                      grid_options:
+                        columns: 12
+                        rows: 1
+                      hold_action:
+                        action: more-info
+                    secondary: "{{ 'Unavailable' if not has_value(entity) else states(entity) ~ '% · ' ~ state_attr(entity, 'hours_left') ~ ' h left' }}"
+                    entity: sensor.robot_vacuum_main_brush_left
+                    primary: Main brush
+                    icon: mdi:brush
+                    tap_action: &robot_part_reset
+                      <<: &robot_part_reset_base
+                        action: perform-action
+                        perform_action: button.press
+                      target:
+                        entity_id: button.roborock_qrevo_5ae_reset_main_brush_consumable
+                      confirmation:
+                        text: Main brush replaced? This sets it back to 100%.
+                  - <<: *robot_part_base
+                    secondary: "{{ 'Unavailable' if not has_value(entity) else states(entity) ~ '% · ' ~ state_attr(entity, 'hours_left') ~ ' h left' }}"
+                    entity: sensor.robot_vacuum_side_brush_left
+                    primary: Side brush
+                    icon: mdi:brush-variant
+                    tap_action:
+                      <<: *robot_part_reset_base
+                      target:
+                        entity_id: button.roborock_qrevo_5ae_reset_side_brush_consumable
+                      confirmation:
+                        text: Side brush replaced? This sets it back to 100%.
+                  - <<: *robot_part_base
+                    secondary: "{{ 'Unavailable' if not has_value(entity) else states(entity) ~ '% · ' ~ state_attr(entity, 'hours_left') ~ ' h left' }}"
+                    entity: sensor.robot_vacuum_filter_left
+                    primary: Filter
+                    icon: mdi:air-filter
+                    tap_action:
+                      <<: *robot_part_reset_base
+                      target:
+                        entity_id: button.roborock_qrevo_5ae_reset_air_filter_consumable
+                      confirmation:
+                        text: Filter replaced? This sets it back to 100%.
+                  - <<: *robot_part_base
+                    secondary: "{{ 'Unavailable' if not has_value(entity) else states(entity) ~ '% · ' ~ state_attr(entity, 'hours_left') ~ ' h left' }}"
+                    entity: sensor.robot_vacuum_sensors_left
+                    primary: Sensors
+                    icon: mdi:eye-outline
+                    tap_action:
+                      <<: *robot_part_reset_base
+                      target:
+                        entity_id: button.roborock_qrevo_5ae_reset_sensor_consumable
+                      confirmation:
+                        text: Sensors cleaned? This sets it back to 100%.
+                  - <<: *robot_part_base
+                    secondary: "{{ 'Unavailable' if not has_value(entity) else states(entity) ~ '% · ' ~ state_attr(entity, 'hours_left') ~ ' h left' }}"
+                    entity: sensor.robot_vacuum_dock_strainer_left
+                    primary: Dock strainer
+                    icon: mdi:filter-variant
+                    tap_action:
+                      <<: *robot_part_reset_base
+                      target:
+                        entity_id: button.roborock_qrevo_5ae_dock_reset_strainer_consumable
+                      confirmation:
+                        text: Dock strainer cleaned? This sets it back to 100%.
+                  # Time based, Roborock doesn't report the bag (packages/robot_vacuum.yaml)
+                  - <<: *robot_part_base
+                    entity: sensor.robot_vacuum_dust_bag_left
+                    primary: Dust bag
+                    icon: mdi:delete-variant
+                    secondary: >-
+                      {% set changed = states('input_datetime.robot_dust_bag_changed') | as_datetime(none) %}
+                      {{ 'Not set, tap after the next change' if not has_value(entity) else states(entity) ~ '% · '
+                         ~ state_attr(entity, 'days_left') ~ ' days left · changed ' ~ changed.strftime('%d.%m') }}
+                    tap_action:
+                      action: perform-action
+                      perform_action: script.turn_on
+                      target:
+                        entity_id: script.robot_dust_bag_reset
+                      confirmation:
+                        text: Dust bag replaced? This sets it back to 100% and starts the emptying count again.
+                  # To learn how many emptyings fill a bag. Counted from the status, so check it goes up after a cleaning
+                  - type: custom:mushroom-template-card
+                    entity: counter.robot_dust_bag_emptyings
+                    primary: Emptyings into this bag
+                    secondary: >-
+                      {{ states(entity) }} · last bag {{ states('input_number.robot_dust_bag_last_emptyings') | int(0) }}
+                      · last {{ as_timestamp(states[entity].last_changed) | timestamp_custom('%d.%m %H:%M') }}
+                    icon: mdi:delete-empty
+                    color: light-blue
+                    grid_options:
+                      columns: 12
+                      rows: 1
+                    tap_action:
+                      action: more-info
+                  - type: grid
+                    columns: 2
+                    square: false
+                    cards:
+                      # Errors and tanks as the robot reports them. The problem sensors are on when something needs doing
+                      - &robot_state
+                        <<: &robot_state_base
+                          type: custom:mushroom-template-card
+                          grid_options:
+                            columns: 6
+                            rows: 1
+                          tap_action:
+                            action: more-info
+                        entity: sensor.roborock_qrevo_5ae_vacuum_error
+                        primary: Robot
+                        secondary: "{{ 'Unavailable' if not has_value(entity) else ('OK' if states(entity) == 'none' else state_translated(entity)) }}"
+                        icon: mdi:robot-vacuum-alert
+                        color: "{{ 'disabled' if not has_value(entity) else ('green' if states(entity) == 'none' else 'red') }}"
+                      - <<: *robot_state_base
+                        entity: sensor.roborock_qrevo_5ae_dock_dock_error
+                        primary: Dock
+                        secondary: "{{ 'Unavailable' if not has_value(entity) else ('OK' if states(entity) == 'ok' else state_translated(entity)) }}"
+                        icon: mdi:home-import-outline
+                        color: "{{ 'disabled' if not has_value(entity) else ('green' if states(entity) == 'ok' else 'red') }}"
+                      - &robot_problem
+                        <<: &robot_problem_base
+                          <<: *robot_state_base
+                          color: "{{ 'disabled' if not has_value(entity) else ('red' if is_state(entity, 'on') else 'green') }}"
+                        entity: binary_sensor.roborock_qrevo_5ae_dock_clean_water_box
+                        primary: Clean water
+                        secondary: "{{ 'Unavailable' if not has_value(entity) else ('Refill' if is_state(entity, 'on') else 'OK') }}"
+                        icon: mdi:cup-water
+                      - <<: *robot_problem_base
+                        entity: binary_sensor.roborock_qrevo_5ae_dock_dirty_water_box
+                        primary: Dirty water
+                        secondary: "{{ 'Unavailable' if not has_value(entity) else ('Empty it' if is_state(entity, 'on') else 'OK') }}"
+                        icon: mdi:water-off
+                      - <<: *robot_problem_base
+                        entity: binary_sensor.roborock_qrevo_5ae_water_shortage
+                        primary: Robot water
+                        secondary: "{{ 'Unavailable' if not has_value(entity) else ('Short' if is_state(entity, 'on') else 'OK') }}"
+                        icon: mdi:water-alert
+                      - <<: *robot_state_base
+                        entity: binary_sensor.roborock_qrevo_5ae_mop_attached
+                        primary: Mop
+                        secondary: "{{ 'Unavailable' if not has_value(entity) else ('Attached' if is_state(entity, 'on') else 'Not attached') }}"
+                        icon: mdi:spray
+                        color: "{{ 'disabled' if not has_value(entity) else ('green' if is_state(entity, 'on') else 'amber') }}"
+          - type: heading
+            heading: Charts
+            heading_style: subtitle
           # Raw states, so only the last 31 days. Zones is the robot's zone jobs, whatever zone
           - type: custom:frog-wellness-nav
             range: input_select.cleaning_range
@@ -9733,427 +9960,298 @@ views:
               - name: Zones
                 color: "#f97316"
                 states: binary_sensor.robot_cleaning_zones
-          # The bars are the share of a new part's hours, see packages/robot_vacuum.yaml. Tap one and confirm after
-          # the change: it resets the robot's own count
-          - type: heading
-            heading: Robot vacuum
-            icon: mdi:robot-vacuum
-          - &robot_part
-            <<: &robot_part_base
-              type: custom:frog-bar-card
-              bar:
-                steps: {0: red, 10: yellow, 40: green}
-              color: >-
-                {% set left = states(entity) | float(-1) %}
-                {{ 'disabled' if left < 0 else ('red' if left < 10 else ('yellow' if left < 40 else 'green')) }}
-              grid_options:
-                columns: 12
-                rows: 1
-              hold_action:
-                action: more-info
-            secondary: "{{ 'Unavailable' if not has_value(entity) else states(entity) ~ '% · ' ~ state_attr(entity, 'hours_left') ~ ' h left' }}"
-            entity: sensor.robot_vacuum_main_brush_left
-            primary: Main brush
-            icon: mdi:brush
-            tap_action: &robot_part_reset
-              <<: &robot_part_reset_base
-                action: perform-action
-                perform_action: button.press
-              target:
-                entity_id: button.roborock_qrevo_5ae_reset_main_brush_consumable
-              confirmation:
-                text: Main brush replaced? This sets it back to 100%.
-          - <<: *robot_part_base
-            secondary: "{{ 'Unavailable' if not has_value(entity) else states(entity) ~ '% · ' ~ state_attr(entity, 'hours_left') ~ ' h left' }}"
-            entity: sensor.robot_vacuum_side_brush_left
-            primary: Side brush
-            icon: mdi:brush-variant
-            tap_action:
-              <<: *robot_part_reset_base
-              target:
-                entity_id: button.roborock_qrevo_5ae_reset_side_brush_consumable
-              confirmation:
-                text: Side brush replaced? This sets it back to 100%.
-          - <<: *robot_part_base
-            secondary: "{{ 'Unavailable' if not has_value(entity) else states(entity) ~ '% · ' ~ state_attr(entity, 'hours_left') ~ ' h left' }}"
-            entity: sensor.robot_vacuum_filter_left
-            primary: Filter
-            icon: mdi:air-filter
-            tap_action:
-              <<: *robot_part_reset_base
-              target:
-                entity_id: button.roborock_qrevo_5ae_reset_air_filter_consumable
-              confirmation:
-                text: Filter replaced? This sets it back to 100%.
-          - <<: *robot_part_base
-            secondary: "{{ 'Unavailable' if not has_value(entity) else states(entity) ~ '% · ' ~ state_attr(entity, 'hours_left') ~ ' h left' }}"
-            entity: sensor.robot_vacuum_sensors_left
-            primary: Sensors
-            icon: mdi:eye-outline
-            tap_action:
-              <<: *robot_part_reset_base
-              target:
-                entity_id: button.roborock_qrevo_5ae_reset_sensor_consumable
-              confirmation:
-                text: Sensors cleaned? This sets it back to 100%.
-          - <<: *robot_part_base
-            secondary: "{{ 'Unavailable' if not has_value(entity) else states(entity) ~ '% · ' ~ state_attr(entity, 'hours_left') ~ ' h left' }}"
-            entity: sensor.robot_vacuum_dock_strainer_left
-            primary: Dock strainer
-            icon: mdi:filter-variant
-            tap_action:
-              <<: *robot_part_reset_base
-              target:
-                entity_id: button.roborock_qrevo_5ae_dock_reset_strainer_consumable
-              confirmation:
-                text: Dock strainer cleaned? This sets it back to 100%.
-          # Time based, Roborock doesn't report the bag (packages/robot_vacuum.yaml)
-          - <<: *robot_part_base
-            entity: sensor.robot_vacuum_dust_bag_left
-            primary: Dust bag
-            icon: mdi:delete-variant
-            secondary: >-
-              {% set changed = states('input_datetime.robot_dust_bag_changed') | as_datetime(none) %}
-              {{ 'Not set, tap after the next change' if not has_value(entity) else states(entity) ~ '% · '
-                 ~ state_attr(entity, 'days_left') ~ ' days left · changed ' ~ changed.strftime('%d.%m') }}
-            tap_action:
-              action: perform-action
-              perform_action: script.turn_on
-              target:
-                entity_id: script.robot_dust_bag_reset
-              confirmation:
-                text: Dust bag replaced? This sets it back to 100% and starts the emptying count again.
-          # To learn how many emptyings fill a bag. Counted from the status, so check it goes up after a cleaning
-          - type: custom:mushroom-template-card
-            entity: counter.robot_dust_bag_emptyings
-            primary: Emptyings into this bag
-            secondary: >-
-              {{ states(entity) }} · last bag {{ states('input_number.robot_dust_bag_last_emptyings') | int(0) }}
-              · last {{ as_timestamp(states[entity].last_changed) | timestamp_custom('%d.%m %H:%M') }}
-            icon: mdi:delete-empty
-            color: light-blue
-            grid_options:
-              columns: 12
-              rows: 1
-            tap_action:
-              action: more-info
-          # Errors and tanks as the robot reports them. The problem sensors are on when something needs doing
-          - &robot_state
-            <<: &robot_state_base
-              type: custom:mushroom-template-card
-              grid_options:
-                columns: 6
-                rows: 1
-              tap_action:
-                action: more-info
-            entity: sensor.roborock_qrevo_5ae_vacuum_error
-            primary: Robot
-            secondary: "{{ 'Unavailable' if not has_value(entity) else ('OK' if states(entity) == 'none' else state_translated(entity)) }}"
-            icon: mdi:robot-vacuum-alert
-            color: "{{ 'disabled' if not has_value(entity) else ('green' if states(entity) == 'none' else 'red') }}"
-          - <<: *robot_state_base
-            entity: sensor.roborock_qrevo_5ae_dock_dock_error
-            primary: Dock
-            secondary: "{{ 'Unavailable' if not has_value(entity) else ('OK' if states(entity) == 'ok' else state_translated(entity)) }}"
-            icon: mdi:home-import-outline
-            color: "{{ 'disabled' if not has_value(entity) else ('green' if states(entity) == 'ok' else 'red') }}"
-          - &robot_problem
-            <<: &robot_problem_base
-              <<: *robot_state_base
-              color: "{{ 'disabled' if not has_value(entity) else ('red' if is_state(entity, 'on') else 'green') }}"
-            entity: binary_sensor.roborock_qrevo_5ae_dock_clean_water_box
-            primary: Clean water
-            secondary: "{{ 'Unavailable' if not has_value(entity) else ('Refill' if is_state(entity, 'on') else 'OK') }}"
-            icon: mdi:cup-water
-          - <<: *robot_problem_base
-            entity: binary_sensor.roborock_qrevo_5ae_dock_dirty_water_box
-            primary: Dirty water
-            secondary: "{{ 'Unavailable' if not has_value(entity) else ('Empty it' if is_state(entity, 'on') else 'OK') }}"
-            icon: mdi:water-off
-          - <<: *robot_problem_base
-            entity: binary_sensor.roborock_qrevo_5ae_water_shortage
-            primary: Robot water
-            secondary: "{{ 'Unavailable' if not has_value(entity) else ('Short' if is_state(entity, 'on') else 'OK') }}"
-            icon: mdi:water-alert
-          - <<: *robot_state_base
-            entity: binary_sensor.roborock_qrevo_5ae_mop_attached
-            primary: Mop
-            secondary: "{{ 'Unavailable' if not has_value(entity) else ('Attached' if is_state(entity, 'on') else 'Not attached') }}"
-            icon: mdi:spray
-            color: "{{ 'disabled' if not has_value(entity) else ('green' if is_state(entity, 'on') else 'amber') }}"
+
+      # The Garage tab uses the same cards
       - type: grid
         cards:
-          - type: custom:bubble-card
-            card_type: separator
-            name: Car
-            icon: mdi:car
+          - type: custom:expander-card
+            storage-id: maintenance_car
+            expanded: false
+            title-card-clickable: true
             grid_options:
               columns: full
-          - type: heading
-            heading: Car sensors
-            heading_style: subtitle
-          - *car_fuel
-          - *car_odometer
-          # The car's own oil counter
-          - <<: *car_fuel_base
-            grid_options: *info_grid_options
-            entity: sensor.garage_audi_a5_sportback_next_oil_change
-            bar: null
-            primary: Car oil sensor
-            secondary: *odometer_km
-            icon: mdi:oil
-            color: light-blue
-          - *car_refresh
-          - type: custom:frog-hint-card
-            heading: Service
-            icon: mdi:wrench
-            hint: Tapping a service resets it to today's date and the current mileage. It asks first.
-          - type: heading
-            heading: Records
-            heading_style: subtitle
-          - type: custom:mushroom-template-card
-            primary: Edit dates and km
-            secondary: Correct a service by hand
-            icon: mdi:pencil
-            color: blue
+            title-card:
+              type: heading
+              heading: Car
+              icon: mdi:car
+            cards:
+              - type: vertical-stack
+                cards:
+                  - type: heading
+                    heading: Car sensors
+                    heading_style: subtitle
+                  - *car_fuel
+                  - *car_odometer
+                  # The car's own oil counter
+                  - <<: *car_fuel_base
+                    grid_options: *info_grid_options
+                    entity: sensor.garage_audi_a5_sportback_next_oil_change
+                    bar: null
+                    primary: Car oil sensor
+                    secondary: *odometer_km
+                    icon: mdi:oil
+                    color: light-blue
+                  - *car_refresh
+                  - type: custom:frog-hint-card
+                    heading: Service
+                    icon: mdi:wrench
+                    hint: Tapping a service resets it to today's date and the current mileage. It asks first.
+                  - type: heading
+                    heading: Records
+                    heading_style: subtitle
+                  - type: custom:mushroom-template-card
+                    primary: Edit dates and km
+                    secondary: Correct a service by hand
+                    icon: mdi:pencil
+                    color: blue
+                    grid_options:
+                      columns: 12
+                      rows: 1
+                    tap_action:
+                      action: navigate
+                      navigation_path: /main-yaml/maintenance-data
+                  # The Links tab uses this card too
+                  - &link
+                    <<: &link_base
+                      type: custom:mushroom-template-card
+                      color: blue
+                    primary: Notion - Car service
+                    icon: &link_icon mdi:notebook
+                    grid_options: &link_grid_options
+                      columns: 12
+                      rows: 1
+                    tap_action: &link_tap_action
+                      action: url
+                      url_path: https://app.notion.com/p/History-and-service-28f5a7bba4ca467e92b31a9f319244bb
+                  - type: custom:frog-hint-card
+                    items:
+                      - label: Inspection
+                        hint: |-
+                          Inspection: 365 days, no km limit
+                  # A bar filled to the percentage, see www/bar-card.js
+                  - &car_part
+                    <<: &car_part_base
+                      type: custom:frog-bar-card
+                      multiline_secondary: true
+                      grid_options:
+                        columns: 12
+                        rows: auto
+                      hold_action:
+                        action: more-info
+                    bar: &car_part_bar
+                      steps: {0: red, 10: yellow, 40: green}
+                    entity: sensor.car_inspection
+                    primary: Inspection
+                    secondary: &car_part_secondary >-
+                      {% set km = state_attr(entity, 'km_left') %}{% set days = state_attr(entity, 'days_left') %}
+                      {% if not has_value(entity) %}No data{% else %}{{ states(entity) | float(0) | round(0) | int }}%
+                      {%- set left = ([days ~ ' days'] if days is not none and days >= 0 else []) + ([km ~ ' km'] if km is not none and km >= 0 else []) %}
+                      {%- set over = ([days | abs ~ ' days'] if days is not none and days < 0 else []) + ([km | abs ~ ' km'] if km is not none and km < 0 else []) %}
+                      {{- ' · left: ' ~ left | join(' · ') if left }}{{ ' · over: ' ~ over | join(' · ') if over }}
+                      {%- from 'car_parts.jinja' import last_service %}{{ last_service(entity | replace('sensor.car_', '')) }}{% endif %}
+                    icon: mdi:clipboard-check
+                    color: &car_part_color >-
+                      {% set capacity = states(entity) | float(-1) %}
+                      {{ 'disabled' if capacity < 0 else ('red' if capacity < 10 else ('yellow' if capacity < 40 else 'green')) }}
+                    tap_action: &car_part_tap
+                      <<: &car_part_tap_base
+                        action: perform-action
+                        perform_action: script.car_part_reset
+                        confirmation:
+                          text: Part changed? This saves today's date and the current odometer.
+                      data:
+                        part: inspection
+                  - type: custom:frog-hint-card
+                    items:
+                      - label: Oil and filters
+                        hint: |-
+                          Whichever comes first:
+                          • Oil and Oil filter: 15 000 km or 365 days. The car also counts it (Car oil sensor)
+                          • Air filter: 20 000 km or 730 days
+                          • Cabin filter: 30 000 km or 730 days
+                          • Fuel filter: 60 000 km, no time limit
+                  - <<: *car_part_base
+                    bar: *car_part_bar
+                    secondary: *car_part_secondary
+                    color: *car_part_color
+                    entity: sensor.car_oil
+                    primary: Oil and Oil filter
+                    icon: mdi:oil
+                    tap_action:
+                      <<: *car_part_tap_base
+                      data:
+                        part: oil
+                  - <<: *car_part_base
+                    bar: *car_part_bar
+                    secondary: *car_part_secondary
+                    color: *car_part_color
+                    entity: sensor.car_air_filter
+                    primary: Air filter
+                    icon: mdi:air-filter
+                    tap_action:
+                      <<: *car_part_tap_base
+                      data:
+                        part: air_filter
+                  - <<: *car_part_base
+                    bar: *car_part_bar
+                    secondary: *car_part_secondary
+                    color: *car_part_color
+                    entity: sensor.car_cabin_filter
+                    primary: Cabin filter
+                    icon: mdi:air-purifier
+                    tap_action:
+                      <<: *car_part_tap_base
+                      data:
+                        part: cabin_filter
+                  - <<: *car_part_base
+                    bar: *car_part_bar
+                    secondary: *car_part_secondary
+                    color: *car_part_color
+                    entity: sensor.car_fuel_filter
+                    primary: Fuel filter
+                    icon: mdi:filter
+                    tap_action:
+                      <<: *car_part_tap_base
+                      data:
+                        part: fuel_filter
+                  - type: custom:frog-hint-card
+                    items:
+                      - label: Brakes
+                        hint: |-
+                          No km or time rule, changed by condition:
+                          • Pads: new ones have about 12 mm, change below about 4 mm. Front pads wear about 2 times faster than rear
+                          • Discs: ask when changing tyres
+                  # Changed by condition, so there is no percentage, only the km since the change
+                  - &car_part_km
+                    <<: &car_part_km_base
+                      <<: *car_part_base
+                      bar: null
+                      secondary: >-
+                        {% from 'car_parts.jinja' import last_service %}
+                        {{ states(entity) | int(0) ~ ' km since the change' ~ last_service(entity | replace('sensor.car_', '')) if has_value(entity) else 'Not recorded' }}
+                      color: grey
+                    entity: sensor.car_front_pads
+                    primary: Front pads
+                    icon: mdi:car-brake-alert
+                    tap_action:
+                      <<: *car_part_tap_base
+                      data:
+                        part: front_pads
+                  - <<: *car_part_km_base
+                    entity: sensor.car_front_discs
+                    primary: Front discs
+                    icon: mdi:disc
+                    tap_action:
+                      <<: *car_part_tap_base
+                      data:
+                        part: front_discs
+                  - <<: *car_part_km_base
+                    entity: sensor.car_rear_pads
+                    primary: Rear pads
+                    icon: mdi:car-brake-alert
+                    tap_action:
+                      <<: *car_part_tap_base
+                      data:
+                        part: rear_pads
+                  - <<: *car_part_km_base
+                    entity: sensor.car_rear_discs
+                    primary: Rear discs
+                    icon: mdi:disc
+                    tap_action:
+                      <<: *car_part_tap_base
+                      data:
+                        part: rear_discs
+                  - type: custom:frog-hint-card
+                    items:
+                      - label: Gearbox
+                        hint: |-
+                          • Hydraulic part: 60 000 km, no time limit
+                          • Mechanical part: 120 000 km, no time limit. The Notion table also says it is not needed by the schedule
+                  - <<: *car_part_base
+                    bar: *car_part_bar
+                    secondary: *car_part_secondary
+                    color: *car_part_color
+                    entity: sensor.car_gearbox_hydraulic
+                    primary: Gearbox oil, hydraulic
+                    icon: mdi:car-shift-pattern
+                    tap_action:
+                      <<: *car_part_tap_base
+                      data:
+                        part: gearbox_hydraulic
+                  - <<: *car_part_base
+                    bar: *car_part_bar
+                    secondary: *car_part_secondary
+                    color: *car_part_color
+                    entity: sensor.car_gearbox_mechanical
+                    primary: Gearbox oil, mechanical
+                    icon: mdi:car-shift-pattern
+                    tap_action:
+                      <<: *car_part_tap_base
+                      data:
+                        part: gearbox_mechanical
+                  - type: custom:frog-hint-card
+                    items:
+                      - label: Other
+                        hint: |-
+                          AdBlue: 15 000 km, no time limit. Refill when the car asks. The percentage is the car's range out of 15 000 km
+                  - <<: *car_part_base
+                    bar: *car_part_bar
+                    secondary: *car_part_secondary
+                    color: *car_part_color
+                    entity: sensor.car_adblue
+                    primary: AdBlue
+                    icon: mdi:car-coolant-level
+                    tap_action:
+                      <<: *car_part_tap_base
+                      data:
+                        part: adblue
+          - type: custom:expander-card
+            storage-id: maintenance_snowboard
+            expanded: false
+            title-card-clickable: true
             grid_options:
-              columns: 12
-              rows: 1
-            tap_action:
-              action: navigate
-              navigation_path: /main-yaml/maintenance-data
-          # The Links tab uses this card too
-          - &link
-            <<: &link_base
-              type: custom:mushroom-template-card
-              color: blue
-            primary: Notion - Car service
-            icon: &link_icon mdi:notebook
-            grid_options: &link_grid_options
-              columns: 12
-              rows: 1
-            tap_action: &link_tap_action
-              action: url
-              url_path: https://app.notion.com/p/History-and-service-28f5a7bba4ca467e92b31a9f319244bb
-          - type: custom:frog-hint-card
-            items:
-              - label: Inspection
-                hint: |-
-                  Inspection: 365 days, no km limit
-          # A bar filled to the percentage, see www/bar-card.js
-          - &car_part
-            <<: &car_part_base
-              type: custom:frog-bar-card
-              multiline_secondary: true
-              grid_options:
-                columns: 12
-                rows: auto
-              hold_action:
-                action: more-info
-            bar: &car_part_bar
-              steps: {0: red, 10: yellow, 40: green}
-            entity: sensor.car_inspection
-            primary: Inspection
-            secondary: &car_part_secondary >-
-              {% set km = state_attr(entity, 'km_left') %}{% set days = state_attr(entity, 'days_left') %}
-              {% if not has_value(entity) %}No data{% else %}{{ states(entity) | float(0) | round(0) | int }}%
-              {%- set left = ([days ~ ' days'] if days is not none and days >= 0 else []) + ([km ~ ' km'] if km is not none and km >= 0 else []) %}
-              {%- set over = ([days | abs ~ ' days'] if days is not none and days < 0 else []) + ([km | abs ~ ' km'] if km is not none and km < 0 else []) %}
-              {{- ' · left: ' ~ left | join(' · ') if left }}{{ ' · over: ' ~ over | join(' · ') if over }}
-              {%- from 'car_parts.jinja' import last_service %}{{ last_service(entity | replace('sensor.car_', '')) }}{% endif %}
-            icon: mdi:clipboard-check
-            color: &car_part_color >-
-              {% set capacity = states(entity) | float(-1) %}
-              {{ 'disabled' if capacity < 0 else ('red' if capacity < 10 else ('yellow' if capacity < 40 else 'green')) }}
-            tap_action: &car_part_tap
-              <<: &car_part_tap_base
-                action: perform-action
-                perform_action: script.car_part_reset
-                confirmation:
-                  text: Part changed? This saves today's date and the current odometer.
-              data:
-                part: inspection
-          - type: custom:frog-hint-card
-            items:
-              - label: Oil and filters
-                hint: |-
-                  Whichever comes first:
-                  • Oil and Oil filter: 15 000 km or 365 days. The car also counts it (Car oil sensor)
-                  • Air filter: 20 000 km or 730 days
-                  • Cabin filter: 30 000 km or 730 days
-                  • Fuel filter: 60 000 km, no time limit
-          - <<: *car_part_base
-            bar: *car_part_bar
-            secondary: *car_part_secondary
-            color: *car_part_color
-            entity: sensor.car_oil
-            primary: Oil and Oil filter
-            icon: mdi:oil
-            tap_action:
-              <<: *car_part_tap_base
-              data:
-                part: oil
-          - <<: *car_part_base
-            bar: *car_part_bar
-            secondary: *car_part_secondary
-            color: *car_part_color
-            entity: sensor.car_air_filter
-            primary: Air filter
-            icon: mdi:air-filter
-            tap_action:
-              <<: *car_part_tap_base
-              data:
-                part: air_filter
-          - <<: *car_part_base
-            bar: *car_part_bar
-            secondary: *car_part_secondary
-            color: *car_part_color
-            entity: sensor.car_cabin_filter
-            primary: Cabin filter
-            icon: mdi:air-purifier
-            tap_action:
-              <<: *car_part_tap_base
-              data:
-                part: cabin_filter
-          - <<: *car_part_base
-            bar: *car_part_bar
-            secondary: *car_part_secondary
-            color: *car_part_color
-            entity: sensor.car_fuel_filter
-            primary: Fuel filter
-            icon: mdi:filter
-            tap_action:
-              <<: *car_part_tap_base
-              data:
-                part: fuel_filter
-          - type: custom:frog-hint-card
-            items:
-              - label: Brakes
-                hint: |-
-                  No km or time rule, changed by condition:
-                  • Pads: new ones have about 12 mm, change below about 4 mm. Front pads wear about 2 times faster than rear
-                  • Discs: ask when changing tyres
-          # Changed by condition, so there is no percentage, only the km since the change
-          - &car_part_km
-            <<: &car_part_km_base
-              <<: *car_part_base
-              bar: null
-              secondary: >-
-                {% from 'car_parts.jinja' import last_service %}
-                {{ states(entity) | int(0) ~ ' km since the change' ~ last_service(entity | replace('sensor.car_', '')) if has_value(entity) else 'Not recorded' }}
-              color: grey
-            entity: sensor.car_front_pads
-            primary: Front pads
-            icon: mdi:car-brake-alert
-            tap_action:
-              <<: *car_part_tap_base
-              data:
-                part: front_pads
-          - <<: *car_part_km_base
-            entity: sensor.car_front_discs
-            primary: Front discs
-            icon: mdi:disc
-            tap_action:
-              <<: *car_part_tap_base
-              data:
-                part: front_discs
-          - <<: *car_part_km_base
-            entity: sensor.car_rear_pads
-            primary: Rear pads
-            icon: mdi:car-brake-alert
-            tap_action:
-              <<: *car_part_tap_base
-              data:
-                part: rear_pads
-          - <<: *car_part_km_base
-            entity: sensor.car_rear_discs
-            primary: Rear discs
-            icon: mdi:disc
-            tap_action:
-              <<: *car_part_tap_base
-              data:
-                part: rear_discs
-          - type: custom:frog-hint-card
-            items:
-              - label: Gearbox
-                hint: |-
-                  • Hydraulic part: 60 000 km, no time limit
-                  • Mechanical part: 120 000 km, no time limit. The Notion table also says it is not needed by the schedule
-          - <<: *car_part_base
-            bar: *car_part_bar
-            secondary: *car_part_secondary
-            color: *car_part_color
-            entity: sensor.car_gearbox_hydraulic
-            primary: Gearbox oil, hydraulic
-            icon: mdi:car-shift-pattern
-            tap_action:
-              <<: *car_part_tap_base
-              data:
-                part: gearbox_hydraulic
-          - <<: *car_part_base
-            bar: *car_part_bar
-            secondary: *car_part_secondary
-            color: *car_part_color
-            entity: sensor.car_gearbox_mechanical
-            primary: Gearbox oil, mechanical
-            icon: mdi:car-shift-pattern
-            tap_action:
-              <<: *car_part_tap_base
-              data:
-                part: gearbox_mechanical
-          - type: custom:frog-hint-card
-            items:
-              - label: Other
-                hint: |-
-                  AdBlue: 15 000 km, no time limit. Refill when the car asks. The percentage is the car's range out of 15 000 km
-          - <<: *car_part_base
-            bar: *car_part_bar
-            secondary: *car_part_secondary
-            color: *car_part_color
-            entity: sensor.car_adblue
-            primary: AdBlue
-            icon: mdi:car-coolant-level
-            tap_action:
-              <<: *car_part_tap_base
-              data:
-                part: adblue
-          # Only the last date, a tap saves today after a Yes
-          - type: heading
-            heading: Snowboard
-            icon: mdi:snowboard
-          - &snowboard_service
-            <<: &snowboard_service_base
-              type: custom:mushroom-template-card
-              secondary: >-
-                {% set date = states(entity) | as_datetime(none) %}
-                {{ 'Last service: ' ~ date.strftime('%d.%m.%Y') if date and date.year > 1970 else 'No date yet' }}
-              color: blue
-              grid_options:
-                columns: 12
-                rows: 1
-              hold_action:
-                action: more-info
-            entity: input_datetime.snowboard_edges_sharpened
-            primary: Edge sharpening
-            icon: mdi:knife
-            tap_action:
-              action: perform-action
-              perform_action: script.service_date_today
-              data:
-                helper: input_datetime.snowboard_edges_sharpened
-              confirmation:
-                text: Edges sharpened? This saves today's date.
-          - <<: *snowboard_service_base
-            entity: input_datetime.snowboard_waxed
-            primary: Waxing
-            icon: mdi:snowboard
-            tap_action:
-              action: perform-action
-              perform_action: script.service_date_today
-              data:
-                helper: input_datetime.snowboard_waxed
-              confirmation:
-                text: Snowboard waxed? This saves today's date.
+              columns: full
+            title-card:
+              type: heading
+              heading: Snowboard
+              icon: mdi:snowboard
+            cards:
+              - type: vertical-stack
+                cards:
+                  # Only the last date, a tap saves today after a Yes
+                  - &snowboard_service
+                    <<: &snowboard_service_base
+                      type: custom:mushroom-template-card
+                      secondary: >-
+                        {% set date = states(entity) | as_datetime(none) %}
+                        {{ 'Last service: ' ~ date.strftime('%d.%m.%Y') if date and date.year > 1970 else 'No date yet' }}
+                      color: blue
+                      grid_options:
+                        columns: 12
+                        rows: 1
+                      hold_action:
+                        action: more-info
+                    entity: input_datetime.snowboard_edges_sharpened
+                    primary: Edge sharpening
+                    icon: mdi:knife
+                    tap_action:
+                      action: perform-action
+                      perform_action: script.service_date_today
+                      data:
+                        helper: input_datetime.snowboard_edges_sharpened
+                      confirmation:
+                        text: Edges sharpened? This saves today's date.
+                  - <<: *snowboard_service_base
+                    entity: input_datetime.snowboard_waxed
+                    primary: Waxing
+                    icon: mdi:snowboard
+                    tap_action:
+                      action: perform-action
+                      perform_action: script.service_date_today
+                      data:
+                        helper: input_datetime.snowboard_waxed
+                      confirmation:
+                        text: Snowboard waxed? This saves today's date.
 
   # Opened from the Edit button on the Maintenance tab
   - title: Service data
@@ -10210,290 +10308,338 @@ views:
       - user: 06ec04272df9426db1d4322dfc5bda92 # Natallia
     icon: mdi:link-variant
     type: sections
-    max_columns: 2
+    max_columns: 3
     sections:
       # Left column: Home, Car and Nutrition. Right column: Devices and Integrations. One section each,
       # so the sections can't move between the columns
       - type: grid
         cards:
-          - type: custom:bubble-card
-            card_type: separator
-            name: Home
-            icon: mdi:home
+          - type: custom:expander-card
+            storage-id: links_home
+            expanded: false
+            title-card-clickable: true
             grid_options:
               columns: full
-          - <<: *link_base
-            grid_options: *link_grid_options
-            primary: Tuya Web
-            icon: mdi:cloud-outline
-            tap_action:
-              action: url
-              url_path: https://eu.device.tuya.ai/apps/2031672725390491705?id=290017779
-          - <<: *link_base
-            grid_options: *link_grid_options
-            primary: Specification
-            icon: mdi:file-table
-            tap_action:
-              action: url
-              url_path: https://docs.google.com/spreadsheets/d/1mFcm4bjmM_yxb_aYDi6F_g2wdYKDKifWJAfbP5PR9ao/edit?gid=1248248648#gid=1248248648
-          - <<: *link_base
-            icon: *link_icon
-            grid_options: *link_grid_options
-            primary: Notion
-            tap_action:
-              action: url
-              url_path: https://app.notion.com/p/Nowy-Kamionek-18b659e3027580f8825ee8d90e06afff
-          - <<: *link_base
-            grid_options: *link_grid_options
-            primary: Google Drive
-            icon: mdi:google-drive
-            tap_action:
-              action: url
-              url_path: https://drive.google.com/drive/u/1/folders/1pyUI2S1f5AgGhZdCkdSr816VmTs1lZi9
-          - <<: *link_base
-            grid_options: *link_grid_options
-            primary: Grafana
-            icon: mdi:chart-line
-            tap_action:
-              action: url
-              url_path: http://192.168.101.10:3000/d/frogswamp-home
-          - <<: *link_base
-            grid_options: *link_grid_options
-            primary: Zigbee2MQTT
-            icon: mdi:zigbee
-            tap_action:
-              action: url
-              url_path: http://192.168.101.10:8080
-          - <<: *link_base
-            grid_options: *link_grid_options
-            primary: Seerr
-            icon: mdi:movie-search
-            tap_action:
-              action: url
-              url_path: http://192.168.101.10:5055
-          - <<: *link_base
-            grid_options: *link_grid_options
-            primary: Sonarr
-            icon: mdi:television-classic
-            tap_action:
-              action: url
-              url_path: http://192.168.101.10:8989
-          - <<: *link_base
-            grid_options: *link_grid_options
-            primary: Radarr
-            icon: mdi:filmstrip
-            tap_action:
-              action: url
-              url_path: http://192.168.101.10:7878
-          - <<: *link_base
-            grid_options: *link_grid_options
-            primary: qBittorrent
-            icon: mdi:download
-            tap_action:
-              action: url
-              url_path: http://192.168.101.10:8090
-          - type: heading
-            heading: Car
-            icon: mdi:car
-          - <<: *link_base
-            icon: *link_icon
-            tap_action: *link_tap_action
-            grid_options: *link_grid_options
-            primary: Service
-          - type: heading
-            heading: Nutrition
-            icon: mdi:food-apple
-          - <<: *link_base
-            grid_options: *link_grid_options
-            primary: Nutrition Log
-            icon: mdi:food-apple
-            tap_action:
-              action: url
-              url_path: https://app.notion.com/p/Nutrition-Log-41b659e3027580e6a131fb17668e86a4
+            title-card:
+              type: heading
+              heading: Home
+              icon: mdi:home
+            cards:
+              - type: vertical-stack
+                cards:
+                  - <<: *link_base
+                    grid_options: *link_grid_options
+                    primary: Tuya Web
+                    icon: mdi:cloud-outline
+                    tap_action:
+                      action: url
+                      url_path: https://eu.device.tuya.ai/apps/2031672725390491705?id=290017779
+                  - <<: *link_base
+                    grid_options: *link_grid_options
+                    primary: Specification
+                    icon: mdi:file-table
+                    tap_action:
+                      action: url
+                      url_path: https://docs.google.com/spreadsheets/d/1mFcm4bjmM_yxb_aYDi6F_g2wdYKDKifWJAfbP5PR9ao/edit?gid=1248248648#gid=1248248648
+                  - <<: *link_base
+                    icon: *link_icon
+                    grid_options: *link_grid_options
+                    primary: Notion
+                    tap_action:
+                      action: url
+                      url_path: https://app.notion.com/p/Nowy-Kamionek-18b659e3027580f8825ee8d90e06afff
+                  - <<: *link_base
+                    grid_options: *link_grid_options
+                    primary: Google Drive
+                    icon: mdi:google-drive
+                    tap_action:
+                      action: url
+                      url_path: https://drive.google.com/drive/u/1/folders/1pyUI2S1f5AgGhZdCkdSr816VmTs1lZi9
+                  - <<: *link_base
+                    grid_options: *link_grid_options
+                    primary: Grafana
+                    icon: mdi:chart-line
+                    tap_action:
+                      action: url
+                      url_path: http://192.168.101.10:3000/d/frogswamp-home
+                  - <<: *link_base
+                    grid_options: *link_grid_options
+                    primary: Zigbee2MQTT
+                    icon: mdi:zigbee
+                    tap_action:
+                      action: url
+                      url_path: http://192.168.101.10:8080
+                  - <<: *link_base
+                    grid_options: *link_grid_options
+                    primary: Seerr
+                    icon: mdi:movie-search
+                    tap_action:
+                      action: url
+                      url_path: http://192.168.101.10:5055
+                  - <<: *link_base
+                    grid_options: *link_grid_options
+                    primary: Sonarr
+                    icon: mdi:television-classic
+                    tap_action:
+                      action: url
+                      url_path: http://192.168.101.10:8989
+                  - <<: *link_base
+                    grid_options: *link_grid_options
+                    primary: Radarr
+                    icon: mdi:filmstrip
+                    tap_action:
+                      action: url
+                      url_path: http://192.168.101.10:7878
+                  - <<: *link_base
+                    grid_options: *link_grid_options
+                    primary: qBittorrent
+                    icon: mdi:download
+                    tap_action:
+                      action: url
+                      url_path: http://192.168.101.10:8090
+
       - type: grid
         cards:
-          # Web pages of devices on the LAN. The plug's IP is set on the plug, see DHCP in the root README
-          - type: custom:bubble-card
-            card_type: separator
-            name: Devices
-            icon: mdi:lan
+          - type: custom:expander-card
+            storage-id: links_devices
+            expanded: false
+            title-card-clickable: true
             grid_options:
               columns: full
-          - <<: *link_base
-            grid_options: *link_grid_options
-            primary: Router
-            icon: mdi:router-wireless
-            tap_action:
-              action: url
-              url_path: http://192.168.101.1
-          - <<: *link_base
-            grid_options: *link_grid_options
-            primary: Printer
-            icon: mdi:printer
-            tap_action:
-              action: url
-              url_path: http://192.168.101.103
-          - <<: *link_base
-            grid_options: *link_grid_options
-            primary: Balcony plug (Tasmota)
-            icon: mdi:power-socket-eu
-            tap_action:
-              action: url
-              url_path: http://192.168.101.44
-          # Developer sites where an integration's key or app lives, see "Keys made on the provider side" in the HA README
-          - type: heading
-            heading: Integrations
-            icon: mdi:key-chain
-          - type: custom:frog-hint-card
-            hint: |-
-              Coffee machine (Home Connect). The app home-assistant: its Client ID and secret are in HA's Application credentials.
-              No expiry. The account for testing must be the Home Connect app login
+            title-card:
+              type: heading
+              heading: Devices
+              icon: mdi:lan
+            cards:
+              - type: vertical-stack
+                cards:
+                  # Web pages of devices on the LAN. The plug's IP is set on the plug, see DHCP in the root README
+                  - <<: *link_base
+                    grid_options: *link_grid_options
+                    primary: Router
+                    icon: mdi:router-wireless
+                    tap_action:
+                      action: url
+                      url_path: http://192.168.101.1
+                  - <<: *link_base
+                    grid_options: *link_grid_options
+                    primary: Printer
+                    icon: mdi:printer
+                    tap_action:
+                      action: url
+                      url_path: http://192.168.101.103
+                  - <<: *link_base
+                    grid_options: *link_grid_options
+                    primary: Balcony plug (Tasmota)
+                    icon: mdi:power-socket-eu
+                    tap_action:
+                      action: url
+                      url_path: http://192.168.101.44
+          - type: custom:expander-card
+            storage-id: links_integrations
+            expanded: false
+            title-card-clickable: true
             grid_options:
-              columns: 12
-              rows: 1
-            card:
-              <<: *link_base
-              grid_options: *link_grid_options
-              primary: Home Connect developer
-              icon: mdi:coffee-maker
-              tap_action:
-                action: url
-                url_path: https://developer.home-connect.com/applications
-          - type: custom:frog-hint-card
-            hint: |-
-              Spotify. The app Frogswamp HA: Client ID and secret, the redirect URI is my.home-assistant.io.
-              The app doesn't expire, the login does after 180 days: Reconfigure the integration
+              columns: full
+            title-card:
+              type: heading
+              heading: Integrations
+              icon: mdi:key-chain
+            cards:
+              - type: vertical-stack
+                cards:
+                  # Developer sites where an integration's key or app lives, see "Keys made on the provider side" in the HA README
+                  - type: custom:frog-hint-card
+                    hint: |-
+                      Coffee machine (Home Connect). The app home-assistant: its Client ID and secret are in HA's Application credentials.
+                      No expiry. The account for testing must be the Home Connect app login
+                    grid_options:
+                      columns: 12
+                      rows: 1
+                    card:
+                      <<: *link_base
+                      grid_options: *link_grid_options
+                      primary: Home Connect developer
+                      icon: mdi:coffee-maker
+                      tap_action:
+                        action: url
+                        url_path: https://developer.home-connect.com/applications
+                  - type: custom:frog-hint-card
+                    hint: |-
+                      Spotify. The app Frogswamp HA: Client ID and secret, the redirect URI is my.home-assistant.io.
+                      The app doesn't expire, the login does after 180 days: Reconfigure the integration
+                    grid_options:
+                      columns: 12
+                      rows: 1
+                    card:
+                      <<: *link_base
+                      grid_options: *link_grid_options
+                      primary: Spotify developer
+                      icon: mdi:spotify
+                      tap_action:
+                        action: url
+                        url_path: https://developer.spotify.com/dashboard
+                  - type: custom:frog-hint-card
+                    hint: |-
+                      Tailscale. An API access token, not an auth key.
+                      Up to 90 days, set when made: make a new one and Reconfigure the integration
+                    grid_options:
+                      columns: 12
+                      rows: 1
+                    card:
+                      <<: *link_base
+                      grid_options: *link_grid_options
+                      primary: Tailscale keys
+                      icon: mdi:vpn
+                      tap_action:
+                        action: url
+                        url_path: https://login.tailscale.com/admin/settings/keys
+                  - type: custom:frog-hint-card
+                    hint: |-
+                      PlayStation Network. The NPSSO token: log in at playstation.com first, then this page shows it.
+                      About 2 months: HA asks for a new one
+                    grid_options:
+                      columns: 12
+                      rows: 1
+                    card:
+                      <<: *link_base
+                      grid_options: *link_grid_options
+                      primary: PlayStation token
+                      icon: mdi:sony-playstation
+                      tap_action:
+                        action: url
+                        url_path: https://ca.account.sony.com/api/v1/ssocookie
+                  - type: custom:frog-hint-card
+                    hint: |-
+                      Remote Calendar (Home Assistant Events). The calendar's secret iCal link.
+                      No expiry, unless it is reset: then add the integration again
+                    grid_options:
+                      columns: 12
+                      rows: 1
+                    card:
+                      <<: *link_base
+                      grid_options: *link_grid_options
+                      primary: Google Calendar settings
+                      icon: mdi:calendar
+                      tap_action:
+                        action: url
+                        url_path: https://calendar.google.com/calendar/r/settings
+                  - type: custom:frog-hint-card
+                    hint: |-
+                      Telegram bot. The bot token, in sops telegram/bot_token.
+                      No expiry, unless it is revoked
+                    grid_options:
+                      columns: 12
+                      rows: 1
+                    card:
+                      <<: *link_base
+                      grid_options: *link_grid_options
+                      primary: Telegram BotFather
+                      icon: mdi:send
+                      tap_action:
+                        action: url
+                        url_path: https://t.me/BotFather
+                  - type: custom:frog-hint-card
+                    hint: |-
+                      nutrition-sync. The integration token, in sops notion/token.
+                      No expiry, unless it is revoked
+                    grid_options:
+                      columns: 12
+                      rows: 1
+                    card:
+                      <<: *link_base
+                      grid_options: *link_grid_options
+                      primary: Notion integrations
+                      icon: mdi:notebook
+                      tap_action:
+                        action: url
+                        url_path: https://www.notion.so/profile/integrations
+                  - type: custom:frog-hint-card
+                    hint: |-
+                      nutrition-sync to Google Health. The OAuth client; the login is made with just nutrition-google-auth.
+                      The app is published, so the login has no expiry, only after 6 months unused or a revoke
+                    grid_options:
+                      columns: 12
+                      rows: 1
+                    card:
+                      <<: *link_base
+                      grid_options: *link_grid_options
+                      primary: Google Cloud credentials
+                      icon: mdi:google-cloud
+                      tap_action:
+                        action: url
+                        url_path: https://console.cloud.google.com/apis/credentials
+                  - type: custom:frog-hint-card
+                    hint: |-
+                      myAudi (vag_connect). The EU Data Act data sharing for the car on the VW Group data hub: the integration reads the car's data through it.
+                      No known expiry
+                    grid_options:
+                      columns: 12
+                      rows: 1
+                    card:
+                      <<: *link_base
+                      grid_options: *link_grid_options
+                      primary: VW Group data sharing
+                      icon: mdi:car-connected
+                      tap_action:
+                        action: url
+                        url_path: https://eu-data-act.vwgroup-datahub.com/pl/pl/user.html
+                  - type: custom:frog-hint-card
+                    hint: |-
+                      Fridge. Not used for HA: the SmartThings API needs a paid plan since 15.12.2026, so HA reads the fridge
+                      over the LAN with LocalThings. Keep the fridge in the SmartThings app, LocalThings needs it registered there
+                    grid_options:
+                      columns: 12
+                      rows: 1
+                    card:
+                      <<: *link_base
+                      grid_options: *link_grid_options
+                      primary: SmartThings
+                      icon: mdi:fridge
+                      tap_action:
+                        action: url
+                        url_path: https://my.smartthings.com
+
+      - type: grid
+        cards:
+          - type: custom:expander-card
+            storage-id: links_car
+            expanded: false
+            title-card-clickable: true
             grid_options:
-              columns: 12
-              rows: 1
-            card:
-              <<: *link_base
-              grid_options: *link_grid_options
-              primary: Spotify developer
-              icon: mdi:spotify
-              tap_action:
-                action: url
-                url_path: https://developer.spotify.com/dashboard
-          - type: custom:frog-hint-card
-            hint: |-
-              Tailscale. An API access token, not an auth key.
-              Up to 90 days, set when made: make a new one and Reconfigure the integration
+              columns: full
+            title-card:
+              type: heading
+              heading: Car
+              icon: mdi:car
+            cards:
+              - type: vertical-stack
+                cards:
+                  - <<: *link_base
+                    icon: *link_icon
+                    tap_action: *link_tap_action
+                    grid_options: *link_grid_options
+                    primary: Service
+          - type: custom:expander-card
+            storage-id: links_nutrition
+            expanded: false
+            title-card-clickable: true
             grid_options:
-              columns: 12
-              rows: 1
-            card:
-              <<: *link_base
-              grid_options: *link_grid_options
-              primary: Tailscale keys
-              icon: mdi:vpn
-              tap_action:
-                action: url
-                url_path: https://login.tailscale.com/admin/settings/keys
-          - type: custom:frog-hint-card
-            hint: |-
-              PlayStation Network. The NPSSO token: log in at playstation.com first, then this page shows it.
-              About 2 months: HA asks for a new one
-            grid_options:
-              columns: 12
-              rows: 1
-            card:
-              <<: *link_base
-              grid_options: *link_grid_options
-              primary: PlayStation token
-              icon: mdi:sony-playstation
-              tap_action:
-                action: url
-                url_path: https://ca.account.sony.com/api/v1/ssocookie
-          - type: custom:frog-hint-card
-            hint: |-
-              Remote Calendar (Home Assistant Events). The calendar's secret iCal link.
-              No expiry, unless it is reset: then add the integration again
-            grid_options:
-              columns: 12
-              rows: 1
-            card:
-              <<: *link_base
-              grid_options: *link_grid_options
-              primary: Google Calendar settings
-              icon: mdi:calendar
-              tap_action:
-                action: url
-                url_path: https://calendar.google.com/calendar/r/settings
-          - type: custom:frog-hint-card
-            hint: |-
-              Telegram bot. The bot token, in sops telegram/bot_token.
-              No expiry, unless it is revoked
-            grid_options:
-              columns: 12
-              rows: 1
-            card:
-              <<: *link_base
-              grid_options: *link_grid_options
-              primary: Telegram BotFather
-              icon: mdi:send
-              tap_action:
-                action: url
-                url_path: https://t.me/BotFather
-          - type: custom:frog-hint-card
-            hint: |-
-              nutrition-sync. The integration token, in sops notion/token.
-              No expiry, unless it is revoked
-            grid_options:
-              columns: 12
-              rows: 1
-            card:
-              <<: *link_base
-              grid_options: *link_grid_options
-              primary: Notion integrations
-              icon: mdi:notebook
-              tap_action:
-                action: url
-                url_path: https://www.notion.so/profile/integrations
-          - type: custom:frog-hint-card
-            hint: |-
-              nutrition-sync to Google Health. The OAuth client; the login is made with just nutrition-google-auth.
-              The app is published, so the login has no expiry, only after 6 months unused or a revoke
-            grid_options:
-              columns: 12
-              rows: 1
-            card:
-              <<: *link_base
-              grid_options: *link_grid_options
-              primary: Google Cloud credentials
-              icon: mdi:google-cloud
-              tap_action:
-                action: url
-                url_path: https://console.cloud.google.com/apis/credentials
-          - type: custom:frog-hint-card
-            hint: |-
-              myAudi (vag_connect). The EU Data Act data sharing for the car on the VW Group data hub: the integration reads the car's data through it.
-              No known expiry
-            grid_options:
-              columns: 12
-              rows: 1
-            card:
-              <<: *link_base
-              grid_options: *link_grid_options
-              primary: VW Group data sharing
-              icon: mdi:car-connected
-              tap_action:
-                action: url
-                url_path: https://eu-data-act.vwgroup-datahub.com/pl/pl/user.html
-          - type: custom:frog-hint-card
-            hint: |-
-              Fridge. Not used for HA: the SmartThings API needs a paid plan since 15.12.2026, so HA reads the fridge
-              over the LAN with LocalThings. Keep the fridge in the SmartThings app, LocalThings needs it registered there
-            grid_options:
-              columns: 12
-              rows: 1
-            card:
-              <<: *link_base
-              grid_options: *link_grid_options
-              primary: SmartThings
-              icon: mdi:fridge
-              tap_action:
-                action: url
-                url_path: https://my.smartthings.com
+              columns: full
+            title-card:
+              type: heading
+              heading: Nutrition
+              icon: mdi:food-apple
+            cards:
+              - type: vertical-stack
+                cards:
+                  - <<: *link_base
+                    grid_options: *link_grid_options
+                    primary: Nutrition Log
+                    icon: mdi:food-apple
+                    tap_action:
+                      action: url
+                      url_path: https://app.notion.com/p/Nutrition-Log-41b659e3027580e6a131fb17668e86a4
 
   - title: Wellness
     path: wellness
