@@ -70,6 +70,15 @@ input_select:
       - Week
       - Month
     initial: Week
+  # The same chart in the robot pop-up (Remote tab) and the robot fold (Appliances tab)
+  robot_chart_range:
+    name: Robot chart range
+    icon: mdi:calendar-range
+    options:
+      - Day
+      - Week
+      - Month
+    initial: Week
 
 # On while the robot cleans that room: a room or whole home job, and the robot reports the room. Not a zone job, and
 # not on the way to a room. The room names are the Roborock app's, in any case. The Cleaning chart draws these

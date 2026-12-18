@@ -1325,6 +1325,51 @@ views:
                   content: "**No map yet.** It shows up here after the first mapping run in the Roborock app"
                 grid_options:
                   columns: full
+              - type: custom:expander-card
+                storage-id: robot_charts
+                expanded: false
+                title-card-clickable: true
+                grid_options:
+                  columns: full
+                title-card:
+                  type: heading
+                  heading: Charts
+                  icon: mdi:chart-box-outline
+                cards:
+                  - type: vertical-stack
+                    cards:
+                      # The same chart as on the Maintenance tab, with its own range
+                      - type: custom:frog-wellness-nav
+                        range: input_select.robot_chart_range
+                        ranges: [Day, Week, Month]
+                      - &robot_rooms_chart
+                        <<: &robot_rooms_chart_base
+                          type: custom:frog-timeline
+                          title: Robot cleaning by room
+                          on_text: cleaning
+                          rows:
+                            - name: Living room
+                              color: "#f59e0b"
+                              states: binary_sensor.robot_cleaning_living_room
+                            - name: Bedroom
+                              color: "#8b5cf6"
+                              states: binary_sensor.robot_cleaning_bedroom
+                            - name: Office
+                              color: "#10b981"
+                              states: binary_sensor.robot_cleaning_office
+                            - name: Hall
+                              color: "#64748b"
+                              states: binary_sensor.robot_cleaning_hall
+                            - name: Master bathroom
+                              color: "#3b82f6"
+                              states: binary_sensor.robot_cleaning_master_bathroom
+                            - name: Guest bathroom
+                              color: "#ec4899"
+                              states: binary_sensor.robot_cleaning_guest_bathroom
+                            - name: Zones
+                              color: "#f97316"
+                              states: binary_sensor.robot_cleaning_zones
+                        range: input_select.robot_chart_range
 
       - type: grid
         cards:
@@ -9342,32 +9387,8 @@ views:
                   - type: custom:frog-wellness-nav
                     range: input_select.cleaning_range
                     ranges: [Day, Week, Month]
-                  - type: custom:frog-timeline
-                    title: Robot cleaning by room
+                  - <<: *robot_rooms_chart_base
                     range: input_select.cleaning_range
-                    on_text: cleaning
-                    rows:
-                      - name: Living room
-                        color: "#f59e0b"
-                        states: binary_sensor.robot_cleaning_living_room
-                      - name: Bedroom
-                        color: "#8b5cf6"
-                        states: binary_sensor.robot_cleaning_bedroom
-                      - name: Office
-                        color: "#10b981"
-                        states: binary_sensor.robot_cleaning_office
-                      - name: Hall
-                        color: "#64748b"
-                        states: binary_sensor.robot_cleaning_hall
-                      - name: Master bathroom
-                        color: "#3b82f6"
-                        states: binary_sensor.robot_cleaning_master_bathroom
-                      - name: Guest bathroom
-                        color: "#ec4899"
-                        states: binary_sensor.robot_cleaning_guest_bathroom
-                      - name: Zones
-                        color: "#f97316"
-                        states: binary_sensor.robot_cleaning_zones
 
       # The Garage tab uses the same cards
       - type: grid
@@ -10125,36 +10146,40 @@ views:
                   # The picked day against its goals, or a period's total against the full days' own goals (nutrition-sync keeps
                   # the goals each day had). Today and not full days are left out. The bar is full at 100 %, red over 115 %
                   # (the alert's limit)
-                  - &nutrition_total
-                    <<: &nutrition_total_base
-                      type: custom:frog-nutrition-total
-                      compact: true
-                      range: input_select.wellness_range
-                      sheet:
-                        source: sensor.calories_sheet
-                        updated: sensor.nutrition_last_read
-                    column: 1
-                    goal_column: 7
-                    label: Calories
-                    unit: kcal
-                    icon: mdi:food-apple
-                    goal: input_number.nutrition_goal_kcal
-                    today: sensor.nutrition_today_kcal
-                    steps: &nutrition_total_steps {0: green, 100: amber, 115: red}
-                    grid_options:
-                      columns: 12
-                      rows: 1
-                  - <<: *link_base
-                    primary: Nutrition Log
-                    icon: mdi:food-apple
-                    grid_options:
-                      columns: 12
-                      rows: 1
-                    tap_action:
-                      action: url
-                      url_path: https://app.notion.com/p/Nutrition-Log-41b659e3027580e6a131fb17668e86a4
                   - type: grid
                     columns: 2
+                    square: false
+                    cards:
+                      - &nutrition_total
+                        <<: &nutrition_total_base
+                          type: custom:frog-nutrition-total
+                          compact: true
+                          range: input_select.wellness_range
+                          sheet:
+                            source: sensor.calories_sheet
+                            updated: sensor.nutrition_last_read
+                        column: 1
+                        goal_column: 7
+                        label: Calories
+                        unit: kcal
+                        icon: mdi:food-apple
+                        goal: input_number.nutrition_goal_kcal
+                        today: sensor.nutrition_today_kcal
+                        steps: &nutrition_total_steps {0: green, 100: amber, 115: red}
+                        grid_options:
+                          columns: 12
+                          rows: 1
+                      - <<: *link_base
+                        primary: Nutrition Log
+                        icon: mdi:food-apple
+                        grid_options:
+                          columns: 12
+                          rows: 1
+                        tap_action:
+                          action: url
+                          url_path: https://app.notion.com/p/Nutrition-Log-41b659e3027580e6a131fb17668e86a4
+                  - type: grid
+                    columns: 4
                     square: false
                     cards:
                       - &nutrition_macro

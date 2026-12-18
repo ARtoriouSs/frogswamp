@@ -1330,13 +1330,19 @@ const FULL_DAY_RULE =
 
 const cssColor = (name) => (!name ? "var(--disabled-color)" : name.startsWith("#") ? name : `var(--${name}-color)`);
 
-// A lower progress card with smaller text
+// A lower progress card with smaller text. Narrow (four in a row on a phone) it drops the icon and wraps the text
 const COMPACT_STYLE = `
       ha-card { padding: 4px 10px; gap: 8px; }
       .icon { width: 26px; height: 26px; --mdc-icon-size: 16px; }
       .primary { font-size: 12px; line-height: 15px; }
       .secondary { font-size: 11px; line-height: 14px; }
-      .bar { height: 4px; margin-top: 3px; }`;
+      .bar { height: 4px; margin-top: 3px; }
+      :host { container-type: inline-size; }
+      @container (max-width: 130px) {
+        ha-card { padding: 4px 6px; }
+        .icon { display: none; }
+        .secondary { white-space: normal; }
+      }`;
 
 // An icon, a line, a text and a bar filled to percent: the Nutrition and Standing totals
 const progressCard = ({ color, icon, title, primary, secondary, percent, compact }) => `<style>
