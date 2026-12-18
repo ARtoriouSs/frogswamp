@@ -15,7 +15,50 @@ coffee_make:
         - stop: "{{ order.error | default('Кофемашина занята') }}"
           error: true
 
-# The voice assistant's coffee, also used by Make and the voice jobs. It only checks the request and answers at
+# The repeat button of the coffee history card (www/coffee-history.js): a past drink with the settings it had
+coffee_repeat:
+  alias: "Repeat a past coffee"
+  icon: mdi:repeat
+  mode: single
+  fields:
+    drink:
+      required: true
+      selector:
+        text:
+    amount_ml:
+      selector:
+        text:
+    milk:
+      description: Percent of milk
+      selector:
+        text:
+    two_cups:
+      selector:
+        boolean:
+    strength:
+      description: 1 to 5
+      selector:
+        text:
+    aroma:
+      description: fine, balanced or distinctive
+      selector:
+        text:
+  sequence:
+    - action: script.coffee_order
+      data:
+        drink: "{{ drink }}"
+        amount_ml: "{{ amount_ml | default('') }}"
+        milk: "{{ milk | default('') }}"
+        two_cups: "{{ two_cups | default(false) }}"
+        strength: "{{ strength | default('') }}"
+        aroma: "{{ aroma | default('') }}"
+      response_variable: order
+    - if: "{{ not order.accepted | default(false) }}"
+      then:
+        - stop: "{{ order.error | default('Кофемашина занята') }}"
+          error: true
+
+# The voice assistant's coffee, also used by Make, the history's repeat and the voice jobs. It only checks the request and answers at
 # once: the bridge times out after 25 s, a machine that is off needs about a minute. coffee_order_run does the rest
 # and sends the coffee_order notification when it can't make the drink
 coffee_order:
@@ -69,12 +112,13 @@ coffee_order:
           {{ drink_options(program) | from_json if program else {'known': false} }}
         was_off: "{{ is_state('switch.living_room_coffee_machine_power', 'off') }}"
         error: >-
+          {% from 'coffee_machine.jinja' import milk_option %}
           {% set busy = states('sensor.living_room_coffee_machine_operation_state')
                         in ['run', 'pause', 'delayedstart', 'aborting', 'actionrequired'] %}
           {% if not program %}
             Нет напитка «{{ drink }}». Есть: {{ state_attr('input_select.coffee_beverage', 'options') | join(', ') }}
-          {% elif milk_value | string not in ['', '90', '80', '70'] %}
-            Молоко можно только 90, 80 или 70 %
+          {% elif milk_value | string != '' and not milk_option(milk_value) %}
+            Доли молока {{ milk_value }} % у кофемашины нет
           {% elif strength_value | string not in ['', '1', '2', '3', '4', '5'] %}
             Крепость можно от 1 до 5
           {% elif strength_value | string == '5' and two == 'true' %}

@@ -1143,6 +1143,18 @@ views:
                     grid_options:
                       columns: 6
                       rows: 1
+              # The last 50 drinks, each with a repeat button
+              - &coffee_history
+                type: custom:expander-card
+                storage-id: coffee_history
+                expanded: false
+                title-card-clickable: true
+                title-card:
+                  type: heading
+                  heading: History
+                  icon: mdi:history
+                cards:
+                  - type: custom:frog-coffee-history
           - type: custom:bubble-card
             card_type: pop-up
             hash: "#robot"
@@ -10786,6 +10798,7 @@ views:
                     grid_options:
                       columns: 12
                       rows: 1
+                  - *coffee_history
           - type: custom:mushroom-template-card
             entity: vacuum.roborock_qrevo_5ae
             primary: Robot vacuum

@@ -30,6 +30,7 @@ in
   test-nutrition = call ./nutrition.nix;
   test-nutrition-service = call ./nutrition-service.nix;
   test-wellness-charts = call ./wellness-charts.nix;
+  test-coffee-history = call ./coffee-history.nix;
   test-notification-settings = call ./notification-settings.nix;
   test-notification-catalog = call ./notification-catalog.nix;
   test-football-unit = call ./football-unit.nix;
