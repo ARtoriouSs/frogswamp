@@ -309,7 +309,7 @@ card_templates:
         perform_action: script.heat_timed_press
         data:
           device: towel_guest
-    # Room targets, Boost and the heating pause (automations/room_targets.yaml). On the Climate, Remote and Guest tabs
+    # Room targets, Boost and the heating pause (automations/room_targets.yaml). On the Climate and Remote tabs, the Guest tab has only Boost
     primary: *timed_towel_master_primary
     vertical: *timed_towel_master_vertical
     features_position: *timed_towel_master_features_position
@@ -10616,106 +10616,148 @@ views:
             icon: mdi:sofa
             grid_options:
               columns: full
-          - type: heading
-            heading: Climate
-            heading_style: subtitle
-          - &room_now_temperature
-            <<: &room_now_temperature_base
-              <<: *temperature_base
-              tap_action: *temperature_tap_action
-              color: *temperature_color
-              primary: Temperature
-              secondary: *room_temperature_secondary
+          - type: custom:expander-card
+            storage-id: guest_climate
+            expanded: false
+            title-card-clickable: true
+            grid_options:
+              columns: full
+            title-card:
+              type: heading
+              heading: Climate
               icon: mdi:thermometer
-              grid_options:
-                columns: 6
-                rows: 1
-            entity: sensor.room_temperature_living_room
-          # Orange when dry under 30 %, green up to 60 %, blue above
-          - &room_now_humidity
-            <<: &room_now_humidity_base
-              type: custom:mushroom-template-card
-              primary: Humidity
-              secondary: "{{ 'Unavailable' if states(entity) in ['unavailable', 'unknown'] else states(entity) ~ ' %' }}"
-              icon: mdi:water-percent
-              color: >-
-                {% set value = states(entity) | float(none) %}
-                {{ 'disabled' if value is none else ('orange' if value < 30 else ('green' if value <= 60 else 'blue')) }}
-              grid_options:
-                columns: 6
-                rows: 1
-              tap_action:
-                action: more-info
-            entity: sensor.living_room_temperature_screen_humidity
-          - <<: *room_target_base
-            entity: *room_target_entity
-            secondary: *room_target_secondary
-            icon: *room_target_icon
-            primary: Target
-            grid_options:
-              columns: 6
-              rows: 1
-          - <<: *room_boost_living_room_base
-            entity: *room_boost_living_room_entity
-            tap_action: *room_boost_living_room_tap_action
-            primary: *room_boost_living_room_primary
-            features_position: *room_boost_living_room_features_position
-            grid_options:
-              columns: 6
-              rows: 1
+            cards:
+              - type: vertical-stack
+                cards:
+                  - type: heading
+                    heading: Temperature
+                    heading_style: subtitle
+                  - type: grid
+                    columns: 3
+                    square: false
+                    cards:
+                      - <<: *room_temperature_base
+                        grid_options: *room_temperature_grid_options
+                        color: *temperature_color
+                        secondary: *room_temperature_secondary_2
+                        vertical: *room_temperature_vertical
+                        entity: sensor.room_temperature_living_room
+                        primary: Living room
+                        icon: mdi:sofa
+                      - <<: *room_temperature_base
+                        grid_options: *room_temperature_grid_options
+                        color: *temperature_color
+                        secondary: *room_temperature_secondary_2
+                        vertical: *room_temperature_vertical
+                        entity: sensor.room_temperature_office
+                        primary: Office
+                        icon: mdi:chair-rolling
+                      - <<: *room_temperature_base
+                        grid_options: *room_temperature_grid_options
+                        color: *temperature_color
+                        secondary: *room_temperature_secondary_2
+                        vertical: *room_temperature_vertical
+                        entity: sensor.room_temperature_hall
+                        primary: Hall
+                        icon: mdi:wardrobe-outline
+                      - <<: *room_temperature_base
+                        grid_options: *room_temperature_grid_options
+                        color: *temperature_color
+                        secondary: *room_temperature_secondary_2
+                        vertical: *room_temperature_vertical
+                        entity: sensor.room_temperature_guest_bathroom
+                        primary: Guest bath
+                        icon: mdi:shower
+                      - <<: *room_temperature_base
+                        grid_options: *room_temperature_grid_options
+                        color: *temperature_color
+                        secondary: *room_temperature_secondary_2
+                        vertical: *room_temperature_vertical
+                        entity: sensor.balcony_temperature_sensor_temperature
+                        primary: Balcony
+                        icon: mdi:balcony
+                      - <<: *room_temperature_base
+                        grid_options: *room_temperature_grid_options
+                        vertical: *room_temperature_vertical
+                        entity: weather.forecast_home_assistant
+                        primary: Forecast
+                        secondary: "{{ state_attr(entity, 'temperature') }} °C"
+                        icon: mdi:weather-partly-cloudy
+                        color: light-blue
+                  - type: heading
+                    heading: Humidity
+                    heading_style: subtitle
+                  # The office, the hall and the guest bathroom have no humidity sensor
+                  - type: grid
+                    columns: 3
+                    square: false
+                    cards:
+                      - <<: *room_humidity_base
+                        entity: sensor.living_room_temperature_screen_humidity
+                        primary: Living room
+                        icon: mdi:sofa
+                      - <<: *room_humidity_base
+                        entity: sensor.balcony_temperature_sensor_humidity
+                        primary: Balcony
+                        icon: mdi:balcony
+                      - <<: *room_humidity_base
+                        entity: sensor.outside_humidity
+                        primary: Forecast
+                        icon: mdi:weather-partly-cloudy
+                  - type: heading
+                    heading: Boost
+                    heading_style: subtitle
+                  # The hall and the balcony have no heating of their own
+                  - type: grid
+                    columns: 2
+                    square: false
+                    cards:
+                      - <<: *room_boost_living_room_base
+                        entity: *room_boost_living_room_entity
+                        tap_action: *room_boost_living_room_tap_action
+                        primary: Living room
+                        features_position: *room_boost_living_room_features_position
+                        grid_options:
+                          columns: 6
+                          rows: 1
+                      - <<: *room_boost_office_base
+                        primary: Office
+                        features_position: *room_boost_living_room_features_position
+                        grid_options:
+                          columns: 6
+                          rows: 1
+                      - <<: *room_boost_guest_bathroom_base
+                        primary: Guest bath
+                        features_position: *room_boost_living_room_features_position
+                        grid_options:
+                          columns: 6
+                          rows: 1
           - *window_living_room_balcony
           - *window_living_room_kitchen
-          - *scene
-          - <<: *scene_base
-            color: *scene_color
-            entity: script.blinds_full_close_open
-            primary: Open
-            icon: mdi:roller-shade
-            tap_action:
-              action: perform-action
-              perform_action: script.turn_on
-              target:
-                entity_id: script.blinds_full_close_open
-          - <<: *scene_base
-            entity: script.blinds_balcony_toggle
-            primary: Toggle balcony
-            icon: mdi:door-open
-            color: blue
-            tap_action:
-              action: perform-action
-              perform_action: script.turn_on
-              target:
-                entity_id: script.blinds_balcony_toggle
-          - <<: *scene_base
-            entity: script.blinds_stop
-            primary: Stop
-            icon: mdi:stop
-            color: blue
-            tap_action:
-              action: perform-action
-              perform_action: script.turn_on
-              target:
-                entity_id: script.blinds_stop
-          - <<: *scene_base
-            color: *scene_color
-            entity: script.blinds_slats_open
-            primary: Blinds ^
-            icon: mdi:blinds-open
-            tap_action:
-              action: perform-action
-              perform_action: script.turn_on
-              target:
-                entity_id: script.blinds_slats_open
-          - <<: *scene_base
-            color: *scene_color
-            entity: script.blinds_slats_close
-            primary: Blinds v
-            icon: mdi:blinds
-            tap_action:
-              action: perform-action
-              perform_action: script.turn_on
-              target:
-                entity_id: script.blinds_slats_close
+          - type: custom:expander-card
+            storage-id: guest_blinds
+            expanded: false
+            title-card-clickable: true
+            grid_options:
+              columns: full
+            title-card:
+              type: heading
+              heading: Blinds
+              icon: mdi:blinds
+            cards:
+              - type: vertical-stack
+                cards:
+                  - *blinds_card
+                  - type: grid
+                    columns: 2
+                    square: false
+                    cards:
+                      - *scene
+                      - *blinds_open_card
+                      - *blinds_toggle_balcony_card
+                      - *blinds_stop_card
+                      - *blinds_slats_open_card
+                      - *blinds_slats_close_card
           - type: heading
             heading: TV
             heading_style: subtitle
@@ -10768,16 +10810,11 @@ views:
             primary: Temperature
             secondary: *room_temperature_secondary
             icon: mdi:thermometer
-          - <<: *room_target_office_base
-            primary: Target
-            grid_options:
-              columns: 6
-              rows: 1
           - <<: *room_boost_office_base
             primary: *room_boost_living_room_primary
             features_position: *room_boost_living_room_features_position
             grid_options:
-              columns: 6
+              columns: 12
               rows: 1
           - *window_office
           - type: heading
@@ -10797,16 +10834,11 @@ views:
               rows: 1
             tap_action:
               action: more-info
-          - <<: *room_target_guest_base
-            primary: Target
-            grid_options:
-              columns: 6
-              rows: 1
           - <<: *room_boost_guest_bathroom_base
             primary: *room_boost_living_room_primary
             features_position: *room_boost_living_room_features_position
             grid_options:
-              columns: 6
+              columns: 12
               rows: 1
           - <<: *toggle_base
             secondary: *toggle_secondary
@@ -10863,11 +10895,30 @@ views:
             icon: mdi:weather-partly-cloudy
             grid_options:
               columns: full
-          - type: weather-forecast
-            entity: weather.forecast_home_assistant
-            forecast_type: daily
+          - type: custom:expander-card
+            storage-id: guest_forecast
+            expanded: false
+            title-card-clickable: true
             grid_options:
               columns: full
+            title-card:
+              type: heading
+              heading: Forecast
+              icon: mdi:weather-partly-cloudy
+            cards:
+              - type: vertical-stack
+                cards:
+                  - type: weather-forecast
+                    entity: weather.forecast_home_assistant
+                    forecast_type: daily
+                    grid_options:
+                      columns: full
+                  - type: weather-forecast
+                    entity: weather.forecast_home_assistant
+                    forecast_type: hourly
+                    show_current: false
+                    grid_options:
+                      columns: full
           - *rain_chance
           - *rain_map
           - *sun
