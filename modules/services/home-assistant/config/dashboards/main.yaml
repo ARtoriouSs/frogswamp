@@ -1079,9 +1079,10 @@ views:
             hash: "#tv-remote"
             name: TV remote
             icon: mdi:remote-tv
-            # Wider than the 8 px between the keys, so the groups look apart. More would push the volume under the bottom bar
+            # Wider than the 8 px between the keys, so the groups look apart. More would push the volume under the bottom bar.
+            # Bubble keeps custom styles away from its card grid, but the grid takes its gap from this variable
             styles: |
-              .bubble-cards-container { row-gap: 18px !important; }
+              .bubble-pop-up-container { --ha-section-grid-row-gap: 18px; }
             cards:
               # The TV itself
               - type: grid
