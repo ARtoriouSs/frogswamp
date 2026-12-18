@@ -4,7 +4,7 @@
 
 - id: repo_room_targets_valves
   alias: "Room targets: valves follow the target"
-  description: Sets each radiator valve to its room's target in heat mode, or off while the room is paused or a window of it is open
+  description: Sets each radiator valve to its room's target in heat mode and locks its buttons, or off while the room is paused or a window of it is open
   mode: queued
   max: 10
   triggers:
@@ -86,6 +86,8 @@
               no_end: "{{ is_state('input_boolean.room_boost_no_end_' ~ repeat.item.room, 'on') }}"
               valve_state: "{{ states(repeat.item.valve) }}"
               setpoint: "{{ state_attr(repeat.item.valve, 'temperature') | float(none) }}"
+              # Locked after every new setpoint, so the knob doesn't change it. Unlocked by hand it stays so until the next one
+              child_lock: "{{ repeat.item.valve | replace('climate.', 'switch.') ~ '_child_lock' }}"
               # A new setpoint would end a running Boost
               boosting: "{{ states(repeat.item.valve | replace('climate.', 'select.') ~ '_temporary_mode_mode') not in ['disabled', 'unavailable', 'unknown'] }}"
           - choose:
@@ -123,6 +125,12 @@
                         data:
                           temperature: 30
                           hvac_mode: heat
+                      - if: "{{ not is_state(child_lock, 'on') }}"
+                        then:
+                          - action: switch.turn_on
+                            continue_on_error: true
+                            target:
+                              entity_id: "{{ child_lock }}"
               - conditions: "{{ paused and valve_state != 'off' }}"
                 sequence:
                   - action: climate.set_hvac_mode
@@ -142,6 +150,12 @@
                     data:
                       temperature: "{{ target }}"
                       hvac_mode: heat
+                  - if: "{{ not is_state(child_lock, 'on') }}"
+                    then:
+                      - action: switch.turn_on
+                        continue_on_error: true
+                        target:
+                          entity_id: "{{ child_lock }}"
 
 # An input_number without initial starts at its minimum, so the first start sets no change at night and +1.5 °C in the morning
 - id: repo_room_targets_change_first_values

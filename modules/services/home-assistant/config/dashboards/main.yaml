@@ -6873,6 +6873,59 @@ views:
           - <<: *arm_window_base
             entity: binary_sensor.office_window_sensor_contact
             primary: Office
+          # The same switches as in the rooms' and devices' folds. HA locks the radiators again with every new target
+          # (automations/room_targets.yaml)
+          - type: heading
+            heading: Child locks
+            icon: mdi:lock
+          - <<: *child_lock_base
+            entity: switch.living_room_balcony_trv_child_lock
+            primary: Balcony radiator
+            grid_options:
+              columns: 6
+              rows: 1
+          - <<: *child_lock_base
+            entity: switch.living_room_kitchen_trv_child_lock
+            primary: Kitchen radiator
+            grid_options:
+              columns: 6
+              rows: 1
+          - <<: *child_lock_base
+            entity: switch.bedroom_trv_child_lock
+            primary: Bedroom radiator
+            grid_options:
+              columns: 6
+              rows: 1
+          - <<: *child_lock_base
+            entity: switch.office_trv_child_lock
+            primary: Office radiator
+            grid_options:
+              columns: 6
+              rows: 1
+          - <<: *child_lock_base
+            entity: switch.towel_heat_guest_child_lock
+            primary: Guest towel heat
+            grid_options:
+              columns: 6
+              rows: 1
+          - <<: *child_lock_base
+            entity: switch.desk_child_lock
+            primary: Desk
+            grid_options:
+              columns: 6
+              rows: 1
+          - <<: *child_lock_base
+            entity: switch.living_room_coffee_machine_child_lock
+            primary: Coffee machine
+            grid_options:
+              columns: 6
+              rows: 1
+          - <<: *child_lock_base
+            entity: switch.roborock_qrevo_5ae_dock_child_lock
+            primary: Robot station
+            grid_options:
+              columns: 6
+              rows: 1
 
       - type: grid
         cards:
