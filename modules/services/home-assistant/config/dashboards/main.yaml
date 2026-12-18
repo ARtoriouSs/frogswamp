@@ -5120,6 +5120,43 @@ views:
                           confirmation:
                             text: "Switch the dryer plug?"
                   - *laundry_unloaded
+                  - type: heading
+                    heading: Charts
+                    heading_style: subtitle
+                  - &laundry_range_bar
+                    type: custom:frog-wellness-nav
+                    range: input_select.laundry_range
+                  - &laundry_timeline
+                    type: custom:frog-timeline
+                    title: Washing, drying and waiting to be unloaded
+                    range: input_select.laundry_range
+                    rows:
+                      - name: Washing
+                        color: "#3b82f6"
+                        states: binary_sensor.washing_machine_running
+                      - name: Drying
+                        color: "#f59e0b"
+                        states: binary_sensor.dryer_running
+                      - name: Waiting to be unloaded
+                        color: "#ef4444"
+                        states: binary_sensor.laundry_to_unload
+                  - &laundry_sessions
+                    type: custom:frog-climate-chart
+                    title: Washing and drying sessions
+                    info: A pause of up to 10 minutes doesn't end a session. It counts on the day it starts
+                    range: input_select.laundry_range
+                    bars: true
+                    count: true
+                    gap: 10
+                    series:
+                      - entity: sensor.washing_sessions
+                        states: binary_sensor.washing_machine_running
+                        name: Washing
+                        color: "#3b82f6"
+                      - entity: sensor.drying_sessions
+                        states: binary_sensor.dryer_running
+                        name: Drying
+                        color: "#f59e0b"
           - type: custom:bubble-card
             card_type: separator
             name: Balcony
@@ -9249,6 +9286,12 @@ views:
                           action: more-info
                   # Marks both machines as unloaded (script.laundry_unloaded), so the second reminder isn't sent
                   - *laundry_unloaded
+                  - type: heading
+                    heading: Charts
+                    heading_style: subtitle
+                  - *laundry_range_bar
+                  - *laundry_timeline
+                  - *laundry_sessions
 
       - type: grid
         cards:
@@ -10730,6 +10773,41 @@ views:
                         unit: ms
                         color: "#0ea5e9"
                         axis: right
+          # The hookah's hot plate on the balcony plug (packages/kalik.yaml)
+          - type: custom:expander-card
+            storage-id: wellness_kalik
+            expanded: false
+            title-card-clickable: true
+            grid_options:
+              columns: full
+            title-card:
+              type: heading
+              heading: Kalik
+              icon: mdi:fire
+            cards:
+              - type: vertical-stack
+                cards:
+                  - type: custom:frog-timeline
+                    title: Hot plate, over 500 W
+                    range: input_select.wellness_range
+                    rows:
+                      - name: Kalik
+                        color: "#f97316"
+                        states: sensor.balcony_plug_power
+                        above: 500
+                  - type: custom:frog-climate-chart
+                    title: Kalik sessions
+                    info: The balcony plug over 500 W. A pause of up to 10 minutes doesn't end a session. It counts on the day it starts
+                    range: input_select.wellness_range
+                    bars: true
+                    count: true
+                    gap: 10
+                    series:
+                      - entity: sensor.kalik_sessions
+                        states: sensor.balcony_plug_power
+                        above: 500
+                        name: Sessions
+                        color: "#f97316"
 
   # Guests see only this view (custom-sidebar-config.yaml hides the rest of the sidebar for them).
   # It hides things, it doesn't block them: a guest can still reach any entity through the API

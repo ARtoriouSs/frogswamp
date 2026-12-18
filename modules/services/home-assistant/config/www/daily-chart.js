@@ -1590,6 +1590,37 @@ const onIntervals = (history, entities, start, until, state = "on") => {
   return merged;
 };
 
+// The history with the number states of a line with above as on and off
+const thresholdHistory = (history, { states, above }) =>
+  above === undefined
+    ? history
+    : Object.fromEntries(
+        [states].flat().map((id) => [
+          id,
+          (history[id] || []).map((entry) => {
+            const value = parseFloat(entry.s);
+            return Number.isFinite(value) ? { ...entry, s: value > above ? "on" : "off" } : entry;
+          }),
+        ])
+      );
+
+// When each run started, from start on. Blocks with a pause of up to gap between them are one run
+const runStarts = (blocks, gap, start) =>
+  blocks.filter((block, i) => block.from >= start && (!i || block.from - blocks[i - 1].to > gap)).map((block) => block.from);
+
+// Counts per bar of the period: events are {time, value}, bars that end before from have no data
+const countBars = (events, p, from = -Infinity) => {
+  const bucket = BUCKETS[p.range] || "day";
+  const bars = [];
+  for (let time = p.start, end; time < p.end; time = end) {
+    const first = bucket === "week" ? addDays(time, -((new Date(time).getDay() + 6) % 7)) : time;
+    end = Math.min(bucketEnd(first, bucket), p.end);
+    const value = events.reduce((sum, event) => (event.time >= time && event.time < end ? sum + event.value : sum), 0);
+    if (end > from) bars.push({ time, end, value });
+  }
+  return bars;
+};
+
 const hoursIn = (blocks, from, to) => blocks.reduce((sum, block) => sum + Math.max(0, Math.min(block.to, to) - Math.max(block.from, from)), 0) / HOUR_MS;
 
 // Hours on since start, rising while on: a point at each start and end of a block and at until
@@ -1640,6 +1671,10 @@ const saveHidden = (key, hidden) => {
 //   unit: °C                              (optional, h shows hours and minutes)
 //   bars: true                            (optional, totals of the change statistics: Day as lines rising from
 //                                         midnight, bars per day (Week, Month), week (3 months) or month (Year))
+//   count: true                           (optional, with bars: how many times each series' states turned on, not the
+//                                         hours. A run counts on the day it starts. Days older than the raw states take
+//                                         the change of entity, a counter that only grows)
+//   gap: 10                               (count only, optional: a pause of up to this many minutes doesn't end a run)
 //   height: 240                           (optional)
 //   series:
 //     - entity: sensor.bedroom_temperature   (mean statistics, or change with bars)
@@ -1652,6 +1687,7 @@ const saveHidden = (key, hidden) => {
 //       states: [binary_sensor.a, binary_sensor.b]   (bars only, optional: Day, Week and Month in the last 31 days count
 //                                         the hours any of them was on from the raw states, so they also work before
 //                                         the statistics have data)
+//       above: 500                        (count only, optional: states are numbers, on while above this)
 //     - total: true                       (bars only, the sum of the other series)
 //       name: Total
 //   bands:                                (optional, not with bars: the background is shaded while any of a band's
@@ -1699,6 +1735,7 @@ class FrogClimateChart extends WellnessCard {
   fetch(p) {
     const { series, bars } = this.config;
     const until = Math.min(Date.now(), p.end);
+    if (this.config.count) return this.fetchCount(p, until);
     if (this.fromStates(p))
       return historyRequest(this._hass, series.map((line) => line.states), p.start, until).then((history) => ({ history, stats: {} }));
     const statIds = series.filter((line) => line.entity && !line.total && !this.isRaw(line)).map((line) => line.entity);
@@ -1714,7 +1751,39 @@ class FrogClimateChart extends WellnessCard {
     return Promise.all([stats, history, bands]).then(([stats, history, bandHistory]) => ({ stats, history, statPeriod, bandHistory }));
   }
 
+  // The raw states from a day before the period, so a run over midnight isn't counted twice, and the counters before them
+  fetchCount(p, until) {
+    const { series } = this.config;
+    const raw =
+      p.end > rawFrom()
+        ? historyRequest(this._hass, series.map((line) => line.states), Math.max(addDays(p.start, -1), rawFrom()), until)
+        : Promise.resolve({});
+    const stats =
+      p.start < rawFrom() ? statisticsRequest(this._hass, series.map((line) => line.entity), p.start, Math.min(p.end, rawFrom()), p.isDay ? "hour" : "day", ["change"]) : Promise.resolve({});
+    return Promise.all([raw, stats]).then(([history, stats]) => ({ history, stats }));
+  }
+
+  countLines(p) {
+    const { series, gap = 0 } = this.config;
+    const { history, stats } = this.data;
+    const until = Math.min(Date.now(), p.end);
+    const from = Math.min(
+      ...series.flatMap((line) => [...(stats[line.entity] || []).slice(0, 1).map(statTime), ...[line.states].flat().flatMap((id) => (history[id] || []).slice(0, 1).map(historyTime))])
+    );
+    return series.map((line) => {
+      const blocks = onIntervals(thresholdHistory(history, line), line.states, addDays(p.start, -1), until);
+      const events = [
+        ...(stats[line.entity] || []).filter((stat) => stat.change > 0).map((stat) => ({ time: statTime(stat), value: stat.change })),
+        ...runStarts(blocks, gap * 60 * 1000, p.start).map((time) => ({ time, value: 1 })),
+      ];
+      if (!p.isDay) return countBars(events, p, from);
+      let total = 0;
+      return from < p.end ? steps(0, events.map(({ time, value }) => ({ time, value: (total += value) })), p.start, until) : [];
+    });
+  }
+
   lines(p) {
+    if (this.config.count) return this.countLines(p);
     const { series, bars } = this.config;
     const { stats, history, statPeriod } = this.data;
     const until = Math.min(Date.now(), p.end);
@@ -1827,7 +1896,8 @@ class FrogClimateChart extends WellnessCard {
     const margin = (high - low) * 0.1 || Math.abs(high) * 0.1 || 1;
     // Time totals start at 0, the other lines fit their values (outside can be below 0)
     low = this.config.bars ? 0 : low - margin;
-    high += margin;
+    // Counts get whole numbers on the 4 lines of the scale
+    high = this.config.count ? Math.max(4, Math.ceil(high / 4) * 4) : high + margin;
     const plotWidth = width - PAD.left - PAD.right;
     const plotHeight = height - PAD.top - PAD.bottom;
     const x = xAxis(p, PAD.left, plotWidth);
@@ -1942,6 +2012,7 @@ const TIMELINE_BAR = 14;
 //       states: [binary_sensor.heating_living_room_balcony_trv, binary_sensor.heating_living_room_kitchen_trv]
 //       color: "#f59e0b"                  (optional)
 //       off_color: ""                     (optional, "" draws nothing while off, e.g. a PC that is turned off)
+//       above: 500                        (optional, the states are numbers, on while above this)
 class FrogTimeline extends WellnessCard {
   setConfig(config) {
     // Not "on:", YAML reads that key as true
@@ -1990,8 +2061,8 @@ class FrogTimeline extends WellnessCard {
         ...row,
         color: row.color || color || EXERCISE_COLOR,
         offColor: row.off_color ?? offColor,
-        on: onIntervals(this.data, row.states, p.start, until),
-        off: onIntervals(this.data, row.states, p.start, until, "off"),
+        on: onIntervals(thresholdHistory(this.data, row), row.states, p.start, until),
+        off: onIntervals(thresholdHistory(this.data, row), row.states, p.start, until, "off"),
       }));
       this.plot = { p, left: PAD.left, width: plotWidth, top: 0, bottom: height, svgWidth: width, x };
       let svg = "";

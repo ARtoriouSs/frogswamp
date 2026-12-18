@@ -52,7 +52,7 @@ const load = () => {
   context.window = { ...context, addEventListener() {}, removeEventListener() {}, dispatchEvent() {} };
   vm.createContext(context);
   vm.runInContext(
-    `${source}\nglobalThis.t = { dropJumps, activityIntervals, healthValue, heartLine, burnedLine, exerciseLine, period, startOfDay, addDays, FrogDailyChart, FrogActivityTimeline, isoDate, nutritionTotal, stepColor, standingTotal, standingColor, formatHours, stateIntervals, barLines, historyPoints, linePeriod, FrogClimateChart, FrogTimeline, onIntervals, risingLine, sumLines, dayBars, roomSensorOptions, pickedSensors, sensorTemperature, offsetParts, offsetMinutes, sleepNights, FrogSleepTimes, FrogTimePickers, progressCard, COMPACT_STYLE };`,
+    `${source}\nglobalThis.t = { dropJumps, activityIntervals, healthValue, heartLine, burnedLine, exerciseLine, period, startOfDay, addDays, FrogDailyChart, FrogActivityTimeline, isoDate, nutritionTotal, stepColor, standingTotal, standingColor, formatHours, stateIntervals, barLines, historyPoints, linePeriod, FrogClimateChart, FrogTimeline, onIntervals, risingLine, sumLines, dayBars, roomSensorOptions, pickedSensors, sensorTemperature, offsetParts, offsetMinutes, sleepNights, FrogSleepTimes, FrogTimePickers, progressCard, COMPACT_STYLE, thresholdHistory, runStarts, countBars };`,
     context
   );
   return context.t;
@@ -599,4 +599,37 @@ test("progress card is lower only when compact", () => {
   const card = { color: "red", icon: "mdi:oil", title: "", primary: "Fats", secondary: "10 g", percent: 50 };
   assert.ok(!t.progressCard(card).includes(t.COMPACT_STYLE));
   assert.ok(t.progressCard({ ...card, compact: true }).includes(t.COMPACT_STYLE));
+});
+
+test("runs over a limit: a pause up to the gap is the same run", () => {
+  const entry = (state, hour, minute) => ({ s: state, lu: at(10, hour, minute) / 1000 });
+  const history = {
+    "sensor.plug": [entry("3", 0, 0), entry("1200", 8, 0), entry("20", 8, 5), entry("900", 8, 15), entry("unavailable", 8, 20), entry("500", 8, 21), entry("501", 8, 32), entry("0", 8, 40)],
+  };
+  const line = { states: "sensor.plug", above: 500 };
+  const blocks = t.onIntervals(t.thresholdHistory(history, line), line.states, at(10, 0), at(10, 12));
+  assert.deepEqual(plain(blocks).map((block) => block.from), [at(10, 8), at(10, 8, 15), at(10, 8, 32)]);
+  // 8:05 to 8:15 is exactly 10 min, 8:20 to 8:32 is more
+  assert.deepEqual(plain(t.runStarts(blocks, 10 * 60000, at(10, 0))), [at(10, 8), at(10, 8, 32)]);
+  // A run that began before the period isn't counted in it
+  assert.deepEqual(plain(t.runStarts(blocks, 10 * 60000, at(10, 8, 10))), [at(10, 8, 32)]);
+});
+
+test("counts per day, and per week from Monday", () => {
+  const events = [{ time: at(10, 23), value: 1 }, { time: at(12, 1), value: 1 }, { time: at(12, 5), value: 2 }];
+  const days = t.countBars(events, { range: "Week", start: at(9, 0), end: at(16, 0) }, at(10, 12));
+  assert.deepEqual(plain(days).map((bar) => bar.value), [1, 0, 3, 0, 0, 0]);
+  const weeks = t.countBars(events, { range: "3 months", start: at(1, 0), end: at(30, 0) });
+  assert.deepEqual(plain(weeks).map((bar) => [new Date(bar.time).getDate(), bar.value]), [[1, 0], [2, 0], [9, 4], [16, 0], [23, 0]]);
+});
+
+test("a count chart draws whole numbers and the runs of the last days", () => {
+  const card = new t.FrogClimateChart();
+  card.setConfig({ bars: true, count: true, gap: 10, series: [{ name: "Kalik", entity: "sensor.kalik_sessions", states: "sensor.plug", above: 500, color: "#f97316" }] });
+  card.data = { stats: {}, history: { "sensor.plug": [{ s: "0", lu: at(9, 0) / 1000 }, { s: "900", lu: at(10, 9) / 1000 }, { s: "0", lu: at(10, 10) / 1000 }] } };
+  const p = { range: "Week", start: at(9, 0), end: at(16, 0) };
+  const lines = card.countLines(p);
+  assert.deepEqual(plain(lines[0]).map((bar) => bar.value), [0, 1, 0, 0, 0, 0, 0]);
+  const svg = card.chart(600, p, lines);
+  for (const label of ["0", "1", "2", "3", "4"]) assert.ok(svg.includes(`text-anchor="end">${label}<`), label);
 });

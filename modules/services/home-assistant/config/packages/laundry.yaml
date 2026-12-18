@@ -10,6 +10,19 @@ input_datetime:
     has_date: true
     has_time: true
 
+input_select:
+  # The range of the laundry charts on the Appliances and Maintenance tabs
+  laundry_range:
+    name: Laundry chart range
+    icon: mdi:calendar-range
+    options:
+      - Day
+      - Week
+      - Month
+      - 3 months
+      - Year
+    initial: Month
+
 template:
   - binary_sensor:
       - name: Washing machine running
@@ -30,6 +43,21 @@ template:
         state: "{{ states('sensor.master_bathroom_dryer_smart_plug_power') | float(0) > 10 }}"
         availability: "{{ has_value('switch.master_bathroom_dryer_smart_plug') }}"
         delay_on: "00:00:30"
+        delay_off: "00:10:00"
+      # One session, with pauses of up to 10 min, for the counters at the end of this file
+      - name: Washing session
+        unique_id: repo_washing_session
+        default_entity_id: binary_sensor.washing_session
+        icon: mdi:washing-machine
+        availability: "{{ has_value('binary_sensor.washing_machine_running') }}"
+        state: "{{ is_state('binary_sensor.washing_machine_running', 'on') }}"
+        delay_off: "00:10:00"
+      - name: Drying session
+        unique_id: repo_drying_session
+        default_entity_id: binary_sensor.drying_session
+        icon: mdi:tumble-dryer
+        availability: "{{ has_value('binary_sensor.dryer_running') }}"
+        state: "{{ is_state('binary_sensor.dryer_running', 'on') }}"
         delay_off: "00:10:00"
       # A finished run nobody has unloaded yet. machines: washing_machine, dryer
       - name: Laundry to unload
@@ -84,3 +112,32 @@ template:
         device_class: timestamp
         icon: mdi:tumble-dryer-alert
         state: "{{ (trigger.to_state.last_changed - timedelta(minutes=10)).isoformat() }}"
+
+  # The sessions, only grow, for the days of the laundry chart older than the raw states (like packages/kalik.yaml)
+  - triggers:
+      - trigger: state
+        entity_id: binary_sensor.washing_session
+        from: "off"
+        to: "on"
+        id: washing
+      - trigger: state
+        entity_id: binary_sensor.drying_session
+        from: "off"
+        to: "on"
+        id: drying
+      - trigger: homeassistant
+        event: start
+        id: start
+    sensor:
+      - name: Washing sessions
+        unique_id: repo_washing_sessions
+        default_entity_id: sensor.washing_sessions
+        icon: mdi:counter
+        state_class: total_increasing
+        state: "{{ this.state | int(0) + (1 if trigger.id == 'washing' else 0) }}"
+      - name: Drying sessions
+        unique_id: repo_drying_sessions
+        default_entity_id: sensor.drying_sessions
+        icon: mdi:counter
+        state_class: total_increasing
+        state: "{{ this.state | int(0) + (1 if trigger.id == 'drying' else 0) }}"
