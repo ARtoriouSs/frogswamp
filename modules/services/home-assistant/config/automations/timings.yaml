@@ -123,6 +123,8 @@
       - {key: assistant_session, anchor: Wakeup, offset: -120, time: "07:00:00", flag: input_boolean.timings_assistant_session_ready}
       - {key: ice_quiet_start, time: "23:00:00", flag: input_boolean.timings_ice_quiet_ready}
       - {key: ice_quiet_end, time: "08:00:00", flag: input_boolean.timings_ice_quiet_ready}
+      - {key: robot_dnd_start, time: "23:00:00", flag: input_boolean.timings_robot_dnd_ready}
+      - {key: robot_dnd_end, time: "11:00:00", flag: input_boolean.timings_robot_dnd_ready}
       - {key: curtains_open, time: "15:00:00", flag: input_boolean.timings_curtains_open_ready}
       - {key: balcony_lights_dim, time: "00:00:00", flag: input_boolean.timings_balcony_lights_dim_ready}
     missing: "{{ pickers | selectattr('flag', 'is_state', 'off') | list }}"
@@ -195,6 +197,8 @@
         - input_select.time_anchor_assistant_session
         - input_select.time_anchor_ice_quiet_start
         - input_select.time_anchor_ice_quiet_end
+        - input_select.time_anchor_robot_dnd_start
+        - input_select.time_anchor_robot_dnd_end
         - input_select.time_anchor_phone_battery_check
         - input_select.time_anchor_car_part_check
       to: Time

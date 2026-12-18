@@ -1087,6 +1087,178 @@ views:
             grid_options:
               columns: 6
               rows: 2
+          # The TV's remote, also opened by the TV remote button in the TV folds of the Light & media and Guest tabs
+          - &tv_remote_popup
+            type: custom:bubble-card
+            card_type: pop-up
+            hash: "#tv-remote"
+            name: TV remote
+            icon: mdi:remote-tv
+            cards:
+              - type: grid
+                columns: 3
+                square: false
+                cards:
+                  - type: custom:mushroom-template-card
+                    entity: remote.living_room_philips_tv
+                    primary: Power
+                    icon: mdi:power
+                    color: "{{ 'purple' if is_state(entity, 'on') else 'disabled' }}"
+                    vertical: true
+                    hold_action:
+                      action: none
+                    tap_action:
+                      action: perform-action
+                      perform_action: remote.toggle
+                      target:
+                        entity_id: remote.living_room_philips_tv
+                  - &tv_key
+                    <<: &tv_key_base
+                      type: custom:mushroom-template-card
+                      entity: remote.living_room_philips_tv
+                      color: purple
+                      vertical: true
+                      hold_action:
+                        action: none
+                    primary: Play / pause
+                    icon: mdi:play-pause
+                    tap_action:
+                      action: perform-action
+                      perform_action: remote.send_command
+                      target:
+                        entity_id: remote.living_room_philips_tv
+                      data:
+                        command: MEDIA_PLAY_PAUSE
+                  - <<: *tv_key_base
+                    primary: Mute
+                    icon: mdi:volume-mute
+                    tap_action:
+                      action: perform-action
+                      perform_action: remote.send_command
+                      target:
+                        entity_id: remote.living_room_philips_tv
+                      data:
+                        command: MUTE
+                  - <<: *tv_key_base
+                    primary: Back
+                    icon: mdi:arrow-left-top
+                    tap_action:
+                      action: perform-action
+                      perform_action: remote.send_command
+                      target:
+                        entity_id: remote.living_room_philips_tv
+                      data:
+                        command: BACK
+                  - <<: *tv_key_base
+                    primary: Up
+                    icon: mdi:chevron-up
+                    tap_action:
+                      action: perform-action
+                      perform_action: remote.send_command
+                      target:
+                        entity_id: remote.living_room_philips_tv
+                      data:
+                        command: DPAD_UP
+                  - <<: *tv_key_base
+                    primary: Home
+                    icon: mdi:home
+                    tap_action:
+                      action: perform-action
+                      perform_action: remote.send_command
+                      target:
+                        entity_id: remote.living_room_philips_tv
+                      data:
+                        command: HOME
+                  - <<: *tv_key_base
+                    primary: Left
+                    icon: mdi:chevron-left
+                    tap_action:
+                      action: perform-action
+                      perform_action: remote.send_command
+                      target:
+                        entity_id: remote.living_room_philips_tv
+                      data:
+                        command: DPAD_LEFT
+                  - <<: *tv_key_base
+                    primary: OK
+                    icon: mdi:circle-outline
+                    tap_action:
+                      action: perform-action
+                      perform_action: remote.send_command
+                      target:
+                        entity_id: remote.living_room_philips_tv
+                      data:
+                        command: DPAD_CENTER
+                  - <<: *tv_key_base
+                    primary: Right
+                    icon: mdi:chevron-right
+                    tap_action:
+                      action: perform-action
+                      perform_action: remote.send_command
+                      target:
+                        entity_id: remote.living_room_philips_tv
+                      data:
+                        command: DPAD_RIGHT
+                  - <<: *tv_key_base
+                    primary: Volume −
+                    icon: mdi:volume-minus
+                    tap_action:
+                      action: perform-action
+                      perform_action: remote.send_command
+                      target:
+                        entity_id: remote.living_room_philips_tv
+                      data:
+                        command: VOLUME_DOWN
+                  - <<: *tv_key_base
+                    primary: Down
+                    icon: mdi:chevron-down
+                    tap_action:
+                      action: perform-action
+                      perform_action: remote.send_command
+                      target:
+                        entity_id: remote.living_room_philips_tv
+                      data:
+                        command: DPAD_DOWN
+                  - <<: *tv_key_base
+                    primary: Volume +
+                    icon: mdi:volume-plus
+                    tap_action:
+                      action: perform-action
+                      perform_action: remote.send_command
+                      target:
+                        entity_id: remote.living_room_philips_tv
+                      data:
+                        command: VOLUME_UP
+                  - <<: *tv_key_base
+                    primary: YouTube
+                    icon: mdi:youtube
+                    tap_action:
+                      action: perform-action
+                      perform_action: remote.turn_on
+                      target:
+                        entity_id: remote.living_room_philips_tv
+                      data:
+                        activity: com.google.android.youtube.tv
+                  - <<: *tv_key_base
+                    primary: Kodi
+                    icon: mdi:kodi
+                    tap_action:
+                      action: perform-action
+                      perform_action: remote.turn_on
+                      target:
+                        entity_id: remote.living_room_philips_tv
+                      data:
+                        activity: org.xbmc.kodi
+                  - <<: *tv_key_base
+                    primary: Settings
+                    icon: mdi:cog
+                    tap_action:
+                      action: perform-action
+                      perform_action: remote.send_command
+                      target:
+                        entity_id: remote.living_room_philips_tv
+                      data:
+                        command: SETTINGS
           - type: custom:bubble-card
             card_type: pop-up
             hash: "#coffee"
@@ -1441,6 +1613,9 @@ views:
             2_name: Robot vacuum
             2_icon: mdi:robot-vacuum
             2_link: '#robot'
+            3_name: TV remote
+            3_icon: mdi:remote-tv
+            3_link: '#tv-remote'
 
   - title: NeonPlan
     path: neonplan
@@ -4564,6 +4739,19 @@ views:
                     volume_controls:
                       - volume_mute
                       - volume_buttons
+                  - &tv_remote_button
+                    type: custom:mushroom-template-card
+                    entity: remote.living_room_philips_tv
+                    primary: TV remote
+                    icon: mdi:remote-tv
+                    color: purple
+                    grid_options:
+                      columns: 12
+                      rows: 1
+                    tap_action: &tv_remote_open
+                      action: navigate
+                      navigation_path: "#tv-remote"
+                    hold_action: *tv_remote_open
                   - &tv_cast
                     <<: *player_base
                     entity: media_player.philips_tv_google_cast
@@ -4598,6 +4786,7 @@ views:
                     grid_options:
                       columns: 12
                       rows: 1
+          - *tv_remote_popup
           - type: custom:expander-card
             storage-id: light_ps5
             expanded: false
@@ -5715,6 +5904,10 @@ views:
                         name: Robot night clean (kitchen, then the living room and office if due)
                       - key: night_clean_report
                         name: Night clean report (a quiet push, Notifications tab)
+                      - key: robot_dnd_start
+                        name: Robot do not disturb start
+                      - key: robot_dnd_end
+                        name: Robot do not disturb end
                   - type: heading
                     heading: Fridge
                     heading_style: subtitle
@@ -6537,6 +6730,25 @@ views:
                       entity: automation.cleaning_robot_options_back_to_smart_after_a_job
                       primary: Smart options after a job
                       icon: mdi:auto-mode
+                  - type: custom:frog-hint-card
+                    hint: |-
+                      The robot's own Do not disturb, at its times under Times above (23:00 to 11:00 by default).
+
+                      Off: the robot's Do not disturb is off too.
+                    card:
+                      <<: *sched_toggle_base
+                      secondary: *toggle_secondary
+                      color: *toggle_color
+                      tap_action: *toggle_tap_action
+                      hold_action: *toggle_hold_action
+                      type: *toggle_type
+                      vertical: false
+                      grid_options:
+                        columns: 12
+                        rows: 1
+                      entity: automation.robot_vacuum_do_not_disturb_at_night
+                      primary: Do not disturb at night
+                      icon: mdi:volume-off
                   - type: heading
                     heading: Night clean
                     heading_style: subtitle
@@ -10923,7 +11135,9 @@ views:
               - type: vertical-stack
                 cards:
                   - *player
+                  - *tv_remote_button
                   - *movie_mode
+          - *tv_remote_popup
           - type: custom:expander-card
             storage-id: guest_ps5
             expanded: false

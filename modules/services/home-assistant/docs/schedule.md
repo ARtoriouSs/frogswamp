@@ -36,6 +36,7 @@ Workdays come from the **Workday** integration (`binary_sensor.workday_sensor_pl
 | Weekly report | Sunday 19:00 (a weekday and a time, `input_select.time_weekday_weekly_report`) | Claude's weekly report (`automations/weekly_report.yaml`, see `voice/README.md`) |
 | Assistant new session | Wakeup − 2 h | Each speaker starts a new conversation with Claude for the day (`automations/assistant_session.yaml`, see `voice/README.md`) |
 | Fridge ice maker quiet start / end | 23:00 / 08:00 | the fridge's own night quiet mode for the ice maker; HA writes the times to the fridge (`automations/fridge.yaml`) |
+| Robot do not disturb start / end | 23:00 / 11:00 | the robot's own Do not disturb; HA writes the times to the robot (`automations/robot_vacuum.yaml`), its switch is under Robot vacuum |
 | Phone battery check | 16:00 | Charge the phone (set time also on the Notifications tab; setting it there makes the picker a set time) |
 | Car part due check | 18:00 | Car part due in a month (same) |
 | Balcony lights on / off | sunset +2 h / sunrise −2 h | the balcony string lights, see [Lights](lights.md); 25 % from the night dim time (its own picker, 00:00 by default) to 06:00 |

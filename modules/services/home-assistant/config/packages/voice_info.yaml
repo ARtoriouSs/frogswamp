@@ -445,6 +445,8 @@ script:
               'assistant_session': 'automation.assistant_new_session',
               'ice_quiet_start': 'automation.fridge_ice_maker_quiet_at_night',
               'ice_quiet_end': 'automation.fridge_ice_maker_quiet_at_night',
+              'robot_dnd_start': 'automation.robot_vacuum_do_not_disturb_at_night',
+              'robot_dnd_end': 'automation.robot_vacuum_do_not_disturb_at_night',
             } %}
             {% set paused_by = {'night_target_start': 'input_boolean.room_target_change_night_paused',
                                 'morning_target_start': 'input_boolean.room_target_change_morning_paused',

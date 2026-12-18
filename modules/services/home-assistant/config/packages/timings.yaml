@@ -242,6 +242,24 @@ input_select:
       - Bedtime
       - Sunset
       - Sunrise
+  time_anchor_robot_dnd_start:
+    name: Robot do not disturb start anchor
+    icon: mdi:robot-vacuum
+    options:
+      - Time
+      - Wakeup
+      - Bedtime
+      - Sunset
+      - Sunrise
+  time_anchor_robot_dnd_end:
+    name: Robot do not disturb end anchor
+    icon: mdi:robot-vacuum
+    options:
+      - Time
+      - Wakeup
+      - Bedtime
+      - Sunset
+      - Sunrise
   time_anchor_tree_on:
     name: Tree on anchor
     icon: mdi:pine-tree
@@ -431,6 +449,16 @@ input_datetime:
   time_at_ice_quiet_end:
     name: Fridge ice maker quiet end set time
     icon: mdi:fridge-outline
+    has_date: false
+    has_time: true
+  time_at_robot_dnd_start:
+    name: Robot do not disturb start set time
+    icon: mdi:robot-vacuum
+    has_date: false
+    has_time: true
+  time_at_robot_dnd_end:
+    name: Robot do not disturb end set time
+    icon: mdi:robot-vacuum
     has_date: false
     has_time: true
   time_at_tree_on:
@@ -662,6 +690,22 @@ input_number:
     step: 5
     mode: box
     unit_of_measurement: min
+  time_offset_robot_dnd_start:
+    name: Robot do not disturb start adjustment
+    icon: mdi:clock-plus-outline
+    min: -600
+    max: 600
+    step: 5
+    mode: box
+    unit_of_measurement: min
+  time_offset_robot_dnd_end:
+    name: Robot do not disturb end adjustment
+    icon: mdi:clock-plus-outline
+    min: -600
+    max: 600
+    step: 5
+    mode: box
+    unit_of_measurement: min
   time_offset_weekly_report:
     name: Weekly report adjustment
     icon: mdi:clock-plus-outline
@@ -801,6 +845,9 @@ input_boolean:
     icon: mdi:check
   timings_ice_quiet_ready:
     name: Fridge ice maker quiet time pickers set up
+    icon: mdi:check
+  timings_robot_dnd_ready:
+    name: Robot do not disturb time pickers set up
     icon: mdi:check
   timings_tree_ready:
     name: Tree time pickers set up
@@ -1035,6 +1082,20 @@ template:
         icon: mdi:fridge-outline
         state: "{% from 'timings.jinja' import next_time %}{{ next_time('ice_quiet_end') or none }}"
         availability: "{% from 'timings.jinja' import next_time %}{{ next_time('ice_quiet_end') != '' }}"
+      - device_class: timestamp
+        name: Robot do not disturb start time
+        unique_id: repo_time_robot_dnd_start
+        default_entity_id: sensor.time_robot_dnd_start
+        icon: mdi:robot-vacuum
+        state: "{% from 'timings.jinja' import next_time %}{{ next_time('robot_dnd_start') or none }}"
+        availability: "{% from 'timings.jinja' import next_time %}{{ next_time('robot_dnd_start') != '' }}"
+      - device_class: timestamp
+        name: Robot do not disturb end time
+        unique_id: repo_time_robot_dnd_end
+        default_entity_id: sensor.time_robot_dnd_end
+        icon: mdi:robot-vacuum
+        state: "{% from 'timings.jinja' import next_time %}{{ next_time('robot_dnd_end') or none }}"
+        availability: "{% from 'timings.jinja' import next_time %}{{ next_time('robot_dnd_end') != '' }}"
       - device_class: timestamp
         name: Tree on time
         unique_id: repo_time_tree_on
