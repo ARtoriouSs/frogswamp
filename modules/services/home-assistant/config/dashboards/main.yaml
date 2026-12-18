@@ -6571,12 +6571,18 @@ views:
               rows: 1
             primary: Lock
             secondary: >-
-              {% set doors = is_state(entity, 'off') %}{% set trunk = is_state('binary_sensor.garage_audi_a5_sportback_trunk_locked', 'off') %}
-              {{ 'Locked' if doors and trunk else ('Trunk unlocked' if doors else ('Doors unlocked' if trunk else 'Unlocked')) }}
+              {% set trunk_lock = 'binary_sensor.garage_audi_a5_sportback_trunk_locked' %}
+              {% set doors = is_state(entity, 'off') %}{% set trunk = is_state(trunk_lock, 'off') %}
+              {% if not has_value(entity) or not has_value(trunk_lock) %}Unavailable
+              {% else %}{{ 'Locked' if doors and trunk else ('Trunk unlocked' if doors else ('Doors unlocked' if trunk else 'Unlocked')) }}{% endif %}
             icon: >-
-              {{ 'mdi:lock' if is_state(entity, 'off') and is_state('binary_sensor.garage_audi_a5_sportback_trunk_locked', 'off') else 'mdi:lock-open-variant' }}
+              {% set trunk_lock = 'binary_sensor.garage_audi_a5_sportback_trunk_locked' %}
+              {{ 'mdi:lock-question' if not has_value(entity) or not has_value(trunk_lock)
+                 else ('mdi:lock' if is_state(entity, 'off') and is_state(trunk_lock, 'off') else 'mdi:lock-open-variant') }}
             color: >-
-              {{ 'green' if is_state(entity, 'off') and is_state('binary_sensor.garage_audi_a5_sportback_trunk_locked', 'off') else 'red' }}
+              {% set trunk_lock = 'binary_sensor.garage_audi_a5_sportback_trunk_locked' %}
+              {{ 'disabled' if not has_value(entity) or not has_value(trunk_lock)
+                 else ('green' if is_state(entity, 'off') and is_state(trunk_lock, 'off') else 'red') }}
           - &security_lock
             <<: &security_lock_base
               <<: *info_base
@@ -10168,6 +10174,7 @@ views:
           - type: custom:frog-timeline
             range: input_select.uptime_range
             value: percent
+            offline_stat: true
             color: "#ffc107"
             off_color: "#ef4444"
             on_text: online
@@ -10215,6 +10222,7 @@ views:
           - type: custom:frog-timeline
             range: input_select.uptime_range
             value: percent
+            offline_stat: true
             color: "#ffc107"
             off_color: "#ef4444"
             on_text: online
@@ -10234,6 +10242,7 @@ views:
           - type: custom:frog-timeline
             range: input_select.uptime_range
             value: percent
+            offline_stat: true
             color: "#ffc107"
             off_color: "#ef4444"
             on_text: online
@@ -10263,6 +10272,7 @@ views:
           - type: custom:frog-timeline
             range: input_select.uptime_range
             value: percent
+            offline_stat: true
             color: "#ffc107"
             off_color: "#ef4444"
             on_text: online
@@ -10280,6 +10290,7 @@ views:
           - type: custom:frog-timeline
             range: input_select.uptime_range
             value: percent
+            offline_stat: true
             color: "#ffc107"
             off_color: "#ef4444"
             on_text: online
@@ -10305,6 +10316,7 @@ views:
           - type: custom:frog-timeline
             range: input_select.uptime_range
             value: percent
+            offline_stat: true
             color: "#ffc107"
             off_color: "#ef4444"
             on_text: online
@@ -10324,6 +10336,7 @@ views:
           - type: custom:frog-timeline
             range: input_select.uptime_range
             value: percent
+            offline_stat: true
             color: "#ffc107"
             off_color: "#ef4444"
             on_text: online
@@ -10343,6 +10356,7 @@ views:
           - type: custom:frog-timeline
             range: input_select.uptime_range
             value: percent
+            offline_stat: true
             color: "#ffc107"
             off_color: "#ef4444"
             on_text: online

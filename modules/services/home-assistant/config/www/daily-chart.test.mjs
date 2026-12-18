@@ -432,6 +432,41 @@ test("timeline: uptime as the share of the known time on, offline drawn in its o
   assert.ok(card.hoverAt(p.start + 20 * 3600000).html.includes("off 19:00–00:00, 5 h"));
 });
 
+test("timeline: a long uptime period is drawn per day, old days from the offline statistics", async () => {
+  const card = new t.FrogTimeline();
+  card.setConfig({ value: "percent", offline_stat: true, color: "#0f0", off_color: "#f00", on_text: "online", rows: [{ name: "TV", states: "binary_sensor.tv_online" }] });
+  const p = t.period("3 months", 2);
+  const calls = [];
+  card._hass = { callWS: (message) => (calls.push(message), Promise.resolve({})) };
+  await card.fetch(p);
+  assert.deepEqual([calls.at(-1).statistic_ids[0], calls.at(-1).period], ["sensor.tv_offline_day", "hour"]);
+  await card.fetch(t.period("Year", 1));
+  assert.equal(calls.at(-1).period, "day");
+  card.period = p;
+  card.clientWidth = 600;
+  const hour = (day, clock, mean) => ({ start: t.addDays(p.start, day) + clock * 3600000, end: t.addDays(p.start, day) + (clock + 1) * 3600000, mean });
+  // The last hour of a day is that day: 100 % and 50 %. The third day ended at noon, so it isn't known
+  card.data = { "sensor.tv_offline_day": [hour(0, 10, 80), hour(0, 23, 0), hour(1, 23, 50), hour(2, 11, 90)] };
+  card.attachShadow();
+  card.render();
+  const html = card.shadowRoot.innerHTML;
+  assert.ok(html.includes(">75 %<"), html);
+  assert.ok(html.includes('height="7" fill="#f00"'), html);
+  assert.ok(card.hoverAt(t.addDays(p.start, 1) + 3600000).html.includes("50 % online"));
+  assert.ok(card.hoverAt(t.addDays(p.start, 2) + 3600000).html.includes("TV: –"));
+});
+
+test("timeline: without offline_stat an old period still says there is nothing", () => {
+  const card = new t.FrogTimeline();
+  card.setConfig({ rows: [{ name: "A", states: "binary_sensor.a" }] });
+  card.period = t.period("Year", 1);
+  card.clientWidth = 600;
+  card.data = {};
+  card.attachShadow();
+  card.render();
+  assert.ok(card.shadowRoot.innerHTML.includes("there is nothing for this period"));
+});
+
 test("timeline: a row needs states (YAML reads on: as true)", () => {
   assert.throws(() => new t.FrogTimeline().setConfig({ rows: [{ name: "A", true: "binary_sensor.a" }] }));
 });

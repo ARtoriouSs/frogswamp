@@ -2013,6 +2013,23 @@ const TIMELINE_BAR = 14;
 //       color: "#f59e0b"                  (optional)
 //       off_color: ""                     (optional, "" draws nothing while off, e.g. a PC that is turned off)
 //       above: 500                        (optional, the states are numbers, on while above this)
+//   offline_stat: true                    (optional, with value: percent, for binary_sensor.<device>_online rows: a period
+//                                         that starts before the raw states is drawn per day, each day split by its
+//                                         share on. Days without raw states take it from the statistics of
+//                                         sensor.<device>_offline_day, the offline % of the last 24 h)
+const offlineStat = (states) => states.replace(/^binary_sensor\.(.+)_online$/, "sensor.$1_offline_day");
+
+// The share on per day, 0 to 1, from statistics rows of an offline % over the last 24 h. The last hour of a day covers
+// that day, one row per day (Year) is its mean, so an outage there spreads over two days
+const shareByDay = (stats) => {
+  const shares = new Map();
+  for (const { start, end, mean } of stats || []) {
+    if (!Number.isFinite(mean) || (end - start <= HOUR_MS && new Date(start).getHours() < 18)) continue;
+    shares.set(startOfDay(start), Math.max(0, Math.min(1, 1 - mean / 100)));
+  }
+  return shares;
+};
+
 class FrogTimeline extends WellnessCard {
   setConfig(config) {
     // Not "on:", YAML reads that key as true
@@ -2029,11 +2046,38 @@ class FrogTimeline extends WellnessCard {
   }
 
   fetch(p) {
-    return historyRequest(this._hass, this.config.rows.map((row) => row.states), Math.max(p.start, rawFrom()), Math.min(Date.now(), p.end));
+    const states = this.config.rows.map((row) => row.states);
+    const raw = historyRequest(this._hass, states, Math.max(p.start, rawFrom()), Math.min(Date.now(), p.end));
+    if (!this.perDay(p)) return raw;
+    const stats = statisticsRequest(this._hass, states.map(offlineStat), p.start, Math.min(p.end, rawFrom()), p.range === "Year" ? "day" : "hour", ["mean"]);
+    return Promise.all([raw, stats]).then((parts) => Object.assign({}, ...parts));
+  }
+
+  perDay(p) {
+    return Boolean(this.config.offline_stat) && p.start < rawFrom();
+  }
+
+  // {from, to, known hours, share on} per day, without the days nothing is known about
+  dayShares(row, p, until) {
+    const old = shareByDay(this.data[offlineStat(row.states)]);
+    return days(p)
+      .filter((day) => day < until)
+      .map((from) => {
+        const to = Math.min(addDays(from, 1), until);
+        if (from < rawFrom()) return { from, to, known: old.has(from) ? (to - from) / HOUR_MS : 0, share: old.get(from) };
+        const on = hoursIn(row.on, from, to);
+        const known = on + hoursIn(row.off, from, to);
+        return { from, to, known, share: known ? on / known : undefined };
+      })
+      .filter((day) => day.known);
   }
 
   // The hours on, or the share of the known time on
   total(row, p, until) {
+    if (row.days) {
+      const known = row.days.reduce((sum, day) => sum + day.known, 0);
+      return known ? `${formatValue((row.days.reduce((sum, day) => sum + day.known * day.share, 0) / known) * 100)} %` : "–";
+    }
     const on = hoursIn(row.on, p.start, until);
     if (this.config.value !== "percent") return formatHours(on);
     const known = on + hoursIn(row.off, p.start, until);
@@ -2053,7 +2097,7 @@ class FrogTimeline extends WellnessCard {
     let body;
     if (this.error) body = note(this.error);
     else if (!this.data) body = note("Loading…");
-    else if (p.end <= rawFrom()) body = note(`HA keeps raw states for ${RAW_DAYS} days, there is nothing for this period`);
+    else if (p.end <= rawFrom() && !this.perDay(p)) body = note(`HA keeps raw states for ${RAW_DAYS} days, there is nothing for this period`);
     else {
       const plotWidth = width - PAD.left - PAD.right;
       const x = xAxis(p, PAD.left, plotWidth);
@@ -2064,6 +2108,7 @@ class FrogTimeline extends WellnessCard {
         on: onIntervals(thresholdHistory(this.data, row), row.states, p.start, until),
         off: onIntervals(thresholdHistory(this.data, row), row.states, p.start, until, "off"),
       }));
+      if (this.perDay(p)) for (const row of this.rows) row.days = this.dayShares(row, p, until);
       this.plot = { p, left: PAD.left, width: plotWidth, top: 0, bottom: height, svgWidth: width, x };
       let svg = "";
       this.rows.forEach((row, i) => {
@@ -2071,20 +2116,49 @@ class FrogTimeline extends WellnessCard {
         const blocks = [...(row.offColor ? row.off.map((block) => ({ ...block, color: row.offColor })) : []), ...row.on.map((block) => ({ ...block, color: row.color }))];
         svg += `<text x="${PAD.left}" y="${top + 11}">${row.name}</text>`;
         svg += `<text x="${width - PAD.right}" y="${top + 11}" text-anchor="end">${this.total(row, p, until)}</text>`;
-        svg += trackSvg(blocks, x, { left: PAD.left, width: plotWidth, top: top + TIMELINE_ROW - TIMELINE_BAR - 2, height: TIMELINE_BAR });
+        const track = { left: PAD.left, width: plotWidth, top: top + TIMELINE_ROW - TIMELINE_BAR - 2, height: TIMELINE_BAR };
+        svg += row.days ? this.daysSvg(row, x, track) : trackSvg(blocks, x, track);
       });
       svg += tickLabels(p, x, plotWidth, height + 14);
       svg += `<line class="cursor" style="display:none"/>`;
       body = `<div class="plot"><svg class="chart" width="${width}" height="${height + 20}" viewBox="0 0 ${width} ${height + 20}">${svg}</svg><div class="tip"></div></div>`;
     }
-    const hint = p.start < rawFrom() && p.end > rawFrom() ? `<div class="hint">Only the last ${RAW_DAYS} days: HA keeps raw states that long</div>` : "";
+    const hint = !this.perDay(p) && p.start < rawFrom() && p.end > rawFrom() ? `<div class="hint">Only the last ${RAW_DAYS} days: HA keeps raw states that long</div>` : "";
     root.innerHTML = `<style>${STYLE}</style><ha-card>${this.header()}${body}${hint}</ha-card>`;
     this.wire();
+  }
+
+  // The on share of each day from the bottom, the off one above it. Any outage over 0.5 % gets at least 2 px
+  daysSvg(row, x, track) {
+    const merged = [];
+    for (const { from, to, share } of row.days) {
+      const off = share > 0.995 ? 0 : Math.max(2, Math.round((1 - share) * track.height));
+      const last = merged[merged.length - 1];
+      if (last && last.off === off && last.to === from) last.to = to;
+      else merged.push({ from, to, off });
+    }
+    const rect = ({ from, to }, top, height, color) =>
+      height > 0 ? `<rect x="${x(from)}" y="${top}" width="${Math.max(x(to) - x(from), 1)}" height="${height}" fill="${color}"/>` : "";
+    return (
+      trackSvg([], x, track) +
+      merged.map((block) => rect(block, track.top + block.off, track.height - block.off, row.color)).join("") +
+      (row.offColor ? merged.map((block) => rect(block, track.top, block.off, row.offColor)).join("") : "")
+    );
   }
 
   hoverAt(time) {
     const { x, p } = this.plot;
     const { on_text: onText = "on", off_text: offText = "off" } = this.config;
+    if (this.perDay(p)) {
+      const rows = this.rows
+        .map((row) => {
+          const day = row.days.find(({ from, to }) => from <= time && time < to);
+          const color = !day ? "var(--divider-color)" : day.share > 0.995 || !row.offColor ? row.color : row.offColor;
+          return `<div><i style="background:${color}"></i>${row.name}: ${day ? `${formatValue(day.share * 100)} % ${onText}` : "–"}</div>`;
+        })
+        .join("");
+      return { x: x(time), html: `<b>${formatDay(time)}</b>${rows}` };
+    }
     const span = (block, text) => `${text} ${formatTime(block.from)}–${formatTime(block.to)}, ${formatHours((block.to - block.from) / HOUR_MS)}`;
     const inside = (block) => block.from <= time && time < block.to;
     const rows = this.rows
