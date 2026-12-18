@@ -3925,19 +3925,35 @@ views:
                         entity: automation.curtains_open_at_15_00
                         primary: Curtains open
                         icon: mdi:curtains
-                  - <<: *sched_toggle_base
-                    secondary: *toggle_secondary
-                    color: *toggle_color
-                    tap_action: *toggle_tap_action
-                    hold_action: *toggle_hold_action
-                    type: *toggle_type
-                    vertical: false
-                    grid_options:
-                      columns: 12
-                      rows: 1
-                    entity: automation.curtains_open_while_the_robot_cleans_the_bedroom
-                    primary: Open for the robot
-                    icon: mdi:robot-vacuum
+                      - type: custom:frog-hint-card
+                        hint: 'First phone alarm of the day, 06:00 to 14:00, only if the curtains are fully closed: 10 % open at the alarm, fully open 10 min later, unless they were closed again. Not on Vacation or while Alexander is away.'
+                        card:
+                          <<: *sched_toggle_base
+                          secondary: *toggle_secondary
+                          color: *toggle_color
+                          tap_action: *toggle_tap_action
+                          hold_action: *toggle_hold_action
+                          type: *toggle_type
+                          vertical: false
+                          grid_options:
+                            columns: 6
+                            rows: 1
+                          entity: input_boolean.curtains_open_at_alarm
+                          primary: Open at the alarm
+                          icon: mdi:alarm
+                      - <<: *sched_toggle_base
+                        secondary: *toggle_secondary
+                        color: *toggle_color
+                        tap_action: *toggle_tap_action
+                        hold_action: *toggle_hold_action
+                        type: *toggle_type
+                        vertical: false
+                        grid_options:
+                          columns: 6
+                          rows: 1
+                        entity: automation.curtains_open_while_the_robot_cleans_the_bedroom
+                        primary: Open for the robot
+                        icon: mdi:robot-vacuum
 
       - type: grid
         cards:
@@ -7498,6 +7514,20 @@ views:
                         entity: automation.curtains_open_at_15_00
                         primary: Curtains open
                         icon: mdi:curtains
+                      - type: custom:frog-hint-card
+                        hint: 'First phone alarm of the day, 06:00 to 14:00, only if the curtains are fully closed: 10 % open at the alarm, fully open 10 min later, unless they were closed again. Not on Vacation or while Alexander is away.'
+                        card:
+                          <<: *sched_toggle_base
+                          secondary: *toggle_secondary
+                          color: *toggle_color
+                          tap_action: *toggle_tap_action
+                          hold_action: *toggle_hold_action
+                          type: *toggle_type
+                          vertical: false
+                          grid_options: *sched_small_grid_options
+                          entity: input_boolean.curtains_open_at_alarm
+                          primary: Curtains at the alarm
+                          icon: mdi:alarm
                       - <<: *sched_toggle_base
                         secondary: *toggle_secondary
                         color: *toggle_color

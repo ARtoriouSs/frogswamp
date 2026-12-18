@@ -63,6 +63,68 @@
       else:
         - action: script.curtains_open
 
+# The day's first phone alarm between 06:00 and 14:00 with the curtains fully closed: 10 % open, fully open 10 min later.
+# The phone reports its next alarm when one rings, sometimes up to 1 s before it, and then the time trigger is lost:
+# a change in the last 5 s counts as the ring. An alarm dismissed earlier than that doesn't ring and doesn't count.
+# Later alarms of the day do nothing, also when the first one found the curtains open
+- id: repo_curtains_open_at_alarm
+  alias: "Curtains: open at the alarm"
+  mode: single
+  max_exceeded: silent
+  triggers:
+    - trigger: time
+      at: sensor.pixel_7_next_alarm
+    - trigger: state
+      entity_id: sensor.pixel_7_next_alarm
+      id: changed
+  conditions:
+    - condition: state
+      entity_id: input_boolean.curtains_open_at_alarm
+      state: "on"
+    - condition: state
+      entity_id: input_boolean.vacation
+      state: "off"
+    # The alarm rings on the phone, not at home
+    - "{{ not is_state('binary_sensor.alexander_away', 'on') }}"
+    - >-
+      {% if trigger.id == 'changed' %}
+        {% set alarm = as_datetime(trigger.from_state.state, none) if trigger.from_state else none %}
+        {{ alarm is not none and 0 <= (alarm - now()).total_seconds() <= 5 }}
+      {% else %}true{% endif %}
+    # 5 s later, so an alarm reported just before 06:00 counts as the one at 06:00
+    - "{{ '06:00' <= (now() + timedelta(seconds=5)).strftime('%H:%M') <= '14:00' }}"
+    - >-
+      {% set last = this.attributes.last_triggered %}
+      {{ last is none or as_local(last).date() != now().date() }}
+  actions:
+    - condition: state
+      entity_id: cover.bedroom_curtains_local
+      state: closed
+    - action: cover.set_cover_position
+      target:
+        entity_id: cover.bedroom_curtains_local
+      data:
+        position: 10
+    - delay: "00:10:00"
+    # Closed again in the meantime: someone wants to sleep
+    - condition: not
+      conditions:
+        - condition: state
+          entity_id: cover.bedroom_curtains_local
+          state: closed
+    - if:
+        - condition: state
+          entity_id: input_boolean.robot_curtains_opened
+          state: "on"
+      then:
+        - action: input_number.set_value
+          target:
+            entity_id: input_number.robot_curtains_position
+          data:
+            value: 100
+      else:
+        - action: script.curtains_open
+
 - id: repo_blinds_close_evening
   alias: "Blinds: evening close"
   triggers:
