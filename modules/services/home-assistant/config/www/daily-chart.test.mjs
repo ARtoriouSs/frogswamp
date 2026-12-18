@@ -52,7 +52,7 @@ const load = () => {
   context.window = { ...context, addEventListener() {}, removeEventListener() {}, dispatchEvent() {} };
   vm.createContext(context);
   vm.runInContext(
-    `${source}\nglobalThis.t = { dropJumps, activityIntervals, healthValue, heartLine, burnedLine, exerciseLine, period, startOfDay, addDays, FrogDailyChart, FrogActivityTimeline, isoDate, nutritionTotal, stepColor, standingTotal, standingColor, formatHours, stateIntervals, barLines, historyPoints, linePeriod, FrogClimateChart, FrogTimeline, onIntervals, risingLine, sumLines, dayBars, roomSensorOptions, pickedSensors, sensorTemperature, offsetParts, offsetMinutes, sleepNights, FrogSleepTimes, FrogTimePickers };`,
+    `${source}\nglobalThis.t = { dropJumps, activityIntervals, healthValue, heartLine, burnedLine, exerciseLine, period, startOfDay, addDays, FrogDailyChart, FrogActivityTimeline, isoDate, nutritionTotal, stepColor, standingTotal, standingColor, formatHours, stateIntervals, barLines, historyPoints, linePeriod, FrogClimateChart, FrogTimeline, onIntervals, risingLine, sumLines, dayBars, roomSensorOptions, pickedSensors, sensorTemperature, offsetParts, offsetMinutes, sleepNights, FrogSleepTimes, FrogTimePickers, progressCard, COMPACT_STYLE };`,
     context
   );
   return context.t;
@@ -593,4 +593,10 @@ test("filters: a matrix series sums only the picked people and sources, at least
   card.picked.person.delete("partner");
   card.picked.source.delete("telegram");
   assert.equal(plain(card.dailyLines(week))[0][0].value, 1);
+});
+
+test("progress card is lower only when compact", () => {
+  const card = { color: "red", icon: "mdi:oil", title: "", primary: "Fats", secondary: "10 g", percent: 50 };
+  assert.ok(!t.progressCard(card).includes(t.COMPACT_STYLE));
+  assert.ok(t.progressCard({ ...card, compact: true }).includes(t.COMPACT_STYLE));
 });

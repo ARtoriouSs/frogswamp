@@ -10126,6 +10126,7 @@ views:
                   - &nutrition_total
                     <<: &nutrition_total_base
                       type: custom:frog-nutrition-total
+                      compact: true
                       range: input_select.wellness_range
                       sheet:
                         source: sensor.calories_sheet
@@ -10202,41 +10203,30 @@ views:
                     heading: Goals
                     heading_style: subtitle
                   # A day runs from 04:00 to 04:00. Over 115 % sends a notification, over 150 % one about a likely wrong entry
-                  # Tap a goal to change it
-                  - &nutrition_goal
-                    <<: &nutrition_goal_base
-                      <<: *info_base
-                      type: *info_type
-                      tap_action: *info_tap_action
-                      secondary: "{{ states(entity) | int(0) }} {{ state_attr(entity, 'unit_of_measurement') }}"
-                      icon: mdi:target
-                      color: grey
-                    entity: input_number.nutrition_goal_kcal
-                    primary: Calories goal
-                    grid_options:
-                      columns: 12
-                      rows: 1
-                  - type: grid
-                    columns: 2
-                    square: false
-                    cards:
-                      - &nutrition_goal_small
-                        <<: &nutrition_goal_small_base
-                          <<: *nutrition_goal_base
-                          grid_options:
-                            columns: 6
-                            rows: 1
+                  # Tap a goal to change it. Chips go to the next line on a narrow screen
+                  - type: custom:mushroom-chips-card
+                    chips:
+                      - &nutrition_goal
+                        <<: &nutrition_goal_base
+                          type: template
+                          icon: mdi:target
+                          icon_color: grey
+                          tap_action:
+                            action: more-info
+                        entity: input_number.nutrition_goal_kcal
+                        content: "Calories {{ states(entity) | int(0) }} {{ state_attr(entity, 'unit_of_measurement') }}"
+                      - <<: *nutrition_goal_base
                         entity: input_number.nutrition_goal_proteins
-                        primary: Proteins goal
-                      - <<: *nutrition_goal_small_base
+                        content: "Proteins {{ states(entity) | int(0) }} {{ state_attr(entity, 'unit_of_measurement') }}"
+                      - <<: *nutrition_goal_base
                         entity: input_number.nutrition_goal_carbohydrates
-                        primary: Carbs goal
-                      - <<: *nutrition_goal_small_base
+                        content: "Carbs {{ states(entity) | int(0) }} {{ state_attr(entity, 'unit_of_measurement') }}"
+                      - <<: *nutrition_goal_base
                         entity: input_number.nutrition_goal_fats
-                        primary: Fats goal
-                      - <<: *nutrition_goal_small_base
+                        content: "Fats {{ states(entity) | int(0) }} {{ state_attr(entity, 'unit_of_measurement') }}"
+                      - <<: *nutrition_goal_base
                         entity: input_number.nutrition_goal_water
-                        primary: Water goal
+                        content: "Water {{ states(entity) | int(0) }} {{ state_attr(entity, 'unit_of_measurement') }}"
                   - type: heading
                     heading: Charts
                     heading_style: subtitle
@@ -10475,6 +10465,33 @@ views:
                         bar: true
                     grid_options:
                       columns: 12
+                  # Standing at the desk, from HA's own desk commands (packages/standing.yaml): the desk can't report its height
+                  - type: custom:frog-standing-total
+                    range: input_select.wellness_range
+                    entity: sensor.desk_standing_today
+                    goal: sensor.desk_standing_goal
+                    hours: 8
+                    grid_options:
+                      columns: full
+                      rows: 1
+                  - <<: *daily_chart
+                    title: Standing, h
+                    info: >-
+                      Time with the desk up, from HA's own up and down commands: the desk reports only its child lock, not its
+                      height. Up counts only while the desk is online; it lasts until the next down, online or not. Moves with
+                      the desk's buttons or the Tuya app are not seen. Day shows when the desk was up
+                    day_timeline:
+                      entity: binary_sensor.desk_standing
+                      state: "on"
+                      name: Desk up
+                      color: "#10b981"
+                    series:
+                      - entity: sensor.desk_standing_today
+                        stat: max
+                        name: Standing
+                        unit: h
+                        color: "#10b981"
+                        bar: true
                   # From Google Health through nutrition-sync
                   - <<: *daily_chart
                     title: Exercise, min
@@ -10533,36 +10550,6 @@ views:
                       watch: sensor.google_pixel_watch_activity_state
                       sleep: sensor.pixel_7_sleep_segment
                       health: true
-                  # Standing at the desk, from HA's own desk commands (packages/standing.yaml): the desk can't report its height
-                  - type: heading
-                    heading: Standing
-                    heading_style: subtitle
-                  - type: custom:frog-standing-total
-                    range: input_select.wellness_range
-                    entity: sensor.desk_standing_today
-                    goal: sensor.desk_standing_goal
-                    hours: 8
-                    grid_options:
-                      columns: full
-                      rows: 1
-                  - <<: *daily_chart
-                    title: Standing, h
-                    info: >-
-                      Time with the desk up, from HA's own up and down commands: the desk reports only its child lock, not its
-                      height. Up counts only while the desk is online; it lasts until the next down, online or not. Moves with
-                      the desk's buttons or the Tuya app are not seen. Day shows when the desk was up
-                    day_timeline:
-                      entity: binary_sensor.desk_standing
-                      state: "on"
-                      name: Desk up
-                      color: "#10b981"
-                    series:
-                      - entity: sensor.desk_standing_today
-                        stat: max
-                        name: Standing
-                        unit: h
-                        color: "#10b981"
-                        bar: true
                   - type: heading
                     heading: Sleep
                     heading_style: subtitle

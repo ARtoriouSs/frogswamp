@@ -1330,8 +1330,16 @@ const FULL_DAY_RULE =
 
 const cssColor = (name) => (!name ? "var(--disabled-color)" : name.startsWith("#") ? name : `var(--${name}-color)`);
 
+// A lower progress card with smaller text
+const COMPACT_STYLE = `
+      ha-card { padding: 4px 10px; gap: 8px; }
+      .icon { width: 26px; height: 26px; --mdc-icon-size: 16px; }
+      .primary { font-size: 12px; line-height: 15px; }
+      .secondary { font-size: 11px; line-height: 14px; }
+      .bar { height: 4px; margin-top: 3px; }`;
+
 // An icon, a line, a text and a bar filled to percent: the Nutrition and Standing totals
-const progressCard = ({ color, icon, title, primary, secondary, percent }) => `<style>
+const progressCard = ({ color, icon, title, primary, secondary, percent, compact }) => `<style>
       :host { display: block; height: 100%; }
       ha-card { height: 100%; box-sizing: border-box; padding: 8px 12px; display: flex; align-items: center; gap: 10px; }
       .icon { flex: none; width: 36px; height: 36px; border-radius: 50%; display: flex; align-items: center; justify-content: center;
@@ -1340,7 +1348,7 @@ const progressCard = ({ color, icon, title, primary, secondary, percent }) => `<
       .primary { font-size: 14px; font-weight: 500; line-height: 18px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
       .secondary { font-size: 12px; line-height: 16px; color: var(--secondary-text-color); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
       .bar { height: 6px; margin-top: 4px; border-radius: 3px; background: var(--divider-color); overflow: hidden; }
-      .fill { height: 100%; border-radius: 3px; background: ${color}; transition: width 0.4s; }
+      .fill { height: 100%; border-radius: 3px; background: ${color}; transition: width 0.4s; }${compact ? COMPACT_STYLE : ""}
     </style><ha-card title="${title}">
       <div class="icon"><ha-icon icon="${icon}"></ha-icon></div>
       <div class="info"><div class="primary">${primary}</div><div class="secondary">${secondary}</div>
@@ -1386,7 +1394,7 @@ class FrogNutritionTotal extends WellnessCard {
   render() {
     const root = this.shadowRoot;
     if (!root || !this.config || !this.period || !this._hass) return;
-    const { label, unit = "", icon, goal: goalId, today, column, goal_column: goalColumn, keep_column: keepColumn = 5, skip_zero: skipZero, steps } =
+    const { label, unit = "", icon, goal: goalId, today, column, goal_column: goalColumn, keep_column: keepColumn = 5, skip_zero: skipZero, steps, compact } =
       this.config;
     const p = this.period;
     // Short, the range bar above says which period
@@ -1409,7 +1417,7 @@ class FrogNutritionTotal extends WellnessCard {
     }
     const color = cssColor(percent === null ? null : stepColor(steps, percent));
     const title = `${p.isDay ? "Against this day's goal" : `Against the goals of ${total.days} full days`}. ${FULL_DAY_RULE}`;
-    root.innerHTML = progressCard({ color, icon: icon || "mdi:food-apple", title, primary: `${label} · ${where}`, secondary: text, percent });
+    root.innerHTML = progressCard({ color, icon: icon || "mdi:food-apple", title, primary: `${label} · ${where}`, secondary: text, percent, compact });
   }
 }
 
