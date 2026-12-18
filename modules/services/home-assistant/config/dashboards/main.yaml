@@ -3031,6 +3031,20 @@ views:
                     grid_options:
                       columns: 12
                       rows: 1
+                  # The temperature set for the car's parked climate. The car sends no cabin temperature
+                  - &car_ac_target
+                    <<: &car_ac_target_base
+                      type: custom:mushroom-template-card
+                      entity: climate.garage_audi_a5_sportback_climate_control
+                      primary: AC Target
+                      secondary: "{{ state_attr(entity, 'temperature') ~ ' °C' if state_attr(entity, 'temperature') is not none else 'Unavailable' }}"
+                      icon: mdi:car-seat-heater
+                      color: light-blue
+                      tap_action:
+                        action: more-info
+                    grid_options:
+                      columns: 12
+                      rows: 1
 
       - type: grid
         cards:
@@ -6472,6 +6486,8 @@ views:
             secondary: "{{ 'Unavailable' if states(entity) in ['unavailable', 'unknown'] else states(entity) ~ ' °C' }}"
             icon: mdi:thermometer
             color: light-blue
+          - <<: *car_ac_target_base
+            grid_options: *temperature_grid_options
           - type: heading
             heading: State
             heading_style: subtitle
