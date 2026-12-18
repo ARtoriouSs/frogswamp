@@ -649,7 +649,7 @@ template:
         event_type: event_template_reloaded
     actions:
       - variables:
-          series: "{{ ['', '_assist', '_telegram', '_report', '_owner', '_partner', '_guest'] }}"
+          series: "{{ ['', '_assist', '_voice', '_telegram', '_report', '_owner', '_partner', '_guest'] }}"
           ids: >-
             {{ series | map('regex_replace', '^(.*)$', 'sensor.assistant_tokens\\1') | list
                + series | map('regex_replace', '^(.*)$', 'sensor.assistant_cost\\1') | list }}

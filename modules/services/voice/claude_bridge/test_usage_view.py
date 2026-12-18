@@ -8,10 +8,17 @@ TOTALS = {
 
 
 def test_series_are_total_sources_and_people():
-    assert [(s["group"], s["key"]) for s in SERIES] == [
-        ("total", None), ("source", "assist"), ("source", "telegram"), ("source", "report"),
+    assert [(s["group"], s["key"]) for s in SERIES][:8] == [
+        ("total", None), ("source", "assist"), ("source", "voice"), ("source", "telegram"), ("source", "report"),
         ("person", "owner"), ("person", "partner"), ("person", "guest")]
-    assert SERIES[2]["slug"] == "telegram" and SERIES[0]["slug"] == ""
+    assert SERIES[3]["slug"] == "telegram" and SERIES[0]["slug"] == ""
+
+
+def test_series_have_each_person_with_each_source():
+    cells = [s["key"] for s in SERIES if s["group"] == "cell"]
+    assert cells == [f"{person}_{source}" for person in ("owner", "partner", "guest") for source in ("voice", "assist", "telegram")]
+    assert all(s["slug"] == s["key"] for s in SERIES if s["group"] == "cell")
+    assert value({"cell": {"owner_voice": {"tokens": 7}}}, "cell", "owner_voice", "tokens") == 7
 
 
 def test_value_reads_a_series_and_is_zero_before_its_first_request():

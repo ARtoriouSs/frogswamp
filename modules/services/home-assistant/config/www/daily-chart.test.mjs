@@ -574,3 +574,23 @@ test("daily chart: a hidden series draws nothing but keeps its right axis and it
   assert.match(html, /Tokens: 52000/);
   assert.match(html, /Price: 0\.14 USD/);
 });
+
+test("filters: a matrix series sums only the picked people and sources, at least one stays picked", () => {
+  const card = new t.FrogDailyChart();
+  card.setConfig({
+    title: "Matrix test",
+    filters: [
+      { name: "person", options: [{ key: "owner" }, { key: "partner" }] },
+      { name: "source", options: [{ key: "voice" }, { key: "telegram" }] },
+    ],
+    series: [{ matrix: "sensor.tokens_{person}_{source}", stat: "change", name: "Tokens", bar: true }],
+  });
+  assert.deepEqual(plain(card.config.series[0].entity), [
+    "sensor.tokens_owner_voice", "sensor.tokens_owner_telegram", "sensor.tokens_partner_voice", "sensor.tokens_partner_telegram"]);
+  const stat = (value) => [{ start: day(17), change: value }];
+  card.data = { stats: { "sensor.tokens_owner_voice": stat(1), "sensor.tokens_owner_telegram": stat(10), "sensor.tokens_partner_voice": stat(100), "sensor.tokens_partner_telegram": stat(1000) } };
+  assert.equal(plain(card.dailyLines(week))[0][0].value, 1111);
+  card.picked.person.delete("partner");
+  card.picked.source.delete("telegram");
+  assert.equal(plain(card.dailyLines(week))[0][0].value, 1);
+});

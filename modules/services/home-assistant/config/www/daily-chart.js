@@ -51,6 +51,11 @@
 //                                         this browser; the hover then shows only the values above 0)
 //   energy_colors: true                   (optional, each <device>_cost_total series takes the colour and order its
 //                                         <device>_energy has in HA's energy graphs)
+//   filters:                              (optional, a row of chips per filter above the chart, at least one picked in
+//     - name: person                      each row, kept in this browser; a matrix series sums the picked ones)
+//       options: [{key: owner, label: Alexander}, {key: partner, label: Partner}]
+//   series:
+//     - matrix: sensor.assistant_tokens_{person}_{source}   (instead of entity: one entity per combination)
 //   sheet:                                (only for column series)
 //     source: sensor.calories_sheet       (its url attribute is the daily CSV, meals_url the CSV of every meal with its
 //                                         time and day: Day adds up the day's meals at their times)
@@ -696,6 +701,27 @@ class FrogDailyChart extends WellnessCard {
     if (config.series.some((line) => line.sleep) && !(config.activity?.watch && config.activity?.sleep))
       throw new Error("activity.watch and activity.sleep are required for a sleep series");
     super.setConfig({ ...config, series: config.series.map((line) => ({ ...line })) });
+    // A matrix series reads every combination of the filters' options, the picked ones are summed
+    const filters = config.filters || [];
+    for (const line of this.config.series) {
+      if (!line.matrix) continue;
+      line.cells = filters.reduce(
+        (cells, filter) => cells.flatMap((cell) => filter.options.map((option) => ({
+          entity: cell.entity.replaceAll(`{${filter.name}}`, option.key),
+          tags: { ...cell.tags, [filter.name]: option.key },
+        }))),
+        [{ entity: line.matrix, tags: {} }]
+      );
+      line.entity = line.cells.map((cell) => cell.entity);
+    }
+    const saved = new Map(loadHidden(`filter:${this.key}`));
+    this.picked = Object.fromEntries(
+      filters.map((filter) => {
+        const keys = filter.options.map((option) => option.key);
+        const kept = (saved.get(filter.name) || []).filter((key) => keys.includes(key));
+        return [filter.name, new Set(kept.length ? kept : keys)];
+      })
+    );
     if (config.toggle) {
       this.hiddenNames = new Set(loadHidden(this.key));
       for (const line of this.config.series) line.hidden = this.hiddenNames.has(line.name);
@@ -705,6 +731,21 @@ class FrogDailyChart extends WellnessCard {
 
   get key() {
     return this.config.key || this.config.title || "";
+  }
+
+  // The entities a series draws: of a matrix series only the picked combinations
+  entitiesOf(line) {
+    if (!line.cells) return [line.entity].flat();
+    return line.cells.filter((cell) => Object.entries(cell.tags).every(([name, key]) => this.picked[name].has(key))).map((cell) => cell.entity);
+  }
+
+  // The chips of the filters: a tap picks or drops one, the last one of a row stays
+  filtersHtml() {
+    return (this.config.filters || [])
+      .map((filter) => `<div class="filters">${filter.options
+        .map((option) => `<span class="chip${this.picked[filter.name].has(option.key) ? " on" : ""}" data-filter="${escape(filter.name)}" data-key="${escape(option.key)}">${escape(option.label || option.key)}</span>`)
+        .join("")}</div>`)
+      .join("");
   }
 
   // The energy colours and order, once HA's energy preferences are read
@@ -878,14 +919,16 @@ class FrogDailyChart extends WellnessCard {
   statLine(line) {
     const scale = line.scale ?? 1;
     const highest = new Map();
-    for (const entity of [line.entity].flat()) {
+    for (const entity of this.entitiesOf(line)) {
       let total = 0;
       for (const stat of this.data.stats[entity] || []) {
         const value = stat[line.stat || "mean"];
         if (value === null || value === undefined) continue;
         const time = statTime(stat) + this.data.step;
         const point = line.stat === "change" ? (total += value) : value;
-        highest.set(time, Math.max(highest.get(time) ?? -Infinity, point * scale));
+        // A matrix series adds its entities up, other lists keep the highest
+        if (line.cells) highest.set(time, (highest.get(time) ?? 0) + point * scale);
+        else highest.set(time, Math.max(highest.get(time) ?? -Infinity, point * scale));
       }
     }
     return [...highest].map(([time, value]) => ({ time, value })).sort((a, b) => a.time - b.time);
@@ -934,9 +977,9 @@ class FrogDailyChart extends WellnessCard {
         }
       } else {
         const highest = new Map();
-        for (const entity of [line.entity].flat()) {
+        for (const entity of this.entitiesOf(line)) {
           byDay(this.data.stats[entity], line.stat || "mean").forEach((value, time) =>
-            highest.set(time, Math.max(highest.get(time) ?? -Infinity, value))
+            highest.set(time, line.cells ? (highest.get(time) ?? 0) + value : Math.max(highest.get(time) ?? -Infinity, value))
           );
         }
         highest.forEach((value, time) => add(time, value));
@@ -991,8 +1034,23 @@ class FrogDailyChart extends WellnessCard {
     root.innerHTML = `<style>${STYLE}
       .toggle { cursor: pointer; user-select: none; }
       .toggle.off { opacity: 0.4; text-decoration: line-through; }
-    </style><ha-card>${this.header()}${legend}${body}</ha-card>`;
+      .filters { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 6px; }
+      .chip { cursor: pointer; user-select: none; font-size: 12px; padding: 2px 10px; border-radius: 12px;
+        border: 1px solid var(--divider-color); color: var(--secondary-text-color); }
+      .chip.on { background: var(--primary-color); border-color: var(--primary-color); color: var(--text-primary-color, #fff); }
+    </style><ha-card>${this.header()}${this.filtersHtml()}${legend}${body}</ha-card>`;
     this.wire();
+    if (this.config.filters)
+      root.querySelectorAll(".chip").forEach((node) =>
+        node.addEventListener("click", () => {
+          const picked = this.picked[node.dataset.filter];
+          if (picked.has(node.dataset.key)) {
+            if (picked.size > 1) picked.delete(node.dataset.key);
+          } else picked.add(node.dataset.key);
+          saveHidden(`filter:${this.key}`, Object.entries(this.picked).map(([name, keys]) => [name, [...keys]]));
+          this.render();
+        })
+      );
     if (!toggle) return;
     root.querySelectorAll(".toggle").forEach((node) =>
       node.addEventListener("click", () => {

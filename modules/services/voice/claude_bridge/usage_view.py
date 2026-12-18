@@ -6,11 +6,17 @@ USAGE_PATH = "/usage"
 SERIES = [
     {"group": "total", "key": None, "slug": "", "label": ""},
     {"group": "source", "key": "assist", "slug": "assist", "label": "Assist"},
+    {"group": "source", "key": "voice", "slug": "voice", "label": "Voice"},
     {"group": "source", "key": "telegram", "slug": "telegram", "label": "Telegram"},
     {"group": "source", "key": "report", "slug": "report", "label": "Weekly report"},
     {"group": "person", "key": "owner", "slug": "owner", "label": "Owner"},
     {"group": "person", "key": "partner", "slug": "partner", "label": "Partner"},
     {"group": "person", "key": "guest", "slug": "guest", "label": "Guest"},
+] + [
+    # each person with each source, for the Assistant chart's person and source pickers (e.g. owner_voice)
+    {"group": "cell", "key": f"{person}_{source}", "slug": f"{person}_{source}", "label": f"{plabel} {slabel}"}
+    for person, plabel in (("owner", "Owner"), ("partner", "Partner"), ("guest", "Guest"))
+    for source, slabel in (("voice", "Voice"), ("assist", "Assist"), ("telegram", "Telegram"))
 ]
 
 

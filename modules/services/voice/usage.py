@@ -1,5 +1,5 @@
-"""The assistant's token use: totals per source (assist, telegram, report) and per person (owner, partner,
-guest), kept in a JSON file over restarts. The bridge serves them on GET /usage for HA's sensors"""
+"""The assistant's token use: totals per source (assist: typed in HA, voice: a satellite, telegram, report), per
+person (owner, partner, guest) and per person with source ("cell", e.g. owner_voice), kept in a JSON file over restarts. The bridge serves them on GET /usage for HA's sensors"""
 
 import json
 import logging
@@ -46,6 +46,8 @@ def add(totals, source, person, used):
     if person:
         people = totals.setdefault("person", {})
         people[person] = _added(people.get(person, {}), used)
+        cells = totals.setdefault("cell", {})
+        cells[f"{person}_{source}"] = _added(cells.get(f"{person}_{source}", {}), used)
     return totals
 
 

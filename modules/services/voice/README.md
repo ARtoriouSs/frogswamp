@@ -192,11 +192,11 @@ How: the scope's rules go into the system prompt as `Rules for this speaker:`, j
 
 ## Token use
 
-Every `claude` run ends with a result that has its tokens (input, cache write, cache read, output), turns and `total_cost_usd`, what it would cost at API prices; the subscription doesn't charge it, but it compares requests. The bridge (`usage.py`) adds each one to running totals in `/var/lib/voice-agent/usage.json`: in total, per source (`assist`: HA voice and chat, `telegram`, `report`: the weekly report) and per person (`owner`, `partner`, `guest`; the report has none). A failed run counts too. Each run also logs one line, `usage source=… person=… in=… cache_write=… cache_read=… out=… turns=… cost=…`, without the text.
+Every `claude` run ends with a result that has its tokens (input, cache write, cache read, output), turns and `total_cost_usd`, what it would cost at API prices; the subscription doesn't charge it, but it compares requests. The bridge (`usage.py`) adds each one to running totals in `/var/lib/voice-agent/usage.json`: in total, per source (`assist`: typed in HA, `voice`: a satellite, `telegram`, `report`: the weekly report), per person (`owner`, `partner`, `guest`; the report has none) and per person with source (`cell`, e.g. `owner_voice`, since 2026-12-18; voice counted as `assist` before that day). A failed run counts too. Each run also logs one line, `usage source=… person=… in=… cache_write=… cache_read=… out=… turns=… cost=…`, without the text.
 
 - `GET /usage` on the bridge's socket returns the totals.
 - `claude_bridge` reads it every minute into `sensor.assistant_tokens` and `sensor.assistant_cost`, and the same with `_assist`, `_telegram`, `_report`, `_owner`, `_partner`, `_guest`. Tokens are all four kinds together; the parts are attributes of the token sensors. HA's statistics give them per hour, day and month.
-- The Assistant fold on the Light & media tab has a chart of all tokens per day (or through the day) as bars and the price on the right scale and in the hover, with its range picker above it. Grafana's Home dashboard has *Assistant tokens per day* per source with the price.
+- The Assistant fold on the Light & media tab has a chart of tokens per day (or through the day) as bars and the price on the right scale and in the hover, with its range picker above it. Two rows of chips pick the people (Alexander, Partner, Guests) and the sources (TG bot, Assistant, Voice) it adds up, from the `sensor.assistant_tokens_<person>_<source>` sensors; at least one of each stays picked. Grafana's Home dashboard has *Assistant tokens per day* per source with the price.
 - The subscription's own 5-hour and weekly limits aren't in the result; they are at claude.ai → Settings → Usage.
 
 ## Weekly report

@@ -342,7 +342,9 @@ def converse(backend, store, req, system_prompt, timeout, debug_log=False, peopl
     language = normalize_language(req.get("language"))
     speaker = resolve_speaker(req.get("speaker"), people or {})
     conv_id = session_key(speaker)
-    source = "telegram" if req.get("channel") == "telegram" else "assist"
+    # a satellite's name as the channel is voice, "assist" is typed in HA (the dashboard's Assist)
+    channel = req.get("channel")
+    source = "telegram" if channel == "telegram" else ("assist" if channel in (None, "", "assist") else "voice")
     backend = usage.Counted(backend, usage_store, source, speaker["role"])
     as_text = req.get("reply") == "text"
     attachments = req.get("attachments") or ()

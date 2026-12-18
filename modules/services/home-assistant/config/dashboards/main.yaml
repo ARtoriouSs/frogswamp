@@ -2929,33 +2929,37 @@ views:
                         entity: automation.blinds_up_while_the_robot_cleans_the_living_room
                         primary: Up for the robot
                         icon: mdi:robot-vacuum
-                  - <<: *sched_toggle_base
-                    secondary: *toggle_secondary
-                    color: *toggle_color
-                    tap_action: *toggle_tap_action
-                    hold_action: *toggle_hold_action
-                    type: *toggle_type
-                    vertical: false
-                    grid_options:
-                      columns: 12
-                      rows: 1
-                    entity: automation.blinds_follow_the_sun
-                    primary: Slats follow the sun
-                    icon: mdi:sun-angle
-                  # The balcony door blind doesn't move while the balcony window is open (scripts/blinds.yaml). On means paused
-                  - <<: *sched_toggle_base
-                    tap_action: *toggle_tap_action
-                    hold_action: *toggle_hold_action
-                    type: *toggle_type
-                    vertical: false
-                    grid_options:
-                      columns: 12
-                      rows: 1
-                    entity: input_boolean.balcony_blind_hold_paused
-                    primary: Balcony blind window check
-                    secondary: "{{ 'Off' if is_state(entity, 'on') else 'On' }}"
-                    icon: mdi:window-open-variant
-                    color: "{{ 'disabled' if is_state(entity, 'on') else 'green' }}"
+                  - type: grid
+                    columns: 2
+                    square: false
+                    cards:
+                      - <<: *sched_toggle_base
+                        secondary: *toggle_secondary
+                        color: *toggle_color
+                        tap_action: *toggle_tap_action
+                        hold_action: *toggle_hold_action
+                        type: *toggle_type
+                        vertical: false
+                        grid_options:
+                          columns: 6
+                          rows: 1
+                        entity: automation.blinds_follow_the_sun
+                        primary: Slats follow the sun
+                        icon: mdi:sun-angle
+                      # The balcony door blind doesn't move while the balcony window is open (scripts/blinds.yaml). On means paused
+                      - <<: *sched_toggle_base
+                        tap_action: *toggle_tap_action
+                        hold_action: *toggle_hold_action
+                        type: *toggle_type
+                        vertical: false
+                        grid_options:
+                          columns: 6
+                          rows: 1
+                        entity: input_boolean.balcony_blind_hold_paused
+                        primary: Balcony blind window check
+                        secondary: "{{ 'Off' if is_state(entity, 'on') else 'On' }}"
+                        icon: mdi:window-open-variant
+                        color: "{{ 'disabled' if is_state(entity, 'on') else 'green' }}"
           - type: custom:expander-card
             storage-id: light_curtains
             expanded: false
@@ -3019,7 +3023,7 @@ views:
                           columns: 6
                           rows: 1
                         entity: automation.curtains_open_at_15_00
-                        primary: At 15:00
+                        primary: Curtains open
                         icon: mdi:curtains
                   - <<: *sched_toggle_base
                     secondary: *toggle_secondary
@@ -4688,19 +4692,32 @@ views:
                   - type: heading
                     heading: Charts
                     heading_style: subtitle
-                  # Tokens per day (all of them), the same as the Total chart on the Monitor tab, with the same range
+                  # Tokens per day of the picked people and sources (claude_bridge's person with source sensors, counted
+                  # since 2026-12-18; the weekly report has no person, so it isn't here). At least one of each stays picked
                   - type: custom:frog-wellness-nav
                     range: input_select.uptime_range
                   - type: custom:frog-daily-chart
                     range: input_select.uptime_range
                     title: Assistant tokens
+                    key: assistant_usage
+                    filters:
+                      - name: person
+                        options:
+                          - {key: owner, label: Alexander}
+                          - {key: partner, label: Partner}
+                          - {key: guest, label: Guests}
+                      - name: source
+                        options:
+                          - {key: telegram, label: TG bot}
+                          - {key: assist, label: Assistant}
+                          - {key: voice, label: Voice}
                     series:
-                      - entity: sensor.assistant_tokens
+                      - matrix: sensor.assistant_tokens_{person}_{source}
                         stat: change
                         name: Tokens
                         color: "#3b82f6"
                         bar: true
-                      - entity: sensor.assistant_cost
+                      - matrix: sensor.assistant_cost_{person}_{source}
                         stat: change
                         name: Price
                         unit: USD
@@ -9954,39 +9971,39 @@ views:
                         secondary: "{{ 'Unavailable' if not has_value(entity) else ('Attached' if is_state(entity, 'on') else 'Not attached') }}"
                         icon: mdi:spray
                         color: "{{ 'disabled' if not has_value(entity) else ('green' if is_state(entity, 'on') else 'amber') }}"
-          - type: heading
-            heading: Charts
-            heading_style: subtitle
-          # Raw states, so only the last 31 days. Zones is the robot's zone jobs, whatever zone
-          - type: custom:frog-wellness-nav
-            range: input_select.cleaning_range
-            ranges: [Day, Week, Month]
-          - type: custom:frog-timeline
-            title: Robot cleaning by room
-            range: input_select.cleaning_range
-            on_text: cleaning
-            rows:
-              - name: Living room
-                color: "#f59e0b"
-                states: binary_sensor.robot_cleaning_living_room
-              - name: Bedroom
-                color: "#8b5cf6"
-                states: binary_sensor.robot_cleaning_bedroom
-              - name: Office
-                color: "#10b981"
-                states: binary_sensor.robot_cleaning_office
-              - name: Hall
-                color: "#64748b"
-                states: binary_sensor.robot_cleaning_hall
-              - name: Master bathroom
-                color: "#3b82f6"
-                states: binary_sensor.robot_cleaning_master_bathroom
-              - name: Guest bathroom
-                color: "#ec4899"
-                states: binary_sensor.robot_cleaning_guest_bathroom
-              - name: Zones
-                color: "#f97316"
-                states: binary_sensor.robot_cleaning_zones
+                  - type: heading
+                    heading: Charts
+                    heading_style: subtitle
+                  # Raw states, so only the last 31 days. Zones is the robot's zone jobs, whatever zone
+                  - type: custom:frog-wellness-nav
+                    range: input_select.cleaning_range
+                    ranges: [Day, Week, Month]
+                  - type: custom:frog-timeline
+                    title: Robot cleaning by room
+                    range: input_select.cleaning_range
+                    on_text: cleaning
+                    rows:
+                      - name: Living room
+                        color: "#f59e0b"
+                        states: binary_sensor.robot_cleaning_living_room
+                      - name: Bedroom
+                        color: "#8b5cf6"
+                        states: binary_sensor.robot_cleaning_bedroom
+                      - name: Office
+                        color: "#10b981"
+                        states: binary_sensor.robot_cleaning_office
+                      - name: Hall
+                        color: "#64748b"
+                        states: binary_sensor.robot_cleaning_hall
+                      - name: Master bathroom
+                        color: "#3b82f6"
+                        states: binary_sensor.robot_cleaning_master_bathroom
+                      - name: Guest bathroom
+                        color: "#ec4899"
+                        states: binary_sensor.robot_cleaning_guest_bathroom
+                      - name: Zones
+                        color: "#f97316"
+                        states: binary_sensor.robot_cleaning_zones
 
       # The Garage tab uses the same cards
       - type: grid

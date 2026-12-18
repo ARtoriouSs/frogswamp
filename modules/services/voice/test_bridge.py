@@ -947,6 +947,18 @@ def test_converse_records_source_and_person(tmp_path):
     assert totals["person"]["partner"]["tokens"] == 135 and totals["total"]["requests"] == 2
 
 
+def test_converse_tells_voice_from_typed_assist(tmp_path):
+    import usage
+    store = usage.UsageStore(str(tmp_path / "u.json"))
+    backend = FakeBackend(used=USED)
+    bridge.converse(backend, bridge.SessionStore(300), dict(request(), channel="satellite_kitchen"), "Be short.", 20,
+                    people=PEOPLE, usage_store=store)
+    bridge.converse(backend, bridge.SessionStore(300), dict(request(), channel="assist"), "Be short.", 20,
+                    people=PEOPLE, usage_store=store)
+    totals = store.snapshot()
+    assert totals["source"]["voice"]["requests"] == 1 and totals["source"]["assist"]["requests"] == 1
+
+
 def test_report_counts_as_the_report_source(tmp_path):
     import usage
     backend = FakeBackend(text=json.dumps({"report": "ok"}), used=USED)

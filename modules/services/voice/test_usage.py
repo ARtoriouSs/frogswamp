@@ -32,10 +32,19 @@ def test_add_counts_total_source_and_person():
     assert totals["person"]["partner"]["cost_usd"] == 0.0125
 
 
+def test_add_counts_each_person_and_source_together():
+    used = usage.from_result(RESULT)
+    totals = usage.add(usage.add(usage.add({}, "voice", "owner", used), "voice", "owner", used), "telegram", "owner", used)
+    assert totals["cell"]["owner_voice"]["requests"] == 2
+    assert totals["cell"]["owner_telegram"]["tokens"] == 3250
+    assert "partner_voice" not in totals["cell"]
+
+
 def test_add_without_a_person_counts_only_total_and_source():
     totals = usage.add({}, "report", None, usage.from_result(RESULT))
     assert totals["source"]["report"]["requests"] == 1
     assert totals.get("person", {}) == {}
+    assert totals.get("cell", {}) == {}
 
 
 def test_store_keeps_totals_over_a_restart(tmp_path):
