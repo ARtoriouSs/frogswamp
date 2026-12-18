@@ -6224,6 +6224,47 @@ views:
                         entity: automation.curtains_open_while_the_robot_cleans_the_bedroom
                         primary: Curtains for the robot
                         icon: mdi:robot-vacuum
+                  - type: custom:expander-card
+                    storage-id: appliances_robot_settings
+                    expanded: false
+                    title-card-clickable: true
+                    grid_options:
+                      columns: full
+                    title-card:
+                      type: heading
+                      heading: Settings
+                      icon: mdi:cog
+                    cards:
+                      - type: vertical-stack
+                        cards:
+                          - type: custom:mushroom-template-card
+                            entity: number.roborock_qrevo_5ae_volume
+                            primary: Voice volume
+                            secondary: "{{ states(entity) | int(0) ~ ' %' if has_value(entity) else 'Unavailable' }}"
+                            icon: mdi:volume-high
+                            color: blue
+                            features_position: bottom
+                            features:
+                              - type: numeric-input
+                                style: slider
+                            grid_options:
+                              columns: 12
+                              rows: 2
+                            tap_action:
+                              action: more-info
+                          # How hard the dock sucks the dust out of the robot
+                          - <<: *remote_robot_setting_base
+                            color: blue
+                            entity: select.roborock_qrevo_5ae_dock_empty_mode
+                            primary: Emptying mode
+                            icon: mdi:delete-empty
+                            features:
+                              - type: select-options
+                                options:
+                                  - smart
+                                  - light
+                                  - balanced
+                                  - max
                   - *robot_charts_fold
           - type: custom:bubble-card
             card_type: separator
@@ -10494,18 +10535,34 @@ views:
             cards:
               - type: vertical-stack
                 cards:
-                  - &hall_failed_integrations
-                    <<: *info_base
-                    type: *info_type
-                    tap_action: *info_tap_action
-                    entity: sensor.failed_integrations
-                    primary: Failed integrations
-                    secondary: "{{ states(entity) }}"
-                    icon: mdi:alert-circle-outline
-                    color: "{{ 'green' if states(entity) | int(0) == 0 else 'red' }}"
-                    grid_options:
-                      columns: 12
-                      rows: 1
+                  - type: grid
+                    columns: 2
+                    square: false
+                    cards:
+                      - &hall_failed_integrations
+                        <<: *info_base
+                        type: *info_type
+                        tap_action: *info_tap_action
+                        entity: sensor.failed_integrations
+                        primary: Failed integrations
+                        secondary: "{{ states(entity) }}"
+                        icon: mdi:alert-circle-outline
+                        color: "{{ 'green' if states(entity) | int(0) == 0 else 'red' }}"
+                        grid_options:
+                          columns: 6
+                          rows: 1
+                      # Marketplace integrations and cards, and Zigbee firmware. HA itself is updated in the repo
+                      - type: custom:mushroom-template-card
+                        primary: Updates
+                        secondary: "{{ states.update | selectattr('state', 'eq', 'on') | list | count }}"
+                        icon: mdi:package-up
+                        color: "{{ 'amber' if states.update | selectattr('state', 'eq', 'on') | list | count > 0 else 'green' }}"
+                        grid_options:
+                          columns: 6
+                          rows: 1
+                        tap_action:
+                          action: navigate
+                          navigation_path: /config/updates
                   - type: heading
                     heading: Watchman
                     heading_style: subtitle
