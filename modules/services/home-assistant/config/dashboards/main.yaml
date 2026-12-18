@@ -1079,12 +1079,15 @@ views:
             hash: "#tv-remote"
             name: TV remote
             icon: mdi:remote-tv
+            # Wider than the 8 px between the keys, so the groups look apart
+            styles: |
+              .bubble-pop-up-container { gap: 24px !important; }
             cards:
+              # The TV itself
               - type: grid
                 columns: 3
                 square: false
                 cards:
-                  # The TV itself
                   - type: custom:bubble-card
                     card_type: empty-column
                   - &tv_key
@@ -1117,7 +1120,11 @@ views:
                       perform_action: remote.toggle
                       target:
                         entity_id: remote.living_room_philips_tv
-                  # Apps
+              # Apps
+              - type: grid
+                columns: 3
+                square: false
+                cards:
                   - <<: *tv_key_base
                     primary: YouTube
                     icon: mdi:youtube
@@ -1148,7 +1155,11 @@ views:
                         entity_id: remote.living_room_philips_tv
                       data:
                         command: HOME
-                  # The cross, with Back and Play / pause in its corners
+              # The cross, with Back and Play / pause in its corners
+              - type: grid
+                columns: 3
+                square: false
+                cards:
                   - <<: *tv_key_base
                     primary: Back
                     icon: mdi:arrow-left-top
@@ -1223,7 +1234,11 @@ views:
                         command: DPAD_DOWN
                   - type: custom:bubble-card
                     card_type: empty-column
-                  # Sound
+              # Sound
+              - type: grid
+                columns: 3
+                square: false
+                cards:
                   - <<: *tv_key_base
                     primary: Volume −
                     icon: mdi:volume-minus
