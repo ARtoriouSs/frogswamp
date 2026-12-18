@@ -10733,8 +10733,12 @@ views:
               - type: vertical-stack
                 cards:
                   - *twinkly_effect
-                  - *twinkly
-                  - *twinkly_speed
+                  - type: grid
+                    columns: 2
+                    square: false
+                    cards:
+                      - *twinkly
+                      - *twinkly_speed
           - type: custom:expander-card
             storage-id: guest_balcony_lights
             expanded: false
@@ -10749,8 +10753,23 @@ views:
               - type: vertical-stack
                 cards:
                   - *balcony_string_lights
-                  - *balcony_string_lights_slider
-                  - *balcony_lights_scene
+                  - type: grid
+                    columns: 2
+                    square: false
+                    cards:
+                      - *balcony_string_lights_slider
+                      # As low as the slider, the Light tab's scene card has its list on a second line
+                      - type: custom:bubble-card
+                        card_type: select
+                        entity: input_select.balcony_lights_scene
+                        name: Scene
+                        icon: mdi:palette-swatch-variant
+                        show_state: true
+                        styles: |
+                          .bubble-icon { color: ${hass.states['input_select.balcony_lights_scene'].state === 'Off' ? 'var(--disabled-text-color)' : 'var(--yellow-color)'} !important; }
+                        grid_options:
+                          columns: 6
+                          rows: 1
           - type: custom:expander-card
             storage-id: guest_tv
             expanded: false
