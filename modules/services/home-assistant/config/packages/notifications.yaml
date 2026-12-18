@@ -11,6 +11,25 @@ template:
         state: "{% from 'notifications.jinja' import notification_catalog %}{{ notification_catalog() | from_json | count }}"
         attributes:
           items: "{% from 'notifications.jinja' import notification_catalog %}{{ notification_catalog() | from_json }}"
+  # What was sent, newest first, for the History pop-up on the Notifications tab. script.send_notification fires the
+  # event. 150 entries with 1000 characters of text each stay under HA's 256 kB limit of a template's result. The recorder
+  # skips it, HA restores it after a restart
+  - triggers:
+      - trigger: event
+        event_type: frogswamp_notification_sent
+    sensor:
+      - name: Notification history
+        unique_id: repo_notification_history
+        default_entity_id: sensor.notification_history
+        icon: mdi:history
+        device_class: timestamp
+        state: "{{ trigger.event.time_fired.isoformat() }}"
+        attributes:
+          items: >-
+            {% set entry = dict(trigger.event.data, time=trigger.event.time_fired.isoformat(),
+                                title=trigger.event.data.title | string | truncate(200, true, '…'),
+                                message=trigger.event.data.message | string | truncate(1000, true, '…')) %}
+            {{ ([entry] + (state_attr('sensor.notification_history', 'items') or []))[:150] }}
 
 # A comma-separated list of push_admin, push_partner, push_guest, telegram_admin, telegram_partner, telegram_guest,
 # satellite, satellite_guests (the last two have no effect yet). The mute switches below override them all.
@@ -1379,6 +1398,26 @@ script:
       - if: "{{ tokens | count == 0 and cube | count == 0 and tree | count == 0 and balcony | count == 0 }}"
         then:
           - stop: Nobody picked, or muted
+      # For the log (sensor.notification_history). The satellite has no effect yet, so it isn't a recipient
+      - variables:
+          recipients: "{{ tokens | reject('match', 'satellite') | list }}"
+      - if: "{{ recipients | count > 0 or cube | count > 0 or tree | count > 0 or balcony | count > 0 }}"
+        then:
+          - event: frogswamp_notification_sent
+            event_data:
+              id: "{{ id }}"
+              key: "{{ key | default('') }}"
+              title: "{{ title }}"
+              message: "{{ message }}"
+              recipients: "{{ recipients }}"
+              cube: "{{ cube }}"
+              tree: "{{ tree }}"
+              balcony: "{{ balcony }}"
+              push: "{{ android if recipients | select('match', 'push_') | list | count > 0 else {} }}"
+              reply_script: "{{ reply_script | default('') }}"
+              home_only: "{{ home_only | default(false) }}"
+              away: "{{ away }}"
+              ongoing: "{{ ongoing | default({}) }}"
       # Each push runs as its own script started with turn_on, so a phone whose notify service is gone only logs
       # an error there and can't stop the other channels or the caller (continue_on_error doesn't catch that)
       - variables:

@@ -168,6 +168,19 @@ input_number:
     unit_of_measurement: km
 
 # Off only before the first snowboard dates are set
+input_select:
+  # The range of the Odometer chart on the Garage tab
+  car_range:
+    name: Car chart range
+    icon: mdi:calendar-range
+    options:
+      - Day
+      - Week
+      - Month
+      - 3 months
+      - Year
+    initial: Month
+
 input_boolean:
   snowboard_dates_ready:
     name: Snowboard dates set up

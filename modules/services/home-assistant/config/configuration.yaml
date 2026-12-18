@@ -33,6 +33,8 @@ recorder:
       - sensor.energy_history_data
       - sensor.assistant_usage_data
       - sensor.notification_catalog
+      # Its own log of the last 150, HA restores it after a restart
+      - sensor.notification_history
 
 # States for the Home dashboard in Grafana (modules/services/monitoring), read by Prometheus every minute.
 # Charts use these entity ids, so a rename needs the dashboard updated too. No phone, health or car data
@@ -99,6 +101,7 @@ frontend:
     - /local/frogswamp/coffee-history.js?v=1
     - /local/frogswamp/daily-chart.js?v=46
     - /local/frogswamp/notification-settings.js?v=25
+    - /local/frogswamp/notification-history.js?v=1
     # Installed through the Marketplace, its config is custom-sidebar-config.yaml. The -public file reads that file,
     # the folder's custom-sidebar.js only waits for it
     - /local/community/custom-sidebar/custom-sidebar-plugin-public.js

@@ -1798,63 +1798,6 @@ views:
                           rows: 1
                       - *window_living_room_balcony
                       - *window_living_room_kitchen
-                  # A smaller label than Controls: the fridge cards below
-                  - type: markdown
-                    text_only: true
-                    content: "<small>Fridge</small>"
-                  - type: grid
-                    columns: 2
-                    square: false
-                    cards:
-                      - *fridge
-                      - <<: *fridge_base
-                        entity: number.living_room_refrigerator_freezer_temperature
-                        primary: >-
-                          Freezer
-                          {{- ' · door open' if is_state('binary_sensor.living_room_refrigerator_freezer_door', 'on')
-                              else (' · door closed' if is_state('binary_sensor.living_room_refrigerator_freezer_door', 'off')) }}
-                        secondary: "{{ states('sensor.living_room_refrigerator_freezer_temperature') }} °C · target {{ states(entity) }} °C"
-                        icon: mdi:fridge-top
-                        color: "{{ 'red' if is_state('binary_sensor.living_room_refrigerator_freezer_door', 'on') else 'light-blue' }}"
-                      # Rapid cooling runs at full power and turns itself off: the fridge after about 2.5 h, the freezer after about 50 h
-                      - &fridge_rapid_fridge
-                        <<: &fridge_switch_base
-                          <<: *toggle_base
-                          secondary: *toggle_secondary
-                          color: *toggle_color
-                          hold_action: *toggle_hold_action
-                          type: *toggle_type
-                          vertical: false
-                        grid_options:
-                          columns: 6
-                          rows: 1
-                        tap_action:
-                          action: toggle
-                        entity: switch.living_room_refrigerator_power_cool
-                        primary: Rapid fridge
-                        icon: mdi:snowflake-alert
-                      - &fridge_rapid_freezing
-                        <<: *fridge_switch_base
-                        grid_options:
-                          columns: 6
-                          rows: 1
-                        tap_action:
-                          action: toggle
-                        entity: switch.living_room_refrigerator_power_freeze
-                        primary: Rapid freezing
-                        icon: mdi:snowflake-variant
-                  - &fridge_ice_cubes
-                    <<: *fridge_switch_base
-                    grid_options:
-                      columns: 12
-                      rows: 1
-                    entity: switch.living_room_refrigerator_cubed_ice
-                    primary: Ice cubes
-                    icon: mdi:cube-outline
-                    tap_action:
-                      action: toggle
-                      confirmation:
-                        text: "Switch ice cubes?"
                   - type: heading
                     heading: Automations
                     heading_style: subtitle
@@ -2589,7 +2532,7 @@ views:
                     history: true
                     dashed: true
                     group: Targets
-                bands:
+                bands: &climate_bands
                   - name: Living room heating
                     states: [binary_sensor.heating_living_room_balcony_trv, binary_sensor.heating_living_room_kitchen_trv]
                     color: "#f59e0b"
@@ -2750,6 +2693,40 @@ views:
                   - name: Office
                     color: "#10b981"
                     states: binary_sensor.office_window_sensor_contact
+              # The same shape as All temperatures: the rooms with a sensor, outside, the average, and when heating and windows
+              # were on. The bedroom, the office, the hall and the guest bathroom have no humidity sensor
+              - type: custom:frog-climate-chart
+                title: All humidities
+                range: input_select.climate_range
+                unit: "%"
+                height: 460
+                series:
+                  - entity: sensor.home_humidity
+                    name: Home (average)
+                    color: "#ef4444"
+                    width: 3
+                    group: Rooms
+                  - entity: sensor.living_room_temperature_screen_humidity
+                    name: Living room
+                    color: "#f59e0b"
+                    width: 3
+                    group: Rooms
+                  - entity: sensor.master_bathroom_temperature_sensor_humidity
+                    name: Master bathroom
+                    color: "#3b82f6"
+                    width: 3
+                    group: Rooms
+                  - entity: sensor.balcony_temperature_sensor_humidity
+                    name: Balcony
+                    color: "#06b6d4"
+                    width: 1
+                    group: Outside
+                  - entity: sensor.outside_humidity
+                    name: Forecast
+                    color: "#64748b"
+                    width: 1
+                    group: Outside
+                bands: *climate_bands
           # The targets and the Boost of every room, a row each (the Targets button of the bar below)
           - type: custom:bubble-card
             card_type: pop-up
@@ -3255,7 +3232,13 @@ views:
             icon: mdi:fridge
           # The light inside comes on slowly when a door opens. The same card is on the Appliances tab
           - &fridge_brighten_gradually
-            <<: *fridge_switch_base
+            <<: &fridge_switch_base
+              <<: *toggle_base
+              secondary: *toggle_secondary
+              color: *toggle_color
+              hold_action: *toggle_hold_action
+              type: *toggle_type
+              vertical: false
             grid_options:
               columns: 12
               rows: 1
@@ -4960,14 +4943,44 @@ views:
                     columns: 2
                     square: false
                     cards:
-                      - *fridge_rapid_fridge
-                      - *fridge_rapid_freezing
+                      # Rapid cooling runs at full power and turns itself off: the fridge after about 2.5 h, the freezer after about 50 h
+                      - &fridge_rapid_fridge
+                        <<: *fridge_switch_base
+                        grid_options:
+                          columns: 6
+                          rows: 1
+                        tap_action:
+                          action: toggle
+                        entity: switch.living_room_refrigerator_power_cool
+                        primary: Rapid fridge
+                        icon: mdi:snowflake-alert
+                      - &fridge_rapid_freezing
+                        <<: *fridge_switch_base
+                        grid_options:
+                          columns: 6
+                          rows: 1
+                        tap_action:
+                          action: toggle
+                        entity: switch.living_room_refrigerator_power_freeze
+                        primary: Rapid freezing
+                        icon: mdi:snowflake-variant
                   - type: grid
                     columns: 2
                     square: false
                     cards:
                       - *fridge_brighten_gradually
-                      - *fridge_ice_cubes
+                      - &fridge_ice_cubes
+                        <<: *fridge_switch_base
+                        grid_options:
+                          columns: 12
+                          rows: 1
+                        entity: switch.living_room_refrigerator_cubed_ice
+                        primary: Ice cubes
+                        icon: mdi:cube-outline
+                        tap_action:
+                          action: toggle
+                          confirmation:
+                            text: "Switch ice cubes?"
                   - &fridge_door_alarm
                     <<: *remote_robot_setting_base
                     color: blue
@@ -7443,9 +7456,8 @@ views:
     type: sections
     max_columns: 2
     sections:
-      # At the top. Mute all also stops the Satellite1 and the cube and tree signs, see packages/notifications.yaml
+      # At the top, side by side. Mute all also stops the Satellite1 and the cube and tree signs, see packages/notifications.yaml
       - type: grid
-        column_span: 2
         cards:
           - type: heading
             heading: Mute
@@ -7469,6 +7481,33 @@ views:
             primary: Voice assistants
             secondary: "{{ 'Muted' if is_state(entity, 'on') else 'Voice notifications, also with guests' }}"
             icon: "{{ 'mdi:speaker-off' if is_state(entity, 'on') else 'mdi:speaker-message' }}"
+      - type: grid
+        cards:
+          - type: heading
+            heading: Log
+            icon: mdi:history
+          - type: custom:mushroom-template-card
+            entity: sensor.notification_history
+            primary: History
+            secondary: >-
+              {% set last = (state_attr(entity, 'items') or []) | first | default(none) %}
+              {{ 'Last ' ~ as_timestamp(last.time) | timestamp_custom('%d.%m %H:%M') ~ ' · ' ~ last.title if last else 'Nothing sent yet' }}
+            icon: mdi:history
+            color: blue
+            grid_options:
+              columns: 12
+            tap_action:
+              action: navigate
+              navigation_path: "#notification-history"
+          - type: custom:bubble-card
+            card_type: pop-up
+            hash: "#notification-history"
+            name: Notification history
+            icon: mdi:history
+            cards:
+              - type: custom:frog-notification-history
+                entity: sensor.notification_history
+                catalog: sensor.notification_catalog
       - type: grid
         column_span: 2
         cards:
@@ -7526,6 +7565,28 @@ views:
             secondary: *odometer_km
             icon: mdi:counter
             color: light-blue
+          - type: heading
+            heading: Charts
+            heading_style: subtitle
+          - type: custom:frog-wellness-nav
+            range: input_select.car_range
+          # The car reports its odometer now and then, so a trip counts when the new value comes
+          - type: custom:frog-daily-chart
+            title: Odometer, km
+            range: input_select.car_range
+            series:
+              - entity: sensor.garage_audi_a5_sportback_odometer
+                stat: state
+                name: Odometer
+                unit: km
+                color: "#3b82f6"
+              - entity: sensor.garage_audi_a5_sportback_odometer
+                stat: change
+                name: Driven
+                unit: km
+                color: "#f59e0b"
+                bar: true
+                axis: right
 
       # The locks and the car sensors from the Security tab
       - type: grid
