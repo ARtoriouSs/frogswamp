@@ -10093,7 +10093,7 @@ views:
     # Each column takes half the page, see themes/frogswamp.yaml
     theme: Frogswamp wide
     sections:
-      # Two columns: the range, nutrition and body on the left, activity, standing, sleep and heart on the right
+      # Two columns: the range, nutrition and body composition on the left, activity, standing, sleep and heart on the right
       - type: grid
         cards:
           - type: custom:bubble-card
@@ -10106,496 +10106,555 @@ views:
           # scrolling. Day is a day live, the others one value per day, see www/daily-chart.js
           - type: custom:frog-wellness-nav
             range: input_select.wellness_range
-
           # Eaten calories and macros from the Notion log (nutrition-sync). Every day is drawn, today too, unless it is marked incomplete in Notion
-          - type: heading
-            heading: Nutrition
-            icon: mdi:food-apple
-          # The picked day against its goals, or a period's total against the full days' own goals (nutrition-sync keeps
-          # the goals each day had). Today and not full days are left out. The bar is full at 100 %, red over 115 %
-          # (the alert's limit)
-          - &nutrition_total
-            <<: &nutrition_total_base
-              type: custom:frog-nutrition-total
-              range: input_select.wellness_range
-              sheet:
-                source: sensor.calories_sheet
-                updated: sensor.nutrition_last_read
-            column: 1
-            goal_column: 7
-            label: Calories
-            unit: kcal
-            icon: mdi:food-apple
-            goal: input_number.nutrition_goal_kcal
-            today: sensor.nutrition_today_kcal
-            steps: &nutrition_total_steps {0: green, 100: amber, 115: red}
+          - type: custom:expander-card
+            storage-id: wellness_nutrition
+            expanded: false
+            title-card-clickable: true
             grid_options:
-              columns: 12
-              rows: 1
-          - <<: *link_base
-            primary: Nutrition Log
-            icon: mdi:food-apple
-            grid_options:
-              columns: 12
-              rows: 1
-            tap_action:
-              action: url
-              url_path: https://app.notion.com/p/Nutrition-Log-41b659e3027580e6a131fb17668e86a4
-          - &nutrition_macro
-            <<: &nutrition_macro_base
-              <<: *nutrition_total_base
-              grid_options:
-                columns: 6
-                rows: 1
-            steps: *nutrition_total_steps
-            column: 3
-            goal_column: 9
-            label: Proteins
-            unit: &nutrition_macro_unit g
-            icon: mdi:food-drumstick
-            goal: input_number.nutrition_goal_proteins
-            today: sensor.nutrition_today_proteins
-          - <<: *nutrition_macro_base
-            unit: *nutrition_macro_unit
-            steps: *nutrition_total_steps
-            column: 4
-            goal_column: 10
-            label: Carbohydrates
-            icon: mdi:bread-slice
-            goal: input_number.nutrition_goal_carbohydrates
-            today: sensor.nutrition_today_carbohydrates
-          - <<: *nutrition_macro_base
-            unit: *nutrition_macro_unit
-            steps: *nutrition_total_steps
-            column: 2
-            goal_column: 8
-            label: Fats
-            icon: mdi:oil
-            goal: input_number.nutrition_goal_fats
-            today: sensor.nutrition_today_fats
-          # Logged in Notion with the meals. Drinking more than the goal is fine, so no red. Days before water was
-          # logged don't count
-          - <<: *nutrition_macro_base
-            column: 6
-            goal_column: 11
-            label: Water
-            unit: ml
-            icon: mdi:cup-water
-            goal: input_number.nutrition_goal_water
-            today: sensor.nutrition_today_water
-            steps: {0: blue, 100: green}
-            skip_zero: true
-          # A day runs from 04:00 to 04:00. Over 115 % sends a notification, over 150 % one about a likely wrong entry
-          # One line; tap a goal to change it
-          - &nutrition_goal
-            <<: &nutrition_goal_base
-              <<: *info_base
-              type: *info_type
-              tap_action: *info_tap_action
-              secondary: "{{ states(entity) | int(0) }} {{ state_attr(entity, 'unit_of_measurement') }}"
-              icon: mdi:target
-              color: grey
-            entity: input_number.nutrition_goal_kcal
-            primary: Calories goal
-            grid_options:
-              columns: 4
-              rows: 1
-          - &nutrition_goal_small
-            <<: &nutrition_goal_small_base
-              <<: *nutrition_goal_base
-              grid_options:
-                columns: 5
-                rows: 1
-            entity: input_number.nutrition_goal_proteins
-            primary: Proteins goal
-          - <<: *nutrition_goal_small_base
-            entity: input_number.nutrition_goal_carbohydrates
-            primary: Carbs goal
-          - <<: *nutrition_goal_small_base
-            entity: input_number.nutrition_goal_fats
-            primary: Fats goal
-          - <<: *nutrition_goal_small_base
-            entity: input_number.nutrition_goal_water
-            primary: Water goal
-          - <<: &daily_chart
-              type: custom:frog-daily-chart
-              range: input_select.wellness_range
-            title: Calories
-            info: >-
-              The dashed line is each day's own calories goal, on every day. Only full days are drawn: a day whose eaten calories are 75–200 % of that day's calories goal. Others are most
-              likely not all logged, or logged wrong. Today is always drawn. Burned is what each source shows at the end of
-              the day. Health Connect gets it from Fitbit, which counts the whole day's resting burn from midnight, so its
-              line starts the day at about 1,800 kcal. Google is Google Health's own daily total, on Day added up hour by
-              hour
-            updated: sensor.nutrition_last_read
-            # Day adds up the meals at their times and shows the burned totals every 5 minutes
-            sheet: &calories_sheet
-              source: sensor.calories_sheet
-              date_column: 0
-              keep_column: 5
-              updated: sensor.nutrition_last_read
-            series:
-              - column: 1
-                name: Eaten
-                unit: kcal
-                color: "#f59e0b"
-                bar: true
-              # nutrition-sync keeps the goal each day had
-              - column: 7
-                all_days: true
-                dashed: true
-                day:
-                  daily: true
-                  fallback: input_number.nutrition_goal_kcal
-                name: Goal
-                unit: kcal
-                color: "#a3a3a3"
-              # Two sources while we compare them; the watch's own count was left out, it misses the time off the wrist
-              - entity: sensor.pixel_7_total_calories_burned
-                stat: state
-                name: Burned (Health Connect)
-                unit: kcal
-                color: "#a855f7"
-                bar: true
-                skip_today: true
-              - health: burned_kcal
-                day:
-                  health: burned
-                name: Burned (Google)
-                unit: kcal
-                color: "#14b8a6"
-                bar: true
-                skip_today: true
-          - <<: *daily_chart
-            title: Macros
-            info: >-
-              Only full days are drawn: a day whose eaten calories are 75–200 % of that day's calories goal. Others are most
-              likely not all logged, or logged wrong. Today is always drawn. The dashed lines are each day's own goals
-            sheet: *calories_sheet
-            stack: true
-            series:
-              - column: 2
-                bar: true
-                name: Fats
-                unit: g
-                color: "#eab308"
-              - column: 3
-                bar: true
-                name: Proteins
-                unit: g
-                color: "#ef4444"
-              - column: 4
-                bar: true
-                name: Carbohydrates
-                unit: g
-                color: "#3b82f6"
-              # Each day's own goals, the same colours
-              - &macro_goal
-                <<: &macro_goal_base
-                  all_days: true
-                  dashed: true
-                  width: 1
-                  unit: g
-                column: 8
-                day:
-                  daily: true
-                  fallback: input_number.nutrition_goal_fats
-                name: Fats goal
-                color: "#eab308"
-              - <<: *macro_goal_base
-                column: 9
-                day:
-                  daily: true
-                  fallback: input_number.nutrition_goal_proteins
-                name: Proteins goal
-                color: "#ef4444"
-              - <<: *macro_goal_base
-                column: 10
-                day:
-                  daily: true
-                  fallback: input_number.nutrition_goal_carbohydrates
-                name: Carbohydrates goal
-                color: "#3b82f6"
-
+              columns: full
+            title-card:
+              type: heading
+              heading: Nutrition
+              icon: mdi:food-apple
+            cards:
+              - type: vertical-stack
+                cards:
+                  # The picked day against its goals, or a period's total against the full days' own goals (nutrition-sync keeps
+                  # the goals each day had). Today and not full days are left out. The bar is full at 100 %, red over 115 %
+                  # (the alert's limit)
+                  - &nutrition_total
+                    <<: &nutrition_total_base
+                      type: custom:frog-nutrition-total
+                      range: input_select.wellness_range
+                      sheet:
+                        source: sensor.calories_sheet
+                        updated: sensor.nutrition_last_read
+                    column: 1
+                    goal_column: 7
+                    label: Calories
+                    unit: kcal
+                    icon: mdi:food-apple
+                    goal: input_number.nutrition_goal_kcal
+                    today: sensor.nutrition_today_kcal
+                    steps: &nutrition_total_steps {0: green, 100: amber, 115: red}
+                    grid_options:
+                      columns: 12
+                      rows: 1
+                  - <<: *link_base
+                    primary: Nutrition Log
+                    icon: mdi:food-apple
+                    grid_options:
+                      columns: 12
+                      rows: 1
+                    tap_action:
+                      action: url
+                      url_path: https://app.notion.com/p/Nutrition-Log-41b659e3027580e6a131fb17668e86a4
+                  - type: grid
+                    columns: 2
+                    square: false
+                    cards:
+                      - &nutrition_macro
+                        <<: &nutrition_macro_base
+                          <<: *nutrition_total_base
+                          grid_options:
+                            columns: 6
+                            rows: 1
+                        steps: *nutrition_total_steps
+                        column: 3
+                        goal_column: 9
+                        label: Proteins
+                        unit: &nutrition_macro_unit g
+                        icon: mdi:food-drumstick
+                        goal: input_number.nutrition_goal_proteins
+                        today: sensor.nutrition_today_proteins
+                      - <<: *nutrition_macro_base
+                        unit: *nutrition_macro_unit
+                        steps: *nutrition_total_steps
+                        column: 4
+                        goal_column: 10
+                        label: Carbohydrates
+                        icon: mdi:bread-slice
+                        goal: input_number.nutrition_goal_carbohydrates
+                        today: sensor.nutrition_today_carbohydrates
+                      - <<: *nutrition_macro_base
+                        unit: *nutrition_macro_unit
+                        steps: *nutrition_total_steps
+                        column: 2
+                        goal_column: 8
+                        label: Fats
+                        icon: mdi:oil
+                        goal: input_number.nutrition_goal_fats
+                        today: sensor.nutrition_today_fats
+                      # Logged in Notion with the meals. Drinking more than the goal is fine, so no red. Days before water was
+                      # logged don't count
+                      - <<: *nutrition_macro_base
+                        column: 6
+                        goal_column: 11
+                        label: Water
+                        unit: ml
+                        icon: mdi:cup-water
+                        goal: input_number.nutrition_goal_water
+                        today: sensor.nutrition_today_water
+                        steps: {0: blue, 100: green}
+                        skip_zero: true
+                  - type: heading
+                    heading: Goals
+                    heading_style: subtitle
+                  # A day runs from 04:00 to 04:00. Over 115 % sends a notification, over 150 % one about a likely wrong entry
+                  # Tap a goal to change it
+                  - &nutrition_goal
+                    <<: &nutrition_goal_base
+                      <<: *info_base
+                      type: *info_type
+                      tap_action: *info_tap_action
+                      secondary: "{{ states(entity) | int(0) }} {{ state_attr(entity, 'unit_of_measurement') }}"
+                      icon: mdi:target
+                      color: grey
+                    entity: input_number.nutrition_goal_kcal
+                    primary: Calories goal
+                    grid_options:
+                      columns: 12
+                      rows: 1
+                  - type: grid
+                    columns: 2
+                    square: false
+                    cards:
+                      - &nutrition_goal_small
+                        <<: &nutrition_goal_small_base
+                          <<: *nutrition_goal_base
+                          grid_options:
+                            columns: 6
+                            rows: 1
+                        entity: input_number.nutrition_goal_proteins
+                        primary: Proteins goal
+                      - <<: *nutrition_goal_small_base
+                        entity: input_number.nutrition_goal_carbohydrates
+                        primary: Carbs goal
+                      - <<: *nutrition_goal_small_base
+                        entity: input_number.nutrition_goal_fats
+                        primary: Fats goal
+                      - <<: *nutrition_goal_small_base
+                        entity: input_number.nutrition_goal_water
+                        primary: Water goal
+                  - type: heading
+                    heading: Charts
+                    heading_style: subtitle
+                  - <<: &daily_chart
+                      type: custom:frog-daily-chart
+                      range: input_select.wellness_range
+                    title: Calories
+                    info: >-
+                      The dashed line is each day's own calories goal, on every day. Only full days are drawn: a day whose eaten calories are 75–200 % of that day's calories goal. Others are most
+                      likely not all logged, or logged wrong. Today is always drawn. Burned is what each source shows at the end of
+                      the day. Health Connect gets it from Fitbit, which counts the whole day's resting burn from midnight, so its
+                      line starts the day at about 1,800 kcal. Google is Google Health's own daily total, on Day added up hour by
+                      hour
+                    updated: sensor.nutrition_last_read
+                    # Day adds up the meals at their times and shows the burned totals every 5 minutes
+                    sheet: &calories_sheet
+                      source: sensor.calories_sheet
+                      date_column: 0
+                      keep_column: 5
+                      updated: sensor.nutrition_last_read
+                    series:
+                      - column: 1
+                        name: Eaten
+                        unit: kcal
+                        color: "#f59e0b"
+                        bar: true
+                      # nutrition-sync keeps the goal each day had
+                      - column: 7
+                        all_days: true
+                        dashed: true
+                        day:
+                          daily: true
+                          fallback: input_number.nutrition_goal_kcal
+                        name: Goal
+                        unit: kcal
+                        color: "#a3a3a3"
+                      # Two sources while we compare them; the watch's own count was left out, it misses the time off the wrist
+                      - entity: sensor.pixel_7_total_calories_burned
+                        stat: state
+                        name: Burned (Health Connect)
+                        unit: kcal
+                        color: "#a855f7"
+                        bar: true
+                        skip_today: true
+                      - health: burned_kcal
+                        day:
+                          health: burned
+                        name: Burned (Google)
+                        unit: kcal
+                        color: "#14b8a6"
+                        bar: true
+                        skip_today: true
+                  - <<: *daily_chart
+                    title: Macros
+                    info: >-
+                      Only full days are drawn: a day whose eaten calories are 75–200 % of that day's calories goal. Others are most
+                      likely not all logged, or logged wrong. Today is always drawn. The dashed lines are each day's own goals
+                    sheet: *calories_sheet
+                    stack: true
+                    series:
+                      - column: 2
+                        bar: true
+                        name: Fats
+                        unit: g
+                        color: "#eab308"
+                      - column: 3
+                        bar: true
+                        name: Proteins
+                        unit: g
+                        color: "#ef4444"
+                      - column: 4
+                        bar: true
+                        name: Carbohydrates
+                        unit: g
+                        color: "#3b82f6"
+                      # Each day's own goals, the same colours
+                      - &macro_goal
+                        <<: &macro_goal_base
+                          all_days: true
+                          dashed: true
+                          width: 1
+                          unit: g
+                        column: 8
+                        day:
+                          daily: true
+                          fallback: input_number.nutrition_goal_fats
+                        name: Fats goal
+                        color: "#eab308"
+                      - <<: *macro_goal_base
+                        column: 9
+                        day:
+                          daily: true
+                          fallback: input_number.nutrition_goal_proteins
+                        name: Proteins goal
+                        color: "#ef4444"
+                      - <<: *macro_goal_base
+                        column: 10
+                        day:
+                          daily: true
+                          fallback: input_number.nutrition_goal_carbohydrates
+                        name: Carbohydrates goal
+                        color: "#3b82f6"
           # Daily graphs from www/daily-chart.js. Body values come from Health Connect through the Pixel 7 app, sleep stages,
           # workouts and the heart values from Google Health through nutrition-sync
-          - type: heading
-            heading: Body
-            icon: mdi:human
-          # Last value of each measure and the day it was taken, from the Health Connect sensor's date
-          - &body_measure
-            <<: &body_measure_base
-              <<: *info_base
-              type: *info_type
-              tap_action: *info_tap_action
-              secondary: >-
-                {% set date = state_attr('sensor.pixel_7_' ~ entity.split('health_')[1], 'date') %}
-                {% if has_value(entity) %}{{ states(entity) }} {{ state_attr(entity, 'unit_of_measurement') }}{{ ' · ' ~ as_local(as_datetime(date)).strftime('%d.%m') if date }}{% else %}No data{% endif %}
-              grid_options:
-                columns: 6
-                rows: 1
-            entity: sensor.health_weight
-            primary: Weight
-            icon: mdi:scale-bathroom
-            color: light-blue
-          - <<: *body_measure_base
-            entity: sensor.health_body_water_mass
-            primary: Body water
-            icon: mdi:water
-            color: light-blue
-          - <<: *body_measure_base
-            entity: sensor.health_bone_mass
-            primary: Bone mass
-            icon: mdi:bone
-            color: light-blue
-          - <<: *body_measure_base
-            entity: sensor.health_body_fat
-            primary: Body fat
-            icon: mdi:water-percent
-            color: light-blue
-          - <<: *daily_chart
-            title: Body composition
-            info: A measurement more than 10 % off the previous one is skipped, most likely a wrong weighing
-            # A day is the average of that day's measurements, Day steps at each new value
-            series:
-              - entity: sensor.health_weight
-                stat: mean
-                max_jump: 0.1
-                measured:
-                  sum: sensor.health_weight_measured_sum
-                  count: sensor.health_weight_measured_count
-                day:
-                  history: sensor.health_weight
-                name: Weight
-                unit: kg
-                color: "#14b8a6"
-              - entity: sensor.health_body_water_mass
-                stat: mean
-                max_jump: 0.1
-                measured:
-                  sum: sensor.health_body_water_measured_sum
-                  count: sensor.health_body_water_measured_count
-                day:
-                  history: sensor.health_body_water_mass
-                name: Body water
-                unit: kg
-                color: "#3b82f6"
-              - entity: sensor.health_bone_mass
-                stat: mean
-                max_jump: 0.1
-                measured:
-                  sum: sensor.health_bone_mass_measured_sum
-                  count: sensor.health_bone_mass_measured_count
-                day:
-                  history: sensor.health_bone_mass
-                name: Bone mass
-                unit: kg
-                color: "#a3a3a3"
-              - entity: sensor.health_body_fat
-                stat: mean
-                max_jump: 0.1
-                measured:
-                  sum: sensor.health_body_fat_measured_sum
-                  count: sensor.health_body_fat_measured_count
-                day:
-                  history: sensor.health_body_fat
-                name: Body fat
-                unit: "%"
-                color: "#f59e0b"
-                axis: right
+          - type: custom:expander-card
+            storage-id: wellness_body
+            expanded: false
+            title-card-clickable: true
+            grid_options:
+              columns: full
+            title-card:
+              type: heading
+              heading: Body composition
+              icon: mdi:human
+            cards:
+              - type: vertical-stack
+                cards:
+                  - type: grid
+                    columns: 2
+                    square: false
+                    cards:
+                      # Last value of each measure and the day it was taken, from the Health Connect sensor's date
+                      - &body_measure
+                        <<: &body_measure_base
+                          <<: *info_base
+                          type: *info_type
+                          tap_action: *info_tap_action
+                          secondary: >-
+                            {% set date = state_attr('sensor.pixel_7_' ~ entity.split('health_')[1], 'date') %}
+                            {% if has_value(entity) %}{{ states(entity) }} {{ state_attr(entity, 'unit_of_measurement') }}{{ ' · ' ~ as_local(as_datetime(date)).strftime('%d.%m') if date }}{% else %}No data{% endif %}
+                          grid_options:
+                            columns: 6
+                            rows: 1
+                        entity: sensor.health_weight
+                        primary: Weight
+                        icon: mdi:scale-bathroom
+                        color: light-blue
+                      - <<: *body_measure_base
+                        entity: sensor.health_body_water_mass
+                        primary: Body water
+                        icon: mdi:water
+                        color: light-blue
+                      - <<: *body_measure_base
+                        entity: sensor.health_bone_mass
+                        primary: Bone mass
+                        icon: mdi:bone
+                        color: light-blue
+                      - <<: *body_measure_base
+                        entity: sensor.health_body_fat
+                        primary: Body fat
+                        icon: mdi:water-percent
+                        color: light-blue
+                  - <<: *daily_chart
+                    title: Body composition
+                    info: A measurement more than 10 % off the previous one is skipped, most likely a wrong weighing
+                    # A day is the average of that day's measurements, Day steps at each new value
+                    series:
+                      - entity: sensor.health_weight
+                        stat: mean
+                        max_jump: 0.1
+                        measured:
+                          sum: sensor.health_weight_measured_sum
+                          count: sensor.health_weight_measured_count
+                        day:
+                          history: sensor.health_weight
+                        name: Weight
+                        unit: kg
+                        color: "#14b8a6"
+                      - entity: sensor.health_body_water_mass
+                        stat: mean
+                        max_jump: 0.1
+                        measured:
+                          sum: sensor.health_body_water_measured_sum
+                          count: sensor.health_body_water_measured_count
+                        day:
+                          history: sensor.health_body_water_mass
+                        name: Body water
+                        unit: kg
+                        color: "#3b82f6"
+                      - entity: sensor.health_bone_mass
+                        stat: mean
+                        max_jump: 0.1
+                        measured:
+                          sum: sensor.health_bone_mass_measured_sum
+                          count: sensor.health_bone_mass_measured_count
+                        day:
+                          history: sensor.health_bone_mass
+                        name: Bone mass
+                        unit: kg
+                        color: "#a3a3a3"
+                      - entity: sensor.health_body_fat
+                        stat: mean
+                        max_jump: 0.1
+                        measured:
+                          sum: sensor.health_body_fat_measured_sum
+                          count: sensor.health_body_fat_measured_count
+                        day:
+                          history: sensor.health_body_fat
+                        name: Body fat
+                        unit: "%"
+                        color: "#f59e0b"
+                        axis: right
 
       - type: grid
         cards:
           - type: custom:bubble-card
             card_type: separator
-            name: Activity
+            name: Activity & heart
             icon: mdi:walk
             grid_options:
               columns: full
-          - <<: *daily_chart
-            title: Steps
-            series:
-              # The phone counts only while carried, the watch only while worn
-              - entity: [sensor.pixel_7_daily_steps, sensor.google_pixel_watch_daily_steps]
-                stat: change
-                name: Steps
-                color: "#22c55e"
-                bar: true
-            grid_options:
-              columns: 12
-          # From Google Health through nutrition-sync
-          - <<: *daily_chart
-            title: Exercise, min
-            info: >-
-              Exercise is the active minutes of the workouts. Active zone minutes count a minute in the fat burn zone once
-              and in the cardio or peak zone twice. The bars are the minutes in each heart rate zone, all day, on the right
-              scale
-            health_note: No Google data yet, nutrition-sync reads it every 5 minutes
-            updated: sensor.nutrition_last_read
-            stack: true
-            series:
-              - health: exercise_min
-                day:
-                  health: exercise
-                name: Exercise
-                unit: min
-                color: "#f97316"
-              - health: azm.total
-                day: false
-                name: Active zone minutes
-                unit: min
-                color: "#ec4899"
-              - &zone_series
-                <<: &zone_series_base
-                  day: false
-                  unit: min
-                  bar: true
-                  axis: right
-                health: hr_zone_min.light
-                name: Light zone
-                color: "#fde68a"
-              - <<: *zone_series_base
-                health: hr_zone_min.moderate
-                name: Moderate zone
-                color: "#fb923c"
-              - <<: *zone_series_base
-                health: hr_zone_min.vigorous
-                name: Vigorous zone
-                color: "#ef4444"
-              - <<: *zone_series_base
-                health: hr_zone_min.peak
-                name: Peak zone
-                color: "#7f1d1d"
-            grid_options:
-              columns: 12
-          # When sleep and workouts happened, on one line, for the same period as the charts. At most 31 days
-          - type: custom:frog-activity-timeline
-            title: Sleep & Exercise timeline
-            info: >-
-              Sleep comes from Google Health first: it has sleep stages, but only for nights you wear the watch. Then from
-              the watch state, then from Health Connect (the phone's sleep detection). Workouts come from Google Health,
-              hover one for its details
-            range: input_select.wellness_range
-            updated: sensor.nutrition_last_read
-            activity: &activity
-              watch: sensor.google_pixel_watch_activity_state
-              sleep: sensor.pixel_7_sleep_segment
-              health: true
-
-          # Standing at the desk, from HA's own desk commands (packages/standing.yaml): the desk can't report its height
-          - type: heading
-            heading: Standing
-            icon: mdi:human-handsup
-          - type: custom:frog-standing-total
-            range: input_select.wellness_range
-            entity: sensor.desk_standing_today
-            goal: sensor.desk_standing_goal
-            hours: 8
+          - type: custom:expander-card
+            storage-id: wellness_activity_sleep
+            expanded: false
+            title-card-clickable: true
             grid_options:
               columns: full
-              rows: 1
-          - <<: *daily_chart
-            title: Standing, h
-            info: >-
-              Time with the desk up, from HA's own up and down commands: the desk reports only its child lock, not its
-              height. Up counts only while the desk is online; it lasts until the next down, online or not. Moves with
-              the desk's buttons or the Tuya app are not seen. Day shows when the desk was up
-            day_timeline:
-              entity: binary_sensor.desk_standing
-              state: "on"
-              name: Desk up
-              color: "#10b981"
-            series:
-              - entity: sensor.desk_standing_today
-                stat: max
-                name: Standing
-                unit: h
-                color: "#10b981"
-                bar: true
-
-          - type: heading
-            heading: Sleep
-            icon: mdi:sleep
-          - <<: *daily_chart
-            title: Sleep, h
-            info: >-
-              Nights with the watch on have stages from Google Health: Deep, REM and Light. Other nights are one block,
-              from the watch state or Health Connect (the phone's sleep detection). Awake time is not counted
-            # Hours asleep per calendar day. Days older than 31 days are the Health Connect night on the day it ended
-            activity: *activity
-            updated: sensor.nutrition_last_read
-            stack: true
-            series:
-              - &stage_series
-                <<: &stage_series_base
-                  scale: 0.0166667
-                  day: false
-                  unit: h
-                  bar: true
-                health: sleep.deep_min
-                name: Deep
-                color: "#4c1d95"
-              - <<: *stage_series_base
-                health: sleep.rem_min
-                name: REM
-                color: "#7c3aed"
-              - <<: *stage_series_base
-                health: sleep.light_min
-                name: Light
-                color: "#a78bfa"
-              - sleep: true
-                unstaged: true
-                entity: sensor.health_sleep
-                stat: max
-                name: Asleep (no stages)
-                unit: h
-                color: "#8b5cf6"
-                bar: true
-
-          - type: heading
-            heading: Heart
-            icon: mdi:heart-pulse
-          - <<: *daily_chart
-            title: Heart rate, bpm
-            # Daily values from the watch sensor. Day is Google Health's average per minute, it comes some minutes late
-            updated: sensor.nutrition_last_read
-            series:
-              - entity: sensor.google_pixel_watch_heart_rate
-                stat: max
-                day: false
-                name: Max
-                unit: bpm
-                color: "#f87171"
-              - entity: sensor.google_pixel_watch_heart_rate
-                stat: mean
-                day:
-                  health: heart_rate
-                name: Average
-                unit: bpm
-                color: "#ef4444"
-              - entity: sensor.google_pixel_watch_heart_rate
-                stat: min
-                day: false
-                name: Lowest
-                unit: bpm
-                color: "#991b1b"
-          - <<: *daily_chart
-            title: Resting heart rate & HRV
-            info: >-
-              Google Health's daily values. HRV (heart rate variability) is measured only during sleep with the watch on,
-              so it is empty on other days
-            day_note: Daily values, see Week or longer
-            health_note: No Google data yet, nutrition-sync reads it every 5 minutes
-            series:
-              - health: resting_hr
-                name: Resting
-                unit: bpm
-                color: "#dc2626"
-              - health: hrv_ms
-                name: HRV
-                unit: ms
-                color: "#0ea5e9"
-                axis: right
+            title-card:
+              type: heading
+              heading: Activity & sleep
+              icon: mdi:walk
+            cards:
+              - type: vertical-stack
+                cards:
+                  - type: heading
+                    heading: Activity
+                    heading_style: subtitle
+                  - <<: *daily_chart
+                    title: Steps
+                    series:
+                      # The phone counts only while carried, the watch only while worn
+                      - entity: [sensor.pixel_7_daily_steps, sensor.google_pixel_watch_daily_steps]
+                        stat: change
+                        name: Steps
+                        color: "#22c55e"
+                        bar: true
+                    grid_options:
+                      columns: 12
+                  # From Google Health through nutrition-sync
+                  - <<: *daily_chart
+                    title: Exercise, min
+                    info: >-
+                      Exercise is the active minutes of the workouts. Active zone minutes count a minute in the fat burn zone once
+                      and in the cardio or peak zone twice. The bars are the minutes in each heart rate zone, all day, on the right
+                      scale
+                    health_note: No Google data yet, nutrition-sync reads it every 5 minutes
+                    updated: sensor.nutrition_last_read
+                    stack: true
+                    series:
+                      - health: exercise_min
+                        day:
+                          health: exercise
+                        name: Exercise
+                        unit: min
+                        color: "#f97316"
+                      - health: azm.total
+                        day: false
+                        name: Active zone minutes
+                        unit: min
+                        color: "#ec4899"
+                      - &zone_series
+                        <<: &zone_series_base
+                          day: false
+                          unit: min
+                          bar: true
+                          axis: right
+                        health: hr_zone_min.light
+                        name: Light zone
+                        color: "#fde68a"
+                      - <<: *zone_series_base
+                        health: hr_zone_min.moderate
+                        name: Moderate zone
+                        color: "#fb923c"
+                      - <<: *zone_series_base
+                        health: hr_zone_min.vigorous
+                        name: Vigorous zone
+                        color: "#ef4444"
+                      - <<: *zone_series_base
+                        health: hr_zone_min.peak
+                        name: Peak zone
+                        color: "#7f1d1d"
+                    grid_options:
+                      columns: 12
+                  # When sleep and workouts happened, on one line, for the same period as the charts. At most 31 days
+                  - type: custom:frog-activity-timeline
+                    title: Sleep & Exercise timeline
+                    info: >-
+                      Sleep comes from Google Health first: it has sleep stages, but only for nights you wear the watch. Then from
+                      the watch state, then from Health Connect (the phone's sleep detection). Workouts come from Google Health,
+                      hover one for its details
+                    range: input_select.wellness_range
+                    updated: sensor.nutrition_last_read
+                    activity: &activity
+                      watch: sensor.google_pixel_watch_activity_state
+                      sleep: sensor.pixel_7_sleep_segment
+                      health: true
+                  # Standing at the desk, from HA's own desk commands (packages/standing.yaml): the desk can't report its height
+                  - type: heading
+                    heading: Standing
+                    heading_style: subtitle
+                  - type: custom:frog-standing-total
+                    range: input_select.wellness_range
+                    entity: sensor.desk_standing_today
+                    goal: sensor.desk_standing_goal
+                    hours: 8
+                    grid_options:
+                      columns: full
+                      rows: 1
+                  - <<: *daily_chart
+                    title: Standing, h
+                    info: >-
+                      Time with the desk up, from HA's own up and down commands: the desk reports only its child lock, not its
+                      height. Up counts only while the desk is online; it lasts until the next down, online or not. Moves with
+                      the desk's buttons or the Tuya app are not seen. Day shows when the desk was up
+                    day_timeline:
+                      entity: binary_sensor.desk_standing
+                      state: "on"
+                      name: Desk up
+                      color: "#10b981"
+                    series:
+                      - entity: sensor.desk_standing_today
+                        stat: max
+                        name: Standing
+                        unit: h
+                        color: "#10b981"
+                        bar: true
+                  - type: heading
+                    heading: Sleep
+                    heading_style: subtitle
+                  - <<: *daily_chart
+                    title: Sleep, h
+                    info: >-
+                      Nights with the watch on have stages from Google Health: Deep, REM and Light. Other nights are one block,
+                      from the watch state or Health Connect (the phone's sleep detection). Awake time is not counted
+                    # Hours asleep per calendar day. Days older than 31 days are the Health Connect night on the day it ended
+                    activity: *activity
+                    updated: sensor.nutrition_last_read
+                    stack: true
+                    series:
+                      - &stage_series
+                        <<: &stage_series_base
+                          scale: 0.0166667
+                          day: false
+                          unit: h
+                          bar: true
+                        health: sleep.deep_min
+                        name: Deep
+                        color: "#4c1d95"
+                      - <<: *stage_series_base
+                        health: sleep.rem_min
+                        name: REM
+                        color: "#7c3aed"
+                      - <<: *stage_series_base
+                        health: sleep.light_min
+                        name: Light
+                        color: "#a78bfa"
+                      - sleep: true
+                        unstaged: true
+                        entity: sensor.health_sleep
+                        stat: max
+                        name: Asleep (no stages)
+                        unit: h
+                        color: "#8b5cf6"
+                        bar: true
+          - type: custom:expander-card
+            storage-id: wellness_heart
+            expanded: false
+            title-card-clickable: true
+            grid_options:
+              columns: full
+            title-card:
+              type: heading
+              heading: Heart
+              icon: mdi:heart-pulse
+            cards:
+              - type: vertical-stack
+                cards:
+                  - <<: *daily_chart
+                    title: Heart rate, bpm
+                    # Daily values from the watch sensor. Day is Google Health's average per minute, it comes some minutes late
+                    updated: sensor.nutrition_last_read
+                    series:
+                      - entity: sensor.google_pixel_watch_heart_rate
+                        stat: max
+                        day: false
+                        name: Max
+                        unit: bpm
+                        color: "#f87171"
+                      - entity: sensor.google_pixel_watch_heart_rate
+                        stat: mean
+                        day:
+                          health: heart_rate
+                        name: Average
+                        unit: bpm
+                        color: "#ef4444"
+                      - entity: sensor.google_pixel_watch_heart_rate
+                        stat: min
+                        day: false
+                        name: Lowest
+                        unit: bpm
+                        color: "#991b1b"
+                  - <<: *daily_chart
+                    title: Resting heart rate & HRV
+                    info: >-
+                      Google Health's daily values. HRV (heart rate variability) is measured only during sleep with the watch on,
+                      so it is empty on other days
+                    day_note: Daily values, see Week or longer
+                    health_note: No Google data yet, nutrition-sync reads it every 5 minutes
+                    series:
+                      - health: resting_hr
+                        name: Resting
+                        unit: bpm
+                        color: "#dc2626"
+                      - health: hrv_ms
+                        name: HRV
+                        unit: ms
+                        color: "#0ea5e9"
+                        axis: right
 
   # Guests see only this view (custom-sidebar-config.yaml hides the rest of the sidebar for them).
   # It hides things, it doesn't block them: a guest can still reach any entity through the API
