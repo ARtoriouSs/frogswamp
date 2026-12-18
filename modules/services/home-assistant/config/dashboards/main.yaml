@@ -2848,7 +2848,7 @@ views:
                         <<: *scene_base
                         color: *scene_color
                         entity: script.blinds_slats_open
-                        primary: Blinds ^
+                        primary: Blinds ↑
                         icon: mdi:blinds-open
                         tap_action:
                           action: perform-action
@@ -2859,7 +2859,7 @@ views:
                         <<: *scene_base
                         color: *scene_color
                         entity: script.blinds_slats_close
-                        primary: Blinds v
+                        primary: Blinds ↓
                         icon: mdi:blinds
                         tap_action:
                           action: perform-action
@@ -10691,6 +10691,7 @@ views:
                   - type: heading
                     heading: Temperature
                     heading_style: subtitle
+                  - *temperature
                   - type: grid
                     columns: 3
                     square: false
@@ -10791,8 +10792,18 @@ views:
                         grid_options:
                           columns: 6
                           rows: 1
-          - *window_living_room_balcony
-          - *window_living_room_kitchen
+                  - type: heading
+                    heading: Windows
+                    heading_style: subtitle
+                  - type: grid
+                    columns: 2
+                    square: false
+                    cards:
+                      - *window_living_room_balcony
+                      - *window_living_room_kitchen
+                  - <<: *window_bedroom_base
+                    entity: binary_sensor.office_window_sensor_contact
+                    primary: Office window
           - type: custom:expander-card
             storage-id: guest_blinds
             expanded: false
@@ -10978,49 +10989,57 @@ views:
                     show_current: false
                     grid_options:
                       columns: full
-          - *rain_chance
-          - *rain_map
-          - *sun
-          - <<: *sun_base
-            primary: Sunset
-            secondary: >-
-              {% set time = as_local(as_datetime(state_attr(entity, 'next_setting'))) %}
-              {{ time.strftime('%H:%M') }}{{ ' tomorrow' if time.date() != now().date() }}
-            icon: mdi:weather-sunset-down
-            color: deep-purple
-          - type: heading
-            heading: Air · GIOŚ Grochowska
-            heading_style: subtitle
-          - *air_quality
-          - *pollutant
-          - <<: *pollutant_base
-            entity: sensor.air_quality_pm10
-            primary: PM10
-            icon: mdi:blur-radial
-          - <<: *pollutant_base
-            entity: sensor.air_quality_nitrogen_dioxide
-            primary: NO₂
-            icon: mdi:car-side
-          - type: heading
-            heading: Temperature
-            heading_style: subtitle
-          - <<: *temperature_base
-            entity: *temperature_entity
-            primary: *temperature_primary
-            secondary: *temperature_secondary
-            icon: *temperature_icon
-            tap_action: *temperature_tap_action
-            color: *temperature_color
+          - type: custom:expander-card
+            storage-id: guest_weather
+            expanded: false
+            title-card-clickable: true
             grid_options:
-              columns: 6
-              rows: 1
-          - <<: *room_temperature_base
-            entity: weather.forecast_home_assistant
-            primary: Outside
-            vertical: false
-            secondary: "{{ state_attr(entity, 'temperature') }} °C"
-            icon: mdi:weather-partly-cloudy
-            color: light-blue
+              columns: full
+            title-card:
+              type: heading
+              heading: Weather
+              icon: mdi:weather-rainy
+            cards:
+              - type: vertical-stack
+                cards:
+                  - *rain_chance
+                  - *rain_map
+                  - type: grid
+                    columns: 2
+                    square: false
+                    cards:
+                      - *sun
+                      - <<: *sun_base
+                        primary: Sunset
+                        secondary: >-
+                          {% set time = as_local(as_datetime(state_attr(entity, 'next_setting'))) %}
+                          {{ time.strftime('%H:%M') }}{{ ' tomorrow' if time.date() != now().date() }}
+                        icon: mdi:weather-sunset-down
+                        color: deep-purple
+          - type: custom:expander-card
+            storage-id: guest_air_quality
+            expanded: false
+            title-card-clickable: true
             grid_options:
-              columns: 6
-              rows: 1
+              columns: full
+            title-card:
+              type: heading
+              heading: Air Quality · GIOŚ Grochowska
+              icon: mdi:air-filter
+            cards:
+              - type: vertical-stack
+                cards:
+                  - *air_quality
+                  - type: grid
+                    columns: 3
+                    square: false
+                    cards:
+                      - *pollutant
+                      - <<: *pollutant_base
+                        entity: sensor.air_quality_pm10
+                        primary: PM10
+                        icon: mdi:blur-radial
+                      - <<: *pollutant_base
+                        entity: sensor.air_quality_nitrogen_dioxide
+                        primary: NO₂
+                        icon: mdi:car-side
