@@ -10658,8 +10658,99 @@ views:
         cards:
           - type: custom:bubble-card
             card_type: separator
-            name: Living room
-            icon: mdi:sofa
+            name: Light & Media
+            icon: mdi:lightbulb-group
+            grid_options:
+              columns: full
+          - type: custom:expander-card
+            storage-id: guest_blinds
+            expanded: false
+            title-card-clickable: true
+            grid_options:
+              columns: full
+            title-card:
+              type: heading
+              heading: Blinds
+              icon: mdi:blinds
+            cards:
+              - type: vertical-stack
+                cards:
+                  - *blinds_card
+                  - type: grid
+                    columns: 2
+                    square: false
+                    cards:
+                      - *scene
+                      - *blinds_open_card
+                      - *blinds_toggle_balcony_card
+                      - *blinds_stop_card
+                      - *blinds_slats_open_card
+                      - *blinds_slats_close_card
+          - type: heading
+            heading: TV
+            heading_style: subtitle
+          - *player
+          - <<: *movie_mode_inner
+            grid_options:
+              columns: 12
+              rows: 1
+          - type: heading
+            heading: PS5
+            heading_style: subtitle
+          - *ps5_power
+          - *ps5_game
+          - *game_mode
+          - type: heading
+            heading: Coffee machine
+            heading_style: subtitle
+          - *coffee_power
+          - *coffee_power_on
+          - *coffee_make
+          - *coffee_drink
+          - *coffee_strength
+          - *coffee_aroma
+          - *coffee_taste
+          - *coffee_amount
+          - *coffee_milk
+          - *coffee_two_cups
+          - *coffee_button
+          - <<: *coffee_rinse_milk_inner
+            grid_options:
+              columns: 12
+              rows: 1
+
+      - type: grid
+        cards:
+          - type: custom:bubble-card
+            card_type: separator
+            name: Appliances
+            icon: mdi:washing-machine
+            grid_options:
+              columns: full
+          - type: custom:mushroom-template-card
+            entity: vacuum.roborock_qrevo_5ae
+            primary: Robot vacuum
+            secondary: "{{ state_translated('sensor.roborock_qrevo_5ae_status') if has_value(entity) else 'Unavailable' }}"
+            icon: mdi:robot-vacuum
+            color: "{{ 'green' if is_state('binary_sensor.roborock_qrevo_5ae_cleaning', 'on') else 'blue' }}"
+            features_position: bottom
+            features:
+              - type: vacuum-commands
+                commands:
+                  - stop
+                  - return_home
+            grid_options:
+              columns: 12
+              rows: 2
+            tap_action:
+              action: none
+
+      - type: grid
+        cards:
+          - type: custom:bubble-card
+            card_type: separator
+            name: Climate
+            icon: mdi:thermometer
             grid_options:
               columns: full
           - type: custom:expander-card
@@ -10792,175 +10883,14 @@ views:
                     entity: binary_sensor.office_window_sensor_contact
                     primary: Office window
           - type: custom:expander-card
-            storage-id: guest_blinds
+            storage-id: guest_weather
             expanded: false
             title-card-clickable: true
             grid_options:
               columns: full
             title-card:
               type: heading
-              heading: Blinds
-              icon: mdi:blinds
-            cards:
-              - type: vertical-stack
-                cards:
-                  - *blinds_card
-                  - type: grid
-                    columns: 2
-                    square: false
-                    cards:
-                      - *scene
-                      - *blinds_open_card
-                      - *blinds_toggle_balcony_card
-                      - *blinds_stop_card
-                      - *blinds_slats_open_card
-                      - *blinds_slats_close_card
-          - type: heading
-            heading: TV
-            heading_style: subtitle
-          - *player
-          - <<: *movie_mode_inner
-            grid_options:
-              columns: 12
-              rows: 1
-          - type: heading
-            heading: PS5
-            heading_style: subtitle
-          - *ps5_power
-          - *ps5_game
-          - *game_mode
-          - type: heading
-            heading: Coffee machine
-            heading_style: subtitle
-          - *coffee_power
-          - *coffee_power_on
-          - *coffee_make
-          - *coffee_drink
-          - *coffee_strength
-          - *coffee_aroma
-          - *coffee_taste
-          - *coffee_amount
-          - *coffee_milk
-          - *coffee_two_cups
-          - *coffee_button
-          - <<: *coffee_rinse_milk_inner
-            grid_options:
-              columns: 12
-              rows: 1
-
-      - type: grid
-        cards:
-          - type: custom:bubble-card
-            card_type: separator
-            name: Office
-            icon: mdi:chair-rolling
-            grid_options:
-              columns: full
-          - type: heading
-            heading: Climate
-            heading_style: subtitle
-          - <<: *temperature_base
-            grid_options: *temperature_grid_options
-            tap_action: *temperature_tap_action
-            color: *temperature_color
-            entity: sensor.room_temperature_office
-            primary: Temperature
-            secondary: *room_temperature_secondary
-            icon: mdi:thermometer
-          - <<: *room_boost_office_base
-            primary: *room_boost_living_room_primary
-            features_position: *room_boost_living_room_features_position
-            grid_options:
-              columns: 12
-              rows: 1
-          - *window_office
-          - type: heading
-            heading: Guest bathroom
-            icon: mdi:shower
-          - type: heading
-            heading: Climate
-            heading_style: subtitle
-          - type: custom:mushroom-template-card
-            entity: sensor.room_temperature_guest_bathroom
-            primary: Temperature
-            secondary: *room_temperature_secondary
-            icon: mdi:thermometer
-            color: "{{ 'disabled' if states(entity) | float(none) is none else 'light-blue' }}"
-            grid_options:
-              columns: 12
-              rows: 1
-            tap_action:
-              action: more-info
-          - <<: *room_boost_guest_bathroom_base
-            primary: *room_boost_living_room_primary
-            features_position: *room_boost_living_room_features_position
-            grid_options:
-              columns: 12
-              rows: 1
-          - <<: *toggle_base
-            secondary: *toggle_secondary
-            vertical: *toggle_vertical
-            tap_action: *toggle_tap_action
-            hold_action: *toggle_hold_action
-            type: *toggle_type
-            entity: switch.guest_floor_warming
-            primary: Floor warming
-            icon: mdi:heating-coil
-            color: "{{ 'deep-orange' if is_state(entity, 'on') else 'disabled' }}"
-            grid_options:
-              columns: 6
-              rows: 3
-          - <<: *timed_floor_guest_base
-            vertical: *timed_towel_master_vertical
-            features_position: *timed_towel_master_features_position
-            grid_options:
-              columns: 6
-              rows: 3
-          - <<: *timed_towel_guest_base
-            primary: *timed_towel_master_primary
-            vertical: *timed_towel_master_vertical
-            features_position: *timed_towel_master_features_position
-            grid_options:
-              columns: 12
-              rows: 3
-          - type: heading
-            heading: Hall
-            icon: mdi:wardrobe-outline
-          - type: custom:mushroom-template-card
-            entity: vacuum.roborock_qrevo_5ae
-            primary: Robot vacuum
-            secondary: "{{ state_translated('sensor.roborock_qrevo_5ae_status') if has_value(entity) else 'Unavailable' }}"
-            icon: mdi:robot-vacuum
-            color: "{{ 'green' if is_state('binary_sensor.roborock_qrevo_5ae_cleaning', 'on') else 'blue' }}"
-            features_position: bottom
-            features:
-              - type: vacuum-commands
-                commands:
-                  - stop
-                  - return_home
-            grid_options:
-              columns: 12
-              rows: 2
-            tap_action:
-              action: none
-
-      - type: grid
-        cards:
-          - type: custom:bubble-card
-            card_type: separator
-            name: Weather
-            icon: mdi:weather-partly-cloudy
-            grid_options:
-              columns: full
-          - type: custom:expander-card
-            storage-id: guest_forecast
-            expanded: false
-            title-card-clickable: true
-            grid_options:
-              columns: full
-            title-card:
-              type: heading
-              heading: Forecast
+              heading: Weather
               icon: mdi:weather-partly-cloudy
             cards:
               - type: vertical-stack
@@ -10976,19 +10906,6 @@ views:
                     show_current: false
                     grid_options:
                       columns: full
-          - type: custom:expander-card
-            storage-id: guest_weather
-            expanded: false
-            title-card-clickable: true
-            grid_options:
-              columns: full
-            title-card:
-              type: heading
-              heading: Weather
-              icon: mdi:weather-rainy
-            cards:
-              - type: vertical-stack
-                cards:
                   - *rain_chance
                   - *rain_map
                   - type: grid
