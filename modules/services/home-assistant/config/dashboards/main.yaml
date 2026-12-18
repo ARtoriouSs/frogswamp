@@ -1084,6 +1084,26 @@ views:
                 columns: 3
                 square: false
                 cards:
+                  # The TV itself
+                  - type: custom:bubble-card
+                    card_type: empty-column
+                  - &tv_key
+                    <<: &tv_key_base
+                      type: custom:mushroom-template-card
+                      entity: remote.living_room_philips_tv
+                      color: purple
+                      vertical: true
+                      hold_action:
+                        action: none
+                    primary: Settings
+                    icon: mdi:cog
+                    tap_action:
+                      action: perform-action
+                      perform_action: remote.send_command
+                      target:
+                        entity_id: remote.living_room_philips_tv
+                      data:
+                        command: SETTINGS
                   - type: custom:mushroom-template-card
                     entity: remote.living_room_philips_tv
                     primary: Power
@@ -1097,33 +1117,38 @@ views:
                       perform_action: remote.toggle
                       target:
                         entity_id: remote.living_room_philips_tv
-                  - &tv_key
-                    <<: &tv_key_base
-                      type: custom:mushroom-template-card
-                      entity: remote.living_room_philips_tv
-                      color: purple
-                      vertical: true
-                      hold_action:
-                        action: none
-                    primary: Play / pause
-                    icon: mdi:play-pause
-                    tap_action:
-                      action: perform-action
-                      perform_action: remote.send_command
-                      target:
-                        entity_id: remote.living_room_philips_tv
-                      data:
-                        command: MEDIA_PLAY_PAUSE
+                  # Apps
                   - <<: *tv_key_base
-                    primary: Mute
-                    icon: mdi:volume-mute
+                    primary: YouTube
+                    icon: mdi:youtube
+                    tap_action:
+                      action: perform-action
+                      perform_action: remote.turn_on
+                      target:
+                        entity_id: remote.living_room_philips_tv
+                      data:
+                        activity: com.google.android.youtube.tv
+                  - <<: *tv_key_base
+                    primary: Kodi
+                    icon: mdi:kodi
+                    tap_action:
+                      action: perform-action
+                      perform_action: remote.turn_on
+                      target:
+                        entity_id: remote.living_room_philips_tv
+                      data:
+                        activity: org.xbmc.kodi
+                  - <<: *tv_key_base
+                    primary: Home
+                    icon: mdi:home
                     tap_action:
                       action: perform-action
                       perform_action: remote.send_command
                       target:
                         entity_id: remote.living_room_philips_tv
                       data:
-                        command: MUTE
+                        command: HOME
+                  # The cross, with Back and Play / pause in its corners
                   - <<: *tv_key_base
                     primary: Back
                     icon: mdi:arrow-left-top
@@ -1145,15 +1170,15 @@ views:
                       data:
                         command: DPAD_UP
                   - <<: *tv_key_base
-                    primary: Home
-                    icon: mdi:home
+                    primary: Play / pause
+                    icon: mdi:play-pause
                     tap_action:
                       action: perform-action
                       perform_action: remote.send_command
                       target:
                         entity_id: remote.living_room_philips_tv
                       data:
-                        command: HOME
+                        command: MEDIA_PLAY_PAUSE
                   - <<: *tv_key_base
                     primary: Left
                     icon: mdi:chevron-left
@@ -1184,6 +1209,21 @@ views:
                         entity_id: remote.living_room_philips_tv
                       data:
                         command: DPAD_RIGHT
+                  - type: custom:bubble-card
+                    card_type: empty-column
+                  - <<: *tv_key_base
+                    primary: Down
+                    icon: mdi:chevron-down
+                    tap_action:
+                      action: perform-action
+                      perform_action: remote.send_command
+                      target:
+                        entity_id: remote.living_room_philips_tv
+                      data:
+                        command: DPAD_DOWN
+                  - type: custom:bubble-card
+                    card_type: empty-column
+                  # Sound
                   - <<: *tv_key_base
                     primary: Volume −
                     icon: mdi:volume-minus
@@ -1195,15 +1235,15 @@ views:
                       data:
                         command: VOLUME_DOWN
                   - <<: *tv_key_base
-                    primary: Down
-                    icon: mdi:chevron-down
+                    primary: Mute
+                    icon: mdi:volume-mute
                     tap_action:
                       action: perform-action
                       perform_action: remote.send_command
                       target:
                         entity_id: remote.living_room_philips_tv
                       data:
-                        command: DPAD_DOWN
+                        command: MUTE
                   - <<: *tv_key_base
                     primary: Volume +
                     icon: mdi:volume-plus
@@ -1214,36 +1254,6 @@ views:
                         entity_id: remote.living_room_philips_tv
                       data:
                         command: VOLUME_UP
-                  - <<: *tv_key_base
-                    primary: YouTube
-                    icon: mdi:youtube
-                    tap_action:
-                      action: perform-action
-                      perform_action: remote.turn_on
-                      target:
-                        entity_id: remote.living_room_philips_tv
-                      data:
-                        activity: com.google.android.youtube.tv
-                  - <<: *tv_key_base
-                    primary: Kodi
-                    icon: mdi:kodi
-                    tap_action:
-                      action: perform-action
-                      perform_action: remote.turn_on
-                      target:
-                        entity_id: remote.living_room_philips_tv
-                      data:
-                        activity: org.xbmc.kodi
-                  - <<: *tv_key_base
-                    primary: Settings
-                    icon: mdi:cog
-                    tap_action:
-                      action: perform-action
-                      perform_action: remote.send_command
-                      target:
-                        entity_id: remote.living_room_philips_tv
-                      data:
-                        command: SETTINGS
           - type: custom:bubble-card
             card_type: pop-up
             hash: "#coffee"
@@ -6271,7 +6281,13 @@ views:
                             tap_action:
                               action: more-info
                           # How hard the dock sucks the dust out of the robot
-                          - <<: *remote_robot_setting_base
+                          - type: custom:mushroom-template-card
+                            features_position: inline
+                            grid_options:
+                              columns: 12
+                              rows: 1
+                            tap_action:
+                              action: more-info
                             color: blue
                             entity: select.roborock_qrevo_5ae_dock_empty_mode
                             primary: Emptying mode
