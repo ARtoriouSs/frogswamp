@@ -99,6 +99,7 @@ frontend:
     - /local/frogswamp/calendar-resize.js
     - /local/frogswamp/blinds-card.js?v=6
     - /local/frogswamp/coffee-history.js?v=1
+    - /local/frogswamp/slider-card.js?v=1
     - /local/frogswamp/daily-chart.js?v=47
     - /local/frogswamp/notification-settings.js?v=25
     - /local/frogswamp/notification-history.js?v=1

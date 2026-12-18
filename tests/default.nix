@@ -31,6 +31,7 @@ in
   test-nutrition-service = call ./nutrition-service.nix;
   test-wellness-charts = call ./wellness-charts.nix;
   test-coffee-history = call ./coffee-history.nix;
+  test-slider-card = call ./slider-card.nix;
   test-notification-settings = call ./notification-settings.nix;
   test-notification-history = call ./notification-history.nix;
   test-notification-catalog = call ./notification-catalog.nix;

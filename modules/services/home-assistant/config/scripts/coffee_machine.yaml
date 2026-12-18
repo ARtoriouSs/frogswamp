@@ -1,4 +1,4 @@
-# The dashboard's Make: the drink from input_select.coffee_beverage with what the Amount, Milk and Two cups
+# The dashboard's Start while the machine is off: the drink from input_select.coffee_beverage with what the Amount, Milk and Two cups
 # cards set on the machine
 coffee_make:
   alias: "Make coffee from the picker"
@@ -58,7 +58,7 @@ coffee_repeat:
         - stop: "{{ order.error | default('Кофемашина занята') }}"
           error: true
 
-# The voice assistant's coffee, also used by Make, the history's repeat and the voice jobs. It only checks the request and answers at
+# The voice assistant's coffee, also used by Start, the history's repeat and the voice jobs. It only checks the request and answers at
 # once: the bridge times out after 25 s, a machine that is off needs about a minute. coffee_order_run does the rest
 # and sends the coffee_order notification when it can't make the drink
 coffee_order:

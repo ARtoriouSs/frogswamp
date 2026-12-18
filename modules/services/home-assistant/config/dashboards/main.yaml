@@ -579,17 +579,12 @@ card_templates:
           - unavailable
           - unknown
     card:
-      type: custom:mushroom-template-card
+      type: custom:frog-slider-card
       entity: select.living_room_coffee_machine_local_coffee_strength
-      primary: Strength
-      secondary: "{{ state_translated(entity) }}"
+      name: Strength
       icon: mdi:coffee-maker-outline
       color: blue
-      features_position: bottom
-      features:
-        - type: select-options
-      tap_action:
-        action: more-info
+      labels: {strength1: 1 of 5, strength2: 2 of 5, strength3: 3 of 5, strength4: 4 of 5, strength5: 5 of 5}
     grid_options:
       columns: 12
       rows: 2
@@ -602,17 +597,11 @@ card_templates:
           - unavailable
           - unknown
     card:
-      type: custom:mushroom-template-card
+      type: custom:frog-slider-card
       entity: select.living_room_coffee_machine_local_aroma_select
-      primary: Aroma
-      secondary: "{{ state_translated(entity) }}"
+      name: Aroma
       icon: mdi:scent
       color: blue
-      features_position: bottom
-      features:
-        - type: select-options
-      tap_action:
-        action: more-info
     grid_options:
       columns: 12
       rows: 2
@@ -656,18 +645,11 @@ card_templates:
           - unavailable
           - unknown
     card:
-      type: custom:mushroom-template-card
+      type: custom:frog-slider-card
       entity: number.living_room_coffee_machine_fill_quantity
-      primary: Amount
-      secondary: "{{ states(entity) | int(0) }} mL"
+      name: Amount
       icon: mdi:cup-outline
       color: blue
-      features_position: bottom
-      features:
-        - type: numeric-input
-          style: buttons
-      tap_action:
-        action: more-info
     grid_options:
       columns: 12
       rows: 2
@@ -680,37 +662,14 @@ card_templates:
           - unavailable
           - unknown
     card:
-      type: custom:mushroom-template-card
+      type: custom:frog-slider-card
       entity: select.living_room_coffee_machine_coffee_milk_ratio
-      primary: Milk
-      secondary: "{{ state_translated(entity) }}"
+      name: Milk
       icon: mdi:cup
       color: blue
-      features_position: bottom
-      features:
-        - type: select-options
-      tap_action:
-        action: more-info
     grid_options:
       columns: 12
       rows: 2
-  # Runs the script itself and not script.turn_on, so a machine that isn't ready shows its error here
-  - &coffee_make
-    <<: *run_base
-    hold_action:
-      action: more-info
-    entity: script.coffee_make
-    primary: "Make {{ states('input_select.coffee_beverage') | lower }}"
-    icon: mdi:coffee-to-go
-    color: blue
-    grid_options:
-      columns: 6
-      rows: 1
-    tap_action:
-      action: perform-action
-      perform_action: script.coffee_make
-      confirmation:
-        text: "Is the cup under the spout?"
   # Two cups at once, for the drink selected on the machine. Shown only while that drink has it
   - &coffee_two_cups
     type: conditional
@@ -736,8 +695,8 @@ card_templates:
     grid_options:
       columns: 12
       rows: 1
-  # Start / pause runs the drink selected on the machine with its own settings (Home Connect Alt),
-  # Stop ends any running program (the official integration)
+  # Two cards in one place. While the machine is on, Start / pause runs the drink selected on it with its settings (Home
+  # Connect Alt), Stop ends any running program (the official integration)
   - &coffee_button
     <<: &coffee_button_base
       <<: *run_base
@@ -749,8 +708,12 @@ card_templates:
     icon: >-
       {{ 'mdi:pause' if is_state('sensor.living_room_coffee_machine_operation_state', 'run') else 'mdi:play' }}
     grid_options:
-      columns: 12
+      columns: 6
       rows: 1
+    visibility:
+      - condition: state
+        entity: switch.living_room_coffee_machine_power
+        state: "on"
     tap_action:
       action: perform-action
       perform_action: button.press
@@ -763,6 +726,28 @@ card_templates:
         entity_id: button.living_room_coffee_machine_stop_program
       confirmation:
         text: "Stop the running program?"
+  # While it is off there is nothing to start on it: this turns it on, waits until it is ready and makes the picked drink.
+  # Runs the script itself and not script.turn_on, so a machine that isn't ready shows its error here
+  - &coffee_button_off
+    <<: *coffee_button_base
+    hold_action:
+      action: more-info
+    entity: script.coffee_make
+    primary: Start
+    secondary: "Turn on and make {{ states('input_select.coffee_beverage') | lower }}"
+    icon: mdi:play
+    grid_options:
+      columns: 6
+      rows: 1
+    visibility:
+      - condition: state
+        entity: switch.living_room_coffee_machine_power
+        state_not: "on"
+    tap_action:
+      action: perform-action
+      perform_action: script.coffee_make
+      confirmation:
+        text: "Turn on the machine and make the picked drink? Is the cup under the spout?"
   # Robot vacuum: pick rooms or zones, then Start (Hall and Remote tabs). Nothing picked cleans the whole home
   - &robot_area
     <<: &robot_area_base
@@ -1271,7 +1256,8 @@ views:
                 cards:
                   - *coffee_power
                   - *coffee_power_on
-                  - *coffee_make
+                  - *coffee_button
+                  - *coffee_button_off
               - *coffee_drink
               - *coffee_strength
               - *coffee_aroma
@@ -1279,42 +1265,50 @@ views:
               - *coffee_amount
               - *coffee_milk
               - *coffee_two_cups
-              - *coffee_button
-              - type: grid
-                columns: 2
-                square: false
+              - type: custom:expander-card
+                storage-id: coffee_cleaning
+                expanded: false
+                title-card-clickable: true
+                title-card:
+                  type: heading
+                  heading: Cleaning
+                  icon: mdi:shimmer
                 cards:
-                  - &coffee_calc_n_clean
-                    <<: *coffee_button_base
-                    hold_action:
-                      action: more-info
-                    grid_options:
-                      columns: 6
-                      rows: 1
-                    entity: script.coffee_calc_n_clean
-                    primary: Calc'n'Clean
-                    icon: mdi:shimmer
-                    tap_action:
-                      action: perform-action
-                      perform_action: script.coffee_calc_n_clean
-                      confirmation:
-                        text: "Start Calc'n'Clean? It runs for a long time and needs a cleaning tablet, descaling tablets and water. The machine shows each step"
-                  - &coffee_rinse_milk
-                    <<: &coffee_rinse_milk_inner
-                      <<: *coffee_button_base
-                      hold_action:
-                        action: more-info
-                      entity: script.coffee_rinse_milk
-                      primary: Rinse milk
-                      icon: mdi:cup-water
-                      tap_action:
-                        action: perform-action
-                        perform_action: script.coffee_rinse_milk
-                        confirmation:
-                          text: "Rinse the milk system? Lock the milk tube first"
-                    grid_options:
-                      columns: 6
-                      rows: 1
+                  - type: grid
+                    columns: 2
+                    square: false
+                    cards:
+                      - &coffee_calc_n_clean
+                        <<: *coffee_button_base
+                        hold_action:
+                          action: more-info
+                        grid_options:
+                          columns: 6
+                          rows: 1
+                        entity: script.coffee_calc_n_clean
+                        primary: Calc'n'Clean
+                        icon: mdi:shimmer
+                        tap_action:
+                          action: perform-action
+                          perform_action: script.coffee_calc_n_clean
+                          confirmation:
+                            text: "Start Calc'n'Clean? It runs for a long time and needs a cleaning tablet, descaling tablets and water. The machine shows each step"
+                      - &coffee_rinse_milk
+                        <<: &coffee_rinse_milk_inner
+                          <<: *coffee_button_base
+                          hold_action:
+                            action: more-info
+                          entity: script.coffee_rinse_milk
+                          primary: Rinse milk
+                          icon: mdi:cup-water
+                          tap_action:
+                            action: perform-action
+                            perform_action: script.coffee_rinse_milk
+                            confirmation:
+                              text: "Rinse the milk system? Lock the milk tube first"
+                        grid_options:
+                          columns: 6
+                          rows: 1
               # The last 50 drinks, each with a repeat button
               - &coffee_history
                 type: custom:expander-card
@@ -2043,7 +2037,8 @@ views:
                     cards:
                       - *coffee_power
                       - *coffee_power_on
-                      - *coffee_make
+                      - *coffee_button
+                      - *coffee_button_off
                   - *coffee_drink
                   - *coffee_strength
                   - *coffee_aroma
@@ -2051,11 +2046,20 @@ views:
                   - *coffee_amount
                   - *coffee_milk
                   - *coffee_two_cups
-                  - *coffee_button
-                  - <<: *coffee_rinse_milk_inner
-                    grid_options:
-                      columns: 12
-                      rows: 1
+                  # Without Calc'n'Clean: it isn't for guests
+                  - type: custom:expander-card
+                    storage-id: guest_coffee_cleaning
+                    expanded: false
+                    title-card-clickable: true
+                    title-card:
+                      type: heading
+                      heading: Cleaning
+                      icon: mdi:shimmer
+                    cards:
+                      - <<: *coffee_rinse_milk_inner
+                        grid_options:
+                          columns: 12
+                          rows: 1
                   - *coffee_history
           - type: custom:mushroom-template-card
             entity: vacuum.roborock_qrevo_5ae
