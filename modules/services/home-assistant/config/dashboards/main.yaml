@@ -8071,7 +8071,7 @@ views:
     max_columns: 4
     sections:
       - type: grid
-        column_span: 2
+        column_span: 3
         cards:
           - type: custom:bubble-card
             card_type: separator
@@ -8125,6 +8125,100 @@ views:
                     grid_options:
                       columns: full
                   - type: energy-devices-graph
+                    grid_options:
+                      columns: full
+                  # Every device's power (measured or Powercalc's estimate), with HA's energy colours and clickable names.
+                  # Day: the highest of each 5 minutes, the longer ranges: the highest of each day
+                  - type: custom:frog-daily-chart
+                    title: Power
+                    range: input_select.energy_range
+                    toggle: true
+                    energy_colors: true
+                    series:
+                      - entity: sensor.living_room_refrigerator_power
+                        stat: max
+                        name: Fridge
+                        unit: W
+                      - entity: sensor.master_floor_warming_power
+                        stat: max
+                        name: Master floor
+                        unit: W
+                      - entity: sensor.guest_floor_warming_power
+                        stat: max
+                        name: Guest floor
+                        unit: W
+                      - entity: sensor.master_towel_heat_power
+                        stat: max
+                        name: Master towel
+                        unit: W
+                      - entity: sensor.guest_towel_heat_power
+                        stat: max
+                        name: Guest towel
+                        unit: W
+                      - entity: sensor.tv_power
+                        stat: max
+                        name: TV
+                        unit: W
+                      - entity: sensor.printer_power
+                        stat: max
+                        name: Printer
+                        unit: W
+                      - entity: sensor.cube_matrix_power
+                        stat: max
+                        name: Cube Matrix
+                        unit: W
+                      - entity: sensor.twinkly_tree_power
+                        stat: max
+                        name: Twinkly tree
+                        unit: W
+                      - entity: sensor.blinds_power
+                        stat: max
+                        name: Blinds
+                        unit: W
+                      - entity: sensor.curtains_power
+                        stat: max
+                        name: Curtains
+                        unit: W
+                      - entity: sensor.router_power
+                        stat: max
+                        name: Router
+                        unit: W
+                      - entity: sensor.server_power
+                        stat: max
+                        name: Server
+                        unit: W
+                      - entity: sensor.pc_power
+                        stat: max
+                        name: PC
+                        unit: W
+                      - entity: sensor.ps5_power
+                        stat: max
+                        name: PS5
+                        unit: W
+                      - entity: sensor.coffee_machine_power
+                        stat: max
+                        name: Coffee machine
+                        unit: W
+                      - entity: sensor.robot_vacuum_power
+                        stat: max
+                        name: Robot vacuum
+                        unit: W
+                      - entity: sensor.master_bathroom_washing_machine_smart_plug_power
+                        stat: max
+                        name: Washing machine
+                        unit: W
+                        energy: sensor.washing_machine_energy
+                      - entity: sensor.master_bathroom_dryer_smart_plug_power
+                        stat: max
+                        name: Dryer
+                        unit: W
+                        energy: sensor.dryer_energy
+                      - entity: sensor.balcony_plug_power
+                        stat: max
+                        name: Balcony plug
+                        unit: W
+                  # Trial: the energy flows as a sankey graph, from the Energy dashboard settings
+                  - type: energy-sankey
                     grid_options:
                       columns: full
           - type: custom:expander-card
@@ -8537,829 +8631,97 @@ views:
                       columns: full
 
       - type: grid
-        column_span: 2
+        column_span: 1
         cards:
           - type: custom:bubble-card
             card_type: separator
-            name: Power sensors
+            name: Live power sensors
             icon: mdi:flash
             grid_options:
               columns: full
-          - type: custom:mushroom-template-card
-            entity: sensor.living_room_refrigerator_power
-            primary: Fridge
-            secondary: "{{ states(entity) }} W · {{ states('sensor.living_room_refrigerator_energy') | float(0) | round(1) }} kWh total"
-            icon: mdi:fridge
-            color: light-blue
-            grid_options:
-              columns: 12
-              rows: 1
-            tap_action:
-              action: more-info
-          - <<: *remote_robot_setting_base
-            entity: select.living_room_refrigerator_ai_energy_mode_level
-            primary: Fridge AI energy mode
-            icon: mdi:leaf
-            color: blue
-          # From the fridge's own total, which only grows. HA's statistics treat a drop to 0 as a new count,
-          # so a reset never gives a negative value, only that period counts from 0
-          - type: custom:frog-daily-chart
-            range: input_select.energy_range
-            title: Fridge AI energy saved
-            series:
-              - entity: sensor.living_room_refrigerator_energy_saved
-                stat: change
-                bar: true
-                name: Saved
-                unit: kWh
-                decimals: 2
-                color: "#22c55e"
+          - type: custom:expander-card
+            storage-id: energy_fridge
+            expanded: false
+            title-card-clickable: true
             grid_options:
               columns: full
-          - &plug_power
-            <<: &plug_power_base
-              type: custom:mushroom-template-card
-              grid_options:
-                columns: 12
-                rows: 1
-              tap_action:
-                action: more-info
-            entity: sensor.master_bathroom_washing_machine_smart_plug_power
-            primary: >-
-              Washing machine{{ ' · running' if is_state('binary_sensor.washing_machine_running', 'on') }}
-            secondary: "{{ states(entity) }} W · {{ states('sensor.washing_machine_energy') | float(0) | round(1) }} kWh total"
-            icon: mdi:washing-machine
-            color: "{{ 'light-blue' if is_state('binary_sensor.washing_machine_running', 'on') else 'disabled' }}"
-          - <<: *plug_power_base
-            entity: sensor.master_bathroom_dryer_smart_plug_power
-            primary: Dryer
-            secondary: "{{ states(entity) }} W · {{ states('sensor.dryer_energy') | float(0) | round(1) }} kWh total"
-            icon: mdi:tumble-dryer
-            color: "{{ 'light-blue' if states(entity) | float(0) > 10 else 'disabled' }}"
+            title-card:
+              type: heading
+              heading: Fridge
+              icon: mdi:fridge
+            cards:
+              - type: vertical-stack
+                cards:
+                  - type: custom:mushroom-template-card
+                    entity: sensor.living_room_refrigerator_power
+                    primary: Fridge
+                    secondary: "{{ states(entity) }} W · {{ states('sensor.living_room_refrigerator_energy') | float(0) | round(1) }} kWh total"
+                    icon: mdi:fridge
+                    color: light-blue
+                    grid_options:
+                      columns: 12
+                      rows: 1
+                    tap_action:
+                      action: more-info
+                  - <<: *remote_robot_setting_base
+                    entity: select.living_room_refrigerator_ai_energy_mode_level
+                    primary: Fridge AI energy mode
+                    icon: mdi:leaf
+                    color: blue
+                  # From the fridge's own total, which only grows. HA's statistics treat a drop to 0 as a new count,
+                  # so a reset never gives a negative value, only that period counts from 0
+                  - type: custom:frog-daily-chart
+                    range: input_select.energy_range
+                    title: Fridge AI energy saved
+                    series:
+                      - entity: sensor.living_room_refrigerator_energy_saved
+                        stat: change
+                        bar: true
+                        name: Saved
+                        unit: kWh
+                        decimals: 2
+                        color: "#22c55e"
+                    grid_options:
+                      columns: full
+          - type: custom:expander-card
+            storage-id: energy_laundry
+            expanded: false
+            title-card-clickable: true
+            grid_options:
+              columns: full
+            title-card:
+              type: heading
+              heading: Laundry
+              icon: mdi:washing-machine
+            cards:
+              - type: vertical-stack
+                cards:
+                  - &plug_power
+                    <<: &plug_power_base
+                      type: custom:mushroom-template-card
+                      grid_options:
+                        columns: 12
+                        rows: 1
+                      tap_action:
+                        action: more-info
+                    entity: sensor.master_bathroom_washing_machine_smart_plug_power
+                    primary: >-
+                      Washing machine{{ ' · running' if is_state('binary_sensor.washing_machine_running', 'on') }}
+                    secondary: "{{ states(entity) }} W · {{ states('sensor.washing_machine_energy') | float(0) | round(1) }} kWh total"
+                    icon: mdi:washing-machine
+                    color: "{{ 'light-blue' if is_state('binary_sensor.washing_machine_running', 'on') else 'disabled' }}"
+                  - <<: *plug_power_base
+                    entity: sensor.master_bathroom_dryer_smart_plug_power
+                    primary: Dryer
+                    secondary: "{{ states(entity) }} W · {{ states('sensor.dryer_energy') | float(0) | round(1) }} kWh total"
+                    icon: mdi:tumble-dryer
+                    color: "{{ 'light-blue' if states(entity) | float(0) > 10 else 'disabled' }}"
           - <<: *plug_power_base
             entity: sensor.balcony_plug_power
             primary: Balcony plug
             secondary: "{{ states(entity) }} W · {{ states('sensor.balcony_plug_energy') | float(0) | round(1) }} kWh total"
             icon: mdi:power-socket-eu
             color: "{{ 'light-blue' if states(entity) | float(0) > 1 else 'disabled' }}"
-          - type: custom:mushroom-select-card
-            entity: input_select.energy_power
-            icon_type: none
-            primary_info: none
-            secondary_info: none
-            grid_options:
-              columns: full
-          # Day: the highest power of each 5 minutes, the longer ranges: the highest of each day
-          - type: conditional
-            conditions:
-              - condition: state
-                entity: input_select.energy_power
-                state: All
-            card: &power_chart
-              <<: &power_chart_base
-                type: custom:frog-daily-chart
-                title: Power
-                range: input_select.energy_range
-              series:
-                - entity: sensor.living_room_refrigerator_power
-                  stat: max
-                  name: Fridge
-                  unit: W
-                  color: "#3b82f6"
-                - entity: sensor.master_bathroom_washing_machine_smart_plug_power
-                  stat: max
-                  name: Washing machine
-                  unit: W
-                  color: "#10b981"
-                - entity: sensor.master_bathroom_dryer_smart_plug_power
-                  stat: max
-                  name: Dryer
-                  unit: W
-                  color: "#f59e0b"
-                - entity: sensor.balcony_plug_power
-                  stat: max
-                  name: Balcony plug
-                  unit: W
-                  color: "#8b5cf6"
-            grid_options:
-              columns: full
-          - type: conditional
-            conditions:
-              - condition: state
-                entity: input_select.energy_power
-                state: Fridge
-            card:
-              <<: *power_chart_base
-              series:
-                - entity: sensor.living_room_refrigerator_power
-                  stat: max
-                  name: Fridge
-                  unit: W
-                  color: "#3b82f6"
-            grid_options:
-              columns: full
-          - type: conditional
-            conditions:
-              - condition: state
-                entity: input_select.energy_power
-                state: Washing machine
-            card:
-              <<: *power_chart_base
-              series:
-                - entity: sensor.master_bathroom_washing_machine_smart_plug_power
-                  stat: max
-                  name: Washing machine
-                  unit: W
-                  color: "#10b981"
-            grid_options:
-              columns: full
-          - type: conditional
-            conditions:
-              - condition: state
-                entity: input_select.energy_power
-                state: Dryer
-            card:
-              <<: *power_chart_base
-              series:
-                - entity: sensor.master_bathroom_dryer_smart_plug_power
-                  stat: max
-                  name: Dryer
-                  unit: W
-                  color: "#f59e0b"
-            grid_options:
-              columns: full
-          - type: conditional
-            conditions:
-              - condition: state
-                entity: input_select.energy_power
-                state: Balcony plug
-            card:
-              <<: *power_chart_base
-              series:
-                - entity: sensor.balcony_plug_power
-                  stat: max
-                  name: Balcony plug
-                  unit: W
-                  color: "#8b5cf6"
-            grid_options:
-              columns: full
-
-      - type: grid
-        column_span: 2
-        cards:
-          - type: heading
-            heading: Compare devices
-            icon: mdi:chart-bar
-          - type: custom:mushroom-select-card
-            entity: input_select.energy_compare
-            icon_type: none
-            primary_info: none
-            secondary_info: none
-            grid_options:
-              columns: full
-          - type: conditional
-            conditions:
-              - condition: state
-                entity: input_select.energy_compare
-                state: All
-            card:
-              type: vertical-stack
-              cards:
-                - &compare_chart
-                  <<: &compare_chart_base
-                    type: custom:frog-daily-chart
-                    range: input_select.energy_range
-                    stack: true
-                  title: All usage
-                  series:
-                    - entity: sensor.devices_energy_total
-                      stat: change
-                      bar: true
-                      name: All
-                      unit: kWh
-                      color: "#3b82f6"
-                - <<: *compare_chart_base
-                  title: All cost
-                  series:
-                    - entity: sensor.devices_cost_total
-                      stat: change
-                      bar: true
-                      name: Devices
-                      unit: zł
-                      color: "#3b82f6"
-                    - entity: sensor.fixed_cost_total
-                      stat: change
-                      bar: true
-                      name: Fixed
-                      unit: zł
-                      color: "#a3a3a3"
-            grid_options:
-              columns: full
-          - type: conditional
-            conditions:
-              - condition: state
-                entity: input_select.energy_compare
-                state: Climate
-            card:
-              type: vertical-stack
-              cards:
-                - <<: *compare_chart_base
-                  title: Climate usage
-                  series:
-                    - entity: sensor.heating_energy
-                      stat: change
-                      bar: true
-                      name: Climate
-                      unit: kWh
-                      color: "#3b82f6"
-                - <<: *compare_chart_base
-                  title: Climate cost
-                  series:
-                    - entity: sensor.climate_cost_total
-                      stat: change
-                      bar: true
-                      name: Climate
-                      unit: zł
-                      color: "#f59e0b"
-            grid_options:
-              columns: full
-          - type: conditional
-            conditions:
-              - condition: state
-                entity: input_select.energy_compare
-                state: Fridge
-            card:
-              type: vertical-stack
-              cards:
-                - <<: *compare_chart_base
-                  title: Fridge usage
-                  series:
-                    - entity: sensor.living_room_refrigerator_energy
-                      stat: change
-                      bar: true
-                      name: Fridge
-                      unit: kWh
-                      color: "#3b82f6"
-                - <<: *compare_chart_base
-                  title: Fridge cost
-                  series:
-                    - entity: sensor.living_room_refrigerator_cost_total
-                      stat: change
-                      bar: true
-                      name: Fridge
-                      unit: zł
-                      color: "#f59e0b"
-            grid_options:
-              columns: full
-          - type: conditional
-            conditions:
-              - condition: state
-                entity: input_select.energy_compare
-                state: Master floor
-            card:
-              type: vertical-stack
-              cards:
-                - <<: *compare_chart_base
-                  title: Master floor usage
-                  series:
-                    - entity: sensor.master_floor_warming_energy
-                      stat: change
-                      bar: true
-                      name: Master floor
-                      unit: kWh
-                      color: "#3b82f6"
-                - <<: *compare_chart_base
-                  title: Master floor cost
-                  series:
-                    - entity: sensor.master_floor_warming_cost_total
-                      stat: change
-                      bar: true
-                      name: Master floor
-                      unit: zł
-                      color: "#f59e0b"
-            grid_options:
-              columns: full
-          - type: conditional
-            conditions:
-              - condition: state
-                entity: input_select.energy_compare
-                state: Guest floor
-            card:
-              type: vertical-stack
-              cards:
-                - <<: *compare_chart_base
-                  title: Guest floor usage
-                  series:
-                    - entity: sensor.guest_floor_warming_energy
-                      stat: change
-                      bar: true
-                      name: Guest floor
-                      unit: kWh
-                      color: "#3b82f6"
-                - <<: *compare_chart_base
-                  title: Guest floor cost
-                  series:
-                    - entity: sensor.guest_floor_warming_cost_total
-                      stat: change
-                      bar: true
-                      name: Guest floor
-                      unit: zł
-                      color: "#f59e0b"
-            grid_options:
-              columns: full
-          - type: conditional
-            conditions:
-              - condition: state
-                entity: input_select.energy_compare
-                state: Master towel
-            card:
-              type: vertical-stack
-              cards:
-                - <<: *compare_chart_base
-                  title: Master towel usage
-                  series:
-                    - entity: sensor.master_towel_heat_energy
-                      stat: change
-                      bar: true
-                      name: Master towel
-                      unit: kWh
-                      color: "#3b82f6"
-                - <<: *compare_chart_base
-                  title: Master towel cost
-                  series:
-                    - entity: sensor.master_towel_heat_cost_total
-                      stat: change
-                      bar: true
-                      name: Master towel
-                      unit: zł
-                      color: "#f59e0b"
-            grid_options:
-              columns: full
-          - type: conditional
-            conditions:
-              - condition: state
-                entity: input_select.energy_compare
-                state: Guest towel
-            card:
-              type: vertical-stack
-              cards:
-                - <<: *compare_chart_base
-                  title: Guest towel usage
-                  series:
-                    - entity: sensor.guest_towel_heat_energy
-                      stat: change
-                      bar: true
-                      name: Guest towel
-                      unit: kWh
-                      color: "#3b82f6"
-                - <<: *compare_chart_base
-                  title: Guest towel cost
-                  series:
-                    - entity: sensor.guest_towel_heat_cost_total
-                      stat: change
-                      bar: true
-                      name: Guest towel
-                      unit: zł
-                      color: "#f59e0b"
-            grid_options:
-              columns: full
-          - type: conditional
-            conditions:
-              - condition: state
-                entity: input_select.energy_compare
-                state: TV
-            card:
-              type: vertical-stack
-              cards:
-                - <<: *compare_chart_base
-                  title: TV usage
-                  series:
-                    - entity: sensor.tv_energy
-                      stat: change
-                      bar: true
-                      name: TV
-                      unit: kWh
-                      color: "#3b82f6"
-                - <<: *compare_chart_base
-                  title: TV cost
-                  series:
-                    - entity: sensor.tv_cost_total
-                      stat: change
-                      bar: true
-                      name: TV
-                      unit: zł
-                      color: "#f59e0b"
-            grid_options:
-              columns: full
-          - type: conditional
-            conditions:
-              - condition: state
-                entity: input_select.energy_compare
-                state: Printer
-            card:
-              type: vertical-stack
-              cards:
-                - <<: *compare_chart_base
-                  title: Printer usage
-                  series:
-                    - entity: sensor.printer_energy
-                      stat: change
-                      bar: true
-                      name: Printer
-                      unit: kWh
-                      color: "#3b82f6"
-                - <<: *compare_chart_base
-                  title: Printer cost
-                  series:
-                    - entity: sensor.printer_cost_total
-                      stat: change
-                      bar: true
-                      name: Printer
-                      unit: zł
-                      color: "#f59e0b"
-            grid_options:
-              columns: full
-          - type: conditional
-            conditions:
-              - condition: state
-                entity: input_select.energy_compare
-                state: Cube Matrix
-            card:
-              type: vertical-stack
-              cards:
-                - <<: *compare_chart_base
-                  title: Cube Matrix usage
-                  series:
-                    - entity: sensor.cube_matrix_energy
-                      stat: change
-                      bar: true
-                      name: Cube Matrix
-                      unit: kWh
-                      color: "#3b82f6"
-                - <<: *compare_chart_base
-                  title: Cube Matrix cost
-                  series:
-                    - entity: sensor.cube_matrix_cost_total
-                      stat: change
-                      bar: true
-                      name: Cube Matrix
-                      unit: zł
-                      color: "#f59e0b"
-            grid_options:
-              columns: full
-          - type: conditional
-            conditions:
-              - condition: state
-                entity: input_select.energy_compare
-                state: Twinkly tree
-            card:
-              type: vertical-stack
-              cards:
-                - <<: *compare_chart_base
-                  title: Twinkly tree usage
-                  series:
-                    - entity: sensor.twinkly_tree_energy
-                      stat: change
-                      bar: true
-                      name: Twinkly tree
-                      unit: kWh
-                      color: "#3b82f6"
-                - <<: *compare_chart_base
-                  title: Twinkly tree cost
-                  series:
-                    - entity: sensor.twinkly_tree_cost_total
-                      stat: change
-                      bar: true
-                      name: Twinkly tree
-                      unit: zł
-                      color: "#f59e0b"
-            grid_options:
-              columns: full
-          - type: conditional
-            conditions:
-              - condition: state
-                entity: input_select.energy_compare
-                state: Blinds
-            card:
-              type: vertical-stack
-              cards:
-                - <<: *compare_chart_base
-                  title: Blinds usage
-                  series:
-                    - entity: sensor.blinds_energy
-                      stat: change
-                      bar: true
-                      name: Blinds
-                      unit: kWh
-                      color: "#3b82f6"
-                - <<: *compare_chart_base
-                  title: Blinds cost
-                  series:
-                    - entity: sensor.blinds_cost_total
-                      stat: change
-                      bar: true
-                      name: Blinds
-                      unit: zł
-                      color: "#f59e0b"
-            grid_options:
-              columns: full
-          - type: conditional
-            conditions:
-              - condition: state
-                entity: input_select.energy_compare
-                state: Curtains
-            card:
-              type: vertical-stack
-              cards:
-                - <<: *compare_chart_base
-                  title: Curtains usage
-                  series:
-                    - entity: sensor.curtains_energy
-                      stat: change
-                      bar: true
-                      name: Curtains
-                      unit: kWh
-                      color: "#3b82f6"
-                - <<: *compare_chart_base
-                  title: Curtains cost
-                  series:
-                    - entity: sensor.curtains_cost_total
-                      stat: change
-                      bar: true
-                      name: Curtains
-                      unit: zł
-                      color: "#f59e0b"
-            grid_options:
-              columns: full
-          - type: conditional
-            conditions:
-              - condition: state
-                entity: input_select.energy_compare
-                state: Router
-            card:
-              type: vertical-stack
-              cards:
-                - <<: *compare_chart_base
-                  title: Router usage
-                  series:
-                    - entity: sensor.router_energy
-                      stat: change
-                      bar: true
-                      name: Router
-                      unit: kWh
-                      color: "#3b82f6"
-                - <<: *compare_chart_base
-                  title: Router cost
-                  series:
-                    - entity: sensor.router_cost_total
-                      stat: change
-                      bar: true
-                      name: Router
-                      unit: zł
-                      color: "#f59e0b"
-            grid_options:
-              columns: full
-          - type: conditional
-            conditions:
-              - condition: state
-                entity: input_select.energy_compare
-                state: Server
-            card:
-              type: vertical-stack
-              cards:
-                - <<: *compare_chart_base
-                  title: Server usage
-                  series:
-                    - entity: sensor.server_energy
-                      stat: change
-                      bar: true
-                      name: Server
-                      unit: kWh
-                      color: "#3b82f6"
-                - <<: *compare_chart_base
-                  title: Server cost
-                  series:
-                    - entity: sensor.server_cost_total
-                      stat: change
-                      bar: true
-                      name: Server
-                      unit: zł
-                      color: "#f59e0b"
-            grid_options:
-              columns: full
-          - type: conditional
-            conditions:
-              - condition: state
-                entity: input_select.energy_compare
-                state: PC
-            card:
-              type: vertical-stack
-              cards:
-                - <<: *compare_chart_base
-                  title: PC usage
-                  series:
-                    - entity: sensor.pc_energy
-                      stat: change
-                      bar: true
-                      name: PC
-                      unit: kWh
-                      color: "#3b82f6"
-                - <<: *compare_chart_base
-                  title: PC cost
-                  series:
-                    - entity: sensor.pc_cost_total
-                      stat: change
-                      bar: true
-                      name: PC
-                      unit: zł
-                      color: "#f59e0b"
-            grid_options:
-              columns: full
-          - type: conditional
-            conditions:
-              - condition: state
-                entity: input_select.energy_compare
-                state: PS5
-            card:
-              type: vertical-stack
-              cards:
-                - <<: *compare_chart_base
-                  title: PS5 usage
-                  series:
-                    - entity: sensor.ps5_energy
-                      stat: change
-                      bar: true
-                      name: PS5
-                      unit: kWh
-                      color: "#3b82f6"
-                - <<: *compare_chart_base
-                  title: PS5 cost
-                  series:
-                    - entity: sensor.ps5_cost_total
-                      stat: change
-                      bar: true
-                      name: PS5
-                      unit: zł
-                      color: "#f59e0b"
-            grid_options:
-              columns: full
-          - type: conditional
-            conditions:
-              - condition: state
-                entity: input_select.energy_compare
-                state: Coffee machine
-            card:
-              type: vertical-stack
-              cards:
-                - <<: *compare_chart_base
-                  title: Coffee machine usage
-                  series:
-                    - entity: sensor.coffee_machine_energy
-                      stat: change
-                      bar: true
-                      name: Coffee machine
-                      unit: kWh
-                      color: "#3b82f6"
-                - <<: *compare_chart_base
-                  title: Coffee machine cost
-                  series:
-                    - entity: sensor.coffee_machine_cost_total
-                      stat: change
-                      bar: true
-                      name: Coffee machine
-                      unit: zł
-                      color: "#f59e0b"
-            grid_options:
-              columns: full
-          - type: conditional
-            conditions:
-              - condition: state
-                entity: input_select.energy_compare
-                state: Robot vacuum
-            card:
-              type: vertical-stack
-              cards:
-                - <<: *compare_chart_base
-                  title: Robot vacuum usage
-                  series:
-                    - entity: sensor.robot_vacuum_energy
-                      stat: change
-                      bar: true
-                      name: Robot vacuum
-                      unit: kWh
-                      color: "#3b82f6"
-                - <<: *compare_chart_base
-                  title: Robot vacuum cost
-                  series:
-                    - entity: sensor.robot_vacuum_cost_total
-                      stat: change
-                      bar: true
-                      name: Robot vacuum
-                      unit: zł
-                      color: "#f59e0b"
-            grid_options:
-              columns: full
-          - type: conditional
-            conditions:
-              - condition: state
-                entity: input_select.energy_compare
-                state: Washing machine
-            card:
-              type: vertical-stack
-              cards:
-                - <<: *compare_chart_base
-                  title: Washing machine usage
-                  series:
-                    - entity: sensor.washing_machine_energy
-                      stat: change
-                      bar: true
-                      name: Washing machine
-                      unit: kWh
-                      color: "#3b82f6"
-                - <<: *compare_chart_base
-                  title: Washing machine cost
-                  series:
-                    - entity: sensor.washing_machine_cost_total
-                      stat: change
-                      bar: true
-                      name: Washing machine
-                      unit: zł
-                      color: "#f59e0b"
-            grid_options:
-              columns: full
-          - type: conditional
-            conditions:
-              - condition: state
-                entity: input_select.energy_compare
-                state: Dryer
-            card:
-              type: vertical-stack
-              cards:
-                - <<: *compare_chart_base
-                  title: Dryer usage
-                  series:
-                    - entity: sensor.dryer_energy
-                      stat: change
-                      bar: true
-                      name: Dryer
-                      unit: kWh
-                      color: "#3b82f6"
-                - <<: *compare_chart_base
-                  title: Dryer cost
-                  series:
-                    - entity: sensor.dryer_cost_total
-                      stat: change
-                      bar: true
-                      name: Dryer
-                      unit: zł
-                      color: "#f59e0b"
-            grid_options:
-              columns: full
-          - type: conditional
-            conditions:
-              - condition: state
-                entity: input_select.energy_compare
-                state: Balcony plug
-            card:
-              type: vertical-stack
-              cards:
-                - <<: *compare_chart_base
-                  title: Balcony plug usage
-                  series:
-                    - entity: sensor.balcony_plug_energy
-                      stat: change
-                      bar: true
-                      name: Balcony plug
-                      unit: kWh
-                      color: "#3b82f6"
-                - <<: *compare_chart_base
-                  title: Balcony plug cost
-                  series:
-                    - entity: sensor.balcony_plug_cost_total
-                      stat: change
-                      bar: true
-                      name: Balcony plug
-                      unit: zł
-                      color: "#f59e0b"
-            grid_options:
-              columns: full
-
-      # Trial: the energy and power flows as sankey graphs, from the Energy dashboard settings
-      - type: grid
-        column_span: 4
-        cards:
-          - type: custom:bubble-card
-            card_type: separator
-            name: Flows (trial)
-            icon: mdi:chart-sankey
-            grid_options:
-              columns: full
-          - type: power-sankey
-            grid_options:
-              columns: full
-          - type: energy-sankey
-            grid_options:
-              columns: full
 
   - title: Maintenance
     path: maintenance

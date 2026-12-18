@@ -49,8 +49,9 @@
 //   stack: true                           (optional, the bar series are stacked)
 //   toggle: true                          (optional, a tap on a name in the legend hides or shows its series, kept in
 //                                         this browser; the hover then shows only the values above 0)
-//   energy_colors: true                   (optional, each <device>_cost_total series takes the colour and order its
-//                                         <device>_energy has in HA's energy graphs)
+//   energy_colors: true                   (optional, each <device>_cost_total or <device>_power series takes the colour
+//                                         and order its <device>_energy has in HA's energy graphs; a series' `energy`
+//                                         names another energy sensor)
 //   filters:                              (optional, a row of chips per filter above the chart, at least one picked in
 //     - name: person                      each row, kept in this browser; a matrix series sums the picked ones)
 //       options: [{key: owner, label: Alexander}, {key: partner, label: Partner}]
@@ -549,7 +550,8 @@ const energyColor = (element, index) => {
 
 // Series of <device>_cost_total in the order and colours of their <device>_energy in HA's energy graphs
 const withEnergyColors = (element, series, devices) => {
-  const indexOf = (line) => devices.indexOf(line.entity.replace(/_cost_total$/, "_energy"));
+  // Its energy sensor: `energy` when set, else from a <device>_cost_total or <device>_power id
+  const indexOf = (line) => devices.indexOf(line.energy || String(line.entity).replace(/_cost_total$/, "_energy").replace(/_power$/, "_energy"));
   const order = (line) => (indexOf(line) < 0 ? 1e9 : indexOf(line));
   return [...series]
     .sort((a, b) => order(a) - order(b))

@@ -34,41 +34,7 @@ input_select:
       - 3 months
       - Year
     initial: Month
-  energy_power:
-    name: Power sensor
-    icon: mdi:flash
-    options:
-      - All
-      - Fridge
-      - Washing machine
-      - Dryer
-      - Balcony plug
-  energy_compare:
-    name: Compare devices
-    icon: mdi:chart-bar
-    options:
-      - All
-      - Climate
-      - Fridge
-      - Master floor
-      - Guest floor
-      - Master towel
-      - Guest towel
-      - TV
-      - Printer
-      - Cube Matrix
-      - Twinkly tree
-      - Blinds
-      - Curtains
-      - Router
-      - Server
-      - PC
-      - PS5
-      - Coffee machine
-      - Robot vacuum
-      - Washing machine
-      - Dryer
-      - Balcony plug
+
 
 template:
   # Measured by the plugs. Own names, so each `<device>_cost_total` finds its `<device>_energy`
