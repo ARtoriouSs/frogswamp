@@ -1079,9 +1079,9 @@ views:
             hash: "#tv-remote"
             name: TV remote
             icon: mdi:remote-tv
-            # Wider than the 8 px between the keys, so the groups look apart
+            # Wider than the 8 px between the keys, so the groups look apart. More would push the volume under the bottom bar
             styles: |
-              .bubble-pop-up-container { gap: 24px !important; }
+              .bubble-cards-container { row-gap: 18px !important; }
             cards:
               # The TV itself
               - type: grid
