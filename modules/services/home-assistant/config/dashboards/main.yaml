@@ -1275,8 +1275,9 @@ views:
             hash: "#coffee"
             name: Coffee machine
             icon: mdi:coffee-maker
-            cards: &coffee_popup_cards
-              - type: grid
+            cards:
+              - &coffee_top_row
+                type: grid
                 columns: 2
                 square: false
                 cards:
@@ -1291,7 +1292,8 @@ views:
               - *coffee_amount
               - *coffee_milk
               - *coffee_two_cups
-              - type: custom:expander-card
+              - &coffee_cleaning_fold
+                type: custom:expander-card
                 storage-id: coffee_cleaning
                 expanded: false
                 title-card-clickable: true
@@ -2740,6 +2742,29 @@ views:
                           rows: 1
                       - *window_living_room_balcony
                       - *window_living_room_kitchen
+                      # The valves' own buttons, the target still works from here while locked
+                      - &child_lock
+                        <<: &child_lock_base
+                          type: custom:mushroom-template-card
+                          secondary: "{{ 'Locked' if is_state(entity, 'on') else ('Unlocked' if is_state(entity, 'off') else 'Unavailable') }}"
+                          icon: "{{ 'mdi:lock' if is_state(entity, 'on') else 'mdi:lock-open-variant' }}"
+                          color: "{{ 'green' if is_state(entity, 'on') else 'disabled' }}"
+                          vertical: false
+                          tap_action:
+                            action: toggle
+                          hold_action:
+                            action: more-info
+                        entity: switch.living_room_balcony_trv_child_lock
+                        primary: Balcony radiator lock
+                        grid_options:
+                          columns: 6
+                          rows: 1
+                      - <<: *child_lock_base
+                        entity: switch.living_room_kitchen_trv_child_lock
+                        primary: Kitchen radiator lock
+                        grid_options:
+                          columns: 6
+                          rows: 1
                   - type: heading
                     heading: Automations
                     heading_style: subtitle
@@ -2775,7 +2800,13 @@ views:
                         grid_options:
                           columns: 6
                           rows: 1
-                  - *window_bedroom
+                      - *window_bedroom
+                      - <<: *child_lock_base
+                        entity: switch.bedroom_trv_child_lock
+                        primary: Radiator lock
+                        grid_options:
+                          columns: 6
+                          rows: 1
                   - type: heading
                     heading: Automations
                     heading_style: subtitle
@@ -2811,7 +2842,13 @@ views:
                         grid_options:
                           columns: 6
                           rows: 1
-                  - *window_office
+                      - *window_office
+                      - <<: *child_lock_base
+                        entity: switch.office_trv_child_lock
+                        primary: Radiator lock
+                        grid_options:
+                          columns: 6
+                          rows: 1
                   - type: heading
                     heading: Automations
                     heading_style: subtitle
@@ -2959,15 +2996,21 @@ views:
                           rows: 1
                         vertical: false
                         features_position: inline
-                  - &timed_towel_guest_row
-                    <<: &timed_towel_guest_row_base
-                      <<: *timed_towel_guest_base
-                      primary: *timed_towel_master_primary
-                    grid_options:
-                      columns: 12
-                      rows: 1
-                    vertical: false
-                    features_position: inline
+                      - &timed_towel_guest_row
+                        <<: &timed_towel_guest_row_base
+                          <<: *timed_towel_guest_base
+                          primary: *timed_towel_master_primary
+                        grid_options:
+                          columns: 12
+                          rows: 1
+                        vertical: false
+                        features_position: inline
+                      - <<: *child_lock_base
+                        entity: switch.towel_heat_guest_child_lock
+                        primary: Towel heat lock
+                        grid_options:
+                          columns: 6
+                          rows: 1
                   - type: heading
                     heading: Automations
                     heading_style: subtitle
@@ -6098,7 +6141,27 @@ views:
               icon: mdi:coffee-maker
             cards:
               - type: vertical-stack
-                cards: *coffee_popup_cards
+                # The pop-up's cards, with the child lock before the folds
+                cards:
+                  - *coffee_top_row
+                  - *coffee_drink
+                  - *coffee_strength
+                  - *coffee_aroma
+                  - *coffee_taste
+                  - *coffee_amount
+                  - *coffee_milk
+                  - *coffee_two_cups
+                  - type: heading
+                    heading: Additional controls
+                    heading_style: subtitle
+                  - <<: *child_lock_base
+                    entity: switch.living_room_coffee_machine_child_lock
+                    primary: Child lock
+                    grid_options:
+                      columns: 12
+                      rows: 1
+                  - *coffee_cleaning_fold
+                  - *coffee_history
 
       - type: grid
         cards:
@@ -6315,6 +6378,12 @@ views:
                                   - light
                                   - balanced
                                   - max
+                          - <<: *child_lock_base
+                            entity: switch.roborock_qrevo_5ae_dock_child_lock
+                            primary: Station child lock
+                            grid_options:
+                              columns: 12
+                              rows: 1
                   - *robot_charts_fold
           - type: custom:bubble-card
             card_type: separator
