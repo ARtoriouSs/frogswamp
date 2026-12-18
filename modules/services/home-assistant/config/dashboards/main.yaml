@@ -4665,30 +4665,20 @@ views:
                   - type: heading
                     heading: Controls
                     heading_style: subtitle
-                  - type: grid
-                    columns: 2
-                    square: false
-                    cards:
-                      # Ask Claude to play something, e.g. "play Metallica"
-                      - &assist
-                        <<: &assist_base
-                          type: custom:mushroom-template-card
-                          icon: mdi:robot-outline
-                          color: purple
-                          grid_options:
-                            columns: 6
-                            rows: 1
-                        primary: Claude RU
-                        tap_action:
-                          action: assist
-                          pipeline_id: 01m5zm9azpze6aa3t4z44wmh41
-                          start_listening: false
-                      - <<: *assist_base
-                        primary: Claude EN
-                        tap_action:
-                          action: assist
-                          pipeline_id: 01m5zme405yy9kmsr49dbazjpq
-                          start_listening: false
+                  # Ask Claude to play something, e.g. "play Metallica"
+                  - &assist
+                    <<: &assist_base
+                      type: custom:mushroom-template-card
+                      primary: Assistant
+                      icon: mdi:robot-outline
+                      color: purple
+                      grid_options:
+                        columns: 12
+                        rows: 1
+                    tap_action:
+                      action: assist
+                      pipeline_id: 01m5zm9azpze6aa3t4z44wmh41
+                      start_listening: false
                   - type: heading
                     heading: Charts
                     heading_style: subtitle
@@ -10664,14 +10654,10 @@ views:
               columns: full
           # Its pipeline has the agent conversation.claude_guest: whoever asks here is a guest for Claude, the owner too
           - <<: *assist_base
-            primary: Assistant
             tap_action:
               action: assist
               pipeline_id: 01ma51y21cf27e294vhtzb6n2r
               start_listening: false
-            grid_options:
-              columns: 12
-              rows: 1
           - type: custom:expander-card
             storage-id: guest_blinds
             expanded: false
@@ -10696,6 +10682,38 @@ views:
                       - *blinds_stop_card
                       - *blinds_slats_open_card
                       - *blinds_slats_close_card
+          - type: custom:expander-card
+            storage-id: guest_twinkly
+            expanded: false
+            title-card-clickable: true
+            grid_options:
+              columns: full
+            title-card:
+              type: heading
+              heading: Twinkly tree
+              icon: mdi:pine-tree
+            cards:
+              - type: vertical-stack
+                cards:
+                  - *twinkly_effect
+                  - *twinkly
+                  - *twinkly_speed
+          - type: custom:expander-card
+            storage-id: guest_balcony_lights
+            expanded: false
+            title-card-clickable: true
+            grid_options:
+              columns: full
+            title-card:
+              type: heading
+              heading: Balcony lights
+              icon: mdi:string-lights
+            cards:
+              - type: vertical-stack
+                cards:
+                  - *balcony_string_lights
+                  - *balcony_string_lights_slider
+                  - *balcony_lights_scene
           - type: custom:expander-card
             storage-id: guest_tv
             expanded: false
@@ -10920,9 +10938,12 @@ views:
                     cards:
                       - *window_living_room_balcony
                       - *window_living_room_kitchen
-                  - <<: *window_bedroom_base
+                  - <<: *window_living_room_balcony_base
                     entity: binary_sensor.office_window_sensor_contact
                     primary: Office window
+                    grid_options:
+                      columns: 12
+                      rows: 1
           - type: custom:expander-card
             storage-id: guest_weather
             expanded: false
