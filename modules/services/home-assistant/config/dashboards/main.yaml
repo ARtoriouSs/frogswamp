@@ -10662,6 +10662,16 @@ views:
             icon: mdi:lightbulb-group
             grid_options:
               columns: full
+          # Its pipeline has the agent conversation.claude_guest: whoever asks here is a guest for Claude, the owner too
+          - <<: *assist_base
+            primary: Assistant
+            tap_action:
+              action: assist
+              pipeline_id: 01ma51y21cf27e294vhtzb6n2r
+              start_listening: false
+            grid_options:
+              columns: 12
+              rows: 1
           - type: custom:expander-card
             storage-id: guest_blinds
             expanded: false
@@ -10686,38 +10696,37 @@ views:
                       - *blinds_stop_card
                       - *blinds_slats_open_card
                       - *blinds_slats_close_card
-          - type: heading
-            heading: TV
-            heading_style: subtitle
-          - *player
-          - <<: *movie_mode_inner
+          - type: custom:expander-card
+            storage-id: guest_tv
+            expanded: false
+            title-card-clickable: true
             grid_options:
-              columns: 12
-              rows: 1
-          - type: heading
-            heading: PS5
-            heading_style: subtitle
-          - *ps5_power
-          - *ps5_game
-          - *game_mode
-          - type: heading
-            heading: Coffee machine
-            heading_style: subtitle
-          - *coffee_power
-          - *coffee_power_on
-          - *coffee_make
-          - *coffee_drink
-          - *coffee_strength
-          - *coffee_aroma
-          - *coffee_taste
-          - *coffee_amount
-          - *coffee_milk
-          - *coffee_two_cups
-          - *coffee_button
-          - <<: *coffee_rinse_milk_inner
+              columns: full
+            title-card:
+              type: heading
+              heading: TV
+              icon: mdi:television
+            cards:
+              - type: vertical-stack
+                cards:
+                  - *player
+                  - *movie_mode
+          - type: custom:expander-card
+            storage-id: guest_ps5
+            expanded: false
+            title-card-clickable: true
             grid_options:
-              columns: 12
-              rows: 1
+              columns: full
+            title-card:
+              type: heading
+              heading: PS5
+              icon: mdi:sony-playstation
+            cards:
+              - type: vertical-stack
+                cards:
+                  - *ps5_power
+                  - *ps5_game
+                  - *game_mode
 
       - type: grid
         cards:
@@ -10727,6 +10736,38 @@ views:
             icon: mdi:washing-machine
             grid_options:
               columns: full
+          - type: custom:expander-card
+            storage-id: guest_coffee
+            expanded: false
+            title-card-clickable: true
+            grid_options:
+              columns: full
+            title-card:
+              type: heading
+              heading: Coffee machine
+              icon: mdi:coffee-maker
+            cards:
+              - type: vertical-stack
+                cards:
+                  - type: grid
+                    columns: 2
+                    square: false
+                    cards:
+                      - *coffee_power
+                      - *coffee_power_on
+                      - *coffee_make
+                  - *coffee_drink
+                  - *coffee_strength
+                  - *coffee_aroma
+                  - *coffee_taste
+                  - *coffee_amount
+                  - *coffee_milk
+                  - *coffee_two_cups
+                  - *coffee_button
+                  - <<: *coffee_rinse_milk_inner
+                    grid_options:
+                      columns: 12
+                      rows: 1
           - type: custom:mushroom-template-card
             entity: vacuum.roborock_qrevo_5ae
             primary: Robot vacuum

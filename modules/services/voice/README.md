@@ -187,6 +187,7 @@ How: the scope's rules go into the system prompt as `Rules for this speaker:`, j
 - The car tools are blocked with the pattern `mcp__homeassistant__vag_connect__*`. Check in a guest's session log that Claude Code honours it.
 - HA's own pipeline tries its local phrases before it calls Claude, and those know no scopes. For a voice satellite (an unknown speaker, so a guest) turn off *Prefer handling commands locally* on its pipeline if guests shouldn't run them.
 - A voice satellite has no HA user, so whoever speaks to it is a guest (`guest:voice`), the owner too, until voice ID exists. Use the phone app or Telegram for admin things.
+- The *Assistant* button on the Guest tab opens the *Assistant* pipeline with the agent `conversation.claude_guest`. It sends `speaker: {role: guest, id: dashboard}` for everyone, the owner too, so the guest scope always applies. Its memory is `guest:dashboard`. The pipeline has *Prefer handling commands locally* off, so no local phrase runs past the scope.
 - Voice ID later: a recognised voice makes HA send the person, and the person picks the scope.
 - Guests get the home's address and town in the prompt like everyone else, on purpose.
 
@@ -260,6 +261,7 @@ Once a week, at the day and time of *Weekly report* on the Schedule tab's Times 
 2. HA user `voice-agent`: not an admin, local access only; its long-lived token → sops `voice/ha_token`. Then `just deploy`.
 3. HA integrations: *Model Context Protocol Server* (Assist API; "Require an administrator account" off), Wyoming ×4 on `localhost` with the ports above (renamed per language), *Claude bridge* (default URL `unix:/run/voice-bridge/bridge.sock`, the container path of the host's `/run/voice-agent`; older entries with `http://127.0.0.1:8099` are switched to it automatically).
 4. Pipeline *Russian* (preferred): STT Whisper ru, agent *Claude* with "Prefer handling commands locally", TTS Silero aidar (Wyoming `127.0.0.1:10202`, entry *Silero ru*).
+   Pipeline *Assistant* (the Guest tab): the same, but agent *Claude guest* and "Prefer handling commands locally" off. Its ID is `pipeline_id` of the Assistant card in `dashboards/main.yaml`.
 5. Music Assistant: add Spotify (librespot engine), then HA's Music Assistant integration.
 
 ## Switching to the API or another model
