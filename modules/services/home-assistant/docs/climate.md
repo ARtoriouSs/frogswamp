@@ -30,3 +30,13 @@ Each room has a target temperature (`input_number.room_target_<room>`: `living_r
 - **Open window.** A window open for 1 min turns its room's valves off until it closes (`binary_sensor.window_valves_off_<room>`, `config/packages/window_time.yaml`). The Climate tab's *Open window turns valves off* switches it off (`input_boolean.window_valves_paused`). In the living room either window turns both valves off. It also ends a valve's timed Boost; a Boost with no end comes back at 30 °C when the window closes.
 - **Heating on/off** (Climate tab, `input_boolean.room_target_paused_<room>`). Paused, the room's valves are off and the bathroom target doesn't heat (a heater it turned on turns off). Leases and Boost still work. May 1st pauses every room, October 1st starts them all again.
 - **Vacation.** The targets are saved (`input_text.room_targets_saved`) and all set to 18 °C. They come back when Vacation ends, and already at the start of its last day (`binary_sensor.vacation_last_day`): the last of its days (they end at the next midnight), or the last day of its calendar event when no calendar event goes on the next day. A Vacation with 0 days (no end) and no event has no last day. On the last day the night and morning changes count again and the bathroom heaters follow the restored bathroom targets, so the home is warm on return. The floor, towel heat and other schedules stay off until Vacation ends. A target changed during Vacation is kept.
+
+## Master bathroom fan
+
+`switch.master_bathroom_fan_relay`, `packages/master_bathroom_fan.yaml`. Every run has an end (`timer.master_bathroom_fan`, kept over an HA restart):
+
+- **The Fan card** (Climate tab, Master bathroom): a tap starts it for the picked time, or turns it off. 20 min by default, − / + change it by 10 min, also during a run. It goes back to 20 after each run.
+- **Turned on another way** (the wall switch, voice, HA): 30 min.
+- **When humid** (`automation.master_bathroom_fan_on_when_humid`, its switch on the Climate and Schedules tabs): on when the bathroom is over the picked humidity (`input_number.master_bathroom_fan_humidity`, 50 %) and at least 8 points over the living room. Off 4 points below the picked value, or when less than 5 points over the living room, after 15 min at the earliest and 2 h at the latest. Turned off by hand, it stays off until the next rise. A run started by hand that ends while it is still humid goes on by humidity.
+
+In December 2026 the bathroom was at 25–42 % and reached 53–62 % in a shower.

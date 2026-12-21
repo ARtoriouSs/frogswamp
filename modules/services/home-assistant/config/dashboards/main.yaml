@@ -2912,19 +2912,35 @@ views:
                       rows: 1
                     vertical: false
                     features_position: inline
-                  - <<: *toggle_base
-                    type: *toggle_type
-                    entity: switch.master_bathroom_fan_relay
-                    primary: Fan
-                    secondary: *toggle_secondary
+                  # A tap starts the fan for the picked time or turns it off (packages/master_bathroom_fan.yaml)
+                  - type: custom:mushroom-template-card
+                    entity: input_number.master_bathroom_fan_minutes
+                    primary: "Fan {{ states(entity) | int(20) }} min"
+                    secondary: >-
+                      {% set fan = states('switch.master_bathroom_fan_relay') %}
+                      {%- if fan in ['unavailable', 'unknown'] %}Offline
+                      {%- elif fan == 'off' %}Tap to start
+                      {%- elif is_state('input_boolean.master_bathroom_fan_by_humidity', 'on') %}On · until dry
+                      {%- elif is_state('timer.master_bathroom_fan', 'active') %}
+                        {%- set left = (as_datetime(state_attr('timer.master_bathroom_fan', 'finishes_at')) - now()).total_seconds() %}
+                        {{- (left / 60) | round(0, 'ceil') | int }} min left
+                      {%- else %}On{% endif %}
                     icon: mdi:fan
-                    color: *toggle_color
+                    color: "{{ 'green' if is_state('switch.master_bathroom_fan_relay', 'on') else 'disabled' }}"
                     vertical: false
+                    features:
+                      - type: numeric-input
+                        style: buttons
+                    features_position: inline
                     grid_options:
                       columns: 12
                       rows: 1
-                    tap_action: *toggle_tap_action
-                    hold_action: *toggle_hold_action
+                    tap_action:
+                      action: perform-action
+                      perform_action: script.master_bathroom_fan_press
+                    hold_action:
+                      action: more-info
+                      entity: switch.master_bathroom_fan_relay
                   - type: heading
                     heading: Automations
                     heading_style: subtitle
@@ -2956,6 +2972,31 @@ views:
                         primary: Towel schedule
                         icon: mdi:calendar-clock
                         vertical: false
+                        grid_options:
+                          columns: 6
+                          rows: 1
+                      - <<: *toggle_base
+                        secondary: *toggle_secondary
+                        color: *toggle_color
+                        tap_action: *toggle_tap_action
+                        hold_action: *toggle_hold_action
+                        type: *toggle_type
+                        entity: automation.master_bathroom_fan_on_when_humid
+                        primary: Fan when humid
+                        icon: mdi:water-percent
+                        vertical: false
+                        grid_options:
+                          columns: 6
+                          rows: 1
+                      - <<: *bubble_slider_base
+                        entity: input_number.master_bathroom_fan_humidity
+                        state_content: state
+                        name: Fan over
+                        icon: mdi:water-percent
+                        styles: |
+                          .bubble-range-fill { background: var(--light-blue-color) !important; }
+                        tap_action:
+                          action: more-info
                         grid_options:
                           columns: 6
                           rows: 1
@@ -7521,6 +7562,17 @@ views:
                         entity: automation.towel_heat_master_schedule
                         primary: Master towel heat schedule
                         icon: mdi:radiator
+                      - <<: *sched_toggle_base
+                        secondary: *toggle_secondary
+                        color: *toggle_color
+                        tap_action: *toggle_tap_action
+                        vertical: false
+                        grid_options: *sched_small_grid_options
+                        hold_action: *toggle_hold_action
+                        type: *toggle_type
+                        entity: automation.master_bathroom_fan_on_when_humid
+                        primary: Master fan when humid
+                        icon: mdi:fan
                       - <<: *sched_toggle_base
                         color: *toggle_color
                         tap_action: *toggle_tap_action

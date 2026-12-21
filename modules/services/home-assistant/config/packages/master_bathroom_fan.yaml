@@ -1,0 +1,228 @@
+# The master bathroom fan (a Zigbee relay). Every run has an end, kept in timer.master_bathroom_fan:
+# - The Fan card on the Climate tab: the length picked with its − / +, 20 min by default
+# - Turned on any other way (the wall switch, voice, HA): 30 min
+# - By itself in a shower: until the air is dry again, at least 15 min and at most 2 h
+timer:
+  master_bathroom_fan:
+    name: Master bathroom fan
+    icon: mdi:fan
+    restore: true
+
+input_boolean:
+  # The current run was started by humidity, so humidity may end it too
+  master_bathroom_fan_by_humidity:
+    name: Master bathroom fan runs by humidity
+    icon: mdi:water-percent
+
+input_number:
+  # Back to 20 min after each run
+  master_bathroom_fan_minutes:
+    name: Master bathroom fan length
+    icon: mdi:timer-outline
+    min: 10
+    max: 120
+    step: 10
+    initial: 20
+    unit_of_measurement: min
+    mode: box
+  # No initial, so a picked value stays over a restart. A fresh install starts at the min: set it to 50
+  master_bathroom_fan_humidity:
+    name: Master bathroom fan humidity
+    icon: mdi:water-percent
+    min: 40
+    max: 80
+    step: 1
+    unit_of_measurement: "%"
+
+template:
+  # On above the picked humidity, off 4 points below it. The living room comparison keeps it off while the whole home is
+  # humid, as in summer
+  - binary_sensor:
+      - name: Master bathroom humid
+        unique_id: repo_master_bathroom_humid
+        default_entity_id: binary_sensor.master_bathroom_humid
+        icon: mdi:shower-head
+        availability: "{{ has_value('sensor.master_bathroom_temperature_sensor_humidity') }}"
+        state: >-
+          {% set humidity = states('sensor.master_bathroom_temperature_sensor_humidity') | float(0) %}
+          {% set target = states('input_number.master_bathroom_fan_humidity') | float(50) %}
+          {% set above = humidity - states('sensor.living_room_temperature_screen_humidity') | float(0) %}
+          {{ (humidity >= target - 4 and above >= 5) if this.state == 'on' else (humidity > target and above >= 8) }}
+
+script:
+  master_bathroom_fan_press:
+    alias: "Master bathroom fan: on for the picked time, or off"
+    icon: mdi:fan
+    mode: single
+    sequence:
+      - if:
+          - condition: state
+            entity_id: switch.master_bathroom_fan_relay
+            state: "on"
+        then:
+          - action: switch.turn_off
+            target:
+              entity_id: switch.master_bathroom_fan_relay
+        else:
+          # Not while the relay is offline: the timer would run without the fan
+          - condition: state
+            entity_id: switch.master_bathroom_fan_relay
+            state: "off"
+          # Before the fan, so it isn't taken for a run started by hand
+          - action: timer.start
+            target:
+              entity_id: timer.master_bathroom_fan
+            data:
+              duration: "{{ states('input_number.master_bathroom_fan_minutes') | int(20) * 60 }}"
+          - action: switch.turn_on
+            target:
+              entity_id: switch.master_bathroom_fan_relay
+
+  master_bathroom_fan_humid_run:
+    alias: "Master bathroom fan: run by humidity"
+    icon: mdi:water-percent
+    mode: single
+    sequence:
+      - action: input_boolean.turn_on
+        target:
+          entity_id: input_boolean.master_bathroom_fan_by_humidity
+      - action: timer.start
+        target:
+          entity_id: timer.master_bathroom_fan
+        data:
+          duration: "02:00:00"
+      - action: switch.turn_on
+        target:
+          entity_id: switch.master_bathroom_fan_relay
+
+automation:
+  # Only when the air becomes humid: a fan turned off by hand in a shower stays off
+  - id: repo_master_bathroom_fan_humid
+    alias: "Master bathroom fan: on when humid"
+    description: Turns the fan on when the humidity goes over the value picked on the Climate tab
+    triggers:
+      - trigger: state
+        entity_id: binary_sensor.master_bathroom_humid
+        from: "off"
+        to: "on"
+    conditions:
+      - condition: state
+        entity_id: switch.master_bathroom_fan_relay
+        state: "off"
+    actions:
+      - action: script.master_bathroom_fan_humid_run
+
+  - id: repo_master_bathroom_fan_dry
+    alias: "Master bathroom fan: off when dry"
+    description: Ends a run started by humidity when the air is dry again, after 15 min at the earliest
+    triggers:
+      - trigger: template
+        value_template: &fan_dry >-
+          {{ is_state('input_boolean.master_bathroom_fan_by_humidity', 'on')
+             and is_state('timer.master_bathroom_fan', 'active')
+             and not is_state('binary_sensor.master_bathroom_humid', 'on')
+             and as_datetime(state_attr('timer.master_bathroom_fan', 'finishes_at')) - now() <= timedelta(minutes=105) }}
+      - trigger: homeassistant
+        event: start
+    conditions:
+      - condition: template
+        value_template: *fan_dry
+    actions:
+      - action: switch.turn_off
+        target:
+          entity_id: switch.master_bathroom_fan_relay
+
+  - id: repo_master_bathroom_fan_by_hand
+    alias: "Master bathroom fan: 30 min when turned on by hand"
+    description: A fan that is on without a timer (the wall switch, voice, HA) gets 30 min
+    triggers:
+      - trigger: state
+        entity_id: switch.master_bathroom_fan_relay
+        to: "on"
+      - trigger: homeassistant
+        event: start
+    conditions:
+      - condition: state
+        entity_id: switch.master_bathroom_fan_relay
+        state: "on"
+      - condition: state
+        entity_id: timer.master_bathroom_fan
+        state: idle
+    actions:
+      - action: input_boolean.turn_off
+        target:
+          entity_id: input_boolean.master_bathroom_fan_by_humidity
+      - action: timer.start
+        target:
+          entity_id: timer.master_bathroom_fan
+        data:
+          duration: "00:30:00"
+
+  # A run started by hand that ends in the middle of a shower goes on by humidity
+  - id: repo_master_bathroom_fan_end
+    alias: "Master bathroom fan: off when its time ends"
+    triggers:
+      - trigger: event
+        event_type: timer.finished
+        event_data:
+          entity_id: timer.master_bathroom_fan
+    actions:
+      - if:
+          - condition: state
+            entity_id: input_boolean.master_bathroom_fan_by_humidity
+            state: "off"
+          - condition: state
+            entity_id: binary_sensor.master_bathroom_humid
+            state: "on"
+          - condition: state
+            entity_id: automation.master_bathroom_fan_on_when_humid
+            state: "on"
+        then:
+          - action: script.master_bathroom_fan_humid_run
+        else:
+          - action: switch.turn_off
+            target:
+              entity_id: switch.master_bathroom_fan_relay
+
+  - id: repo_master_bathroom_fan_turned_off
+    alias: "Master bathroom fan: clear its time when off"
+    triggers:
+      - trigger: state
+        entity_id: switch.master_bathroom_fan_relay
+        to: "off"
+    actions:
+      - action: timer.cancel
+        target:
+          entity_id: timer.master_bathroom_fan
+      - action: input_boolean.turn_off
+        target:
+          entity_id: input_boolean.master_bathroom_fan_by_humidity
+      - action: input_number.set_value
+        target:
+          entity_id: input_number.master_bathroom_fan_minutes
+        data:
+          value: 20
+
+  # − / + during a run started by hand move its end by the same 10 min
+  - id: repo_master_bathroom_fan_length
+    alias: "Master bathroom fan: − / + move the end of a run"
+    mode: queued
+    triggers:
+      - trigger: state
+        entity_id: input_number.master_bathroom_fan_minutes
+    conditions:
+      - condition: state
+        entity_id: timer.master_bathroom_fan
+        state: active
+      - condition: state
+        entity_id: input_boolean.master_bathroom_fan_by_humidity
+        state: "off"
+      - "{{ trigger.from_state.state | is_number and trigger.to_state.state | is_number }}"
+    actions:
+      - action: timer.start
+        target:
+          entity_id: timer.master_bathroom_fan
+        data:
+          duration: >-
+            {% set left = (as_datetime(state_attr('timer.master_bathroom_fan', 'finishes_at')) - now()).total_seconds() %}
+            {{ [60, left + (trigger.to_state.state | float - trigger.from_state.state | float) * 60] | max | int }}

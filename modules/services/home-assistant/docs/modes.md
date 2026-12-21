@@ -36,7 +36,7 @@ HA reads the calendar through **Remote Calendar**, added in the UI with the cale
 
 **TV remote** (the `#tv-remote` pop-up: the bottom bar of the Remote tab, the TV remote button in the TV folds of the Light & media and Guest tabs) sends keys with `remote.send_command` to `remote.living_room_philips_tv`, and opens YouTube and Kodi with `remote.turn_on` and the app's package as the activity. The keys do nothing while the TV is unavailable.
 
-**TV LED** (`switch.living_room_tv_led_relay`): TV mode or Game time turning on turns it on (`automation.tv_led_on_with_tv_mode_or_game_time`, `automations/movie_mode.yaml`). Nothing turns it off by itself.
+**TV LED** (`switch.living_room_tv_led_relay`): TV mode or Game time turning on turns it on (`automation.tv_led_on_with_tv_mode_or_game_time`, `automations/movie_mode.yaml`), and it turns off when one of them ends and the other is off too.
 
 **Game time** (`input_boolean.game_time`, `packages/game_time.yaml`, the Game time button on the Light & media tab). Turning it on runs `script.game_mode` (TV and PS5 on); a tap while it's on turns it off. It turns off by itself when the PS5 goes offline after it started (`binary_sensor.ps5_online`), or 36 h later if the PS5 never goes offline (`automations/game_time.yaml`).
 

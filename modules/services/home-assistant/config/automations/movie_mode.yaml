@@ -41,3 +41,25 @@
     - action: switch.turn_on
       target:
         entity_id: switch.living_room_tv_led_relay
+
+- id: repo_tv_led_off
+  alias: "TV LED: off after TV mode and Game time"
+  description: The LED behind the TV turns off when TV mode or Game time ends and the other one is off too
+  mode: single
+  triggers:
+    - trigger: state
+      entity_id:
+        - input_boolean.tv_mode
+        - input_boolean.game_time
+      from: "on"
+      to: "off"
+  conditions:
+    - condition: state
+      entity_id:
+        - input_boolean.tv_mode
+        - input_boolean.game_time
+      state: "off"
+  actions:
+    - action: switch.turn_off
+      target:
+        entity_id: switch.living_room_tv_led_relay
