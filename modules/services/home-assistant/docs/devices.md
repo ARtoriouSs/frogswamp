@@ -16,7 +16,7 @@ Update this table when a device is added, removed, moved or changes integration.
 | Radiator valves balcony and kitchen (SONOFF TRV-ZBT) | Living room | Zigbee2MQTT | Local (Zigbee) | | Battery |
 | Windows balcony and kitchen (SONOFF contact) | Living room | Zigbee2MQTT | Local (Zigbee) | | Battery |
 | Kitchen light relay (Novato ZRM01, `switch.living_room_kitchen_light_relay`). Its state in HA is wrong, a toggle works, so its card shows no state | Living room | Zigbee2MQTT | Local (Zigbee) | | |
-| TV LED relay (SONOFF ZBMINIL2, `switch.living_room_tv_led_relay`) | Living room | Zigbee2MQTT | Local (Zigbee) | | |
+| TV LED relay (SONOFF ZBMINIL2, `switch.living_room_tv_led_relay`). The master light switch cuts the power of both light relays, so they have no offline alert | Living room | Zigbee2MQTT | Local (Zigbee) | | |
 | Kitchen leak sensor (SONOFF) | Living room | Zigbee2MQTT | Local (Zigbee) | | Battery |
 | Curtains | Bedroom | Tuya Local | Local | `.101`, reservation | |
 | Bedroom radiator valve, window | Bedroom | Zigbee2MQTT | Local (Zigbee) | | Battery |

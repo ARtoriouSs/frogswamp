@@ -129,7 +129,8 @@
           tag: battery-warm-charge
 
 # The state trigger fires once when the 1 h is reached, not again while the device stays offline.
-# Add new devices here (one entity per device is enough)
+# Add new devices here (one entity per device is enough). Not the kitchen light and TV LED relays: the master light
+# switch cuts their power, so they are often offline
 - id: repo_alert_device_offline
   alias: "Alert: device offline"
   description: A device is unavailable for 1 hour
@@ -145,8 +146,6 @@
         - climate.thermostat_master_local
         - climate.guest_bathroom_towel_heat_guest
         - switch.master_bathroom_towel_heat_relay
-        - switch.living_room_kitchen_light_relay
-        - switch.living_room_tv_led_relay
         - switch.master_bathroom_fan_relay
         - switch.desk_child_lock
         - binary_sensor.leak_sensor_kitchen_water_leak

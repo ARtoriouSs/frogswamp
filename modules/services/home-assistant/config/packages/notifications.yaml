@@ -328,12 +328,6 @@ input_text:
   notification_device_offline_switch_master_bathroom_towel_heat_relay:
     name: "Notify: Device offline: Master towel heat relay"
     max: 255
-  notification_device_offline_switch_living_room_kitchen_light_relay:
-    name: "Notify: Device offline: Kitchen light relay"
-    max: 255
-  notification_device_offline_switch_living_room_tv_led_relay:
-    name: "Notify: Device offline: TV LED relay"
-    max: 255
   notification_device_offline_switch_master_bathroom_fan_relay:
     name: "Notify: Device offline: Master fan relay"
     max: 255
