@@ -3578,6 +3578,11 @@ views:
                   - entity: sensor.master_bathroom_temperature_sensor_humidity
                     name: Master bath
                     color: "#3b82f6"
+                  - entity: input_number.master_bathroom_fan_humidity
+                    name: Master bath target
+                    color: "#3b82f6"
+                    history: true
+                    dashed: true
                   - entity: sensor.balcony_temperature_sensor_humidity
                     name: Balcony
                     color: "#06b6d4"
@@ -3721,6 +3726,12 @@ views:
                     color: "#64748b"
                     width: 1
                     group: Outside
+                  - entity: input_number.master_bathroom_fan_humidity
+                    name: Master bathroom target
+                    color: "#3b82f6"
+                    history: true
+                    dashed: true
+                    group: Targets
                 bands: *climate_bands
           # The targets and the Boost of every room, a row each (the Targets button of the bar below)
           - type: custom:bubble-card
