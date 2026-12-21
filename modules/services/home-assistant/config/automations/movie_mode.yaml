@@ -24,3 +24,20 @@
         - action: input_boolean.turn_off
           target:
             entity_id: input_boolean.tv_mode
+
+# From off only: an HA restart in the middle of a movie doesn't turn on an LED that was turned off by hand
+- id: repo_tv_led_on
+  alias: "TV LED: on with TV mode or Game time"
+  description: TV mode or Game time turning on turns on the LED behind the TV
+  mode: single
+  triggers:
+    - trigger: state
+      entity_id:
+        - input_boolean.tv_mode
+        - input_boolean.game_time
+      from: "off"
+      to: "on"
+  actions:
+    - action: switch.turn_on
+      target:
+        entity_id: switch.living_room_tv_led_relay
