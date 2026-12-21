@@ -172,7 +172,7 @@ template:
       - name: Master fan relay online
         unique_id: repo_uptime_master_fan_relay
         device_class: connectivity
-        state: "{{ not is_state('switch.master_bathrom_fan_relay', 'unavailable') }}"
+        state: "{{ not is_state('switch.master_bathroom_fan_relay', 'unavailable') }}"
         attributes: *uptime_attributes
       - name: Leak sensor master bathroom online
         unique_id: repo_uptime_leak_sensor_master_bathroom
@@ -806,7 +806,7 @@ sensor:
   - platform: history_stats
     name: Master fan relay offline day
     unique_id: repo_uptime_master_fan_relay_offline_day
-    entity_id: switch.master_bathrom_fan_relay
+    entity_id: switch.master_bathroom_fan_relay
     state: unavailable
     type: ratio
     end: *uptime_end
@@ -815,7 +815,7 @@ sensor:
   - platform: history_stats
     name: Master fan relay offline week
     unique_id: repo_uptime_master_fan_relay_offline_week
-    entity_id: switch.master_bathrom_fan_relay
+    entity_id: switch.master_bathroom_fan_relay
     state: unavailable
     type: ratio
     end: *uptime_end
@@ -824,7 +824,7 @@ sensor:
   - platform: history_stats
     name: Master fan relay offline month
     unique_id: repo_uptime_master_fan_relay_offline_month
-    entity_id: switch.master_bathrom_fan_relay
+    entity_id: switch.master_bathroom_fan_relay
     state: unavailable
     type: ratio
     start: "{{ max(now() - timedelta(hours=744), '2026-12-20T18:15:22+01:00' | as_datetime) }}"

@@ -27,7 +27,7 @@ Update this table when a device is added, removed, moved or changes integration.
 | Office radiator valve, window | Office | Zigbee2MQTT | Local (Zigbee) | | Battery |
 | Thermostat - Master (floor warming) | Master bathroom | Tuya Local | Local | `.111`, reservation | |
 | Towel heat relay (SONOFF) | Master bathroom | Zigbee2MQTT | Local (Zigbee) | | |
-| Fan relay (SONOFF ZBMINIR2, `switch.master_bathrom_fan_relay`) | Master bathroom | Zigbee2MQTT | Local (Zigbee) | | |
+| Fan relay (SONOFF ZBMINIR2, `switch.master_bathroom_fan_relay`) | Master bathroom | Zigbee2MQTT | Local (Zigbee) | | |
 | Washing machine and dryer plugs (SONOFF S60) | Master bathroom | Zigbee2MQTT | Local (Zigbee) | | |
 | Master bathroom sensor, leak sensor (SONOFF) | Master bathroom | Zigbee2MQTT | Local (Zigbee) | | Battery |
 | Thermostat - Guest (floor warming) | Guest bathroom | Tuya Local | Local | `.110`, reservation | |

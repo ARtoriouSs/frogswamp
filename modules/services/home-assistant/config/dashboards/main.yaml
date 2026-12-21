@@ -2914,7 +2914,7 @@ views:
                     features_position: inline
                   - <<: *toggle_base
                     type: *toggle_type
-                    entity: switch.master_bathrom_fan_relay
+                    entity: switch.master_bathroom_fan_relay
                     primary: Fan
                     secondary: *toggle_secondary
                     icon: mdi:fan

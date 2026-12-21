@@ -43,6 +43,8 @@
         - binary_sensor.laptop_online
         - switch.master_bathroom_washing_machine_smart_plug
         - switch.master_bathroom_dryer_smart_plug
+        - switch.living_room_tv_led_relay
+        - switch.master_bathroom_fan_relay
       from:
         - "on"
         - "off"
@@ -136,6 +138,8 @@
           {%- elif trigger.id == 'office_switch' %}Office wall switch
           {%- elif trigger.id == 'drink' %}Coffee machine
           {%- elif trigger.id == 'desk' %}Desk
+          {%- elif entity == 'switch.living_room_tv_led_relay' %}TV LED
+          {%- elif entity == 'switch.master_bathroom_fan_relay' %}Master bathroom fan
           {%- else %}{{ trigger.to_state.name }}{% endif %}
         change: >-
           {% if trigger.id == 'position' %}
