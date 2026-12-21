@@ -57,8 +57,8 @@
      {"key": "vacuum.roborock_qrevo_5ae", "title": "Robot vacuum"},
      {"key": "binary_sensor.workday_sensor_pl", "title": "Workday calendar"}]},
   {"id": "integration_down", "group": "Per device and mode", "title": "Integration down", "default": "push_admin, telegram_admin", "tree": "error:5",
-   "text": "Integration down: <integration>\nReloading didn't help. Settings → Devices & services → <integration> → ⋮ → Reload\n\nIf the reload helped:\nIntegration recovered: <integration>\nIt failed for 10 min and was reloaded automatically",
-   "hint": "An integration failed for 10 min: HA reloads it once, then says whether that helped. One message per integration",
+   "text": "Integration down: <integration>\nReloading didn't help. Settings → Devices & services → <integration> → ⋮ → Reload\n\nWhen it works again:\nIntegration recovered: <integration>\nIt works again",
+   "hint": "An integration failed for 10 min: HA reloads it once. One message per outage if that didn't help, and one when it works again. One message per integration",
    "children": [
      {"key": "backup", "title": "Backup"},
      {"key": "cast", "title": "Google Cast"},
