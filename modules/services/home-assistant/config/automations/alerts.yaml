@@ -145,6 +145,9 @@
         - climate.thermostat_master_local
         - climate.guest_bathroom_towel_heat_guest
         - switch.master_bathroom_towel_heat_relay
+        - switch.living_room_kitchen_light_relay
+        - switch.living_room_tv_led_relay
+        - switch.master_bathrom_fan_relay
         - switch.desk_child_lock
         - binary_sensor.leak_sensor_kitchen_water_leak
         - binary_sensor.leak_sensor_master_bathroom_water_leak

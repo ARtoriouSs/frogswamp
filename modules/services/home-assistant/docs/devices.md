@@ -15,6 +15,8 @@ Update this table when a device is added, removed, moved or changes integration.
 | Living room screen (SONOFF temperature, humidity, display) | Living room | Zigbee2MQTT | Local (Zigbee) | | Battery |
 | Radiator valves balcony and kitchen (SONOFF TRV-ZBT) | Living room | Zigbee2MQTT | Local (Zigbee) | | Battery |
 | Windows balcony and kitchen (SONOFF contact) | Living room | Zigbee2MQTT | Local (Zigbee) | | Battery |
+| Kitchen light relay (Novato ZRM01, `switch.living_room_kitchen_light_relay`). Its state in HA is wrong, a toggle works, so its card shows no state | Living room | Zigbee2MQTT | Local (Zigbee) | | |
+| TV LED relay (SONOFF ZBMINIL2, `switch.living_room_tv_led_relay`) | Living room | Zigbee2MQTT | Local (Zigbee) | | |
 | Kitchen leak sensor (SONOFF) | Living room | Zigbee2MQTT | Local (Zigbee) | | Battery |
 | Curtains | Bedroom | Tuya Local | Local | `.101`, reservation | |
 | Bedroom radiator valve, window | Bedroom | Zigbee2MQTT | Local (Zigbee) | | Battery |
@@ -25,6 +27,7 @@ Update this table when a device is added, removed, moved or changes integration.
 | Office radiator valve, window | Office | Zigbee2MQTT | Local (Zigbee) | | Battery |
 | Thermostat - Master (floor warming) | Master bathroom | Tuya Local | Local | `.111`, reservation | |
 | Towel heat relay (SONOFF) | Master bathroom | Zigbee2MQTT | Local (Zigbee) | | |
+| Fan relay (SONOFF ZBMINIR2, `switch.master_bathrom_fan_relay`) | Master bathroom | Zigbee2MQTT | Local (Zigbee) | | |
 | Washing machine and dryer plugs (SONOFF S60) | Master bathroom | Zigbee2MQTT | Local (Zigbee) | | |
 | Master bathroom sensor, leak sensor (SONOFF) | Master bathroom | Zigbee2MQTT | Local (Zigbee) | | Battery |
 | Thermostat - Guest (floor warming) | Guest bathroom | Tuya Local | Local | `.110`, reservation | |

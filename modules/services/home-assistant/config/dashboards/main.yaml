@@ -2912,6 +2912,19 @@ views:
                       rows: 1
                     vertical: false
                     features_position: inline
+                  - <<: *toggle_base
+                    type: *toggle_type
+                    entity: switch.master_bathrom_fan_relay
+                    primary: Fan
+                    secondary: *toggle_secondary
+                    icon: mdi:fan
+                    color: *toggle_color
+                    vertical: false
+                    grid_options:
+                      columns: 12
+                      rows: 1
+                    tap_action: *toggle_tap_action
+                    hold_action: *toggle_hold_action
                   - type: heading
                     heading: Automations
                     heading_style: subtitle
@@ -3963,6 +3976,36 @@ views:
             icon: mdi:home-lightbulb
             grid_options:
               columns: full
+          - type: heading
+            heading: Living room
+            icon: mdi:sofa
+          # The kitchen relay reports a wrong state, but a toggle does switch the light: no state on its card
+          - type: custom:mushroom-template-card
+            entity: switch.living_room_kitchen_light_relay
+            primary: Kitchen light
+            secondary: Tap to switch
+            icon: mdi:ceiling-light
+            color: "{{ 'disabled' if is_state(entity, 'unavailable') else 'blue' }}"
+            grid_options:
+              columns: 6
+              rows: 1
+            tap_action:
+              action: toggle
+            hold_action:
+              action: none
+          - <<: *toggle_base
+            type: *toggle_type
+            entity: switch.living_room_tv_led_relay
+            primary: TV LED
+            secondary: *toggle_secondary
+            icon: mdi:led-strip-variant
+            color: "{{ 'yellow' if is_state(entity, 'on') else 'disabled' }}"
+            vertical: false
+            grid_options:
+              columns: 6
+              rows: 1
+            tap_action: *toggle_tap_action
+            hold_action: *toggle_hold_action
           - type: custom:expander-card
             storage-id: light_thermostat_screens
             expanded: false
@@ -10398,6 +10441,10 @@ views:
                 states: binary_sensor.living_room_balcony_window_online
               - name: Window kitchen
                 states: binary_sensor.living_room_kitchen_window_online
+              - name: Kitchen light relay
+                states: binary_sensor.kitchen_light_relay_online
+              - name: TV LED relay
+                states: binary_sensor.tv_led_relay_online
           - type: heading
             heading: ""
           - type: heading
@@ -10484,6 +10531,8 @@ views:
                 states: binary_sensor.master_thermostat_online
               - name: Towel heat relay
                 states: binary_sensor.master_towel_heat_relay_online
+              - name: Fan relay
+                states: binary_sensor.master_fan_relay_online
               - name: Leak sensor
                 states: binary_sensor.leak_sensor_master_bathroom_online
               - name: Temp. sensor
