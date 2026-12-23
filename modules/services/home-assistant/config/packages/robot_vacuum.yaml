@@ -149,7 +149,7 @@ input_boolean:
   robot_plans_ready:
     name: Robot vacuum plans set up
     icon: mdi:check
-# Edit it on the Service data page
+# Edit it with Edit dates in the Robot vacuum fold of the Maintenance tab
 input_datetime:
   robot_dust_bag_changed:
     name: Robot vacuum dust bag changed

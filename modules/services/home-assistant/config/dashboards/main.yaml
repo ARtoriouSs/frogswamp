@@ -9231,6 +9231,19 @@ views:
                       rows: 1
                     tap_action:
                       action: more-info
+                  # Set a past date by hand, the bars above only save today
+                  - <<: &edit_dates_button_base
+                      type: custom:mushroom-template-card
+                      primary: Edit dates
+                      icon: mdi:pencil
+                      color: blue
+                      grid_options:
+                        columns: 12
+                        rows: 1
+                    secondary: Filter change date
+                    tap_action:
+                      action: navigate
+                      navigation_path: "#edit-water-filter"
           - type: custom:expander-card
             storage-id: maintenance_coffee
             expanded: false
@@ -9500,6 +9513,11 @@ views:
                       rows: 1
                     tap_action:
                       action: more-info
+                  - <<: *edit_dates_button_base
+                    secondary: Dust bag change date and the last bag's emptyings
+                    tap_action:
+                      action: navigate
+                      navigation_path: "#edit-robot-dust-bag"
                   - type: grid
                     columns: 2
                     square: false
@@ -9643,17 +9661,6 @@ views:
                     tap_action:
                       action: navigate
                       navigation_path: /main-yaml/car-history
-                  - type: custom:mushroom-template-card
-                    primary: Edit dates
-                    secondary: Fridge filter, robot dust bag, snowboard
-                    icon: mdi:pencil
-                    color: blue
-                    grid_options:
-                      columns: 12
-                      rows: 1
-                    tap_action:
-                      action: navigate
-                      navigation_path: /main-yaml/maintenance-data
                   # The Links tab uses this card too
                   - &link
                     <<: &link_base
@@ -9931,7 +9938,42 @@ views:
                         helper: input_datetime.snowboard_waxed
                       confirmation:
                         text: Snowboard waxed? This saves today's date.
+                  - <<: *edit_dates_button_base
+                    secondary: Sharpening and waxing dates
+                    tap_action:
+                      action: navigate
+                      navigation_path: "#edit-snowboard"
           # Bubble Card pop-ups for the bar below: the laundry unload and each room's cleaning, the same cards as in the folds
+          # Edit dates pop-ups, one per fold
+          - type: custom:bubble-card
+            card_type: pop-up
+            hash: "#edit-water-filter"
+            name: Water filter
+            icon: mdi:pencil
+            cards:
+              - type: entities
+                entities:
+                  - input_datetime.fridge_filter_changed
+          - type: custom:bubble-card
+            card_type: pop-up
+            hash: "#edit-robot-dust-bag"
+            name: Robot dust bag
+            icon: mdi:pencil
+            cards:
+              - type: entities
+                entities:
+                  - input_datetime.robot_dust_bag_changed
+                  - input_number.robot_dust_bag_last_emptyings
+          - type: custom:bubble-card
+            card_type: pop-up
+            hash: "#edit-snowboard"
+            name: Snowboard
+            icon: mdi:pencil
+            cards:
+              - type: entities
+                entities:
+                  - input_datetime.snowboard_edges_sharpened
+                  - input_datetime.snowboard_waxed
           - type: custom:bubble-card
             card_type: pop-up
             hash: "#laundry-unload"
@@ -9972,31 +10014,6 @@ views:
             2_name: Cleaned
             2_icon: mdi:broom
             2_link: '#cleaning'
-
-  # Opened from the Edit dates button on the Maintenance tab
-  - title: Service data
-    path: maintenance-data
-    subview: true
-    back_path: /main-yaml/maintenance
-    visible:
-      - user: 276c6c52cb474dd9bdf6dac5ca4fad31 # Alexander
-      - user: 06ec04272df9426db1d4322dfc5bda92 # Natallia
-    icon: mdi:pencil
-    type: sections
-    max_columns: 1
-    sections:
-      - type: grid
-        cards:
-          - type: entities
-            title: Last change
-            entities:
-              - input_datetime.fridge_filter_changed
-              - input_datetime.robot_dust_bag_changed
-              - input_number.robot_dust_bag_last_emptyings
-              - input_datetime.snowboard_edges_sharpened
-              - input_datetime.snowboard_waxed
-            grid_options:
-              columns: full
 
   # Opened from the Service history button on the Maintenance tab
   - title: Service history
