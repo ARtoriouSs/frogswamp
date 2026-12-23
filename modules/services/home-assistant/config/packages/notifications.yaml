@@ -328,6 +328,9 @@ input_text:
   notification_device_offline_switch_master_bathroom_towel_heat_relay:
     name: "Notify: Device offline: Master towel heat relay"
     max: 255
+  notification_device_offline_switch_master_bathroom_fan_relay:
+    name: "Notify: Device offline: Master fan relay"
+    max: 255
   notification_device_offline_switch_desk_child_lock:
     name: "Notify: Device offline: Desk"
     max: 255

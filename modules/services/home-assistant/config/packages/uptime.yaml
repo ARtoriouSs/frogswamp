@@ -159,6 +159,21 @@ template:
         device_class: connectivity
         state: "{{ not is_state('switch.master_bathroom_towel_heat_relay', 'unavailable') }}"
         attributes: *uptime_attributes
+      - name: Kitchen light relay online
+        unique_id: repo_uptime_kitchen_light_relay
+        device_class: connectivity
+        state: "{{ not is_state('switch.living_room_kitchen_light_relay', 'unavailable') }}"
+        attributes: *uptime_attributes
+      - name: TV LED relay online
+        unique_id: repo_uptime_tv_led_relay
+        device_class: connectivity
+        state: "{{ not is_state('switch.living_room_tv_led_relay', 'unavailable') }}"
+        attributes: *uptime_attributes
+      - name: Master fan relay online
+        unique_id: repo_uptime_master_fan_relay
+        device_class: connectivity
+        state: "{{ not is_state('switch.master_bathroom_fan_relay', 'unavailable') }}"
+        attributes: *uptime_attributes
       - name: Leak sensor master bathroom online
         unique_id: repo_uptime_leak_sensor_master_bathroom
         device_class: connectivity
@@ -735,6 +750,84 @@ sensor:
     state: unavailable
     type: ratio
     start: "{{ max(now() - timedelta(hours=744), '2026-10-24T17:00:01+02:00' | as_datetime) }}"
+    end: *uptime_end
+  - platform: history_stats
+    name: Kitchen light relay offline day
+    unique_id: repo_uptime_kitchen_light_relay_offline_day
+    entity_id: switch.living_room_kitchen_light_relay
+    state: unavailable
+    type: ratio
+    end: *uptime_end
+    duration:
+      hours: 24
+  - platform: history_stats
+    name: Kitchen light relay offline week
+    unique_id: repo_uptime_kitchen_light_relay_offline_week
+    entity_id: switch.living_room_kitchen_light_relay
+    state: unavailable
+    type: ratio
+    end: *uptime_end
+    duration:
+      hours: 168
+  - platform: history_stats
+    name: Kitchen light relay offline month
+    unique_id: repo_uptime_kitchen_light_relay_offline_month
+    entity_id: switch.living_room_kitchen_light_relay
+    state: unavailable
+    type: ratio
+    start: "{{ max(now() - timedelta(hours=744), '2026-12-20T18:15:22+01:00' | as_datetime) }}"
+    end: *uptime_end
+  - platform: history_stats
+    name: TV LED relay offline day
+    unique_id: repo_uptime_tv_led_relay_offline_day
+    entity_id: switch.living_room_tv_led_relay
+    state: unavailable
+    type: ratio
+    end: *uptime_end
+    duration:
+      hours: 24
+  - platform: history_stats
+    name: TV LED relay offline week
+    unique_id: repo_uptime_tv_led_relay_offline_week
+    entity_id: switch.living_room_tv_led_relay
+    state: unavailable
+    type: ratio
+    end: *uptime_end
+    duration:
+      hours: 168
+  - platform: history_stats
+    name: TV LED relay offline month
+    unique_id: repo_uptime_tv_led_relay_offline_month
+    entity_id: switch.living_room_tv_led_relay
+    state: unavailable
+    type: ratio
+    start: "{{ max(now() - timedelta(hours=744), '2026-12-20T18:15:22+01:00' | as_datetime) }}"
+    end: *uptime_end
+  - platform: history_stats
+    name: Master fan relay offline day
+    unique_id: repo_uptime_master_fan_relay_offline_day
+    entity_id: switch.master_bathroom_fan_relay
+    state: unavailable
+    type: ratio
+    end: *uptime_end
+    duration:
+      hours: 24
+  - platform: history_stats
+    name: Master fan relay offline week
+    unique_id: repo_uptime_master_fan_relay_offline_week
+    entity_id: switch.master_bathroom_fan_relay
+    state: unavailable
+    type: ratio
+    end: *uptime_end
+    duration:
+      hours: 168
+  - platform: history_stats
+    name: Master fan relay offline month
+    unique_id: repo_uptime_master_fan_relay_offline_month
+    entity_id: switch.master_bathroom_fan_relay
+    state: unavailable
+    type: ratio
+    start: "{{ max(now() - timedelta(hours=744), '2026-12-20T18:15:22+01:00' | as_datetime) }}"
     end: *uptime_end
   - platform: history_stats
     name: Leak sensor kitchen offline day

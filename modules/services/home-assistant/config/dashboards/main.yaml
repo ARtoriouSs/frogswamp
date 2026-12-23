@@ -2912,6 +2912,35 @@ views:
                       rows: 1
                     vertical: false
                     features_position: inline
+                  # A tap starts the fan for the picked time or turns it off (packages/master_bathroom_fan.yaml)
+                  - type: custom:mushroom-template-card
+                    entity: input_number.master_bathroom_fan_minutes
+                    primary: "Fan {{ states(entity) | int(20) }} min"
+                    secondary: >-
+                      {% set fan = states('switch.master_bathroom_fan_relay') %}
+                      {%- if fan in ['unavailable', 'unknown'] %}Offline
+                      {%- elif fan == 'off' %}Tap to start
+                      {%- elif is_state('input_boolean.master_bathroom_fan_by_humidity', 'on') %}On · until dry
+                      {%- elif is_state('timer.master_bathroom_fan', 'active') %}
+                        {%- set left = (as_datetime(state_attr('timer.master_bathroom_fan', 'finishes_at')) - now()).total_seconds() %}
+                        {{- (left / 60) | round(0, 'ceil') | int }} min left
+                      {%- else %}On{% endif %}
+                    icon: mdi:fan
+                    color: "{{ 'green' if is_state('switch.master_bathroom_fan_relay', 'on') else 'disabled' }}"
+                    vertical: false
+                    features:
+                      - type: numeric-input
+                        style: buttons
+                    features_position: inline
+                    grid_options:
+                      columns: 12
+                      rows: 1
+                    tap_action:
+                      action: perform-action
+                      perform_action: script.master_bathroom_fan_press
+                    hold_action:
+                      action: more-info
+                      entity: switch.master_bathroom_fan_relay
                   - type: heading
                     heading: Automations
                     heading_style: subtitle
@@ -2943,6 +2972,31 @@ views:
                         primary: Towel schedule
                         icon: mdi:calendar-clock
                         vertical: false
+                        grid_options:
+                          columns: 6
+                          rows: 1
+                      - <<: *toggle_base
+                        secondary: *toggle_secondary
+                        color: *toggle_color
+                        tap_action: *toggle_tap_action
+                        hold_action: *toggle_hold_action
+                        type: *toggle_type
+                        entity: automation.master_bathroom_fan_on_when_humid
+                        primary: Fan when humid
+                        icon: mdi:water-percent
+                        vertical: false
+                        grid_options:
+                          columns: 6
+                          rows: 1
+                      - <<: *bubble_slider_base
+                        entity: input_number.master_bathroom_fan_humidity
+                        state_content: state
+                        name: Fan over
+                        icon: mdi:water-percent
+                        styles: |
+                          .bubble-range-fill { background: var(--light-blue-color) !important; }
+                        tap_action:
+                          action: more-info
                         grid_options:
                           columns: 6
                           rows: 1
@@ -3524,6 +3578,11 @@ views:
                   - entity: sensor.master_bathroom_temperature_sensor_humidity
                     name: Master bath
                     color: "#3b82f6"
+                  - entity: input_number.master_bathroom_fan_humidity
+                    name: Master bath target
+                    color: "#3b82f6"
+                    history: true
+                    dashed: true
                   - entity: sensor.balcony_temperature_sensor_humidity
                     name: Balcony
                     color: "#06b6d4"
@@ -3667,6 +3726,12 @@ views:
                     color: "#64748b"
                     width: 1
                     group: Outside
+                  - entity: input_number.master_bathroom_fan_humidity
+                    name: Master bathroom target
+                    color: "#3b82f6"
+                    history: true
+                    dashed: true
+                    group: Targets
                 bands: *climate_bands
           # The targets and the Boost of every room, a row each (the Targets button of the bar below)
           - type: custom:bubble-card
@@ -3925,19 +3990,35 @@ views:
                         entity: automation.curtains_open_at_15_00
                         primary: Curtains open
                         icon: mdi:curtains
-                  - <<: *sched_toggle_base
-                    secondary: *toggle_secondary
-                    color: *toggle_color
-                    tap_action: *toggle_tap_action
-                    hold_action: *toggle_hold_action
-                    type: *toggle_type
-                    vertical: false
-                    grid_options:
-                      columns: 12
-                      rows: 1
-                    entity: automation.curtains_open_while_the_robot_cleans_the_bedroom
-                    primary: Open for the robot
-                    icon: mdi:robot-vacuum
+                      - type: custom:frog-hint-card
+                        hint: 'First phone alarm of the day, 06:00 to 14:00, only if the curtains are fully closed: 10 % open at the alarm, fully open 10 min later, unless they were closed again. Not on Vacation or while Alexander is away.'
+                        card:
+                          <<: *sched_toggle_base
+                          secondary: *toggle_secondary
+                          color: *toggle_color
+                          tap_action: *toggle_tap_action
+                          hold_action: *toggle_hold_action
+                          type: *toggle_type
+                          vertical: false
+                          grid_options:
+                            columns: 6
+                            rows: 1
+                          entity: input_boolean.curtains_open_at_alarm
+                          primary: Open at the alarm
+                          icon: mdi:alarm
+                      - <<: *sched_toggle_base
+                        secondary: *toggle_secondary
+                        color: *toggle_color
+                        tap_action: *toggle_tap_action
+                        hold_action: *toggle_hold_action
+                        type: *toggle_type
+                        vertical: false
+                        grid_options:
+                          columns: 6
+                          rows: 1
+                        entity: automation.curtains_open_while_the_robot_cleans_the_bedroom
+                        primary: Open for the robot
+                        icon: mdi:robot-vacuum
 
       - type: grid
         cards:
@@ -3947,6 +4028,36 @@ views:
             icon: mdi:home-lightbulb
             grid_options:
               columns: full
+          - type: heading
+            heading: Living room
+            icon: mdi:sofa
+          # The kitchen relay reports a wrong state, but a toggle does switch the light: no state on its card
+          - type: custom:mushroom-template-card
+            entity: switch.living_room_kitchen_light_relay
+            primary: Kitchen light
+            secondary: Tap to switch
+            icon: mdi:ceiling-light
+            color: "{{ 'disabled' if is_state(entity, 'unavailable') else 'blue' }}"
+            grid_options:
+              columns: 6
+              rows: 1
+            tap_action:
+              action: toggle
+            hold_action:
+              action: none
+          - <<: *toggle_base
+            type: *toggle_type
+            entity: switch.living_room_tv_led_relay
+            primary: TV LED
+            secondary: *toggle_secondary
+            icon: mdi:led-strip-variant
+            color: "{{ 'yellow' if is_state(entity, 'on') else 'disabled' }}"
+            vertical: false
+            grid_options:
+              columns: 6
+              rows: 1
+            tap_action: *toggle_tap_action
+            hold_action: *toggle_hold_action
           - type: custom:expander-card
             storage-id: light_thermostat_screens
             expanded: false
@@ -6857,6 +6968,59 @@ views:
           - <<: *arm_window_base
             entity: binary_sensor.office_window_sensor_contact
             primary: Office
+          # The same switches as in the rooms' and devices' folds. HA locks the radiators again with every new target
+          # (automations/room_targets.yaml)
+          - type: heading
+            heading: Child locks
+            icon: mdi:lock
+          - <<: *child_lock_base
+            entity: switch.living_room_balcony_trv_child_lock
+            primary: Balcony radiator
+            grid_options:
+              columns: 6
+              rows: 1
+          - <<: *child_lock_base
+            entity: switch.living_room_kitchen_trv_child_lock
+            primary: Kitchen radiator
+            grid_options:
+              columns: 6
+              rows: 1
+          - <<: *child_lock_base
+            entity: switch.bedroom_trv_child_lock
+            primary: Bedroom radiator
+            grid_options:
+              columns: 6
+              rows: 1
+          - <<: *child_lock_base
+            entity: switch.office_trv_child_lock
+            primary: Office radiator
+            grid_options:
+              columns: 6
+              rows: 1
+          - <<: *child_lock_base
+            entity: switch.towel_heat_guest_child_lock
+            primary: Guest towel heat
+            grid_options:
+              columns: 6
+              rows: 1
+          - <<: *child_lock_base
+            entity: switch.desk_child_lock
+            primary: Desk
+            grid_options:
+              columns: 6
+              rows: 1
+          - <<: *child_lock_base
+            entity: switch.living_room_coffee_machine_child_lock
+            primary: Coffee machine
+            grid_options:
+              columns: 6
+              rows: 1
+          - <<: *child_lock_base
+            entity: switch.roborock_qrevo_5ae_dock_child_lock
+            primary: Robot station
+            grid_options:
+              columns: 6
+              rows: 1
 
       - type: grid
         cards:
@@ -7410,6 +7574,17 @@ views:
                         primary: Master towel heat schedule
                         icon: mdi:radiator
                       - <<: *sched_toggle_base
+                        secondary: *toggle_secondary
+                        color: *toggle_color
+                        tap_action: *toggle_tap_action
+                        vertical: false
+                        grid_options: *sched_small_grid_options
+                        hold_action: *toggle_hold_action
+                        type: *toggle_type
+                        entity: automation.master_bathroom_fan_on_when_humid
+                        primary: Master fan when humid
+                        icon: mdi:fan
+                      - <<: *sched_toggle_base
                         color: *toggle_color
                         tap_action: *toggle_tap_action
                         vertical: false
@@ -7498,6 +7673,20 @@ views:
                         entity: automation.curtains_open_at_15_00
                         primary: Curtains open
                         icon: mdi:curtains
+                      - type: custom:frog-hint-card
+                        hint: 'First phone alarm of the day, 06:00 to 14:00, only if the curtains are fully closed: 10 % open at the alarm, fully open 10 min later, unless they were closed again. Not on Vacation or while Alexander is away.'
+                        card:
+                          <<: *sched_toggle_base
+                          secondary: *toggle_secondary
+                          color: *toggle_color
+                          tap_action: *toggle_tap_action
+                          hold_action: *toggle_hold_action
+                          type: *toggle_type
+                          vertical: false
+                          grid_options: *sched_small_grid_options
+                          entity: input_boolean.curtains_open_at_alarm
+                          primary: Curtains at the alarm
+                          icon: mdi:alarm
                       - <<: *sched_toggle_base
                         secondary: *toggle_secondary
                         color: *toggle_color
@@ -10379,6 +10568,10 @@ views:
                 states: binary_sensor.living_room_balcony_window_online
               - name: Window kitchen
                 states: binary_sensor.living_room_kitchen_window_online
+              - name: Kitchen light relay
+                states: binary_sensor.kitchen_light_relay_online
+              - name: TV LED relay
+                states: binary_sensor.tv_led_relay_online
           - type: heading
             heading: ""
           - type: heading
@@ -10465,6 +10658,8 @@ views:
                 states: binary_sensor.master_thermostat_online
               - name: Towel heat relay
                 states: binary_sensor.master_towel_heat_relay_online
+              - name: Fan relay
+                states: binary_sensor.master_fan_relay_online
               - name: Leak sensor
                 states: binary_sensor.leak_sensor_master_bathroom_online
               - name: Temp. sensor

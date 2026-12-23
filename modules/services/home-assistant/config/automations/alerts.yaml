@@ -129,7 +129,8 @@
           tag: battery-warm-charge
 
 # The state trigger fires once when the 1 h is reached, not again while the device stays offline.
-# Add new devices here (one entity per device is enough)
+# Add new devices here (one entity per device is enough). Not the kitchen light and TV LED relays: the master light
+# switch cuts their power, so they are often offline
 - id: repo_alert_device_offline
   alias: "Alert: device offline"
   description: A device is unavailable for 1 hour
@@ -145,6 +146,7 @@
         - climate.thermostat_master_local
         - climate.guest_bathroom_towel_heat_guest
         - switch.master_bathroom_towel_heat_relay
+        - switch.master_bathroom_fan_relay
         - switch.desk_child_lock
         - binary_sensor.leak_sensor_kitchen_water_leak
         - binary_sensor.leak_sensor_master_bathroom_water_leak
@@ -199,20 +201,70 @@
         data:
           tag: "offline-{{ trigger.entity_id }}"
 
-# A failed integration (e.g. Tuya when its cloud timed out at startup) isn't retried by HA,
-# so reload it once by itself, then tell whether that helped
+# A failed integration (e.g. Tuya when its cloud timed out at startup) may not come back by itself, so reload it once,
+# then tell whether that helped. One message per outage: input_text.integrations_reported_down remembers who was
+# told about, and a reported one gets a second message when it works again
 - id: repo_alert_integration_down
   alias: "Alert: integration down"
-  description: An integration failed for 10 minutes; reloaded once, then reported
+  description: An integration failed for 10 minutes; reloaded once and reported once, then again when it works
+  mode: queued
   triggers:
+    - trigger: template
+      value_template: >-
+        {% set reported = states('input_text.integrations_reported_down') %}
+        {% set ns = namespace(due=false) %}
+        {% for entry in state_attr('sensor.failed_integrations', 'entries') or [] %}
+          {% if entry.id[-6:] not in reported and now() - as_datetime(entry.since) >= timedelta(minutes=10) %}{% set ns.due = true %}{% endif %}
+        {% endfor %}
+        {{ ns.due }}
+    # An integration left or joined the list
     - trigger: state
       entity_id: sensor.failed_integrations
-      for: "00:10:00"
+    - trigger: homeassistant
+      event: start
   conditions:
-    - "{{ trigger.to_state.state | int(0) > trigger.from_state.state | int(0) if trigger.from_state else trigger.to_state.state | int(0) > 0 }}"
+    - "{{ has_value('sensor.failed_integrations') }}"
   actions:
     - variables:
-        failed: "{{ state_attr('sensor.failed_integrations', 'entries') or [] }}"
+        entries: "{{ state_attr('sensor.failed_integrations', 'entries') or [] }}"
+        reported: "{{ states('input_text.integrations_reported_down').split(',') | reject('in', ['', 'unknown', 'unavailable']) | list }}"
+        failed: >-
+          {% set ns = namespace(entries=[]) %}
+          {% for entry in entries if entry.id[-6:] not in reported and now() - as_datetime(entry.since) >= timedelta(minutes=10) %}
+            {% set ns.entries = ns.entries + [entry] %}
+          {% endfor %}
+          {{ ns.entries }}
+        listed: "{{ entries | map(attribute='id') | map('regex_replace', '^.*(?=.{6}$)', '') | list }}"
+        gone: "{{ reported | reject('in', listed) | list }}"
+        # A disabled or removed integration is forgotten without a message
+        recovered: >-
+          {% set ns = namespace(domains=[]) %}
+          {% for id in states | map(attribute='entity_id') | map('config_entry_id') | reject('none') | unique %}
+            {% if id[-6:] in gone and config_entry_attr(id, 'state') | string == 'loaded' %}{% set ns.domains = ns.domains + [config_entry_attr(id, 'domain')] %}{% endif %}
+          {% endfor %}
+          {{ ns.domains | unique | list }}
+    - condition: template
+      value_template: "{{ failed | count > 0 or gone | count > 0 }}"
+    # Before the reload, so nothing reports them again meanwhile
+    - action: input_text.set_value
+      target:
+        entity_id: input_text.integrations_reported_down
+      data:
+        value: "{{ (reported | reject('in', gone) | list + failed | map(attribute='id') | map('regex_replace', '^.*(?=.{6}$)', '') | list) | join(',') }}"
+    # One message per integration, as each one can go to different people (Notifications tab)
+    - repeat:
+        for_each: "{{ recovered }}"
+        sequence:
+          - action: script.send_notification
+            data:
+              id: integration_down
+              key: "{{ repeat.item }}"
+              title: "Integration recovered: {{ repeat.item }}"
+              message: "It works again"
+              data:
+                tag: "integration-down-{{ repeat.item }}"
+    - condition: template
+      value_template: "{{ failed | count > 0 }}"
     - repeat:
         for_each: "{{ failed | map(attribute='id') | list }}"
         sequence:
@@ -221,12 +273,11 @@
             data:
               entry_id: "{{ repeat.item }}"
     - delay: "00:03:00"
+    # One that works after the reload leaves the list, and the next run says it recovered
     - variables:
-        still: "{{ (state_attr('sensor.failed_integrations', 'entries') or []) | map(attribute='domain') | list }}"
-        fixed: "{{ failed | map(attribute='domain') | reject('in', still) | list }}"
-    # One message per integration, as each one can go to different people (Notifications tab)
+        still: "{{ (state_attr('sensor.failed_integrations', 'entries') or []) | map(attribute='id') | list }}"
     - repeat:
-        for_each: "{{ still | unique | list }}"
+        for_each: "{{ failed | selectattr('id', 'in', still) | map(attribute='domain') | unique | list }}"
         sequence:
           - action: script.send_notification
             data:
@@ -234,17 +285,6 @@
               key: "{{ repeat.item }}"
               title: "Integration down: {{ repeat.item }}"
               message: "Reloading didn't help. Settings → Devices & services → {{ repeat.item }} → ⋮ → Reload"
-              data:
-                tag: "integration-down-{{ repeat.item }}"
-    - repeat:
-        for_each: "{{ fixed | unique | list }}"
-        sequence:
-          - action: script.send_notification
-            data:
-              id: integration_down
-              key: "{{ repeat.item }}"
-              title: "Integration recovered: {{ repeat.item }}"
-              message: "It failed for 10 min and was reloaded automatically"
               data:
                 tag: "integration-down-{{ repeat.item }}"
 
