@@ -1315,17 +1315,11 @@ views:
                       type: custom:mushroom-template-card
                       color: blue
                       vertical: true
-                    primary: Jellyfin
-                    icon: mdi:jellyfish
+                    primary: Sonarr
+                    icon: mdi:television-classic
                     tap_action:
                       action: url
-                      url_path: http://192.168.101.10:8096
-                  - <<: *tv_link_base
-                    primary: Seerr
-                    icon: mdi:movie-search
-                    tap_action:
-                      action: url
-                      url_path: http://192.168.101.10:5055
+                      url_path: http://192.168.101.10:8989
                   - <<: *tv_link_base
                     primary: Radarr
                     icon: mdi:filmstrip
@@ -1333,23 +1327,29 @@ views:
                       action: url
                       url_path: http://192.168.101.10:7878
                   - <<: *tv_link_base
-                    primary: Sonarr
-                    icon: mdi:television-classic
+                    primary: Seerr
+                    icon: mdi:movie-search
                     tap_action:
                       action: url
-                      url_path: http://192.168.101.10:8989
+                      url_path: http://192.168.101.10:5055
                   - <<: *tv_link_base
-                    primary: qBittorrent
-                    icon: mdi:download
+                    primary: Jellyfin
+                    icon: mdi:jellyfish
                     tap_action:
                       action: url
-                      url_path: http://192.168.101.10:8090
+                      url_path: http://192.168.101.10:8096
                   - <<: *tv_link_base
                     primary: Ace Stream
                     icon: mdi:soccer
                     tap_action:
                       action: url
                       url_path: http://192.168.101.10:8093
+                  - <<: *tv_link_base
+                    primary: qBittorrent
+                    icon: mdi:download
+                    tap_action:
+                      action: url
+                      url_path: http://192.168.101.10:8090
           - type: custom:bubble-card
             card_type: pop-up
             hash: "#coffee"
