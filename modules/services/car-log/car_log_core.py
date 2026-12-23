@@ -10,6 +10,7 @@ PARTS = {
     "fuel_filter": "Fuel filter",
     "gearbox_hydraulic": "Gearbox oil hydraulic",
     "gearbox_mechanical": "Gearbox oil mechanical",
+    "timing_belt": "Timing belt",
     "inspection": "Inspection",
     "front_pads": "Front pads",
     "front_discs": "Front discs",

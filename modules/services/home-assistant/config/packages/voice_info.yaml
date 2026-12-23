@@ -68,7 +68,7 @@ script:
   maintenance_status:
     alias: Maintenance status
     description: >-
-      Read only. Car service and parts (oil, filters, gearbox, inspection, AdBlue, brake fluid, brake pads and discs), the
+      Read only. Car service and parts (oil, filters, gearbox, timing belt, inspection, AdBlue, brake fluid, brake pads and discs), the
       fridge water filter and the printer ink: how much is left, how many km and days, when they were last
       changed. Call it for any question about car maintenance, the fridge filter or the printer cartridges
     icon: mdi:wrench-clock
@@ -79,7 +79,7 @@ script:
             {% set ns = namespace(car=[], wear=[]) %}
             {% set latest = state_attr('sensor.car_log', 'latest') or {} %}
             {% for part in ['oil', 'air_filter', 'cabin_filter', 'fuel_filter', 'gearbox_hydraulic',
-                            'gearbox_mechanical', 'inspection', 'brake_fluid'] %}
+                            'gearbox_mechanical', 'timing_belt', 'inspection', 'brake_fluid'] %}
               {% set sensor = 'sensor.car_' ~ part %}
               {% set ns.car = ns.car + [(part, {
                 'percent_left': states(sensor),

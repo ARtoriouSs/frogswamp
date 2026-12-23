@@ -268,6 +268,16 @@ template:
         availability: "{% from 'car_parts.jinja' import km_known %}{{ km_known('gearbox_mechanical') }}"
         attributes:
           km_left: "{% from 'car_parts.jinja' import km_left %}{{ km_left('gearbox_mechanical', 120000) }}"
+      # EA288 2.0 TDI: 210 000 km, 10 years is the usual age limit for the rubber
+      - name: Car timing belt
+        unique_id: car_part_timing_belt
+        icon: mdi:engine
+        unit_of_measurement: "%"
+        state: "{% from 'car_parts.jinja' import capacity %}{{ capacity('timing_belt', 210000, 3650) }}"
+        availability: "{% from 'car_parts.jinja' import km_known %}{{ km_known('timing_belt') }}"
+        attributes:
+          km_left: "{% from 'car_parts.jinja' import km_left %}{{ km_left('timing_belt', 210000) }}"
+          days_left: "{% from 'car_parts.jinja' import days_left %}{{ days_left('timing_belt', 3650) }}"
       - name: Car inspection
         unique_id: car_part_inspection
         icon: mdi:clipboard-check
@@ -365,6 +375,13 @@ template:
           - action: script.car_part_reset
             data:
               part: gearbox_mechanical
+      - name: Car timing belt serviced
+        unique_id: car_part_timing_belt_serviced
+        icon: mdi:engine
+        press:
+          - action: script.car_part_reset
+            data:
+              part: timing_belt
       - name: Car inspection serviced
         unique_id: car_part_inspection_serviced
         icon: mdi:clipboard-check
