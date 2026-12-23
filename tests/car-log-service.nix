@@ -56,14 +56,14 @@ pkgs.testers.runNixOSTest {
     server.wait_for_open_port(9100)
     server.systemctl("restart car-log-sync.service")
     server.wait_for_unit("car-log-sync.service")
-    server.wait_for_open_port(8132)
-    server.wait_until_succeeds("curl -fs http://127.0.0.1:8132/car/log | grep -q '\"ok\": true'", timeout=60)
+    server.wait_for_open_port(8134)
+    server.wait_until_succeeds("curl -fs http://127.0.0.1:8134/car/log | grep -q '\"ok\": true'", timeout=60)
 
-    log = json.loads(server.succeed("curl -fs http://127.0.0.1:8132/car/log"))
+    log = json.loads(server.succeed("curl -fs http://127.0.0.1:8134/car/log"))
     assert len(log["records"]) == 2, log
     assert log["latest"]["oil"]["km"] == 180000, log
 
-    answer = json.loads(server.succeed("curl -fs -X POST -H 'Content-Type: application/json' -d '{\"part\": \"inspection\"}' http://127.0.0.1:8132/car/log"))
+    answer = json.loads(server.succeed("curl -fs -X POST -H 'Content-Type: application/json' -d '{\"part\": \"inspection\"}' http://127.0.0.1:8134/car/log"))
     assert answer == {"ok": True, "id": "new-page"}, answer
     requests = [json.loads(line) for line in server.succeed("cat /srv/requests").splitlines()]
     creates = [r for r in requests if r["path"] == "/v1/pages"]
@@ -71,7 +71,7 @@ pkgs.testers.runNixOSTest {
     assert all(r["auth"] == "Bearer secret-notion-token" for r in requests)
 
     # Only on localhost, not as root, no token or notes in the log, the last read survives a restart
-    server.fail("ss -ltn | grep ':8132' | grep -v '127.0.0.1'")
+    server.fail("ss -ltn | grep ':8134' | grep -v '127.0.0.1'")
     server.succeed("test \"$(systemctl show -p MainPID --value car-log-sync | xargs ps -o user= -p)\" = car-log-sync")
     for leak in ["secret-notion-token", "Secret note"]:
         server.fail(f"journalctl -u car-log-sync | grep -q '{leak}'")

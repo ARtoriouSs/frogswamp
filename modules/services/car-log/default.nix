@@ -20,7 +20,7 @@ in
     enable = lib.mkEnableOption "the car Maintenance log from Notion for HA, see modules/services/car-log";
     port = lib.mkOption {
       type = lib.types.port;
-      default = 8132;
+      default = 8134;
     };
     interval = lib.mkOption {
       type = lib.types.ints.positive;

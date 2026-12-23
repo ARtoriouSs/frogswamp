@@ -16,7 +16,7 @@ Each module does one thing and is switched on in `hosts/frogswamp/default.nix` (
 | `services/work-calendar/` | Accepted work meetings from a secret calendar link, for HA ([README](services/work-calendar/README.md)) | 8129 (localhost) |
 | `services/twinkly/` | Live effects and event animations on the Twinkly string, for HA ([README](services/twinkly/README.md)) | 8133 (localhost) |
 | `services/nutrition/` | Meals from the Notion log (written by Claude) for the Wellness charts and Google Health ([README](services/nutrition/README.md)) | 8131 (localhost) |
-| `services/car-log/` | The car Maintenance log in Notion for the Maintenance tab: read every 15 min, add and delete from HA ([README](services/car-log/README.md)) | 8132 (localhost) |
+| `services/car-log/` | The car Maintenance log in Notion for the Maintenance tab: read every 15 min, add and delete from HA ([README](services/car-log/README.md)) | 8134 (localhost) |
 | `services/notion-api/` | Notion API calls shared by nutrition-sync and car-log-sync | |
 | `services/homepage.nix` | Start page with links and widgets | 8082 |
 | `services/monitoring/` | Prometheus (1 year of metrics) with node and systemd exporters, plus memory, CPU and OOM kills per service and container read from cgroups. Grafana shows the "Services", "Node Exporter Full" and "Home" dashboards, all set up from the repo (`dashboards/`). "Home" charts HA states that HA's `prometheus:` integration exposes (its filter in `configuration.yaml` lists them; Prometheus reads them with `prometheus/ha_token`, the token of the non-admin, local-only HA user `prometheus`); login in `grafana/username` and `grafana/password` ([README](services/monitoring/README.md)) | 3000; 9090, 9100, 9558 (localhost) |

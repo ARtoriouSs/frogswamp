@@ -14,7 +14,7 @@ A row with no Part, an unknown Part or no Date is skipped (counted in `skipped`)
 
 ```
 bar tap / Android Auto button → script.car_part_reset ─┐
-Service history delete        → script.car_log_delete ─┤ POST 127.0.0.1:8132
+Service history delete        → script.car_log_delete ─┤ POST 127.0.0.1:8134
                                                        ▼
                        car-log-sync ⇄ Notion Maintenance log (read every 15 min and after each write)
                                                        │ GET /car/log
@@ -31,7 +31,7 @@ Nothing on the NUC is open to the internet.
 - `../notion-api/notion_api.py`: Notion HTTP calls, shared with nutrition-sync
 - Tests: `test_*.py` (`nix build .#checks.x86_64-linux.test-car-log`), the VM test `tests/car-log-service.nix`
 
-## API (127.0.0.1:8132)
+## API (127.0.0.1:8134)
 
 - `GET /car/log`: `{ok, read_at, error, skipped, records: [{id, part, label, date, km, note}], latest: {part: {id, date, km}}}`, newest first. When the last read failed, `ok` is false, `error` has a short reason and the records are the last good ones
 - `POST /car/log` `{"part": "oil", "km": 184651}`: adds a row with today's date (Europe/Warsaw). km is optional, a whole number from 0 to 999 999
@@ -43,7 +43,7 @@ A write answers 400 for a bad request and 502 with a short reason (`notion 503`,
 
 1. The Notion integration of nutrition-sync is connected to the Maintenance log page (••• → Connections), with Read, Update and Insert content.
 2. `just secrets`: `notion/api_token` (shared with nutrition-sync) and `car_log/notion_source`, the data source id of the database (the part after `collection://`).
-3. `frogswamp.carLog.enable = true;` and deploy. Check on the server: `curl -s 127.0.0.1:8132/car/log | jq '.ok, (.records | length)'`.
+3. `frogswamp.carLog.enable = true;` and deploy. Check on the server: `curl -s 127.0.0.1:8134/car/log | jq '.ok, (.records | length)'`.
 
 ## Problems
 

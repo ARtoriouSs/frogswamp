@@ -213,7 +213,7 @@ def parse_args(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--credentials", required=True, help="Directory with the notion_token and notion_source files")
     parser.add_argument("--state-dir", required=True)
-    parser.add_argument("--port", type=int, default=8132)
+    parser.add_argument("--port", type=int, default=8134)
     parser.add_argument("--timezone", default="Europe/Warsaw")
     parser.add_argument("--interval", type=int, default=900)
     parser.add_argument("--notion-url", default="https://api.notion.com")

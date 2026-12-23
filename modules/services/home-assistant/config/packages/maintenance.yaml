@@ -164,13 +164,13 @@ script:
 
 rest_command:
   car_log_add:
-    url: http://127.0.0.1:8132/car/log
+    url: http://127.0.0.1:8134/car/log
     method: post
     content_type: application/json
     payload: "{{ body | to_json }}"
     timeout: 30
   car_log_delete:
-    url: http://127.0.0.1:8132/car/log/delete
+    url: http://127.0.0.1:8134/car/log/delete
     method: post
     content_type: application/json
     payload: "{{ body | to_json }}"
@@ -180,7 +180,7 @@ rest_command:
 # The platform form, not rest:, because rest: waits 10 s between refreshes and the scripts refresh right after a write
 sensor:
   - platform: rest
-    resource: http://127.0.0.1:8132/car/log
+    resource: http://127.0.0.1:8134/car/log
     scan_interval: 900
     name: Car log
     unique_id: repo_car_log
