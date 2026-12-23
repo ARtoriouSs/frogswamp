@@ -6,7 +6,7 @@
 # (automations/blinds.yaml) plan their slat presses from these sensors
 input_boolean:
   # The TV mode button: it turns the TV on (automations/movie_mode.yaml) and the slats let in as little sun as they
-  # can. The TV turning off ends it
+  # can, like in Game time (packages/game_time.yaml). The TV turning off ends it
   tv_mode:
     name: TV mode
     icon: mdi:television-shimmer
@@ -210,21 +210,21 @@ template:
         attributes:
           cloud_coverage: "{{ state_attr('weather.forecast_home_assistant', 'cloud_coverage') }}"
 
-  # Where the sun wants the slats: as much sun as possible by blinds day, as little as possible in TV mode, both at
-  # most 4 from the default open (5 to 13), shut at 0 at blinds night like Close (sun_slats in blind_slats.jinja)
+  # Where the sun wants the slats: as much sun as possible by blinds day, as little as possible in TV mode and
+  # Game time, both at most 4 from the default open (5 to 13), shut at 0 at blinds night like Close (sun_slats in blind_slats.jinja)
   - sensor:
       - name: Blinds sun slats
         unique_id: repo_blinds_sun_slats
         default_entity_id: sensor.blinds_sun_slats
         icon: mdi:sun-angle
         availability: "{{ has_value('sun.sun') }}"
-        # Clouds: the default open (9) by day and in TV mode, the sun only counts while it can shine
+        # Clouds: the default open (9) by day, in TV mode and Game time, the sun only counts while it can shine
         # (binary_sensor.blinds_sunny)
         state: >-
           {% from 'blind_slats.jinja' import sun_slats %}
           {% set sunny = is_state('binary_sensor.blinds_sunny', 'on') %}
           {% set mode = 'night' if is_state('binary_sensor.blinds_night', 'on')
-             else 'tv' if is_state('input_boolean.tv_mode', 'on') else 'day' %}
+             else 'tv' if is_state('input_boolean.tv_mode', 'on') or is_state('input_boolean.game_time', 'on') else 'day' %}
           {% if mode != 'night' and not sunny %}
             9
           {% else %}
@@ -234,7 +234,7 @@ template:
         attributes:
           mode: >-
             {{ 'night' if is_state('binary_sensor.blinds_night', 'on')
-               else 'tv' if is_state('input_boolean.tv_mode', 'on') else 'day' }}
+               else 'tv' if is_state('input_boolean.tv_mode', 'on') or is_state('input_boolean.game_time', 'on') else 'day' }}
           sunny: "{{ is_state('binary_sensor.blinds_sunny', 'on') }}"
           profile: >-
             {% from 'blind_slats.jinja' import sun_slats %}

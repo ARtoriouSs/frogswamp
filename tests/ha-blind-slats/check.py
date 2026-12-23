@@ -390,6 +390,30 @@ def test_every_blind_has_a_slat_sensor():
     assert slat_sensor_ids() == {"sensor.blind_slats_left_door", "sensor.blind_slats_middle", "sensor.blind_slats_right"}
 
 
+def test_tv_mode_and_game_time_use_the_least_sun():
+    sensor = next(s for b in package()["template"] for s in b.get("sensor", []) if s["unique_id"] == "repo_blinds_sun_slats")
+
+    def render(template, *on):
+        attributes = {"elevation": 34, "azimuth": 255}
+        return env.from_string(template).render(
+            is_state=lambda entity, state: (entity in on) == (state == "on"),
+            state_attr=lambda entity, name: attributes[name],
+        ).strip()
+
+    sunny, tv, game = "binary_sensor.blinds_sunny", "input_boolean.tv_mode", "input_boolean.game_time"
+    night = "binary_sensor.blinds_night"
+    for on, mode, target in (
+        ((sunny,), "day", "12"),
+        ((sunny, tv), "tv", "5"),
+        ((sunny, game), "tv", "5"),
+        ((sunny, tv, game), "tv", "5"),
+        ((game,), "tv", "9"),
+        ((sunny, game, night), "night", "0"),
+    ):
+        assert render(sensor["attributes"]["mode"], *on) == mode, on
+        assert render(sensor["state"], *on) == target, on
+
+
 def test_unavailable_event_entity_makes_unknown():
     assert "event.living_room_blinds_left_door_local_motor_command" in unavailable_triggers("sensor.blind_slats_left_door")
 

@@ -400,7 +400,8 @@
             door_only: true
 
 # The slats of every lowered blind follow sensor.blinds_sun_slats (packages/blind_slats.yaml): as much sun as they
-# let in by blinds day, as little in TV mode, both at most 4 from the default open, the default open while cloudy.
+# let in by blinds day, as little in TV mode and Game time, both at most 4 from the default open, the default open
+# while cloudy.
 # Only when that target changes: a Reset or slats turned by hand stay until the sun moves a step. Never at blinds
 # night, and never on a blind whose slats are shut (0 or 18): Close and the night close shut them, so a blind left
 # closed (guests sleeping, closed by hand) stays closed until it's opened. Raised blinds (also the door blind left

@@ -1,5 +1,6 @@
 # Game time: on with script.game_mode (TV and PS5 on), off when the PS5 goes offline after it or 36 h later
-# (automations/game_time.yaml). The Game time button on the Light & media tab turns it on or off
+# (automations/game_time.yaml). The Game time button on the Light & media tab turns it on or off.
+# While it's on the blind slats keep the sun out, like in TV mode (packages/blind_slats.yaml)
 input_boolean:
   game_time:
     name: Game time
