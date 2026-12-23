@@ -3058,19 +3058,6 @@ views:
                         grid_options:
                           columns: 6
                           rows: 1
-                      - <<: *toggle_base
-                        secondary: *toggle_secondary
-                        color: *toggle_color
-                        tap_action: *toggle_tap_action
-                        hold_action: *toggle_hold_action
-                        type: *toggle_type
-                        entity: automation.master_bathroom_fan_on_when_humid
-                        primary: Fan when humid
-                        icon: mdi:water-percent
-                        vertical: false
-                        grid_options:
-                          columns: 6
-                          rows: 1
                       # A tap on the card sets the limit, a tap on the icon turns the automation on or off
                       - <<: *bubble_slider_base
                         entity: input_number.master_bathroom_fan_humidity
@@ -3616,38 +3603,46 @@ views:
                     history: true
                     dashed: true
                     group: Targets
-                bands: &climate_bands
-                  - name: Living room heating
+                bands:
+                  - &band_living_room_heating
+                    name: Living room heating
                     states: [binary_sensor.heating_living_room_balcony_trv, binary_sensor.heating_living_room_kitchen_trv]
                     color: "#f59e0b"
                     group: Heating
-                  - name: Bedroom heating
+                  - &band_bedroom_heating
+                    name: Bedroom heating
                     states: binary_sensor.heating_bedroom_trv
                     color: "#8b5cf6"
                     group: Heating
-                  - name: Office heating
+                  - &band_office_heating
+                    name: Office heating
                     states: binary_sensor.heating_office_trv
                     color: "#10b981"
                     group: Heating
-                  - name: Master bathroom heating
+                  - &band_master_bathroom_heating
+                    name: Master bathroom heating
                     states: [binary_sensor.heating_floor_master, binary_sensor.heating_towel_master]
                     color: "#3b82f6"
                     group: Heating
-                  - name: Guest bathroom heating
+                  - &band_guest_bathroom_heating
+                    name: Guest bathroom heating
                     states: [binary_sensor.heating_floor_guest, binary_sensor.heating_towel_guest]
                     color: "#ec4899"
                     group: Heating
-                  - name: Living room window open
+                  - &band_living_room_window_open
+                    name: Living room window open
                     states: [binary_sensor.living_room_balcony_window_sensor_contact, binary_sensor.living_room_kitchen_window_sensor_contact]
                     color: "#0ea5e9"
                     opacity: 0.2
                     group: Windows
-                  - name: Bedroom window open
+                  - &band_bedroom_window_open
+                    name: Bedroom window open
                     states: binary_sensor.bedroom_window_sensor_contact
                     color: "#38bdf8"
                     opacity: 0.2
                     group: Windows
-                  - name: Office window open
+                  - &band_office_window_open
+                    name: Office window open
                     states: binary_sensor.office_window_sensor_contact
                     color: "#7dd3fc"
                     opacity: 0.2
@@ -3678,6 +3673,11 @@ views:
                   - entity: sensor.outside_humidity
                     name: Forecast
                     color: "#64748b"
+                bands:
+                  - &band_master_bathroom_fan
+                    name: Master bathroom fan on
+                    states: switch.master_bathroom_fan_relay
+                    color: "#84cc16"
               # Hours each valve was open and each floor and towel heater heated: Day rising from midnight, then per day
               # (Week, Month), week (3 months) or month (Year). Total is all of them added up. Day, Week and Month in the
               # last 31 days count the binary sensors' raw states, the rest the statistics. packages/heating_time.yaml
@@ -3782,8 +3782,8 @@ views:
                   - name: Office
                     color: "#10b981"
                     states: binary_sensor.office_window_sensor_contact
-              # The same shape as All temperatures: the rooms with a sensor, outside, the average, and when heating and windows
-              # were on. The bedroom, the office, the hall and the guest bathroom have no humidity sensor
+              # The same shape as All temperatures: the rooms with a sensor, outside, the average, and when the fan, heating and
+              # windows were on. The bedroom, the office, the hall and the guest bathroom have no humidity sensor
               - type: custom:frog-climate-chart
                 title: All humidities
                 range: input_select.climate_range
@@ -3821,7 +3821,17 @@ views:
                     history: true
                     dashed: true
                     group: Targets
-                bands: *climate_bands
+                bands:
+                  - <<: *band_master_bathroom_fan
+                    group: Fan
+                  - *band_living_room_heating
+                  - *band_bedroom_heating
+                  - *band_office_heating
+                  - *band_master_bathroom_heating
+                  - *band_guest_bathroom_heating
+                  - *band_living_room_window_open
+                  - *band_bedroom_window_open
+                  - *band_office_window_open
           # The targets and the Boost of every room, a row each (the Targets button of the bar below)
           - type: custom:bubble-card
             card_type: pop-up
