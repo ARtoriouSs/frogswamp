@@ -7,12 +7,121 @@ input_boolean:
   vacation:
     name: Vacation
     icon: mdi:airplane
-  guests_in_living_room:
-    name: Guests in the living room
+  # Stops the nobody-home state and runs the guest towel heat. Where the guests sleep is input_select.guests_room
+  guests:
+    name: Guests
     icon: mdi:account-multiple
-  guests_in_office:
-    name: Guests in the office
+
+# Read through binary_sensor.guests_in_living_room and binary_sensor.guests_in_office below, only while Guests is on
+input_select:
+  guests_room:
+    name: Guests room
+    icon: mdi:bed
+    options:
+      - Living room
+      - Office
+      - Both
+
+# How many days a mode turned on by hand lasts: 1 is until tomorrow 12:00 (Vacation and Arm mode tonight 00:00), 2 until the day after, 0 = no end, until it
+# is turned off. Set before the start, or while it is on to move its end. Back to 1 when the mode ends, Arm mode back to 0
+# (automations/modes.yaml). Arm mode itself is in packages/security.yaml
+input_number:
+  mode_days_day_off:
+    name: Day off days
+    icon: mdi:beach
+    min: 0
+    max: 30
+    step: 1
+    mode: box
+    unit_of_measurement: d
+  mode_days_vacation:
+    name: Vacation days
+    icon: mdi:airplane
+    min: 0
+    max: 30
+    step: 1
+    mode: box
+    unit_of_measurement: d
+  mode_days_guests:
+    name: Guests days
     icon: mdi:account-multiple
+    min: 0
+    max: 30
+    step: 1
+    mode: box
+    unit_of_measurement: d
+
+# When a mode ends, at 12:00, Vacation and Arm mode at 00:00 (custom_templates/modes.jinja). 1970, a time in the past or another time
+# of day means no end is set: the mode is off, or only the calendar keeps it on
+  mode_days_arm_mode:
+    name: Arm mode days
+    icon: mdi:shield-home
+    min: 0
+    max: 100
+    step: 1
+    mode: box
+    unit_of_measurement: d
+
+# The Vacation card's dialog (www/vacation-dialog.js). With arm, Arm mode gets Vacation's days, so both end at the
+# same midnight, or both have no end with 0 days. Arm mode that is already on gets Vacation's end
+script:
+  vacation_start:
+    alias: Turn on Vacation
+    icon: mdi:airplane
+    mode: single
+    fields:
+      arm:
+        name: Arm mode too
+        selector:
+          boolean:
+    sequence:
+      - variables:
+          days: "{{ states('input_number.mode_days_vacation') | int(1) }}"
+      - action: input_boolean.turn_on
+        target:
+          entity_id: input_boolean.vacation
+      - if: "{{ arm | default(false) }}"
+        then:
+          - if: "{{ is_state('input_boolean.arm_mode', 'on') }}"
+            then:
+              - action: input_datetime.set_datetime
+                target:
+                  entity_id: input_datetime.mode_end_arm_mode
+                data:
+                  datetime: >-
+                    {% from 'modes.jinja' import mode_end_time %}
+                    {{ ((now().date() + timedelta(days=days)) ~ ' ' ~ mode_end_time('arm_mode')) if days > 0 else '1970-01-01 00:00:00' }}
+            else:
+              - action: input_number.set_value
+                target:
+                  entity_id: input_number.mode_days_arm_mode
+                data:
+                  value: "{{ days }}"
+              - action: input_boolean.turn_on
+                target:
+                  entity_id: input_boolean.arm_mode
+
+input_datetime:
+  mode_end_day_off:
+    name: Day off end
+    icon: mdi:beach
+    has_date: true
+    has_time: true
+  mode_end_vacation:
+    name: Vacation end
+    icon: mdi:airplane
+    has_date: true
+    has_time: true
+  mode_end_guests:
+    name: Guests end
+    icon: mdi:account-multiple
+    has_date: true
+    has_time: true
+  mode_end_arm_mode:
+    name: Arm mode end
+    icon: mdi:shield-home
+    has_date: true
+    has_time: true
 
 # calendar.home_assistant_events comes from Remote Calendar, added in the UI (its secret link stays in HA storage).
 # All-day events count, titled "Vacation" or "Day off". Case, spaces and dashes in the title don't matter.
@@ -134,12 +243,43 @@ template:
         unique_id: repo_calendar_vacation_today
         icon: mdi:airplane
         state: "{{ now().date() | string in (state_attr('sensor.calendar_modes', 'vacation') or []) }}"
+      - name: Guests in the living room
+        unique_id: repo_guests_in_living_room
+        default_entity_id: binary_sensor.guests_in_living_room
+        icon: mdi:sofa
+        state: "{{ is_state('input_boolean.guests', 'on') and states('input_select.guests_room') in ['Living room', 'Both'] }}"
+      - name: Guests in the office
+        unique_id: repo_guests_in_office
+        default_entity_id: binary_sensor.guests_in_office
+        icon: mdi:chair-rolling
+        state: "{{ is_state('input_boolean.guests', 'on') and states('input_select.guests_room') in ['Office', 'Both'] }}"
+      # Only for a Vacation with an end: its days (the end is at the next midnight) or a calendar event that ends today.
+      # A calendar event that goes on tomorrow keeps the mode on, so it isn't the last day then. Vacation with 0 days
+      # (no end) and no event has no last day
+      - name: Vacation last day
+        unique_id: repo_vacation_last_day
+        default_entity_id: binary_sensor.vacation_last_day
+        icon: mdi:airplane-landing
+        state: >-
+          {% set today = now().date() %}
+          {% set days = state_attr('sensor.calendar_modes', 'vacation') or [] %}
+          {% set end = states('input_datetime.mode_end_vacation') | as_datetime(none) %}
+          {% set has_end = state_attr('input_datetime.mode_end_vacation', 'timestamp') | float(0) > as_timestamp(now()) %}
+          {% set end_today = has_end and end is not none and (end - timedelta(seconds=1)).date() == today %}
+          {% set event_ends_today = (today | string) in days and not has_end %}
+          {{ is_state('input_boolean.vacation', 'on')
+             and ((today + timedelta(days=1)) | string) not in days
+             and (end_today or event_ends_today) }}
       # For bedtime. 12 h back from any time between noon and the next noon is the day the night started.
-      # The switch counts for the next day only when today's event didn't turn it on, that event says nothing about tomorrow
+      # The switch counts for the next day only when today's event didn't turn it on, that event says nothing about tomorrow,
+      # or when its end is set to that day's 12:00 or later
       - name: Day off next day
         unique_id: repo_day_off_next_day
         icon: mdi:beach
         state: >-
           {{ ((now() - timedelta(hours=12)).date() + timedelta(days=1)) | string
                 in (state_attr('sensor.calendar_modes', 'day_off') or [])
-             or (is_state('input_boolean.day_off', 'on') and is_state('binary_sensor.calendar_day_off_today', 'off')) }}
+             or (is_state('input_boolean.day_off', 'on')
+                 and (is_state('binary_sensor.calendar_day_off_today', 'off')
+                      or state_attr('input_datetime.mode_end_day_off', 'timestamp') | float(0)
+                         >= as_timestamp(today_at('12:00') if now().hour < 12 else today_at('12:00') + timedelta(days=1)))) }}

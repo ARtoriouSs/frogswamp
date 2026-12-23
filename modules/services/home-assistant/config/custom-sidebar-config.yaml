@@ -1,4 +1,4 @@
-# Custom Sidebar (HACS plugin, loaded by extra_module_url in configuration.yaml).
+# Custom Sidebar (Marketplace plugin, loaded by extra_module_url in configuration.yaml).
 # Mounted to /config/www/, where the plugin reads it from. Docs: https://elchininet.github.io/custom-sidebar/
 # Items are matched by href, so the Russian UI names don't matter. `divider` draws a line below the item.
 # Don't reorder or hide items in the HA profile as well: it clashes with this file
@@ -39,33 +39,58 @@ order:
     match: href
     name: History
     order: 6
-  - item: /zigbee-map
-    match: href
-    name: Zigbee map
+  - item: Logs raw
+    new_item: true
+    href: /config/logs?raw=1
+    icon: mdi:text-long
     order: 7
+  - item: Logs
+    new_item: true
+    href: /config/logs
+    icon: mdi:math-log
+    order: 8
   - item: Bluetooth map
     new_item: true
     href: /config/bluetooth/visualization
     icon: mdi:bluetooth
-    order: 8
+    order: 9
+  - item: /zigbee-map
+    match: href
+    name: Zigbee map
+    order: 10
+  - item: Zigbee2MQTT
+    new_item: true
+    href: http://192.168.101.10:8080
+    target: _blank
+    icon: mdi:zigbee
+    order: 11
+  # The Home dashboard with HA's charts, see modules/services/monitoring
+  - item: Grafana
+    new_item: true
+    href: http://192.168.101.10:3000/d/frogswamp-home
+    target: _blank
+    icon: mdi:chart-line
+    order: 12
+  # HA's Marketplace panel has show_in_sidebar off, so HA never adds it and it needs its own link
+  - item: Marketplace
+    new_item: true
+    href: /marketplace
+    icon: mdi:store
+    order: 13
     divider: true
 
-  - item: /hacs
-    match: href
-    name: HACS
-    order: 9
   - item: /neonplan3d
     match: href
     name: NeonPlan 3D
-    order: 10
+    order: 14
   - item: /media-browser
     match: href
     name: Media
-    order: 11
+    order: 15
   - item: /todo
     match: href
     name: To-do lists
-    order: 12
+    order: 16
 
   # Not in the list above. Main replaces the default dashboard
   - item: /lovelace
@@ -92,18 +117,23 @@ order:
 # Guest sees only Main, and inside it only the Guest view (see dashboards/main.yaml).
 # Matched by the user's name, not the username
 exceptions:
-  # The usual sidebar without To-do lists
-  - user: Natallia Radziuk
+  # The usual sidebar without To-do lists and Marketplace
+  - user: Natallia
     extend_from: base
     order:
       - item: /todo
         match: href
         hide: true
+      # Admins only, the link would open an empty page
+      - item: Marketplace
+        hide: true
 
   - user: Guest
     order:
+      # straight to the Guest view: Main opens on its first view, Remote, which is hidden from Guest
       - item: /main-yaml
         match: href
+        href: /main-yaml/guest
         order: 1
       - item: /lovelace
         match: href
@@ -141,9 +171,6 @@ exceptions:
         match: href
         hide: true
       - item: /history
-        match: href
-        hide: true
-      - item: /hacs
         match: href
         hide: true
       - item: /neonplan3d

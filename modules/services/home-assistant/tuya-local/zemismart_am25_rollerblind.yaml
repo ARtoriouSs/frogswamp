@@ -1,0 +1,130 @@
+# Tuya Local 2026.11.2's devices/zemismart_am25_rollerblind.yaml plus the Motor command event on dp 1,
+# so remote presses reach HA (the slat state machine reads it), and dp 109 moved off the cover into its own
+# Slat step setting: it is how far one slat press turns, not an angle, so the cover's dialog must not offer it as tilt.
+# Compare with upstream after a Tuya Local update
+name: Roller blind
+products:
+  - id: 7qcsglvoqkrdduk6
+    manufacturer: Zemismart
+    model: AM25WIFI
+entities:
+  - entity: cover
+    class: blind
+    dps:
+      - id: 1
+        name: control
+        type: string
+        mapping:
+          - dps_val: open
+            value: open
+          - dps_val: stop
+            value: stop
+          - dps_val: close
+            value: close
+          - dps_val: continue
+            value: continue
+      - id: 2
+        name: position
+        type: integer
+        range:
+          min: 0
+          max: 100
+        mapping:
+          - invert: true
+      - id: 3
+        name: missing_current_position
+        type: integer
+        optional: true
+        range:
+          min: 0
+          max: 100
+        mapping:
+          - invert: true
+      - id: 7
+        name: work_state
+        type: string
+        optional: true
+  - entity: binary_sensor
+    class: problem
+    category: diagnostic
+    dps:
+      - id: 12
+        type: bitfield
+        name: sensor
+        optional: true
+        mapping:
+          - dps_val: null
+            value: false
+          - dps_val: 0
+            value: false
+          - value: true
+      - id: 12
+        type: bitfield
+        name: fault_code
+        optional: true
+  - entity: select
+    name: Direction
+    icon: "mdi:swap-horizontal"
+    category: config
+    dps:
+      - id: 103
+        type: boolean
+        name: option
+        optional: true
+        mapping:
+          - dps_val: false
+            value: forward
+          - dps_val: true
+            value: reverse
+          - dps_val: null
+            value: forward
+            hidden: true
+  - entity: switch
+    name: Limit up
+    category: config
+    dps:
+      - id: 104
+        type: boolean
+        name: switch
+  - entity: switch
+    name: Limit down
+    category: config
+    dps:
+      - id: 105
+        type: boolean
+        name: switch
+  - entity: button
+    name: Reset limits
+    category: config
+    dps:
+      - id: 107
+        type: boolean
+        name: button
+        optional: true
+  - entity: number
+    name: Slat step
+    icon: "mdi:angle-acute"
+    category: config
+    dps:
+      - id: 109
+        type: integer
+        name: value
+        range:
+          min: 1
+          max: 10
+  - entity: event
+    name: Motor command
+    category: diagnostic
+    dps:
+      - id: 1
+        name: event
+        type: string
+        mapping:
+          - dps_val: open
+            value: open
+          - dps_val: close
+            value: close
+          - dps_val: stop
+            value: stop
+          - dps_val: continue
+            value: continue

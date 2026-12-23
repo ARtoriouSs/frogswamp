@@ -11,6 +11,10 @@ Runs the official image in Podman (`podman-home-assistant.service`), host networ
 
 Integrations added in the UI (MQTT, Hue, …) always live in `.storage/`. HA doesn't support declaring them in YAML.
 
+## Media browser
+
+**Media → My media** shows three folders from the server, mounted read-only (`default.nix`, `homeassistant.media_dirs` in `configuration.yaml`): `inbox` (files sent with the Telegram bot's `/file`, one folder per day), `movies` and `shows` (the Jellyfin libraries). It shows only images, video and audio; other files are there but hidden, open them over Samba. A new folder needs both places, and an empty stand-in in `just ha-check`, because HA refuses a media dir that doesn't exist.
+
 ## UI integrations with keys that expire
 
 These stop working when their key runs out. HA then shows a *Repair* or asks to re-authenticate on the integration's card.
@@ -19,8 +23,27 @@ These stop working when their key runs out. HA then shows a *Repair* or asks to 
 |---|---|---|---|---|---|
 | Spotify | the login made with the Spotify developer app (`Frogswamp HA`, redirect URI `https://my.home-assistant.io/redirect/oauth`, Web API) | 180 days | 2026-11-01 | 2027-04-30 | Settings → Devices & services → Spotify → *Reconfigure*, log in to Spotify again. The app's Client ID / secret stay the same (Settings → Application credentials) |
 | Tailscale | API access token (admin console → Settings → Keys → *Generate access token*, not an auth key) | up to 90 days, set when made | 2026-11-01 | 2027-01-30 | Make a new access token, then Tailscale → *Reconfigure* and paste it. Tailnet name: `-` or `taila39d1b.ts.net` |
+| PlayStation Network | NPSSO token (log in at playstation.com, then open `https://ca.account.sony.com/api/v1/ssocookie`) | about 2 months | 2026-11-05 | 2027-01-04 | HA asks to re-authenticate on the integration's card: get a new NPSSO the same way and paste it |
 
 Update the *Added* and *Renew by* dates when you renew.
+
+## Keys made on the provider side
+
+Integrations and services whose key or app was made on the provider's website. The Integrations section of the Links tab opens each place; its `?` hints repeat what is used and how long it lasts. Integrations that only log in with an account, a code or a local key (Tuya, Roborock, Radarr, Sonarr, qBittorrent, Jellyfin) aren't listed.
+
+| Used by | What was made | Where | Lifetime | Kept in |
+|---|---|---|---|---|
+| Home Connect (coffee machine) | the app `home-assistant`: Client ID and secret, Authorization Code Grant Flow, redirect URI `https://my.home-assistant.io/redirect/oauth`. The account for testing is the Home Connect app login | developer.home-connect.com | no expiry | HA Application credentials |
+| Spotify | the app `Frogswamp HA`: Client ID and secret, the same redirect URI, Web API | developer.spotify.com/dashboard | the app doesn't expire, the login lasts 180 days (table above) | HA Application credentials |
+| Tailscale | an API access token, not an auth key | Tailscale admin console → Settings → Keys | up to 90 days (table above) | the integration |
+| PlayStation Network | the NPSSO token | `https://ca.account.sony.com/api/v1/ssocookie`, after a login at playstation.com | about 2 months (table above) | the integration |
+| Remote Calendar (Home Assistant Events) | the secret iCal link | Google Calendar → the calendar's settings → *Secret address in iCal format* | no expiry, unless it is reset | the integration |
+| Telegram bot (`modules/services/telegram-bot`) | the bot token | `@BotFather` | no expiry, unless it is revoked | sops `telegram/bot_token` |
+| nutrition-sync, Notion | an internal integration token | notion.so/profile/integrations | no expiry, unless it is revoked | sops `notion/token` |
+| nutrition-sync, Google Health | an OAuth client in a published app; the login is made with `just nutrition-google-auth` | console.cloud.google.com → APIs & Services → Credentials | the login has no expiry, only after 6 months unused or a revoke (in Testing mode it would be 7 days) | sops `google_cloud/nutrition_refresh_token` |
+| myAudi (`vag_connect`) | the EU Data Act data sharing for the car | eu-data-act.vwgroup-datahub.com (user page) | no known expiry | the VW Group data hub; the integration keeps its identifiers |
+| Voice bridge | a Claude OAuth token from `claude setup-token` on the PC, no website | — | 1 year | sops `voice/claude_oauth_token` |
+
 
 ## Promote a UI automation into the repo
 
@@ -30,6 +53,8 @@ Update the *Added* and *Renew by* dates when you renew.
 4. Delete the UI copy.
 
 Scripts → `config/scripts/<name>.yaml` (mapping). Helpers/template sensors → a file in `config/packages/`. Dashboards → `config/dashboards/` + register in `configuration.yaml`.
+
+Card colors are the same on every tab: grey (`disabled`) when off or disabled; light blue for data-only sensors; green for automations, schedules and plain on/off switches when on; deep orange for heating; yellow for lights; amber for day and deep purple for night; purple for media; blue for single-action buttons; red and green for security (red: unlocked, unsafe, attention), windows yellow when open and red on tamper; progress bars keep red / yellow / green. A card whose entity is unavailable goes grey with a red outline (`www/unavailable-outline.js`).
 
 ## UI automations in git (`just ha-pull`)
 
@@ -48,113 +73,24 @@ Scripts → `config/scripts/<name>.yaml` (mapping). Helpers/template sensors →
 3. **Missing entities aren't fatal.** HA loads the automation and logs "entity not found" when it runs. `just check` can't see the live entity list, so check the HA log after deploying.
 4. **When promoting a UI automation**, convert device triggers/actions to entity form first.
 
-## Phone alerts
+## Topics
 
-`config/automations/alerts.yaml` sends these to the Pixel 7 (`notify.mobile_app_pixel_7`). Each one fires once per problem.
+The rest is in `docs/`, one page per topic:
 
-| Alert | When |
+| Page | What's in it |
 |---|---|
-| Backup is old | Newest local or B2 snapshot older than 48 h, or the repo is unreachable |
-| Backup disk missing | `sensor.backup_disk` is `missing` for 30 min. The sensor is refreshed hourly, so it can take up to 1.5 h |
-| Server disk almost full | The server's disk is above 85% for 10 min |
-| Server CPU is hot | The CPU is above 85 °C for 10 min |
-| Device offline | A listed device is `unavailable` for 1 h. **Add new devices to its list**. Skipped while its whole integration is down. Zigbee devices on battery count as unavailable only after 25 h without a message, so the leak sensors alert after about 26 h |
-| Integration down | An integration with entities failed (`sensor.failed_integrations`) for 10 min. It's reloaded once by itself; the message says whether that helped. UPnP and Android TV Remote are skipped, because they often drop and come back |
-| Zigbee bridge down | Z2M disconnected for 10 min |
-| Work calendar is old | Outside a day off, the work-calendar service hasn't read the calendar for 2 h, or can't be reached, for 30 min |
-| Nutrition sync is old | The nutrition-sync service hasn't read Notion for 1 h, or can't be reached, for 30 min |
-| Google Health sync | nutrition-sync can't write to Google Health for 1 h. The message says whether the login is gone (run `just nutrition-google-auth`, put the new token in `just secrets`, deploy) or Google refused one meal (see the journal; the other meals still go) |
-| Over the nutrition goal | Eaten today crossed 115 % of a daily goal (kcal, fat, protein or carbs from the Wellness tab), or 150 %, which most likely means a wrong entry. Once per crossing; the day starts at 04:00 |
-| Internet was down | Router WAN back on after at least 1 min down. Also written to the logbook |
-| Printer ink low | A cartridge drops below 15% |
-| Fridge or freezer door open | The fridge door is open for 3 min, or the freezer door for 1 min. Works without Arm mode |
-| Water leak | A leak sensor finds water: kitchen under the sink (`binary_sensor.leak_sensor_kitchen_water_leak`) or master bathroom by the washing machine (`binary_sensor.leak_sensor_master_bathroom_water_leak`). Rings on the `alarm_stream` channel, so it sounds like an alarm even in Do Not Disturb. Works without Arm mode |
-| Fridge filter | `sensor.fridge_filter_capacity` drops below 5%. Sent once, about 18 days before the year ends |
-| Car part due | A car service row drops below 2000 km left, or reaches 29 days left (checked at 10:00). Each is sent once. A part that's already past a limit stays silent until it's reset; only its card shows it |
-| AdBlue low | The car's AdBlue range drops below 2000 km |
-| Car fuel low | The reported fuel level drops below 10%. The car reports hours late, so the real level can be lower |
-
-## Schedule
-
-Daily timings live in `config/packages/schedule.yaml` as `input_datetime` helpers, and automations use them in time triggers (with an offset when needed). A change in the UI is reset on the next HA restart, so change them in the file.
-
-Workdays come from the **Workday** integration (`binary_sensor.workday_sensor_pl`), so a holiday counts like a weekend day. Wakeup goes by the day itself, bedtime by the next day: before a workday it is the early one, before a weekend day or a holiday the late one. Night automations ask `workday.check_date` about the next day. While **Day off** is on, every check counts as a weekend day, so that morning and that night get the late timings. Turn it off the next day, after the night is over.
-
-| Timing | Value | Used by |
-|---|---|---|
-| Wakeup | `sensor.wakeup`: the phone alarm of that morning if it rings from 04:00 to before 12:00, otherwise the fallback (workdays 09:30, weekends and holidays 11:00) | floor warming: 3 h from 1 h before. Cube night ends. Thermostat screens back to day brightness |
-| Bedtime | before a workday 00:00, before a weekend day or holiday 01:00 | floor warming and master towel heat relay: 3 h from 1 h before. Cube night starts. Thermostat screens dim 1 h after |
-| Heater cleanup | 04:00 | floors and towel heaters turned on by hand (no lease) turn off, a running lease is left alone. Overnight cleanup on the Climate tab turns it on or off |
-
-Workday can only be added in the UI (once, it is kept in HA's state dir): **Settings → Devices & services → Add integration → Workday**. Country Poland (the entity becomes `binary_sensor.workday_sensor_pl`), workdays Monday–Friday, excludes Saturday, Sunday and Holidays, offset 0. Without it the floors, the towel heat nights and the desk don't run (Vacation still works).
-
-## Modes
-
-Switches in `config/packages/modes.yaml`. Automations check them in their conditions, so modes can be on together.
-
-**Calendar.** Day off and Vacation also turn on from all-day events in the Google calendar `Home Assistant Events`, titled `Vacation` or `Day off` (`day-off` and `dayoff` work too, case doesn't matter). The switch always shows the mode, and the calendar sets it. Vacation starts at midnight on its first day. Bedtime and wakeup know about a day off the evening before. During an event, a switch turned off comes back within 15 minutes, so delete the event to cancel it. When an event ends, its switch turns off, even if it was turned on by hand. A switch turned on by hand with no event stays on. An event that ends while HA is down leaves its switch on. Day off also follows an all-day `Out of Office` in the work calendar (same title rules), and every day the Workday integration says isn't a workday, so the switch is on during weekends and holidays and turned off by hand comes back within 15 minutes. Automations read the switch, and the Schedule tab's calendar shows these events.
-
-HA reads the calendar through **Remote Calendar**, added in the UI with the calendar's secret iCal link, so the link is not in this repo. It refreshes every hour, so a new event can take over an hour to count. If the link leaks, reset it in Google Calendar and add the integration again.
-
-| Mode | Stops |
-|---|---|
-| Day off | desk schedule. Also counts the day as a weekend day for the schedule (late wakeup and bedtime) |
-| Vacation | desk, floor warming, blinds, curtains. Also turns off both floor thermostats (the real off mode), guest towel heat and the master towel heat relay, and puts the cube in quiet mode. Their screens go off too. When Vacation ends the floor thermostats come back in manual mode at 18 °C, which is floor warming off, and the screens come back at day brightness. Screen levels are set on the Light & media tab. Nothing else turns on again, everything waits for its next scheduled time (the cube comes back at once, unless it is night) |
-| Guests in the living room | blinds opening in the morning |
-| Nobody home automations paused (`input_boolean.location_paused`) | the nobody-home quiet mode and the count to the Vacation suggestion, which need both people's locations. Turning it on also ends a running away state |
-| Desk location rule paused (`input_boolean.desk_location_paused`) | stops the rule below, so desk automations run while Aleksander is away |
-
-**Desk.** Automations ask for a lease (`script.desk_lease`, 30 min by default): the desk goes up, and down when the timer ends. A new lease can extend a running one, never shorten it. While Aleksander is away nothing moves, whatever Natallia's location is: no new lease starts, and one that ended then sends the desk down when Aleksander is back. Desk up and Desk down in HA end the lease, so the desk stays there until it is moved again. HA can't read the desk's height, so the pad on the desk isn't seen, and a lease can lower a desk raised by hand.
-
-**Standing.** The desk reports only its child lock to Tuya (no height, checked 2026-11-21), so `binary_sensor.desk_standing` follows HA's own desk commands (`packages/standing.yaml`): up starts it while the desk is online, and it lasts until the next down, online or not. Moves with the desk's buttons or the Tuya app are not seen. `sensor.desk_standing_today` adds up the hours since midnight, `sensor.desk_standing_goal` is 8 h on a Workday day without Day off or Vacation. The Wellness tab's Standing section shows the day, or the period's total against 8 h per working day: red at 0, amber under 20 %, green from 20 %, and a chart: the times the desk was up on Day, hours per day otherwise.
-
-**Work meetings.** The `work-calendar` service (`modules/services/work-calendar`) reads the work calendar every 5 minutes and passes on only start, end and title. A meeting counts if Aleksander accepted it, it shows as busy, it isn't cancelled or all-day, and at least one other person is invited. All-day `Out of Office` events are passed on too, and meetings on those days are dropped. A meeting is cut to 09:00–18:00, so times on the Schedule calendar can differ from the real ones at the edges, and meetings fully outside these hours aren't shown. HA reads it through **Remote Calendar**, added in the UI: name `Work meetings`, URL `http://127.0.0.1:8129/work-meetings.ics`, then restart HA once so the automations find the calendar. A meeting asks for a desk lease until it ends, and the cube shows the blinking calendar page (`meeting` sign) for 30 s, 10 minutes before. Day off, Vacation, being away and the **Work meetings** button on the Schedule tab stop both. The cube sign also stops during quiet mode. New meetings reach HA within about 10 minutes. The service reads Google only when HA asks, and HA doesn't ask during a day off, apart from Remote Calendar's own read once a day, so changes made then can count late. Desk down during a meeting stays down until the next meeting, but an HA restart raises it again.
-
-**Nutrition.** Claude (the claude.ai project, instructions in `modules/services/nutrition/claude-project-instructions.md`) writes each food item to the Notion database "Nutrition log", and days marked incomplete to "Nutrition days" (every other day is drawn on the charts, today too). The `nutrition-sync` service (`modules/services/nutrition`) reads both every 5 minutes (its Notion token can also insert and update rows, only for logging by voice). It writes `/local/nutrition/daily.csv` (one row per day) and `/local/nutrition/meals.csv` (today's meals with their times, for the live Day view) for the Wellness charts, serves today's totals at `http://127.0.0.1:8131/status`, and sends each meal to Google Health; a changed meal is deleted there and sent again. If Notion can't be read, nothing in Google changes. The Google login is made once on the laptop with `just nutrition-google-auth`. The daily goals are `input_number.nutrition_goal_*` on the Wellness tab (Google Health has no API for its goals); the `sensor.nutrition_*_of_goal` sensors give today in % of each goal for the bars and the over-goal alert. The voice assistant can log food and water too (`packages/voice_food.yaml`). Setup from scratch, the Claude project and fixes: [nutrition README](../nutrition/README.md).
-
-**Wellness charts** (`www/daily-chart.js`). The range buttons pick Day, Week (Monday to Sunday), Month, 3 months or Year, all calendar periods; the ◀ ▶ and Today buttons under them go back and forward (kept in the browser, so each device has its own). Hovering or touching a chart draws the same moment on every chart. Day is a day live: meals add up at their times (by the 04:00 rule), body values step when a new one arrives, sleep hours rise through each sleep interval, exercise hours while the watch is in that state, steps and burned calories come from 5-minute statistics (hourly for days more than 10 days ago). Heart rate on Day is Google Health's average per minute, some minutes late. The other ranges show one value per day, as bars for totals (calories eaten and burned side by side, macros stacked, steps, exercise, sleep) and as lines for body values and heart rate; a line joins days without a value. Body values are the average of that day's measurements (counted by `sensor.health_*_measured_sum` and `_count`, older days are the day's mean). Sleep per calendar day comes from the first source that has some: Google Health (with Deep, REM and Light stages, only for nights with the watch on), the watch state, then the Health Connect sleep segments, which are the phone's sleep detection (raw states, so the last 31 days; older days are the Health Connect night on the day it ended). Workouts, active zone minutes, minutes per heart rate zone, resting heart rate, HRV and Google's burned total come from the files nutrition-sync writes to `/local/nutrition/health/`. The Activity timeline (`custom:frog-activity-timeline`) draws the sleep stages and the workouts on one line (hover a workout for its details), also only for the last 31 days. Water is logged in Notion with the meals (`sensor.nutrition_today_water`, goal `input_number.nutrition_goal_water`).
-
-**In bed** (`script.in_bed`, a button on the Remote, Schedule and Bedroom tabs, and the voice assistant on "Мы спим", "Спокойной ночи" and similar). Both floors turn off and their leases end. A running towel heat lease (master or guest) is cut to 1 h if more is left, a shorter one stays; a towel heater without a lease is left alone. The TV turns off and the PS5 goes to rest mode. Cube night turns on, so the cube goes to the green dot until the wakeup. The curtains close if they aren't closed.
-
-**Movie mode** (`script.tv_mode`) turns the TV on, **Movie mode off** (`script.tv_mode_off`) turns it off. `config/automations/movie_mode.yaml` runs them whenever the TV turns on or off in any way (its remote, voice, In bed, leaving home), so things added to them follow the TV. **Game mode** (`script.game_mode`) turns on the TV and the PS5, and fails if the PS5 is fully off or not reachable. When the last person leaves, the TV turns off and the PS5 goes to rest mode.
-
-## Arm mode
-
-`input_boolean.arm_mode`, the button on the Security tab. A `Vacation` all-day event in `Home Assistant Events` turns it on when the event starts and off when it ends. The Vacation switch, Day off and the work calendar don't change it. Turned off by hand during a vacation, it stays off. Turned on by hand, it stays on until it is turned off, or until a Vacation event ends.
-
-While it is on, `config/automations/security.yaml` sends a phone alert with the `🚨 ARM MODE:` title when the fridge or freezer door opens, or when a listed device changes: the TV, thermostats, towel heat, blinds and curtains. The cube and the car aren't listed. Going unavailable and temperatures don't count. **Add new devices to its list.** It starts 2 minutes after Arm mode turns on, and again 2 minutes after an HA restart, so what Vacation itself turns off doesn't alert. Schedules still count: with Arm mode on by hand and no Vacation, a blind opening by its schedule sends an alert too.
-
-## Maintenance
-
-The Maintenance tab shows battery levels: phones and watches under Charge, devices with a battery to replace (Zigbee sensors) under Batteries, **add new battery devices there**, the fridge filter, and the car's fuel and odometer. The filter card counts 365 days from `input_datetime.fridge_filter_changed` (`config/packages/maintenance.yaml`), from 100% to 0%: green, yellow below 40%, red below 10%. The alert comes below 5%. Tap it and confirm after changing the filter. To enter an older date, use the Service history page (the button in the Car column). The Samsung sensor next to it counts for a Samsung filter, so it's there only for comparison.
-
-Car services live in the Notion database **Maintenance log** (Personal → Car → History and service → Maintenance log), one row per part per service. The `car-log-sync` service reads it every 15 minutes ([README](../car-log/README.md)) and `sensor.car_log` mirrors it: `records` (newest first) and `latest` (the newest record per part). Each part bar follows its part's newest record. If car-log-sync is down, a red line in the Car column and on the Service history page says so. A part with no record shows "No data", and so does a km part whose newest record has no km.
-
-Car service rows count km and time from the last change and show the lower percentage, with the same colours. Tap one and confirm after a change: `script.car_part_reset` adds a Notion row with today and the current odometer (inspection and brake fluid keep the km too, but their bars count only days; without an odometer value the km stays empty). If the save fails, a phone notification gives the reason and a red line in the Car column and on the Service history page shows it until the next good save or a tap on it (`sensor.car_log_failure`; HA doesn't pass a script error to the dashboard, so there is no toast). Each card also shows the km and date of the last service. The odometer comes hours or days late, so fix the km in Notion if needed; HA picks it up within 15 minutes. **Service history** (the button in the Car column) lists every record, filters by part and deletes a wrong one (it goes to the Notion trash); the bar then falls back to the part's previous record. Old services are added in Notion. The rules (km, days) are in `config/packages/maintenance.yaml`, and the `?` hints on the Maintenance tab repeat them, so change both, the formula in `config/custom_templates/car_parts.jinja`. Pads and discs are changed by condition, so they only show the km since the change. AdBlue shows the car's own range as a share of a full tank (15 000 km), and a tap saves its last service like the others. Brake fluid: every 730 days, no km.
-
-For Android Auto there is one button per part, `button.car_<part>_serviced` ("Car oil serviced", ...). A press works like a tap on the bar but asks nothing, so undo a mis-tap on the Service history page. Buttons show no value; add the matching `sensor.car_*` next to them in the Companion app (Settings → Companion app → Android Auto).
-
-The Links tab holds links to outside pages. The Maintenance and Links tabs share the card, so a new link is a few lines in `config/dashboards/main.yaml`.
-
-## Room temperatures
-
-The bathroom thermostats' air sensors hang outside, by the doors, so they measure the bedroom (master) and the hall (guest). Tuya gives this only as the `current_temperature` attribute of the thermostat, so `config/packages/room_temperature.yaml` makes `sensor.bedroom_temperature` and `sensor.hall_temperature` from it. The thermostats stay in the bathrooms. A template sensor's area can only be set in the UI (it is kept in HA's state dir): **Settings → Entities → the sensor → ⚙ → Area**.
-
-## Energy costs
-
-The Energy tab shows the cost of each device, Climate (floors + towel heaters), all devices and the fixed charge, from the 1st of the month. It's an estimate: only the devices in HA's Energy list, most of them calculated by Powercalc, not measured. The months stay in long-term statistics, the graphs under Compare months read them.
-
-The Per kWh and Fixed fields on that tab are the prices. Enter gross prices, from the invoice. HA restores them after a restart, and they are in the backup with the rest of `/var/lib/home-assistant`. A new Per kWh price counts from that moment on, a new Fixed amount from the next month, and neither changes what was already counted. The whole Fixed amount is added on the 1st. It works only with one flat price (G11), not with day/night tariffs. A new device goes to `packages/energy_cost.yaml` and `dashboards/main.yaml`.
-
-## Bluetooth recovery
-
-If the Bluetooth chip hangs, the kernel resets it and it comes back under a new name (`hci0` → `hci1`). HA would keep scanning on the old one. A udev rule then reloads **only HA's Bluetooth integration** through the HA API (`home-assistant-bluetooth-recover.service`), so the rest of HA keeps running. HA finds the adapter again by its MAC address. It does nothing during boot or in HA's first 2 minutes. Check it with `just ssh journalctl -u home-assistant-bluetooth-recover`.
-
-## Yeelight Cube Matrix
-
-The integration lives in its own repo, [yeelight-cubematrix-ha](https://github.com/ARtoriouSs/yeelight-cubematrix-ha). `cubematrix.nix` pins a commit (update it with `just cubematrix-bump`), and it is mounted read-only at `/config/custom_components/cubematrix`; its tests run in that repo. Repo presets are in `config/cubematrix/*.yaml`, mounted at `/config/cubematrix`; `tests/cubematrix-presets.nix` checks that each one parses. The integration draws over the lamp's UDP session (outgoing to port 55444, replies on the same socket), so the firewall needs no extra rule.
-
-**Quiet mode.** From bedtime to wakeup (`input_boolean.cube_night`, set by the schedule) and during Vacation, the cube shows only the `dot` preset (one green pixel) at 0%, which is in fact off. Frogs (hourly and button tap) and problem signs stop. Event animations (desk arrows, blinds, modes, TV play) still play through `script.cube_event` at 100%, and the brightness goes down to 0% again after them while the cube is still quiet. When quiet mode ends, a random frog comes at 100%. The steps are scripts: `script.cube_brightness_off` / `script.cube_brightness_on` (0% / 100%, also `switch.cube_bright`, the **Bright** toggle next to the cube's brightness on Overview), `script.cube_sleep` (the dot) and `script.cube_wake` (frogs). 0% is the raw brightness 1 of 255: HA shows it as 0%, and a real 0 would turn the light off. A wakeup missed while HA was down is not caught up: the cube stays dimmed until the next wakeup, or turn **Cube night** off by hand (Settings → Helpers).
+| [Devices](docs/devices.md) | Every device: room, integration, local or cloud, IP, battery. Tasmota plugs, Bluetooth recovery |
+| [Integrations](docs/integrations.md) | Every integration: what for, local or cloud, costs and limits, what stops when it's down |
+| [Areas, labels and categories](docs/labels.md) | How we name entities and use areas, labels and categories, and how to set them from the shell |
+| [Notifications and phone alerts](docs/notifications.md) | `script.send_notification`, the Notifications tab, every phone alert |
+| [Schedule and times](docs/schedule.md) | Wakeup, bedtime, actual bedtime, the Times table, Workday |
+| [Modes, Arm mode and routines](docs/modes.md) | Day off, Vacation, Guests, the calendar, location, the desk, work meetings, In bed, TV mode, Arm mode |
+| [Climate](docs/climate.md) | Room temperatures and their charts, radiator valves, room targets, Boost |
+| [Energy](docs/energy.md) | Energy costs, prices, the Energy tab |
+| [Appliances](docs/appliances.md) | Coffee machine, fridge, robot vacuum and cleaning, washing machine and dryer |
+| [Lights: balcony and Cube Matrix](docs/lights.md) | Balcony string lights and their scenes, the hookah, the Cube Matrix and its quiet mode |
+| [Maintenance](docs/maintenance.md) | Batteries, car service, the Links tab |
+| [Nutrition and wellness charts](docs/wellness.md) | Nutrition on the dashboards, the Wellness charts |
 
 ## Update Home Assistant
 

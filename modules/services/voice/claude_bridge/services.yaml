@@ -12,3 +12,16 @@ cancel_job:
       required: true
       selector:
         text:
+weekly_report:
+history:
+  fields:
+    entity:
+      required: true
+      selector:
+        text:
+    hours:
+      selector:
+        number:
+          min: 1
+          max: 744
+new_session:

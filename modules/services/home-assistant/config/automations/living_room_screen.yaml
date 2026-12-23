@@ -1,0 +1,66 @@
+# The living room screen (Sonoff Airguard TH, firmware 1.0.5+) shows up to two remote sources next to its own
+# reading. Source 1 is the balcony. Source 2 is the Met.no temperature for 3 h ahead, and the chance of rain in the
+# next 3 h (packages/rain_chance.yaml) in the humidity field, so the % there means rain. Its own temperature and
+# humidity entities stay its own readings.
+# It redraws the sources every 30 min, the values go every 10 min.
+# One value per write, as in SONOFF's blueprint: Z2M handles only one of these keys per message and skips the rest.
+# Unchanged values are skipped, and the writes go 10 s apart, so one doesn't replace the one before while it sleeps
+- id: repo_living_room_screen_balcony
+  alias: "Living room screen: show the balcony and the forecast"
+  mode: single
+  triggers:
+    - trigger: time_pattern
+      minutes: /10
+    - trigger: homeassistant
+      event: start
+  actions:
+    - action: weather.get_forecasts
+      target:
+        entity_id: weather.forecast_home_assistant
+      data:
+        type: hourly
+      response_variable: forecasts
+      continue_on_error: true
+    - variables:
+        temperature: "{{ states('sensor.balcony_temperature_sensor_temperature') }}"
+        humidity: "{{ states('sensor.balcony_temperature_sensor_humidity') }}"
+        rain: "{{ states('sensor.rain_chance_next_3_hours') }}"
+        # The forecast hour closest to 3 h from now, or none
+        later: >-
+          {% set hours = ((forecasts | default(none) or {}).get('weather.forecast_home_assistant') or {}).get('forecast', []) %}
+          {% set target = as_timestamp(now() + timedelta(hours=3)) %}
+          {% set best = namespace(hour=none, gap=none) %}
+          {% for hour in hours %}
+            {% set gap = (as_timestamp(hour.datetime) - target) | abs %}
+            {% if best.gap is none or gap < best.gap %}
+              {% set best.hour, best.gap = hour, gap %}
+            {% endif %}
+          {% endfor %}
+          {{ best.hour }}
+        # The screen takes -20 to 60 °C and 0 to 99.9 %. A value that is missing is left out, so it keeps its last one
+        writes: >-
+          {% set screen = 'number.living_room_temperature_screen_source_' %}
+          {% set later = later or {} %}
+          {% set values = [
+               (screen ~ '1_temperature', temperature | float(none), -20, 60),
+               (screen ~ '1_humidity', humidity | float(none), 0, 99.9),
+               (screen ~ '2_temperature', later.temperature, -20, 60),
+               (screen ~ '2_humidity', rain | float(none), 0, 99.9)] %}
+          {% set result = namespace(items=[]) %}
+          {% for entity, value, low, high in values if value is number %}
+            {% set value = ([[value, low] | max, high] | min) | round(1) %}
+            {% if states(entity) | float(none) != value %}
+              {% set result.items = result.items + [{'entity': entity, 'value': value}] %}
+            {% endif %}
+          {% endfor %}
+          {{ result.items }}
+    - repeat:
+        for_each: "{{ writes }}"
+        sequence:
+          - action: number.set_value
+            target:
+              entity_id: "{{ repeat.item.entity }}"
+            data:
+              value: "{{ repeat.item.value }}"
+          - delay:
+              seconds: 10

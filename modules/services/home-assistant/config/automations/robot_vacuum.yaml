@@ -1,0 +1,145 @@
+# The first values of the robot plans (packages/robot_vacuum.yaml), close to what the automations did before them.
+# After that only the Schedule tab changes them
+- id: repo_robot_vacuum_plans_first_values
+  alias: "Robot vacuum: first plan values"
+  triggers:
+    - trigger: homeassistant
+      event: start
+    - trigger: event
+      event_type: automation_reloaded
+  conditions:
+    - condition: state
+      entity_id: input_boolean.robot_plans_ready
+      state: "off"
+  variables:
+    plans:
+      night: {areas: kitchen, suction: Quiet, cleaning: Mop, mop_water: Medium, mop_route: Smart, skip_days: 0}
+      out: {areas: "", suction: SmartPlan, cleaning: Smart, mop_water: Smart, mop_route: Smart, skip_days: 2}
+      vacation: {areas: "", suction: SmartPlan, cleaning: Smart, mop_water: Smart, mop_route: Smart, skip_days: 0}
+  actions:
+    - repeat:
+        for_each: "{{ plans | list }}"
+        sequence:
+          - variables:
+              key: "{{ repeat.item }}"
+              plan: "{{ plans[repeat.item] }}"
+          - action: input_text.set_value
+            target:
+              entity_id: "input_text.robot_plan_{{ key }}_areas"
+            data:
+              value: "{{ plan.areas }}"
+          - action: input_number.set_value
+            target:
+              entity_id: "input_number.robot_plan_{{ key }}_skip_days"
+            data:
+              value: "{{ plan.skip_days }}"
+          - repeat:
+              for_each: [suction, cleaning, mop_water, mop_route]
+              sequence:
+                - action: input_select.select_option
+                  target:
+                    entity_id: "input_select.robot_plan_{{ key }}_{{ repeat.item }}"
+                  data:
+                    option: "{{ plan[repeat.item] }}"
+    - action: input_boolean.turn_on
+      target:
+        entity_id: input_boolean.robot_plans_ready
+
+# A job from the app, by voice or a one-room button may need the blinds, so the flag is on again after each cleaning
+- id: repo_robot_vacuum_blinds_zone_reset
+  alias: "Robot vacuum: blinds zone flag back on"
+  triggers:
+    - trigger: state
+      entity_id: binary_sensor.roborock_qrevo_5ae_cleaning
+      to: "off"
+    - trigger: homeassistant
+      event: start
+  conditions:
+    - condition: state
+      entity_id: binary_sensor.roborock_qrevo_5ae_cleaning
+      state: "off"
+  actions:
+    - action: input_boolean.turn_on
+      target:
+        entity_id: input_boolean.robot_touches_blinds_zone
+
+# The status comes as a push, so a short emptying isn't lost between polls. Not from unavailable, so a reconnect in the
+# middle of an emptying doesn't count it twice
+- id: repo_robot_vacuum_dust_bag_emptying
+  alias: "Robot vacuum: count dust bag emptyings"
+  triggers:
+    - trigger: state
+      entity_id: sensor.roborock_qrevo_5ae_status
+      to: emptying_the_bin
+      not_from:
+        - unavailable
+        - unknown
+  actions:
+    - action: counter.increment
+      target:
+        entity_id: counter.robot_dust_bag_emptyings
+
+# The robot runs its Do not disturb itself. HA writes the times from the Times table to it
+# (Robot do not disturb start / end, 23:00 to 11:00 by default), also when the robot comes back online
+- id: repo_robot_vacuum_dnd_times
+  alias: "Robot vacuum: do not disturb at night"
+  mode: queued
+  triggers:
+    - trigger: state
+      entity_id:
+        - sensor.time_robot_dnd_start
+        - sensor.time_robot_dnd_end
+    - trigger: state
+      entity_id: switch.roborock_qrevo_5ae_do_not_disturb
+      from: unavailable
+    - trigger: homeassistant
+      event: start
+    - trigger: event
+      event_type: automation_reloaded
+  conditions:
+    - "{{ has_value('switch.roborock_qrevo_5ae_do_not_disturb') }}"
+  actions:
+    - repeat:
+        for_each:
+          - {key: start, entity: time.roborock_qrevo_5ae_do_not_disturb_begin}
+          - {key: end, entity: time.roborock_qrevo_5ae_do_not_disturb_end}
+        sequence:
+          - variables:
+              wanted: >-
+                {% set next = states('sensor.time_robot_dnd_' ~ repeat.item.key) | as_datetime(none) %}
+                {{ (next | as_local).strftime('%H:%M:00') if next is not none else '' }}
+          - if: "{{ wanted != '' and states(repeat.item.entity) != wanted }}"
+            then:
+              - action: time.set_value
+                target:
+                  entity_id: "{{ repeat.item.entity }}"
+                data:
+                  time: "{{ wanted }}"
+    - if: "{{ is_state('switch.roborock_qrevo_5ae_do_not_disturb', 'off') }}"
+      then:
+        - action: switch.turn_on
+          target:
+            entity_id: switch.roborock_qrevo_5ae_do_not_disturb
+
+# The schedule's switch on the Schedules tab also turns the robot's own Do not disturb on or off
+- id: repo_robot_vacuum_dnd_follow
+  alias: "Robot vacuum: do not disturb follows its schedule switch"
+  triggers:
+    - trigger: state
+      entity_id: automation.robot_vacuum_do_not_disturb_at_night
+      from: ["on", "off"]
+      to: ["on", "off"]
+  conditions:
+    - "{{ has_value('switch.roborock_qrevo_5ae_do_not_disturb') }}"
+  actions:
+    - action: "switch.turn_{{ trigger.to_state.state }}"
+      target:
+        entity_id: switch.roborock_qrevo_5ae_do_not_disturb
+    # Back on: write the times too, they may have changed while it was off
+    - if: "{{ trigger.to_state.state == 'on' }}"
+      then:
+        - action: automation.trigger
+          target:
+            entity_id: automation.robot_vacuum_do_not_disturb_at_night
+          data:
+            skip_condition: false

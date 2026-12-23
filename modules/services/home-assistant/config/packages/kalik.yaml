@@ -1,0 +1,30 @@
+# The hookah's hot plate on the balcony plug, for the Kalik charts on the Wellness tab. The charts count the plug's raw
+# states (the last 31 days), the counter below gives its statistics for older days. The door and the reminders
+# after the coals are in packages/blinds.yaml
+template:
+  - binary_sensor:
+      # One session: over 500 W, with pauses of up to 10 min, as the plate turns itself on and off
+      - name: Kalik session
+        unique_id: repo_kalik_session
+        default_entity_id: binary_sensor.kalik_session
+        icon: mdi:fire
+        availability: "{{ has_value('sensor.balcony_plug_power') }}"
+        state: "{{ states('sensor.balcony_plug_power') | float(0) > 500 }}"
+        delay_off: "00:10:00"
+  # Only grows, kept over restarts. The start of HA writes the first 0, so the first session isn't lost in the statistics
+  - triggers:
+      - trigger: state
+        entity_id: binary_sensor.kalik_session
+        from: "off"
+        to: "on"
+        id: session
+      - trigger: homeassistant
+        event: start
+        id: start
+    sensor:
+      - name: Kalik sessions
+        unique_id: repo_kalik_sessions
+        default_entity_id: sensor.kalik_sessions
+        icon: mdi:counter
+        state_class: total_increasing
+        state: "{{ this.state | int(0) + (1 if trigger.id == 'session' else 0) }}"

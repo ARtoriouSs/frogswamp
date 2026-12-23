@@ -12,10 +12,10 @@ let
   # Homepage only serves custom.css/custom.js from its config folder, so the wallpaper goes
   # into the stylesheet as a data URL, behind a dark veil that keeps the tiles readable
   wallpaper = ./homepage_frog.png;
-  # newest backup time as "20.10 03:41", with a warning sign when older than 36 h
+  # newest backup time as "20.10 03:41", with a warning sign when older than 48 h
   lastBackup = repo: ''
     {% set t = as_timestamp(states('sensor.backup_last_${repo}'), none) %}
-    {%- if t %}{{ t | timestamp_custom('%d.%m %H:%M') }}{{ ' ⚠' if now().timestamp() - t > 36 * 3600 }}
+    {%- if t %}{{ t | timestamp_custom('%d.%m %H:%M') }}{{ ' ⚠' if now().timestamp() - t > 48 * 3600 }}
     {%- else %}{{ states('sensor.backup_last_${repo}') }}{% endif %}'';
 in
 {
@@ -23,7 +23,7 @@ in
     enable = lib.mkEnableOption "Homepage dashboard";
     environmentFile = lib.mkOption {
       type = lib.types.str;
-      description = "Runtime env file with HOMEPAGE_VAR_{HA_TOKEN,JELLYFIN_KEY,RADARR_KEY,SONARR_KEY,PROWLARR_KEY,BAZARR_KEY,QBIT_PASSWORD}";
+      description = "Runtime env file with HOMEPAGE_VAR_{HA_TOKEN,JELLYFIN_KEY,RADARR_KEY,SONARR_KEY,PROWLARR_KEY,BAZARR_KEY,QBIT_PASSWORD,SEERR_KEY}";
     };
   };
 
@@ -333,6 +333,24 @@ in
                   };
                 }
                 {
+                  Jellyseerr = {
+                    href = link config.frogswamp.seerr.port;
+                    icon = "jellyseerr.png";
+                    description = "Ask for a movie or a show";
+                    siteMonitor = local config.frogswamp.seerr.port;
+                    widget = {
+                      type = "seerr";
+                      url = local config.frogswamp.seerr.port;
+                      key = "{{HOMEPAGE_VAR_SEERR_KEY}}";
+                      fields = [
+                        "pending"
+                        "processing"
+                        "available"
+                      ];
+                    };
+                  };
+                }
+                {
                   "Ace Stream" = {
                     href = link 8093;
                     icon = "mdi-soccer";
@@ -373,11 +391,36 @@ in
               };
             }
             {
+              Grafana = {
+                href = link config.frogswamp.monitoring.port;
+                icon = "grafana.png";
+                description = "Server metrics: CPU, memory per service, disks";
+                siteMonitor = local config.frogswamp.monitoring.port;
+              };
+            }
+            {
               Router = {
                 href = "http://192.168.101.1";
                 icon = "router.png";
                 description = "LAN, DHCP pool .100–.254";
                 siteMonitor = "http://192.168.101.1";
+              };
+            }
+            {
+              Printer = {
+                href = "http://192.168.101.103";
+                icon = "mdi-printer";
+                description = "HP Tango X, office (192.168.101.103)";
+                siteMonitor = "http://192.168.101.103";
+              };
+            }
+            {
+              # the web UI asks for its password (just secret tasmota_balcony_plug_web_ui/password)
+              "Balcony plug" = {
+                href = "http://192.168.101.44";
+                icon = "tasmota.png";
+                description = "NOUS A4T, Tasmota (192.168.101.44)";
+                siteMonitor = "http://192.168.101.44";
               };
             }
             {

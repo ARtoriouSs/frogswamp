@@ -6,25 +6,24 @@
     - trigger: template
       id: local
       value_template: >-
-        {% set s = states('sensor.backup_last_local') %}
-        {% set t = as_timestamp(s, none) %}
-        {{ s in ['none', 'unreachable'] or (t is not none and now().timestamp() - t > 48 * 3600) }}
+        {% from 'backup.jinja' import backup_old %}
+        {{ backup_old('local') }}
     - trigger: template
       id: b2
       value_template: >-
-        {% set s = states('sensor.backup_last_b2') %}
-        {% set t = as_timestamp(s, none) %}
-        {{ s in ['none', 'unreachable'] or (t is not none and now().timestamp() - t > 48 * 3600) }}
+        {% from 'backup.jinja' import backup_old %}
+        {{ backup_old('b2') }}
   actions:
     - variables:
         last: "{{ states('sensor.backup_last_' ~ trigger.id) }}"
         when: >-
           {% set t = as_timestamp(last, none) %}
           {{ t | timestamp_custom('%d.%m %H:%M') if t is not none else last }}
-    - action: notify.mobile_app_pixel_7
+    - action: script.send_notification
       data:
-        title: "Backup ({{ trigger.id }}) is old"
-        message: "Last snapshot: {{ when }}. Check: just ssh systemctl status restic-backups-{{ trigger.id }}"
+        id: backup_old
+        title: "Бэкап ({{ trigger.id }}) устарел"
+        message: "Последний снимок: {{ when }}. Проверь: just ssh systemctl status restic-backups-{{ trigger.id }}"
         data:
           tag: "backup-old-{{ trigger.id }}"
 
@@ -37,10 +36,15 @@
       to: missing
       for: "00:30:00"
   actions:
-    - action: notify.mobile_app_pixel_7
+    - action: script.send_notification
       data:
-        title: Backup disk missing
-        message: The A400 isn't mounted. Re-plug its cable; it mounts by itself
+        id: backup_disk
+        title: Нет диска для бэкапов
+        message: A400 не смонтирован. Переподключи его кабель, он смонтируется сам
+        # A cube or tree sign set to "while event runs" plays while this lasts
+        ongoing:
+          entities: [sensor.backup_disk]
+          state: missing
         data:
           tag: backup-disk
 
@@ -53,10 +57,11 @@
       above: 85
       for: "00:10:00"
   actions:
-    - action: notify.mobile_app_pixel_7
+    - action: script.send_notification
       data:
-        title: Server disk almost full
-        message: "The disk is {{ states('sensor.system_monitor_disk_usage_config') }}% full. Check: just ssh df -h /"
+        id: server_disk
+        title: Диск сервера почти заполнен
+        message: "Диск заполнен на {{ states('sensor.system_monitor_disk_usage_config') }}%. Проверь: just ssh df -h /"
         data:
           tag: server-disk
 
@@ -69,10 +74,11 @@
       above: 85
       for: "00:10:00"
   actions:
-    - action: notify.mobile_app_pixel_7
+    - action: script.send_notification
       data:
-        title: Server CPU is hot
-        message: "The CPU is at {{ states('sensor.system_monitor_processor_temperature') }} °C. Check the airflow around the NUC"
+        id: server_cpu
+        title: Процессор сервера перегрелся
+        message: "Процессор нагрелся до {{ states('sensor.system_monitor_processor_temperature') }} °C. Проверь, как обдувается NUC"
         data:
           tag: server-temperature
 
@@ -89,33 +95,36 @@
       for: "00:05:00"
   actions:
     - variables:
-        device: "{{ 'Phone' if 'pixel_7' in trigger.entity_id else 'Watch' }}"
-    - action: notify.mobile_app_pixel_7
+        device: "{{ 'phone' if 'pixel_7' in trigger.entity_id else 'watch' }}"
+    - action: script.send_notification
       data:
-        title: "{{ device }} battery is hot"
-        message: "The battery is at {{ trigger.to_state.state }} °C. Stop charging or heavy use and let it cool down"
+        id: battery_hot
+        title: "{{ 'Телефон' if device == 'phone' else 'Часы' }}: батарея перегрелась"
+        message: "Батарея нагрелась до {{ trigger.to_state.state }} °C. Прекрати зарядку или тяжёлую нагрузку и дай ей остыть"
         data:
-          tag: "battery-hot-{{ device | lower }}"
+          tag: "battery-hot-{{ device }}"
 
 # Heat at a high charge wears the battery the most. Fires once when all three are true for 5 minutes
 - id: repo_alert_phone_warm_full_charge
   alias: "Alert: phone charges to full while warm"
-  description: The phone is charging above 80% with the battery at 38 °C or more for 5 minutes
+  description: The phone is charging at the level from the Notifications tab (80% by default) or more with the battery at 38 °C or more for 5 minutes
   triggers:
     - trigger: template
       value_template: >-
+        {% from 'notifications.jinja' import notification_level %}
         {{ is_state('binary_sensor.pixel_7_is_charging', 'on')
-           and states('sensor.pixel_7_battery_level') | float(0) >= 80
+           and states('sensor.pixel_7_battery_level') | float(0) >= notification_level('phone_warm_charge') | float(80)
            and states('sensor.pixel_7_battery_temperature') | float(0) >= 38 }}
       for: "00:05:00"
   actions:
-    - action: notify.mobile_app_pixel_7
+    - action: script.send_notification
       data:
-        title: Phone charges to full while warm
+        id: phone_warm_charge
+        title: Телефон заряжается до полного в тепле
         message: >-
-          The battery is at {{ states('sensor.pixel_7_battery_level') }}% and
-          {{ states('sensor.pixel_7_battery_temperature') }} °C. Heat at a high charge wears it the most:
-          unplug it or let it cool down
+          Заряд {{ states('sensor.pixel_7_battery_level') }}%, температура
+          {{ states('sensor.pixel_7_battery_temperature') }} °C. Нагрев при высоком заряде изнашивает батарею сильнее всего:
+          отключи зарядку или дай телефону остыть
         data:
           tag: battery-warm-charge
 
@@ -139,17 +148,54 @@
         - switch.desk_child_lock
         - binary_sensor.leak_sensor_kitchen_water_leak
         - binary_sensor.leak_sensor_master_bathroom_water_leak
+        - switch.master_bathroom_washing_machine_smart_plug
+        - switch.master_bathroom_dryer_smart_plug
+        - switch.balcony_plug_1
+        - light.balcony_string_lights
+        - sensor.living_room_temperature_screen_temperature
+        - sensor.master_bathroom_temperature_sensor_temperature
+        - sensor.balcony_temperature_sensor_temperature
+        - sensor.office_switch_battery
+        - binary_sensor.living_room_balcony_window_sensor_contact
+        - binary_sensor.living_room_kitchen_window_sensor_contact
+        - binary_sensor.bedroom_window_sensor_contact
+        - binary_sensor.office_window_sensor_contact
+        - climate.living_room_balcony_trv
+        - climate.living_room_kitchen_trv
+        - climate.bedroom_trv
+        - climate.office_trv
+        - light.cube_matrix_192_168_101_121
+        - light.living_room_twinkly_654f59
+        - sensor.living_room_refrigerator_fridge_temperature
+        - binary_sensor.living_room_coffee_machine_connectivity
+        - vacuum.roborock_qrevo_5ae
         - binary_sensor.workday_sensor_pl
       to: unavailable
       for: "01:00:00"
+    # off = the machine itself is disconnected from Home Connect, unavailable = the cloud doesn't answer
+    - trigger: state
+      entity_id: binary_sensor.living_room_coffee_machine_connectivity
+      to: "off"
+      for: "01:00:00"
   conditions:
     # when the whole integration is down, "integration down" says it once instead of one message per device
-    - "{{ config_entry_attr(config_entry_id(trigger.entity_id), 'state') | string == 'loaded' }}"
+    # A template entity (the balcony lights) has no config entry
+    - >-
+      {{ config_entry_id(trigger.entity_id) is none
+         or config_entry_attr(config_entry_id(trigger.entity_id), 'state') | string == 'loaded' }}
+    # The balcony lights have no power while the plug's left socket is off
+    - "{{ trigger.entity_id != 'light.balcony_string_lights' or is_state('switch.balcony_plug_1', 'on') }}"
   actions:
-    - action: notify.mobile_app_pixel_7
+    - action: script.send_notification
       data:
+        id: device_offline
+        key: "{{ trigger.entity_id }}"
         title: "Offline: {{ trigger.to_state.name }}"
         message: "{{ trigger.entity_id }} is unavailable since {{ as_local(trigger.to_state.last_changed).strftime('%d.%m %H:%M') }}"
+        # A cube or tree sign set to "while event runs" plays while this lasts
+        ongoing:
+          entities: ["{{ trigger.entity_id }}"]
+          state: "{{ trigger.to_state.state }}"
         data:
           tag: "offline-{{ trigger.entity_id }}"
 
@@ -178,22 +224,29 @@
     - variables:
         still: "{{ (state_attr('sensor.failed_integrations', 'entries') or []) | map(attribute='domain') | list }}"
         fixed: "{{ failed | map(attribute='domain') | reject('in', still) | list }}"
-    - if: "{{ still | count > 0 }}"
-      then:
-        - action: notify.mobile_app_pixel_7
-          data:
-            title: "Integration down: {{ still | join(', ') }}"
-            message: "Reloading didn't help. Settings → Devices & services → {{ still | join(', ') }} → ⋮ → Reload"
+    # One message per integration, as each one can go to different people (Notifications tab)
+    - repeat:
+        for_each: "{{ still | unique | list }}"
+        sequence:
+          - action: script.send_notification
             data:
-              tag: integration-down
-    - if: "{{ fixed | count > 0 }}"
-      then:
-        - action: notify.mobile_app_pixel_7
-          data:
-            title: "Integration recovered: {{ fixed | join(', ') }}"
-            message: "It failed for 10 min and was reloaded automatically"
+              id: integration_down
+              key: "{{ repeat.item }}"
+              title: "Integration down: {{ repeat.item }}"
+              message: "Reloading didn't help. Settings → Devices & services → {{ repeat.item }} → ⋮ → Reload"
+              data:
+                tag: "integration-down-{{ repeat.item }}"
+    - repeat:
+        for_each: "{{ fixed | unique | list }}"
+        sequence:
+          - action: script.send_notification
             data:
-              tag: integration-down
+              id: integration_down
+              key: "{{ repeat.item }}"
+              title: "Integration recovered: {{ repeat.item }}"
+              message: "It failed for 10 min and was reloaded automatically"
+              data:
+                tag: "integration-down-{{ repeat.item }}"
 
 # The desk stops following new meetings without this, for example after the secret link was reset
 - id: repo_alert_work_calendar
@@ -206,10 +259,11 @@
         {{ is_state('input_boolean.day_off', 'off') and (t is none or now().timestamp() - t > 2 * 3600) }}
       for: "00:30:00"
   actions:
-    - action: notify.mobile_app_pixel_7
+    - action: script.send_notification
       data:
-        title: Work calendar is old
-        message: "New meetings don't reach the desk. Check: just ssh journalctl -u work-calendar"
+        id: work_calendar
+        title: Рабочий календарь устарел
+        message: "Новые встречи не доходят до стола. Проверь: just ssh journalctl -u work-calendar"
         data:
           tag: work-calendar
 
@@ -224,10 +278,11 @@
         {{ t is none or now().timestamp() - t > 3600 }}
       for: "00:30:00"
   actions:
-    - action: notify.mobile_app_pixel_7
+    - action: script.send_notification
       data:
-        title: Nutrition sync is old
-        message: "Meals don't reach HA. Check: just ssh journalctl -u nutrition-sync"
+        id: nutrition_sync
+        title: Синхронизация питания устарела
+        message: "Еда не доходит до HA. Проверь: just ssh journalctl -u nutrition-sync"
         data:
           tag: nutrition
 
@@ -245,13 +300,14 @@
       to: "off"
       for: "00:30:00"
   actions:
-    - action: notify.mobile_app_pixel_7
+    - action: script.send_notification
       data:
-        title: Google Health sync
+        id: google_health
+        title: Синхронизация Google Health
         message: >-
           {% set error = states('sensor.nutrition_google_error') if is_state('binary_sensor.nutrition_google_ok', 'off') else states('sensor.nutrition_health_error') %}
-          {% if error is search('invalid_grant|UNAUTHENTICATED|PERMISSION_DENIED|: 40[13]') %}The Google login is gone ({{ error }}). Run: just nutrition-google-auth, then just secrets and just deploy
-          {% else %}Google Health failed ({{ error }}). Check: just ssh journalctl -u nutrition-sync{% endif %}
+          {% if error is search('invalid_grant|UNAUTHENTICATED|PERMISSION_DENIED|: 40[13]') %}Вход в Google слетел ({{ error }}). Запусти: just nutrition-google-auth, потом just secrets и just deploy
+          {% else %}Google Health не ответил ({{ error }}). Проверь: just ssh journalctl -u nutrition-sync{% endif %}
         data:
           tag: nutrition-google
 
@@ -279,16 +335,45 @@
     - condition: template
       value_template: "{{ trigger.from_state.state not in ['unknown', 'unavailable'] }}"
   actions:
-    - action: notify.mobile_app_pixel_7
+    - action: script.send_notification
       data:
+        id: nutrition_over_goal
         title: >-
-          {{ state_attr(trigger.entity_id, 'label') }} {{ 'way ' if trigger.id == 'wrong' }}over the goal
+          {% set label = state_attr(trigger.entity_id, 'label') %}
+          {{ {'Calories': 'Калории', 'Fats': 'Жиры', 'Proteins': 'Белки', 'Carbohydrates': 'Углеводы', 'Water': 'Вода'}.get(label, label) }}:
+          {{ 'намного ' if trigger.id == 'wrong' }}больше цели
         message: >-
           {% set e = trigger.entity_id %}
-          {{ state_attr(e, 'eaten') }} of {{ state_attr(e, 'goal') }} {{ state_attr(e, 'unit') }} today ({{ states(e) }} %).
-          {% if trigger.id == 'wrong' %}Most likely something is logged wrong, check the Nutrition Log{% else %}The daily limit is over{% endif %}
+          {% set unit = state_attr(e, 'unit') %}
+          Сегодня {{ state_attr(e, 'eaten') }} из {{ state_attr(e, 'goal') }} {{ {'kcal': 'ккал', 'g': 'г', 'ml': 'мл'}.get(unit, unit) }} ({{ states(e) }} %).
+          {% if trigger.id == 'wrong' %}Скорее всего, что-то записано неверно, проверь Nutrition Log{% else %}Дневной лимит превышен{% endif %}
         data:
           tag: "nutrition-goal-{{ trigger.entity_id }}"
+          clickAction: https://app.notion.com/p/Nutrition-Log-41b659e3027580e6a131fb17668e86a4
+
+# A day under 75 % of the calories goal isn't full and stays off the charts (over 150 % has its own alert above).
+# The sensor is unavailable without a goal
+- id: repo_alert_nutrition_reminder
+  alias: "Alert: nutrition not logged yet"
+  description: At the before bedtime reminders time (22:00), eaten today is under 75 % of the calories goal
+  triggers:
+    - trigger: time
+      at: input_datetime.bedtime_reminders
+  conditions:
+    - condition: numeric_state
+      entity_id: sensor.nutrition_kcal_of_goal
+      below: 75
+  actions:
+    - action: script.send_notification
+      data:
+        id: nutrition_reminder
+        title: Запиши еду за сегодня
+        message: >-
+          {% set e = 'sensor.nutrition_kcal_of_goal' %}
+          Записано только {{ state_attr(e, 'eaten') }} из {{ state_attr(e, 'goal') }} ккал ({{ states(e) }} %).
+          Меньше 75 % день считается неполным и не попадает в графики
+        data:
+          tag: nutrition-reminder
           clickAction: https://app.notion.com/p/Nutrition-Log-41b659e3027580e6a131fb17668e86a4
 
 - id: repo_alert_zigbee_bridge
@@ -302,10 +387,15 @@
         - unavailable
       for: "00:10:00"
   actions:
-    - action: notify.mobile_app_pixel_7
+    - action: script.send_notification
       data:
+        id: zigbee_bridge
         title: Zigbee bridge down
         message: "Zigbee devices don't respond. Check the dongle, then: just ssh systemctl restart zigbee2mqtt"
+        # A cube or tree sign set to "while event runs" plays while this lasts
+        ongoing:
+          entities: [binary_sensor.zigbee2mqtt_bridge_connection_state]
+          states: ["off", unavailable]
         data:
           tag: zigbee-bridge
 
@@ -330,10 +420,11 @@
         name: Internet
         message: "was down {{ since }}–{{ until }} ({{ minutes }} min)"
         entity_id: binary_sensor.huawei_igd_wan_status
-    - action: notify.mobile_app_pixel_7
+    - action: script.send_notification
       data:
-        title: Internet was down
-        message: "{{ since }}–{{ until }} ({{ minutes }} min)"
+        id: internet_down
+        title: Интернет пропадал
+        message: "{{ since }}–{{ until }} ({{ minutes }} мин)"
 
 # Only a real drop below 15% counts: going offline and back, or an HA restart, doesn't fire it again
 - id: repo_alert_printer_ink
@@ -351,12 +442,165 @@
   conditions:
     - "{{ trigger.from_state is not none and trigger.from_state.state | float(0) >= 15 and trigger.to_state.state | float(100) < 15 }}"
   actions:
-    - action: notify.mobile_app_pixel_7
+    - action: script.send_notification
       data:
-        title: Printer ink low
-        message: "{{ trigger.to_state.name }}: {{ trigger.to_state.state }}%"
+        id: printer_ink
+        title: В принтере мало чернил
+        message: >-
+          {{ {'sensor.office_hp_tango_black_cartridge': 'Чёрный картридж',
+              'sensor.office_printer_tri_color_cartridge': 'Цветной картридж'}.get(trigger.entity_id, trigger.to_state.name) }}:
+          {{ trigger.to_state.state }}%
         data:
           tag: "ink-{{ trigger.entity_id }}"
+
+- id: repo_alert_phone_battery_evening
+  alias: "Alert: phone battery won't last till the evening"
+  description: At the time picked under Times on the Schedules and Automations tab or on the Notifications tab (16:00 by default) the phone is below the level from the Notifications tab (50% by default) and not charging
+  triggers:
+    - trigger: time
+      at: sensor.time_phone_battery_check
+  conditions:
+    - >-
+      {% from 'notifications.jinja' import notification_level %}
+      {{ states('sensor.pixel_7_battery_level') | float(100) < notification_level('phone_battery_evening') | float(50) }}
+    - "{{ not is_state('binary_sensor.pixel_7_is_charging', 'on') }}"
+  actions:
+    - action: script.send_notification
+      data:
+        id: phone_battery_evening
+        title: Заряди телефон
+        message: "Заряд {{ states('sensor.pixel_7_battery_level') }}%, до вечера не хватит"
+        data:
+          tag: phone-battery-evening
+
+# Same as the ink alert: only a real drop below the level (Notifications tab, 20% by default) counts, so it comes once per drop and again only after a
+# new battery. The radiator valves have their own alert below for their message, under the same Battery low row. A new battery device goes here and under
+# Battery low in custom_templates/notifications.jinja (the test-notification-catalog check compares them)
+- id: repo_alert_battery_low
+  alias: "Alert: battery low"
+  description: A battery device's charge drops below its level from the Notifications tab
+  mode: parallel
+  triggers:
+    - trigger: state
+      entity_id:
+        - sensor.leak_sensor_kitchen_battery
+        - sensor.leak_sensor_master_bathroom_battery
+        - sensor.living_room_temperature_screen_battery
+        - sensor.master_bathroom_temperature_sensor_battery
+        - sensor.balcony_temperature_sensor_battery
+        - sensor.office_switch_battery
+        - sensor.living_room_balcony_window_sensor_battery
+        - sensor.living_room_kitchen_window_sensor_battery
+        - sensor.bedroom_window_sensor_battery
+        - sensor.office_window_sensor_battery
+      not_from:
+        - unavailable
+        - unknown
+  conditions:
+    - >-
+      {% from 'notifications.jinja' import notification_level %}
+      {% set level = notification_level('battery_low', trigger.entity_id) | float(20) %}
+      {{ trigger.from_state is not none and trigger.from_state.state | float(0) >= level and trigger.to_state.state | float(100) < level }}
+  actions:
+    - action: script.send_notification
+      data:
+        id: battery_low
+        key: "{{ trigger.entity_id }}"
+        title: Садится батарейка
+        message: >-
+          {{ {'sensor.leak_sensor_kitchen_battery': 'Датчик протечки на кухне',
+              'sensor.leak_sensor_master_bathroom_battery': 'Датчик протечки в большой ванной',
+              'sensor.living_room_temperature_screen_battery': 'Экран температуры в гостиной',
+              'sensor.master_bathroom_temperature_sensor_battery': 'Датчик температуры в большой ванной',
+              'sensor.balcony_temperature_sensor_battery': 'Датчик температуры на балконе',
+              'sensor.office_switch_battery': 'Выключатель в офисе',
+              'sensor.living_room_balcony_window_sensor_battery': 'Датчик окна в гостиной у балкона',
+              'sensor.living_room_kitchen_window_sensor_battery': 'Датчик окна в гостиной у кухни',
+              'sensor.bedroom_window_sensor_battery': 'Датчик окна в спальне',
+              'sensor.office_window_sensor_battery': 'Датчик окна в офисе'}.get(trigger.entity_id, trigger.to_state.name) }}:
+          {{ trigger.to_state.state }}%. Замени батарейку
+        data:
+          tag: "battery-{{ trigger.entity_id }}"
+
+# A radiator valve reports a fault, or its last calibration didn't succeed (it isn't seated well on the radiator
+# valve). 15 min, so the states during a calibration don't count
+- id: repo_alert_radiator_valve_problem
+  alias: "Alert: radiator valve problem"
+  description: A radiator valve reports a fault or a failed calibration for 15 minutes
+  mode: parallel
+  triggers:
+    - trigger: state
+      entity_id:
+        - sensor.living_room_balcony_trv_fault_status
+        - sensor.living_room_kitchen_trv_fault_status
+        - sensor.bedroom_trv_fault_status
+        - sensor.office_trv_fault_status
+        - sensor.living_room_balcony_trv_motor_travel_calibration_status
+        - sensor.living_room_kitchen_trv_motor_travel_calibration_status
+        - sensor.bedroom_trv_motor_travel_calibration_status
+        - sensor.office_trv_motor_travel_calibration_status
+      for: "00:15:00"
+  conditions:
+    - "{{ trigger.to_state.state not in ['none', 'success', 'unknown', 'unavailable', ''] }}"
+  actions:
+    - variables:
+        valve: "{{ trigger.entity_id.split('.')[1].split('_trv_')[0] ~ '_trv' }}"
+        names:
+          living_room_balcony_trv: Гостиная, у балкона
+          living_room_kitchen_trv: Гостиная, у кухни
+          bedroom_trv: Спальня
+          office_trv: Офис
+        what: "{{ 'калибровка' if 'calibration' in trigger.entity_id else 'ошибка' }}"
+    - action: script.send_notification
+      data:
+        id: radiator_valve_problem
+        title: Проблема с клапаном радиатора
+        message: >-
+          {{ names.get(valve, valve) }}: {{ what }} {{ trigger.to_state.state }}. Проверь, что клапан плотно сидит,
+          потом нажми Valve travel calibration на странице устройства
+        # A cube or tree sign set to "while event runs" plays while this lasts
+        ongoing:
+          entities: ["{{ trigger.entity_id }}"]
+          state: "{{ trigger.to_state.state }}"
+        data:
+          tag: "valve-problem-{{ valve }}"
+
+# Same as the ink alert: only a real drop below the level counts. The valve shows Low battery then and wants
+# new batteries within a week; with flat ones it stays closed (Low battery valve state)
+- id: repo_alert_radiator_valve_battery
+  alias: "Alert: radiator valve battery low"
+  description: A radiator valve's battery drops below its level from the Notifications tab
+  mode: parallel
+  triggers:
+    - trigger: state
+      entity_id:
+        - sensor.living_room_balcony_trv_battery
+        - sensor.living_room_kitchen_trv_battery
+        - sensor.bedroom_trv_battery
+        - sensor.office_trv_battery
+      not_from:
+        - unavailable
+        - unknown
+  conditions:
+    - >-
+      {% from 'notifications.jinja' import notification_level %}
+      {% set level = notification_level('battery_low', trigger.entity_id) | float(20) %}
+      {{ trigger.from_state is not none and trigger.from_state.state | float(0) >= level and trigger.to_state.state | float(100) < level }}
+  actions:
+    - variables:
+        names:
+          sensor.living_room_balcony_trv_battery: Гостиная, у балкона
+          sensor.living_room_kitchen_trv_battery: Гостиная, у кухни
+          sensor.bedroom_trv_battery: Спальня
+          sensor.office_trv_battery: Офис
+    - action: script.send_notification
+      data:
+        id: battery_low
+        key: "{{ trigger.entity_id }}"
+        title: Садятся батарейки клапана радиатора
+        message: "{{ names[trigger.entity_id] }}: {{ trigger.to_state.state }}%. Замени батарейки в течение недели"
+        data:
+          tag: "battery-{{ trigger.entity_id }}"
 
 # Same as the ink alert: only a real drop below 5% counts
 - id: repo_alert_fridge_filter
@@ -371,12 +615,123 @@
   conditions:
     - "{{ trigger.from_state is not none and trigger.from_state.state | float(0) >= 5 and trigger.to_state.state | float(100) < 5 }}"
   actions:
-    - action: notify.mobile_app_pixel_7
+    - action: script.send_notification
       data:
-        title: Time to change the fridge filter
-        message: "Capacity: {{ trigger.to_state.state | float(0) | round(0) | int }}%. After changing it, tap the card on the Maintenance tab"
+        id: fridge_filter
+        title: Пора менять фильтр холодильника
+        message: "Ресурс: {{ trigger.to_state.state | float(0) | round(0) | int }}%. После замены нажми на карточку во вкладке Maintenance"
         data:
           tag: fridge-filter
+
+# Each new error sends once. Going back to none or ok and to the same error again sends it again
+- id: repo_alert_robot_vacuum_error
+  alias: "Alert: robot vacuum error"
+  description: The robot or its dock reports an error
+  mode: parallel
+  triggers:
+    - trigger: state
+      entity_id:
+        - sensor.roborock_qrevo_5ae_vacuum_error
+        - sensor.roborock_qrevo_5ae_dock_dock_error
+      not_to:
+        - none
+        - ok
+        - unavailable
+        - unknown
+  conditions:
+    - "{{ trigger.from_state is not none and trigger.from_state.state != trigger.to_state.state }}"
+  variables:
+    title: "{{ 'Ошибка базы пылесоса' if 'dock' in trigger.entity_id else 'Ошибка пылесоса' }}"
+    message: "{{ state_translated(trigger.entity_id) }}"
+  actions:
+    - action: script.send_notification
+      data:
+        id: robot_vacuum_error
+        title: "{{ title }}"
+        message: "{{ message }}"
+        # A cube or tree sign set to "while event runs" plays while this lasts
+        ongoing:
+          entities: ["{{ trigger.entity_id }}"]
+          state: "{{ trigger.to_state.state }}"
+        data:
+          tag: "robot-vacuum-{{ trigger.entity_id }}"
+
+# Same as the ink alert: only a real drop below 10% counts. The sensors are cleaned, the parts replaced
+- id: repo_alert_robot_vacuum_part
+  alias: "Alert: robot vacuum part to change"
+  description: A robot vacuum part drops below 10% of its hours
+  mode: parallel
+  triggers:
+    - trigger: state
+      entity_id:
+        - sensor.robot_vacuum_main_brush_left
+        - sensor.robot_vacuum_side_brush_left
+        - sensor.robot_vacuum_filter_left
+        - sensor.robot_vacuum_sensors_left
+        - sensor.robot_vacuum_dock_strainer_left
+        - sensor.robot_vacuum_dust_bag_left
+      not_from:
+        - unavailable
+        - unknown
+  conditions:
+    - "{{ trigger.from_state is not none and trigger.from_state.state | float(0) >= 10 and trigger.to_state.state | float(100) < 10 }}"
+  variables:
+    tasks:
+      sensor.robot_vacuum_main_brush_left: Замени основную щётку
+      sensor.robot_vacuum_side_brush_left: Замени боковую щётку
+      sensor.robot_vacuum_filter_left: Замени фильтр
+      sensor.robot_vacuum_sensors_left: Почисти датчики
+      sensor.robot_vacuum_dock_strainer_left: Почисти сетку базы
+      sensor.robot_vacuum_dust_bag_left: Замени мешок для пыли в базе
+  actions:
+    - action: script.send_notification
+      data:
+        id: robot_vacuum_part
+        title: Пылесос
+        message: >-
+          {% set days = state_attr(trigger.entity_id, 'days_left') %}
+          {{ tasks[trigger.entity_id] }}: осталось {{ days ~ ' дн.' if days is not none else state_attr(trigger.entity_id, 'hours_left') ~ ' ч' }}
+          После этого нажми на её карточку во вкладке Maintenance
+        data:
+          tag: "robot-vacuum-{{ trigger.entity_id }}"
+
+# Only care that is due, not the countdown (in 20, 15... cups) and not beans, water or the drip tray:
+# the machine shows those itself. From off only, so a confirm on the machine doesn't send it again
+- id: repo_alert_coffee_machine_care
+  alias: "Alert: coffee machine needs care"
+  description: The coffee machine asks for descaling, cleaning or Calc'n'Clean
+  mode: parallel
+  triggers:
+    - trigger: state
+      entity_id:
+        - sensor.living_room_coffee_machine_device_should_be_descaled
+        - sensor.living_room_coffee_machine_device_descaling_overdue
+        - sensor.living_room_coffee_machine_device_descaling_blockage
+        - sensor.living_room_coffee_machine_device_should_be_cleaned
+        - sensor.living_room_coffee_machine_device_cleaning_overdue
+        - sensor.living_room_coffee_machine_device_should_be_calc_n_cleaned
+        - sensor.living_room_coffee_machine_device_calc_n_clean_overdue
+        - sensor.living_room_coffee_machine_device_calc_n_clean_blockage
+      from: "off"
+      to: present
+  variables:
+    messages:
+      device_should_be_descaled: Пора удалить накипь
+      device_descaling_overdue: Удаление накипи просрочено
+      device_descaling_blockage: Удаление накипи просрочено, кофемашина заблокирована, пока его не сделать
+      device_should_be_cleaned: Пора почистить
+      device_cleaning_overdue: Чистка просрочена
+      device_should_be_calc_n_cleaned: Пора сделать Calc'n'Clean
+      device_calc_n_clean_overdue: Calc'n'Clean просрочен
+      device_calc_n_clean_blockage: Calc'n'Clean просрочен, кофемашина заблокирована, пока его не сделать
+  actions:
+    - action: script.send_notification
+      data:
+        id: coffee_machine_care
+        title: Кофемашина
+        message: "{{ messages[trigger.entity_id | replace('sensor.living_room_coffee_machine_', '')] }}"
+        data:
+          tag: "coffee-{{ trigger.entity_id }}"
 
 # The car reports hours late, so the fuel can be lower by the time this arrives
 - id: repo_alert_car_fuel
@@ -391,10 +746,11 @@
   conditions:
     - "{{ trigger.from_state is not none and trigger.from_state.state | float(0) >= 10 and trigger.to_state.state | float(100) < 10 }}"
   actions:
-    - action: notify.mobile_app_pixel_7
+    - action: script.send_notification
       data:
-        title: Car fuel is low
-        message: "Fuel: {{ trigger.to_state.state }}% · {{ states('sensor.garage_audi_a5_sportback_range') }} km"
+        id: car_fuel
+        title: В машине мало топлива
+        message: "Топливо: {{ trigger.to_state.state }}% · {{ states('sensor.garage_audi_a5_sportback_range') }} км"
         data:
           tag: car-fuel
 
@@ -417,20 +773,28 @@
     - "{{ trigger.from_state is not none and trigger.from_state.attributes.km_left is number and trigger.to_state.attributes.km_left is number }}"
     - "{{ trigger.from_state.attributes.km_left >= 2000 and trigger.to_state.attributes.km_left < 2000 }}"
   actions:
-    - action: notify.mobile_app_pixel_7
+    - action: script.send_notification
       data:
-        title: "{{ trigger.to_state.name }} is due soon"
-        message: "{{ trigger.to_state.attributes.km_left }} km left"
+        id: car_part
+        title: >-
+          {% set parts = {'sensor.car_oil': 'Масло', 'sensor.car_air_filter': 'Воздушный фильтр', 'sensor.car_cabin_filter': 'Салонный фильтр',
+                          'sensor.car_fuel_filter': 'Топливный фильтр', 'sensor.car_gearbox_hydraulic': 'Гидравлика коробки',
+                          'sensor.car_gearbox_mechanical': 'Механика коробки', 'sensor.car_inspection': 'Техосмотр', 'sensor.car_adblue': 'AdBlue',
+                          'sensor.car_front_pads': 'Передние колодки', 'sensor.car_front_discs': 'Передние диски',
+                          'sensor.car_rear_pads': 'Задние колодки', 'sensor.car_rear_discs': 'Задние диски'} %}
+          {{ parts.get(trigger.entity_id, trigger.to_state.name) }}: скоро срок
+        message: "Осталось {{ trigger.to_state.attributes.km_left }} км"
         data:
           tag: "car-part-km-{{ trigger.entity_id }}"
 
-# days_left changes at midnight, so this looks once a day. 29 is the first day under a month, so it fires once
+# days_left changes at midnight, so this looks once a day, at the time from the Schedule and Notifications tabs
+# (18:00 by default). 29 is the first day under a month, so it fires once
 - id: repo_alert_car_part_days
   alias: "Alert: car part due in a month"
   description: A car part or the inspection has less than a month left
   triggers:
     - trigger: time
-      at: "10:00:00"
+      at: sensor.time_car_part_check
   variables:
     due: >-
       {{ ['sensor.car_oil', 'sensor.car_air_filter', 'sensor.car_cabin_filter', 'sensor.car_inspection', 'sensor.car_brake_fluid']
@@ -441,10 +805,17 @@
     - repeat:
         for_each: "{{ due }}"
         sequence:
-          - action: notify.mobile_app_pixel_7
+          - action: script.send_notification
             data:
-              title: "{{ state_attr(repeat.item, 'friendly_name') }} is due soon"
-              message: "{{ state_attr(repeat.item, 'days_left') }} days left"
+              id: car_part_days
+              title: >-
+                {% set parts = {'sensor.car_oil': 'Масло', 'sensor.car_air_filter': 'Воздушный фильтр', 'sensor.car_cabin_filter': 'Салонный фильтр',
+                          'sensor.car_fuel_filter': 'Топливный фильтр', 'sensor.car_gearbox_hydraulic': 'Гидравлика коробки',
+                          'sensor.car_gearbox_mechanical': 'Механика коробки', 'sensor.car_inspection': 'Техосмотр', 'sensor.car_adblue': 'AdBlue',
+                          'sensor.car_front_pads': 'Передние колодки', 'sensor.car_front_discs': 'Передние диски',
+                          'sensor.car_rear_pads': 'Задние колодки', 'sensor.car_rear_discs': 'Задние диски'} %}
+                {{ parts.get(repeat.item, state_attr(repeat.item, 'friendly_name')) }}: скоро срок
+              message: "Осталось {{ state_attr(repeat.item, 'days_left') }} дн."
               data:
                 tag: "car-part-days-{{ repeat.item }}"
 
@@ -461,9 +832,10 @@
   conditions:
     - "{{ trigger.from_state is not none and trigger.from_state.state | float(0) >= 2000 and trigger.to_state.state | float(99999) < 2000 }}"
   actions:
-    - action: notify.mobile_app_pixel_7
+    - action: script.send_notification
       data:
-        title: AdBlue is low
-        message: "{{ trigger.to_state.state }} km left"
+        id: adblue
+        title: Мало AdBlue
+        message: "Осталось {{ trigger.to_state.state }} км"
         data:
           tag: adblue

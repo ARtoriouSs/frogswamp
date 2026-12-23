@@ -1,6 +1,6 @@
 { pkgs, ... }:
 let
-  # Plays Notion and Google: two meals today, one full day, and every request is logged to /srv/requests
+  # Plays Notion and Google: two meals today, and every request is logged to /srv/requests
   fake = pkgs.writeText "fake-apis.py" ''
     import datetime, http.server, json
     # The meal day, which starts at 04:00
@@ -25,8 +25,6 @@ let
                 log.write(json.dumps({"path": self.path, "auth": self.headers.get("Authorization"), "body": raw}) + "\n")
             if self.path == "/v1/data_sources/meals-id/query":
                 body = {"results": [meal("m1", "Secret soup", 300), meal("m2", "Secret bread", 150)], "has_more": False}
-            elif self.path == "/v1/data_sources/days-id/query":
-                body = {"results": [{"id": "d", "properties": {"Date": text("title", today), "Full": {"checkbox": True}}}], "has_more": False}
             elif self.path == "/token":
                 body = {"access_token": "fake-access", "expires_in": 3599}
             elif self.path.endswith("/dataPoints"):
@@ -52,7 +50,6 @@ pkgs.testers.runNixOSTest {
     environment.etc = {
       "nt-token".text = "secret-notion-token\n";
       "nt-meals".text = "meals-id\n";
-      "nt-days".text = "days-id\n";
       "gc-id".text = "client-id\n";
       "gc-secret".text = "secret-client\n";
       "gc-refresh".text = "secret-refresh\n";
@@ -64,7 +61,6 @@ pkgs.testers.runNixOSTest {
         interval = 5;
         notionTokenFile = "/etc/nt-token";
         notionMealsSourceFile = "/etc/nt-meals";
-        notionDaysSourceFile = "/etc/nt-days";
         googleClientIdFile = "/etc/gc-id";
         googleClientSecretFile = "/etc/gc-secret";
         googleRefreshTokenFile = "/etc/gc-refresh";
@@ -89,8 +85,13 @@ pkgs.testers.runNixOSTest {
     assert status["google"]["ok"], status
 
     csv = server.succeed("cat /var/lib/nutrition-sync/www/daily.csv")
-    assert csv.splitlines()[0] == "date,calories,fats,proteins,carbohydrates,full?,water", csv
-    assert csv.splitlines()[1].endswith(",450,10,20,40,TRUE,0"), csv
+    assert csv.splitlines()[0] == "date,calories,fats,proteins,carbohydrates,full?,water,goal_kcal,goal_fats,goal_proteins,goal_carbohydrates,goal_water", csv
+    assert csv.splitlines()[1].endswith(",450,10,20,40,TRUE,0,,,,,"), csv
+
+    # Goals from HA are kept per day, and today counts as full even far under its goal
+    server.succeed("curl -fs -X POST -H 'Content-Type: application/json' -d '{\"kcal\": 2000, \"fats\": 70, \"proteins\": 100, \"carbohydrates\": 250, \"water\": 2000}' http://127.0.0.1:8131/goals")
+    server.wait_until_succeeds("grep -q ',450,10,20,40,TRUE,0,2000,70,100,250,2000' /var/lib/nutrition-sync/www/daily.csv", timeout=30)
+    server.succeed("test -s /var/lib/nutrition-sync/goals.json")
 
     # Two creates, and not again on the next reads
     server.sleep(12)

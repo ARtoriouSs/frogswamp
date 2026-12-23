@@ -18,6 +18,24 @@ in
       default = null;
       description = "Runtime path of a file containing the admin password hash (for sudo).";
     };
+    people = mkOption {
+      type = types.attrsOf (
+        types.submodule {
+          options = {
+            name = mkOption {
+              type = types.str;
+              description = "First name the assistant uses.";
+            };
+            person = mkOption {
+              type = types.str;
+              description = "Home Assistant person entity.";
+            };
+          };
+        }
+      );
+      default = { };
+      description = "People of the home by role (owner, partner).";
+    };
     timeZone = mkOption {
       type = types.str;
       default = "Europe/Warsaw";

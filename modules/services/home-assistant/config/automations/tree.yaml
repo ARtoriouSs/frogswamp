@@ -1,0 +1,136 @@
+# The Twinkly tree in the living room (packages/twinkly.yaml, script.tree_on and script.tree_off). Each has its
+# switch on the Light & media and Schedules tabs
+
+# On at the wakeup, off at bedtime + 2 h or when In bed turns on. The times are on the Schedule tab (Times).
+# It doesn't turn on on Vacation or while nobody is home
+- id: repo_tree_schedule
+  alias: "Tree: on at wakeup, off at night"
+  mode: queued
+  triggers:
+    - trigger: time
+      at: sensor.time_tree_on
+      id: "on"
+    - trigger: time
+      at: sensor.time_tree_off
+      id: "off"
+    - trigger: state
+      entity_id: input_boolean.in_bed
+      from: "off"
+      to: "on"
+      id: "off"
+  conditions:
+    - >-
+      {{ trigger.id == 'off'
+         or (is_state('input_boolean.vacation', 'off') and is_state('input_boolean.nobody_home', 'off')) }}
+  actions:
+    - action: "script.tree_{{ trigger.id }}"
+
+# Off when the last person leaves, on again when someone is back. Only between the schedule's on and off (the next
+# off comes before the next on), not on Vacation and not after In bed (cube night)
+- id: repo_tree_away_off
+  alias: "Tree: off when nobody is home"
+  triggers:
+    - trigger: state
+      entity_id: input_boolean.nobody_home
+      from: "off"
+      to: "on"
+      id: "off"
+    - trigger: state
+      entity_id: input_boolean.nobody_home
+      from: "on"
+      to: "off"
+      id: "on"
+  conditions:
+    - >-
+      {{ trigger.id == 'off'
+         or (is_state('automation.tree_on_at_wakeup_off_at_night', 'on')
+             and is_state('input_boolean.vacation', 'off')
+             and is_state('input_boolean.cube_night', 'off')
+             and as_datetime(states('sensor.time_tree_off'), none) is not none
+             and as_datetime(states('sensor.time_tree_on'), none) is not none
+             and as_datetime(states('sensor.time_tree_off')) < as_datetime(states('sensor.time_tree_on'))) }}
+  actions:
+    - action: "script.tree_{{ trigger.id }}"
+
+# Off when Vacation starts, and it stays off: the schedule doesn't turn it on during Vacation
+- id: repo_tree_vacation_off
+  alias: "Tree: off on Vacation"
+  triggers:
+    - trigger: state
+      entity_id: input_boolean.vacation
+      from: "off"
+      to: "on"
+  actions:
+    - action: script.tree_off
+
+# 25 % while the TV is on, the brightness it had comes back when the TV goes off. Only a tree that is on and
+# brighter than that, and only the string's own brightness: the effects keep their colours
+- id: repo_tree_tv_dim
+  alias: "Tree: 25 % while the TV is on"
+  mode: queued
+  triggers:
+    # The TV also wakes from unavailable, and flips between off and unavailable all the time while it sleeps
+    - trigger: state
+      entity_id: media_player.living_room_philips_tv
+      to: "on"
+      id: tv_on
+    - trigger: state
+      entity_id: media_player.living_room_philips_tv
+      from: "on"
+      to:
+        - "off"
+        - unavailable
+      id: tv_off
+  actions:
+    - variables:
+        tree: light.living_room_twinkly_654f59
+        saved: "{{ states('input_number.tree_brightness_before_tv') | int(0) }}"
+        now_pct: "{{ ((state_attr('light.living_room_twinkly_654f59', 'brightness') | int(0)) / 2.55) | round }}"
+    - choose:
+        - conditions: "{{ trigger.id == 'tv_on' and is_state(tree, 'on') and now_pct > 25 }}"
+          sequence:
+            - action: input_number.set_value
+              target:
+                entity_id: input_number.tree_brightness_before_tv
+              data:
+                value: "{{ now_pct }}"
+            - action: light.turn_on
+              target:
+                entity_id: "{{ tree }}"
+              data:
+                brightness_pct: 25
+        - conditions: "{{ trigger.id == 'tv_off' and saved > 0 }}"
+          sequence:
+            - if: "{{ is_state(tree, 'on') }}"
+              then:
+                - action: light.turn_on
+                  target:
+                    entity_id: "{{ tree }}"
+                  data:
+                    brightness_pct: "{{ saved }}"
+            - action: input_number.set_value
+              target:
+                entity_id: input_number.tree_brightness_before_tv
+              data:
+                value: 0
+
+# New Year on the tree (the twinkly-stream event new_year): it fills for 10 s and midnight is at its 10th second,
+# so it starts at 23:59:50. HA sends it a minute early with the start time, the service starts it on its own clock.
+# A restart of HA in that minute sends it again
+- id: repo_tree_new_year
+  alias: "Tree: New Year countdown"
+  triggers:
+    - trigger: time
+      at: "23:59:00"
+    - trigger: homeassistant
+      event: start
+    - trigger: event
+      event_type: automation_reloaded
+  conditions:
+    - "{{ now().month == 12 and now().day == 31 and now().hour == 23 and now().minute == 59 and now().second < 45 }}"
+  actions:
+    - action: script.twinkly_event
+      data:
+        event: new_year
+        duration: 75
+        at: "{{ (today_at('00:00') + timedelta(days=1) - timedelta(seconds=10)).timestamp() }}"

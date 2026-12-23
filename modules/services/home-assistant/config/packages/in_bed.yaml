@@ -1,0 +1,6 @@
+# "In bed" stays on through the night: on runs the night actions (automations/in_bed.yaml), off does nothing,
+# and it turns itself off at the wakeup. A bed pressure sensor may switch it later. Keeps its state over HA restarts
+input_boolean:
+  in_bed:
+    name: In bed
+    icon: mdi:bed-clock

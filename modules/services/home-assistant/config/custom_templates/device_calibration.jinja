@@ -1,0 +1,24 @@
+{# The temperature calibrations kept on the devices themselves, as on the Climate tab's Device temperature
+   calibration cards. key names the helpers (input_text.device_calibration_<key>,
+   input_datetime.device_calibration_restore_until_<key>). automations/device_calibration.yaml lists the same
+   entities in its triggers #}
+{% macro calibration_devices() -%}
+{{- [
+  {'key': 'thermostat_master', 'entity': 'number.thermostat_master_local_temperature_calibration',
+   'name': 'Master floor thermostat'},
+  {'key': 'thermostat_guest', 'entity': 'number.thermostat_guest_local_temperature_calibration',
+   'name': 'Guest floor thermostat'},
+  {'key': 'towel_guest', 'entity': 'number.towel_heat_guest_temperature_correction', 'name': 'Guest towel heat'},
+  {'key': 'living_room_screen', 'entity': 'number.living_room_temperature_screen_temperature_calibration',
+   'name': 'Living room screen'},
+  {'key': 'master_bathroom_sensor', 'entity': 'number.master_bathroom_temperature_sensor_temperature_calibration',
+   'name': 'Master bathroom sensor'},
+  {'key': 'balcony_sensor', 'entity': 'number.balcony_temperature_sensor_temperature_calibration',
+   'name': 'Balcony sensor'},
+] | to_json -}}
+{%- endmacro %}
+
+{# The device's entry by its number entity, as JSON #}
+{% macro calibration_device(entity) -%}
+{{- calibration_devices() | from_json | selectattr('entity', 'eq', entity) | first | to_json -}}
+{%- endmacro %}

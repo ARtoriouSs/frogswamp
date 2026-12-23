@@ -1,4 +1,4 @@
-# Estimated power and energy (HACS integration Powercalc, needs an HA restart to change). These are not
+# Estimated power and energy (Marketplace integration Powercalc, needs an HA restart to change). These are not
 # measurements: rated power while a device is on, nothing more. Counting starts when a sensor is first created.
 # Floors: 170 W/m², master 2 m², guest 1 m², counted only while the thermostat really heats
 powercalc:
@@ -65,6 +65,16 @@ powercalc:
         min_power: 0.5
         max_power: 2.5
 
+    # Twinkly 400 LED string (TWS400STP): no published figure. About 0.05 W per LED at full white, so 20 W at
+    # most; colours and effects use less. 1 W off for the controller's Wi-Fi. Follows the brightness only
+    - entity_id: light.living_room_twinkly_654f59
+      unique_id: repo_powercalc_twinkly_tree
+      name: Twinkly tree
+      standby_power: 1
+      linear:
+        min_power: 1.5
+        max_power: 20
+
     # No published figures for these motors, so typical ones: about 1 W idle for the Wi-Fi, 100 W for a
     # tubular blind motor and 50 W for a curtain motor while moving. Neither reports moving. The blinds
     # count while their script runs, so a few seconds too long. The curtains count while between open and closed
@@ -116,6 +126,34 @@ powercalc:
       unavailable_power: 0
       fixed:
         power: 200
+
+    # Siemens EQ, rated 1500 W. About 1300 W while it makes a drink or rinses (heater and grinder, not all the
+    # time at full power), about 15 W when on and waiting, 1 W off with Wi-Fi on (the EU limit is 2 W). All guesses.
+    # Unavailable is the cloud, not the machine, so it counts as off
+    - entity_id: sensor.living_room_coffee_machine_operation_state
+      unique_id: repo_powercalc_coffee_machine
+      name: Coffee machine
+      standby_power: 1
+      ignore_unavailable_state: true
+      fixed:
+        power: 15
+        states_power:
+          inactive: 1
+          run: 1300
+
+    # The dock, the robot runs on its battery. Guesses, Roborock gives no figures: 3 W idle, about 25 W while the
+    # robot charges (a 5200 mAh battery in 3-4 h), 30 W while the mop dries with warm air, 1000 W for the few
+    # seconds the dock empties the bin. The mop wash uses only the pump, so it stays at idle
+    - entity_id: sensor.roborock_qrevo_5ae_status
+      unique_id: repo_powercalc_robot_vacuum
+      name: Robot vacuum
+      standby_power: 3
+      ignore_unavailable_state: true
+      fixed:
+        power: "{{ 30 if states('sensor.roborock_qrevo_5ae_dock_mop_drying_remaining_time') | float(0) > 0 else 3 }}"
+        states_power:
+          charging: 25
+          emptying_the_bin: 1000
 
     # Always on. Router: Huawei FG630, 12 W at most. Server: N100 mini PC, 6-10 W idle, 25 W at full load
     - name: Router

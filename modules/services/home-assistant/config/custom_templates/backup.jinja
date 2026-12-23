@@ -1,0 +1,6 @@
+{# repo is local or b2. Homepage has the same 48 h (modules/services/homepage.nix) #}
+{% macro backup_old(repo) -%}
+{%- set last = states('sensor.backup_last_' ~ repo) -%}
+{%- set time = as_timestamp(last, none) -%}
+{{- last in ['none', 'unreachable'] or (time is not none and now().timestamp() - time > 48 * 3600) -}}
+{%- endmacro %}

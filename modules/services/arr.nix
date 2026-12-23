@@ -77,25 +77,31 @@ in
     users.users = lib.genAttrs [ "radarr" "sonarr" "bazarr" ] (_: {
       extraGroups = [ "media" ];
     });
-    systemd.services = {
-      radarr.serviceConfig.UMask = lib.mkForce "0002";
-      sonarr.serviceConfig.UMask = lib.mkForce "0002";
-      bazarr.serviceConfig = {
-        UMask = lib.mkForce "0002";
-        # Bazarr reads its API key from config.yaml; seed it only on the very first start (create-if-missing)
-        ExecStartPre = [
-          (pkgs.writeShellScript "bazarr-seed-config" ''
-            set -eu
-            conf=${config.services.bazarr.dataDir}/config/config.yaml
-            [ -e "$conf" ] && exit 0
-            key=$(cat ${cfg.apiKeyFiles.bazarr})
-            [ -n "$key" ] || { echo "empty Bazarr API key" >&2; exit 1; }
-            install -d -m 750 "$(dirname "$conf")"
-            # quoted: an all-digit key would otherwise be read as a number and replaced by Bazarr
-            printf 'auth:\n  apikey: "%s"\n' "$key" > "$conf"
-          '')
-        ];
-      };
-    };
+    systemd.services = lib.mkMerge [
+      (lib.genAttrs (builtins.attrNames ports) (_: {
+        # A restart asked for in the app (some settings need one) is a clean exit, so on-failure would leave it stopped
+        serviceConfig.Restart = lib.mkForce "always";
+      }))
+      {
+        radarr.serviceConfig.UMask = lib.mkForce "0002";
+        sonarr.serviceConfig.UMask = lib.mkForce "0002";
+        bazarr.serviceConfig = {
+          UMask = lib.mkForce "0002";
+          # Bazarr reads its API key from config.yaml; seed it only on the very first start (create-if-missing)
+          ExecStartPre = [
+            (pkgs.writeShellScript "bazarr-seed-config" ''
+              set -eu
+              conf=${config.services.bazarr.dataDir}/config/config.yaml
+              [ -e "$conf" ] && exit 0
+              key=$(cat ${cfg.apiKeyFiles.bazarr})
+              [ -n "$key" ] || { echo "empty Bazarr API key" >&2; exit 1; }
+              install -d -m 750 "$(dirname "$conf")"
+              # quoted: an all-digit key would otherwise be read as a number and replaced by Bazarr
+              printf 'auth:\n  apikey: "%s"\n' "$key" > "$conf"
+            '')
+          ];
+        };
+      }
+    ];
   };
 }

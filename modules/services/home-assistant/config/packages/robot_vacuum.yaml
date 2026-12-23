@@ -1,0 +1,360 @@
+# Roborock gives the hours left for each part. These turn them into the share of a new part, for the bars on the
+# Maintenance tab and the change alert. The divisor is a new part's hours (the Roborock app's numbers), button resets the count
+template:
+  - sensor:
+      - name: Robot vacuum main brush left
+        unique_id: repo_robot_vacuum_main_brush_left
+        unit_of_measurement: "%"
+        state: "{{ (states('sensor.roborock_qrevo_5ae_main_brush_time_left') | float / 300 * 100) | round(0) }}"
+        availability: "{{ has_value('sensor.roborock_qrevo_5ae_main_brush_time_left') }}"
+        attributes:
+          hours_left: "{{ states('sensor.roborock_qrevo_5ae_main_brush_time_left') | float(0) | round(0) | int }}"
+          button: button.roborock_qrevo_5ae_reset_main_brush_consumable
+      - name: Robot vacuum side brush left
+        unique_id: repo_robot_vacuum_side_brush_left
+        unit_of_measurement: "%"
+        state: "{{ (states('sensor.roborock_qrevo_5ae_side_brush_time_left') | float / 200 * 100) | round(0) }}"
+        availability: "{{ has_value('sensor.roborock_qrevo_5ae_side_brush_time_left') }}"
+        attributes:
+          hours_left: "{{ states('sensor.roborock_qrevo_5ae_side_brush_time_left') | float(0) | round(0) | int }}"
+          button: button.roborock_qrevo_5ae_reset_side_brush_consumable
+      - name: Robot vacuum filter left
+        unique_id: repo_robot_vacuum_filter_left
+        unit_of_measurement: "%"
+        state: "{{ (states('sensor.roborock_qrevo_5ae_filter_time_left') | float / 150 * 100) | round(0) }}"
+        availability: "{{ has_value('sensor.roborock_qrevo_5ae_filter_time_left') }}"
+        attributes:
+          hours_left: "{{ states('sensor.roborock_qrevo_5ae_filter_time_left') | float(0) | round(0) | int }}"
+          button: button.roborock_qrevo_5ae_reset_air_filter_consumable
+      # Not a part to buy: the sensors are cleaned, then reset
+      - name: Robot vacuum sensors left
+        unique_id: repo_robot_vacuum_sensors_left
+        unit_of_measurement: "%"
+        state: "{{ (states('sensor.roborock_qrevo_5ae_sensor_time_left') | float / 30 * 100) | round(0) }}"
+        availability: "{{ has_value('sensor.roborock_qrevo_5ae_sensor_time_left') }}"
+        attributes:
+          hours_left: "{{ states('sensor.roborock_qrevo_5ae_sensor_time_left') | float(0) | round(0) | int }}"
+          button: button.roborock_qrevo_5ae_reset_sensor_consumable
+      - name: Robot vacuum dock strainer left
+        unique_id: repo_robot_vacuum_dock_strainer_left
+        unit_of_measurement: "%"
+        state: "{{ (states('sensor.roborock_qrevo_5ae_dock_strainer_time_left') | float / 150 * 100) | round(0) }}"
+        availability: "{{ has_value('sensor.roborock_qrevo_5ae_dock_strainer_time_left') }}"
+        attributes:
+          hours_left: "{{ states('sensor.roborock_qrevo_5ae_dock_strainer_time_left') | float(0) | round(0) | int }}"
+          button: button.roborock_qrevo_5ae_dock_reset_strainer_consumable
+      # Roborock doesn't report the dust bag, so it's time based: about 7 weeks after the change (script.robot_dust_bag_reset).
+      # Unavailable until a real date is set, a new helper starts at 1970-01-01
+      - name: Robot vacuum dust bag left
+        unique_id: repo_robot_vacuum_dust_bag_left
+        unit_of_measurement: "%"
+        state: >-
+          {% set changed = states('input_datetime.robot_dust_bag_changed') | as_datetime | as_local %}
+          {% set days = (now() - changed).total_seconds() / 86400 %}
+          {{ [0, [100, 100 - days / 49 * 100] | min] | max | round(0) }}
+        availability: "{{ (states('input_datetime.robot_dust_bag_changed') | as_datetime(none)).year | default(0) >= 2020 }}"
+        attributes:
+          days_left: >-
+            {% set changed = states('input_datetime.robot_dust_bag_changed') | as_datetime(none) %}
+            {{ [0, 49 - (now() - changed | as_local).days] | max if changed is not none else 0 }}
+  # The suction as a select, for the robot controls: the vacuum entity has it only as fan_speed
+  - select:
+      - name: Robot vacuum suction
+        unique_id: repo_robot_vacuum_suction
+        default_entity_id: select.robot_vacuum_suction
+        icon: mdi:fan
+        options: "{{ ['Quiet', 'Balanced', 'Turbo', 'Max', 'Max+', 'Off', 'SmartPlan', 'Custom'] }}"
+        state: >-
+          {{ {'quiet': 'Quiet', 'balanced': 'Balanced', 'turbo': 'Turbo', 'max': 'Max', 'max_plus': 'Max+', 'off': 'Off',
+              'smart_mode': 'SmartPlan', 'custom': 'Custom'}.get(state_attr('vacuum.roborock_qrevo_5ae', 'fan_speed')) }}
+        availability: "{{ state_attr('vacuum.roborock_qrevo_5ae', 'fan_speed') is not none }}"
+        select_option:
+          - action: vacuum.set_fan_speed
+            target:
+              entity_id: vacuum.roborock_qrevo_5ae
+            data:
+              fan_speed: >-
+                {{ {'Quiet': 'quiet', 'Balanced': 'balanced', 'Turbo': 'turbo', 'Max': 'max', 'Max+': 'max_plus', 'Off': 'off',
+                    'SmartPlan': 'smart_mode', 'Custom': 'custom'}[option] }}
+  # The robot reports its room about every minute while it moves
+  - binary_sensor:
+      - name: Robot vacuum in the living room
+        unique_id: repo_robot_vacuum_in_living_room
+        default_entity_id: binary_sensor.robot_vacuum_in_the_living_room
+        icon: mdi:robot-vacuum
+        state: "{{ is_state('sensor.roborock_qrevo_5ae_current_room', 'Living room') }}"
+        availability: "{{ has_value('sensor.roborock_qrevo_5ae_current_room') }}"
+      # Off when paused, stopped, in error, washing the mop or offline
+      - name: Robot vacuum cleaning the living room
+        unique_id: repo_robot_vacuum_cleaning_living_room
+        default_entity_id: binary_sensor.robot_vacuum_cleaning_the_living_room
+        icon: mdi:robot-vacuum
+        state: >-
+          {{ is_state('vacuum.roborock_qrevo_5ae', 'cleaning')
+             and is_state('sensor.roborock_qrevo_5ae_current_room', 'Living room') }}
+      - name: Robot vacuum cleaning the bedroom
+        unique_id: repo_robot_vacuum_cleaning_bedroom
+        default_entity_id: binary_sensor.robot_vacuum_cleaning_the_bedroom
+        icon: mdi:robot-vacuum
+        state: >-
+          {{ is_state('vacuum.roborock_qrevo_5ae', 'cleaning')
+             and is_state('sensor.roborock_qrevo_5ae_current_room', 'Bedroom') }}
+
+# For automations/robot_blinds.yaml
+input_boolean:
+  # On from the curtains' opening for the robot to their return (automations/robot_blinds.yaml)
+  robot_curtains_opened:
+    name: Curtains opened for the robot vacuum
+    icon: mdi:curtains
+  # On from the raise to the close after it
+  robot_blinds_raised:
+    name: Blinds raised for the robot vacuum
+    icon: mdi:blinds
+  # On while the robot's job may need the living room blinds up (automations/robot_blinds.yaml). Start turns it off
+  # for a zone run without Around the table (the Kitchen); it is on again when that cleaning ends
+  robot_touches_blinds_zone:
+    name: Robot vacuum touches the blinds zone
+    icon: mdi:blinds
+  # What Start on the Hall and Remote tabs cleans (script.robot_clean_selected): the picked rooms and zones, or the
+  # whole home when nothing is picked. The room names are the ones in the Roborock app. Kitchen, Around the table and
+  # Couch are zones, not rooms in the app: their corners are in script.robot_clean_selected
+  robot_area_living_room:
+    name: Robot vacuum Living room
+    icon: mdi:sofa
+  robot_area_bedroom:
+    name: Robot vacuum Bedroom
+    icon: mdi:bed
+  robot_area_office:
+    name: Robot vacuum Office
+    icon: mdi:chair-rolling
+  robot_area_hall:
+    name: Robot vacuum Hall
+    icon: mdi:wardrobe-outline
+  robot_area_master_bathroom:
+    name: Robot vacuum Master bathroom
+    icon: mdi:shower-head
+  robot_area_guest_bathroom:
+    name: Robot vacuum Guest bathroom
+    icon: mdi:shower
+  robot_area_kitchen:
+    name: Robot vacuum Kitchen
+    icon: mdi:countertop
+  robot_area_around_the_table:
+    name: Robot vacuum Around the table
+    icon: mdi:table-chair
+  robot_area_couch:
+    name: Robot vacuum Couch
+    icon: mdi:sofa-outline
+  # Off only before the first start, when the plans below get their first values (automations/robot_vacuum.yaml)
+  robot_plans_ready:
+    name: Robot vacuum plans set up
+    icon: mdi:check
+# Edit it on the Service data page
+input_datetime:
+  robot_dust_bag_changed:
+    name: Robot vacuum dust bag changed
+    icon: mdi:delete-variant
+    has_date: true
+    has_time: false
+# The dock emptying the robot, counted from the status sensor (automations/robot_vacuum.yaml), to learn how many
+# emptyings fill a bag. The bag change saves the count to the last bag and starts again from 0
+counter:
+  robot_dust_bag_emptyings:
+    name: Robot vacuum emptyings into this dust bag
+    icon: mdi:delete-empty
+    restore: true
+script:
+  robot_dust_bag_reset:
+    alias: Robot vacuum dust bag changed
+    icon: mdi:delete-variant
+    sequence:
+      - action: input_number.set_value
+        target:
+          entity_id: input_number.robot_dust_bag_last_emptyings
+        data:
+          value: "{{ states('counter.robot_dust_bag_emptyings') | int(0) }}"
+      - action: counter.reset
+        target:
+          entity_id: counter.robot_dust_bag_emptyings
+      - action: input_datetime.set_datetime
+        target:
+          entity_id: input_datetime.robot_dust_bag_changed
+        data:
+          date: "{{ now().date() }}"
+timer:
+  robot_blinds_close:
+    name: Blinds close after the robot vacuum
+    duration: "00:15:00"
+    restore: true
+  robot_curtains_return:
+    name: Curtains return after the robot vacuum
+    duration: "00:15:00"
+    restore: true
+
+# Each robot automation's plan, set under it on the Schedule tab and used on every run (script.robot_run_plan):
+# the areas, the 4 robot options, and the days that make an area count as cleaned recently, so it is skipped
+input_text:
+  # Area keys with commas, empty is the whole home (script.robot_plan_toggle_area)
+  robot_plan_night_areas:
+    name: Robot Night clean areas
+    icon: mdi:floor-plan
+    max: 255
+  robot_plan_out_areas:
+    name: Robot When out areas
+    icon: mdi:floor-plan
+    max: 255
+  robot_plan_vacation_areas:
+    name: Robot Last Vacation day areas
+    icon: mdi:floor-plan
+    max: 255
+input_select:
+  # The labels are turned into the robot's values in script.robot_run_plan
+  robot_plan_night_suction:
+    name: Robot Night clean suction
+    icon: mdi:fan
+    options:
+      - "Quiet"
+      - "Balanced"
+      - "Turbo"
+      - "Max"
+      - "Max+"
+      - "SmartPlan"
+  robot_plan_night_cleaning:
+    name: Robot Night clean cleaning
+    icon: mdi:broom
+    options:
+      - "Vacuum"
+      - "Vacuum and mop"
+      - "Mop"
+      - "Smart"
+  robot_plan_night_mop_water:
+    name: Robot Night clean mop water
+    icon: mdi:water
+    options:
+      - "Off"
+      - "Low"
+      - "Medium"
+      - "High"
+      - "Smart"
+  robot_plan_night_mop_route:
+    name: Robot Night clean mop route
+    icon: mdi:vector-polyline
+    options:
+      - "Fast"
+      - "Standard"
+      - "Deep"
+      - "Deep+"
+      - "Smart"
+  robot_plan_out_suction:
+    name: Robot When out suction
+    icon: mdi:fan
+    options:
+      - "Quiet"
+      - "Balanced"
+      - "Turbo"
+      - "Max"
+      - "Max+"
+      - "SmartPlan"
+  robot_plan_out_cleaning:
+    name: Robot When out cleaning
+    icon: mdi:broom
+    options:
+      - "Vacuum"
+      - "Vacuum and mop"
+      - "Mop"
+      - "Smart"
+  robot_plan_out_mop_water:
+    name: Robot When out mop water
+    icon: mdi:water
+    options:
+      - "Off"
+      - "Low"
+      - "Medium"
+      - "High"
+      - "Smart"
+  robot_plan_out_mop_route:
+    name: Robot When out mop route
+    icon: mdi:vector-polyline
+    options:
+      - "Fast"
+      - "Standard"
+      - "Deep"
+      - "Deep+"
+      - "Smart"
+  robot_plan_vacation_suction:
+    name: Robot Last Vacation day suction
+    icon: mdi:fan
+    options:
+      - "Quiet"
+      - "Balanced"
+      - "Turbo"
+      - "Max"
+      - "Max+"
+      - "SmartPlan"
+  robot_plan_vacation_cleaning:
+    name: Robot Last Vacation day cleaning
+    icon: mdi:broom
+    options:
+      - "Vacuum"
+      - "Vacuum and mop"
+      - "Mop"
+      - "Smart"
+  robot_plan_vacation_mop_water:
+    name: Robot Last Vacation day mop water
+    icon: mdi:water
+    options:
+      - "Off"
+      - "Low"
+      - "Medium"
+      - "High"
+      - "Smart"
+  robot_plan_vacation_mop_route:
+    name: Robot Last Vacation day mop route
+    icon: mdi:vector-polyline
+    options:
+      - "Fast"
+      - "Standard"
+      - "Deep"
+      - "Deep+"
+      - "Smart"
+input_number:
+  # Where the bedroom curtains were before the robot opened them (automations/robot_blinds.yaml), 0 is closed
+  robot_curtains_position:
+    name: Curtains position before the robot vacuum
+    icon: mdi:curtains
+    min: 0
+    max: 100
+    step: 1
+    mode: box
+  robot_dust_bag_last_emptyings:
+    name: Robot vacuum emptyings into the last dust bag
+    icon: mdi:delete-clock
+    min: 0
+    max: 1000
+    step: 1
+    mode: box
+  # 0 cleans every picked area every time
+  robot_plan_night_skip_days:
+    name: Robot Night clean skip if cleaned within
+    icon: mdi:calendar-check
+    min: 0
+    max: 14
+    step: 1
+    unit_of_measurement: d
+    mode: box
+  robot_plan_out_skip_days:
+    name: Robot When out skip if cleaned within
+    icon: mdi:calendar-check
+    min: 0
+    max: 14
+    step: 1
+    unit_of_measurement: d
+    mode: box
+  robot_plan_vacation_skip_days:
+    name: Robot Last Vacation day skip if cleaned within
+    icon: mdi:calendar-check
+    min: 0
+    max: 14
+    step: 1
+    unit_of_measurement: d
+    mode: box

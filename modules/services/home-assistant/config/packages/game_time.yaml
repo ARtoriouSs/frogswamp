@@ -1,0 +1,23 @@
+# Game time: on with script.game_mode (TV and PS5 on), off when the PS5 goes offline after it or 36 h later
+# (automations/game_time.yaml). The Game time button on the Light & media tab turns it on or off
+input_boolean:
+  game_time:
+    name: Game time
+    icon: mdi:sony-playstation
+
+script:
+  game_time_toggle:
+    alias: "Game time: on or off"
+    icon: mdi:sony-playstation
+    mode: single
+    sequence:
+      - if:
+          - condition: state
+            entity_id: input_boolean.game_time
+            state: "on"
+        then:
+          - action: input_boolean.turn_off
+            target:
+              entity_id: input_boolean.game_time
+        else:
+          - action: script.game_mode

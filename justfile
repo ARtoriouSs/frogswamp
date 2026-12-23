@@ -129,17 +129,6 @@ ha-bump version="stable":
     git add --intent-to-add modules/services/home-assistant/image.nix
     echo "Pinned Home Assistant $ver ($digest)"
 
-# Pin the Yeelight Cube Matrix integration to a commit of its repo (default: latest main)
-cubematrix-bump ref="main":
-    #!/usr/bin/env bash
-    set -euo pipefail
-    info="$(nix flake prefetch --json "github:ARtoriouSs/yeelight-cubematrix-ha/{{ref}}")"
-    rev="$(jq -r .locked.rev <<<"$info")"
-    hash="$(jq -r .hash <<<"$info")"
-    file=modules/services/home-assistant/cubematrix.nix
-    sed -i -e "s|rev = \".*\";|rev = \"$rev\";|" -e "s|hash = \".*\";|hash = \"$hash\";|" "$file"
-    echo "Pinned yeelight-cubematrix-ha $rev"
-
 # Copy UI-made automations/scripts/scenes from the server into git (they stay editable in the UI)
 ha-pull:
     #!/usr/bin/env bash
@@ -163,11 +152,21 @@ ha-check:
     cp -r modules/services/home-assistant/config/. "$tmp/"
     cp tests/fixtures/ha-secrets.yaml "$tmp/secrets.yaml"
     cp modules/services/home-assistant/ui-snapshot/{automations,scripts,scenes}.yaml "$tmp/"
+    # The custom integrations set up in YAML: frogswamp_files from the repo (the server mounts it), stubs of the
+    # Marketplace ones, they exist on the server only
+    mkdir -p "$tmp/custom_components"
+    cp -r modules/services/nutrition/frogswamp_files "$tmp/custom_components/"
+    cp -r tests/fixtures/ha-custom-components/. "$tmp/custom_components/"
+    # homeassistant.media_dirs must exist, the server mounts /srv/media folders there
+    media="$(mktemp -d)"; trap 'rm -rf "$tmp" "$media"' EXIT
+    mkdir "$media"/{inbox,movies,shows}
     # check_config exits 0 even when an integration's config is invalid, so also inspect its output
-    out="$("$runtime" run --rm -v "$tmp:/config" --entrypoint python3 "$image" -m homeassistant --script check_config --config /config 2>&1)" || { echo "$out"; exit 1; }
+    out="$("$runtime" run --rm -e PYTHONDONTWRITEBYTECODE=1 -v "$tmp:/config" -v "$media:/media:ro" --entrypoint python3 "$image" -m homeassistant --script check_config --config /config 2>&1)" || { echo "$out"; exit 1; }
     echo "$out"
-    if grep -qE 'Invalid config|Failed config|Fatal error' <<<"$out"; then echo "ha-check: invalid Home Assistant config" >&2; exit 1; fi
+    if grep -qE 'Invalid config|Incorrect config|Failed config|Fatal error' <<<"$out"; then echo "ha-check: invalid Home Assistant config" >&2; exit 1; fi
     echo "ha-check: configuration valid"
+    "$runtime" run --rm -v "$tmp:/config:ro" -v "$PWD/modules/services/home-assistant/check_arm_mode.py:/check_arm_mode.py:ro" --entrypoint python3 "$image" /check_arm_mode.py /config
+    "$runtime" run --rm -v "$tmp:/config:ro" -v "$PWD/modules/services/home-assistant/check_tree_map.py:/check_tree_map.py:ro" --entrypoint python3 "$image" /check_tree_map.py /config
 
 # One-time Google Health login for nutrition-sync, prints the refresh token for `just secrets`
 nutrition-google-auth *args:
@@ -178,10 +177,20 @@ nutrition-google-probe days="14" *only:
     #!/usr/bin/env bash
     set -euo pipefail
     tmp="$(mktemp -d)"; chmod 700 "$tmp"; trap 'rm -rf "$tmp"' EXIT
-    for key in client_id client_secret refresh_token; do
-      sops -d --extract "[\"google_cloud\"][\"$key\"]" secrets/frogswamp.yaml > "$tmp/google_$key"
+    # sops key:file name health_probe.py reads
+    for pair in client_id:google_client_id client_secret:google_client_secret nutrition_refresh_token:google_refresh_token; do
+      sops -d --extract "[\"google_cloud\"][\"${pair%%:*}\"]" secrets/frogswamp.yaml > "$tmp/${pair#*:}"
     done
     python3 -I modules/services/nutrition/health_probe.py --credentials "$tmp" --days {{days}} {{only}}
+
+# Philips TV Ambilight colours (modules/services/ambilight): `just ambilight pair`, then `just ambilight pair <PIN>`,
+# then `just ambilight watch`. The TV must be on
+ambilight *args:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    python="$(nix build --no-link --print-out-paths --impure --expr \
+      "(builtins.getFlake \"git+file://$PWD\").inputs.nixpkgs.legacyPackages.x86_64-linux.python3.withPackages (ps: [ ps.ha-philipsjs ])")"
+    "$python/bin/python3" -I modules/services/ambilight/ambilight.py {{args}}
 
 # Restart Home Assistant on the server
 restart-ha:
@@ -257,7 +266,7 @@ voice-ask $text $lang="ru":
     #!/usr/bin/env bash
     set -euo pipefail
     body="$(jq -nc --arg t "$text" --arg l "$lang" '{text: $t, language: $l, conversation_id: null, earlier: []}')"
-    ssh root@{{host}} "curl -s --unix-socket /run/voice-bridge/bridge.sock http://localhost/converse -d $(printf '%q' "$body")"
+    ssh root@{{host}} "curl -s --unix-socket /run/voice-agent/bridge.sock http://localhost/converse -d $(printf '%q' "$body")"
     echo
 
 # Pin the Music Assistant image (default: current stable) by version + digest

@@ -1,0 +1,42 @@
+# Alerts to the Telegram bot (modules/services/telegram-bot). script.send_notification picks the audience from
+# the Notifications tab: admin, partner, guest or a list of them
+rest_command:
+  telegram_alert:
+    url: http://127.0.0.1:8132/notify
+    method: post
+    content_type: application/json
+    payload: '{{ {"audience": audience, "title": title, "message": message, "reply_script": reply_script | default("")} | to_json }}'
+    timeout: 10
+
+script:
+  telegram_alert:
+    alias: Send an alert to Telegram
+    description: Sends one alert to the Telegram bot. A bot outage never fails the caller
+    icon: mdi:telegram
+    mode: parallel
+    fields:
+      audience:
+        description: admin, partner, guest or a list of them; home (owner and partner) and system (owner) still work
+        required: true
+        selector:
+          object:
+      title:
+        required: true
+        selector:
+          text:
+      message:
+        required: true
+        selector:
+          text:
+      reply_script:
+        description: A script a short reply like "готово" runs, only the ones the bot knows
+        selector:
+          text:
+    sequence:
+      - action: rest_command.telegram_alert
+        continue_on_error: true
+        data:
+          audience: "{{ audience }}"
+          title: "{{ title }}"
+          message: "{{ message }}"
+          reply_script: "{{ reply_script | default('') }}"

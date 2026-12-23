@@ -1,0 +1,172 @@
+# Movies and shows downloaded by voice: Claude finds the title with "Seerr search" and requests it with "Request
+# download". Seerr sends the request to Radarr or Sonarr, and the title shows up in the TV library when it's
+# downloaded. Results are shaped in custom_templates/seerr.jinja (tested by tests/ha-seerr.nix)
+script:
+  seerr_search:
+    alias: Seerr search
+    description: >-
+      Read only. Searches movies and shows to download (Seerr, TMDB) and returns ok, hits (type movie or tv, id, title,
+      year, released, votes, status: in library, partly in library, downloading, requested or not requested) and best,
+      the index of the hit to request. Then request it with "Request download"
+    icon: mdi:movie-search-outline
+    mode: parallel
+    fields:
+      query:
+        description: >-
+          The title as the speaker said it, without words like download or season. With no hit, search once more
+          in the original or English spelling
+        required: true
+        example: Dune
+        selector:
+          text:
+    sequence:
+      - variables:
+          search_query: "{{ (query | default('') | string | trim)[:100] }}"
+      - if: "{{ search_query == '' }}"
+        then:
+          - variables:
+              result: { ok: false, error: query is empty }
+          - stop: Empty query
+            response_variable: result
+      - action: rest_command.seerr_search
+        data:
+          query: "{{ search_query }}"
+        response_variable: found
+        continue_on_error: true
+      - variables:
+          # found is missing when the call failed (Seerr down, timeout)
+          result: >-
+            {% from 'seerr.jinja' import seerr_search_result %}
+            {{ seerr_search_result(found if found is defined else none, search_query, now().date() | string)
+               | from_json }}
+      - stop: Done
+        response_variable: result
+
+  seerr_request:
+    alias: Request download
+    description: >-
+      Requests a movie or a show from "Seerr search" by its type and id; Radarr or Sonarr then downloads it. A show
+      gets the named season, or season 1. Returns ok, and already true when it was requested before or is there
+    icon: mdi:download
+    mode: parallel
+    fields:
+      media_type:
+        description: movie or tv, from "Seerr search"
+        required: true
+        selector:
+          select:
+            options:
+              - movie
+              - tv
+      tmdb_id:
+        description: The id from "Seerr search"
+        required: true
+        selector:
+          number:
+            min: 1
+            max: 100000000
+            mode: box
+      season:
+        description: For a show, the season the speaker named; without it season 1
+        selector:
+          number:
+            min: 1
+            max: 50
+    sequence:
+      - variables:
+          kind: "{{ media_type | default('') | string }}"
+          media_id: "{{ tmdb_id | default(0) | int(0) }}"
+          body: >-
+            {% if kind == 'tv' %}
+              {{ {'mediaType': 'tv', 'mediaId': media_id, 'seasons': [season | default(1) | int(1) or 1]} }}
+            {% else %}
+              {{ {'mediaType': 'movie', 'mediaId': media_id} }}
+            {% endif %}
+      - if: "{{ kind not in ['movie', 'tv'] or media_id < 1 }}"
+        then:
+          - variables:
+              result: { ok: false, error: needs media_type movie or tv and the id from Seerr search }
+          - stop: Bad request
+            response_variable: result
+      - action: rest_command.seerr_request
+        data:
+          body: "{{ body | to_json }}"
+        response_variable: answer
+        continue_on_error: true
+      - variables:
+          result: >-
+            {% from 'seerr.jinja' import seerr_request_result %}
+            {{ seerr_request_result(answer if answer is defined else none) | from_json }}
+      - stop: Done
+        response_variable: result
+
+  # qBittorrent's torrents and the Radarr and Sonarr queues, so "when will Dune finish" finds it by the release
+  # name or by the title
+  downloads_status:
+    alias: Downloads status
+    description: >-
+      Read only. What downloads now: the torrents (name, % done, status, ETA) and the Radarr and Sonarr queues
+      (movie or show title, episode, progress, time left), plus the total download speed. Call it for "сколько
+      осталось", "когда скачается …", "что качается". Torrent names are release names, find the title in them or
+      in the queues
+    icon: mdi:download
+    mode: parallel
+    fields:
+      everything:
+        description: true also lists finished and stopped torrents, not only the active ones
+        selector:
+          boolean:
+    sequence:
+      - action: qbittorrent.get_all_torrents
+        data:
+          torrent_filter: "{{ 'all' if everything | default(false) else 'active' }}"
+        response_variable: torrents
+        continue_on_error: true
+      - action: radarr.get_queue
+        data:
+          entry_id: 01M6BQP23A20MKS2E7CGR9RRZK
+          max_items: 20
+        response_variable: radarr
+        continue_on_error: true
+      - action: sonarr.get_queue
+        data:
+          entry_id: 01M6BQPTGA9YK5N7ECFM859W93
+          max_items: 20
+        response_variable: sonarr
+        continue_on_error: true
+      - variables:
+          result: >-
+            {% set ns = namespace(rows=[]) %}
+            {# {all_torrents: {entry id: {name: torrent}}} #}
+            {% for entry, list in ((torrents.all_torrents if torrents is defined else {}) or {}).items() %}
+              {% for name, t in list.items() %}
+                {# the response holds datetimes, which a result can't: everything as text #}
+                {% set ns.rows = ns.rows + [{'name': name, 'percent_done': t.percent_done | string, 'status': t.status | string,
+                                             'eta': t.eta | string, 'added': (t.added_date | string)[:16]}] %}
+              {% endfor %}
+            {% endfor %}
+            {{ {
+              'torrents': ns.rows if torrents is defined else 'qBittorrent did not answer',
+              'radarr_queue': radarr.movies | to_json | from_json if radarr is defined else 'Radarr did not answer',
+              'sonarr_queue': sonarr.shows | to_json | from_json if sonarr is defined else 'Sonarr did not answer',
+              'download_speed': states('sensor.qbittorrent_download_speed') ~ ' ' ~ (state_attr('sensor.qbittorrent_download_speed', 'unit_of_measurement') or ''),
+              'notes': 'eta None means finished or stopped; stalledDL is waiting for peers, its eta is unknown',
+            } }}
+      - stop: Done
+        response_variable: result
+
+rest_command:
+  seerr_search:
+    url: "http://127.0.0.1:5055/api/v1/search?query={{ query | urlencode }}&page=1"
+    method: get
+    headers:
+      X-Api-Key: !secret seerr_api_key
+    timeout: 15
+  seerr_request:
+    url: http://127.0.0.1:5055/api/v1/request
+    method: post
+    headers:
+      X-Api-Key: !secret seerr_api_key
+    content_type: application/json
+    payload: "{{ body }}"
+    timeout: 15

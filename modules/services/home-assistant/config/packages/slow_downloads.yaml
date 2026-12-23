@@ -1,0 +1,112 @@
+# Slow downloads (qBittorrent's alternative speed limit) only run with a lease: the Slow downloads button on the
+# Monitor tab turns them on for the time picked with its arrows (30 min steps, 1 h by default) and off again.
+# Turned on any other way (qBittorrent's own page) they get the picked lease too. Away and back see
+# automations/presence.yaml: they come back only while the lease runs
+timer:
+  slow_downloads:
+    name: Slow downloads lease
+    restore: true
+
+input_number:
+  # Back to 1 h after each start
+  slow_downloads_hours:
+    name: Slow downloads lease
+    icon: mdi:timer-outline
+    min: 0.5
+    max: 12
+    step: 0.5
+    initial: 1
+    unit_of_measurement: h
+    mode: box
+
+template:
+  # The button's line: when a running lease ends, and the lease the next start gets
+  - sensor:
+      - name: Slow downloads lease
+        unique_id: repo_slow_downloads_lease
+        default_entity_id: sensor.slow_downloads_lease
+        icon: mdi:speedometer-slow
+        state: >-
+          {% set hours = states('input_number.slow_downloads_hours') | float(1) %}
+          {% set next = 'For ' ~ (hours | int if hours == hours | int else hours) ~ ' h' %}
+          {% if is_state('switch.qbittorrent_alternative_speed', 'on') and is_state('timer.slow_downloads', 'active') %}
+            Until {{ as_timestamp(state_attr('timer.slow_downloads', 'finishes_at'), 0) | timestamp_custom('%H:%M') }}
+          {%- else %}{{ next }}{% endif %}
+
+script:
+  # On for the picked lease, or off (and the lease ended) when on
+  slow_downloads_toggle:
+    alias: "Slow downloads: on for the lease, or off"
+    icon: mdi:speedometer-slow
+    mode: single
+    sequence:
+      - if:
+          - condition: state
+            entity_id: switch.qbittorrent_alternative_speed
+            state: "on"
+        then:
+          - action: timer.cancel
+            target:
+              entity_id: timer.slow_downloads
+          - action: switch.turn_off
+            target:
+              entity_id: switch.qbittorrent_alternative_speed
+        else:
+          - action: timer.start
+            target:
+              entity_id: timer.slow_downloads
+            data:
+              duration: "{{ (states('input_number.slow_downloads_hours') | float(1) * 3600) | int }}"
+          - action: switch.turn_on
+            target:
+              entity_id: switch.qbittorrent_alternative_speed
+          - action: input_number.set_value
+            target:
+              entity_id: input_number.slow_downloads_hours
+            data:
+              value: 1
+
+automation:
+  - id: repo_slow_downloads_lease_ended
+    alias: "Slow downloads: off when the lease ends"
+    triggers:
+      - trigger: event
+        event_type: timer.finished
+        event_data:
+          entity_id: timer.slow_downloads
+    actions:
+      - action: input_boolean.turn_off
+        target:
+          entity_id: input_boolean.torrent_limit_paused
+      - action: switch.turn_off
+        target:
+          entity_id: switch.qbittorrent_alternative_speed
+
+  # On without a lease (qBittorrent's page, or a restart that lost it): it gets the picked one
+  - id: repo_slow_downloads_need_a_lease
+    alias: "Slow downloads: a lease when turned on"
+    triggers:
+      - trigger: state
+        entity_id: switch.qbittorrent_alternative_speed
+        to: "on"
+        for: "00:00:05"
+      - trigger: homeassistant
+        event: start
+    conditions:
+      - condition: state
+        entity_id: switch.qbittorrent_alternative_speed
+        state: "on"
+      - condition: state
+        entity_id: timer.slow_downloads
+        state: idle
+    actions:
+      - action: timer.start
+        target:
+          entity_id: timer.slow_downloads
+        data:
+          duration: "{{ (states('input_number.slow_downloads_hours') | float(1) * 3600) | int }}"
+      - action: input_number.set_value
+        target:
+          entity_id: input_number.slow_downloads_hours
+        data:
+          value: 1

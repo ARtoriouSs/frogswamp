@@ -35,6 +35,8 @@ in
         extraOptions = [
           "--network=host"
           "--user=${toString uid}:${toString uid}"
+          "--cap-drop=ALL"
+          "--security-opt=no-new-privileges"
         ];
       };
     };

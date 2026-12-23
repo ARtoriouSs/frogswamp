@@ -1,0 +1,84 @@
+# The temperature calibrations stored on the devices (the Device temperature calibration cards on the Climate tab).
+# A device that was reset or paired again comes back with its factory value, so HA keeps the last value each one
+# had while online and sets it again after an outage (script.device_calibration_restore). A change from the
+# device's buttons or the card while it's online stays: it only becomes the value to restore.
+# Helpers in packages/device_calibration.yaml, the devices in custom_templates/device_calibration.jinja
+
+- id: repo_device_calibration_remember
+  alias: "Device calibration: remember the value"
+  description: Keeps each device's calibration while it's online, to set it again after an outage
+  mode: parallel
+  triggers:
+    - trigger: state
+      entity_id: &calibration_entities
+        - number.thermostat_master_local_temperature_calibration
+        - number.thermostat_guest_local_temperature_calibration
+        - number.towel_heat_guest_temperature_correction
+        - number.living_room_temperature_screen_temperature_calibration
+        - number.master_bathroom_temperature_sensor_temperature_calibration
+        - number.balcony_temperature_sensor_temperature_calibration
+      not_from: [unavailable, unknown]
+      not_to: [unavailable, unknown]
+  variables:
+    key: "{% from 'device_calibration.jinja' import calibration_device %}{{ (calibration_device(trigger.entity_id) | from_json).key }}"
+  conditions:
+    # A value at HA start, or one during a restore (a reset device may report its 0 late), isn't a new setting
+    - "{{ trigger.from_state is not none and trigger.to_state.state | is_number }}"
+    - "{{ now().timestamp() >= as_timestamp(states('input_datetime.device_calibration_restore_until_' ~ key), 0) }}"
+  actions:
+    - action: input_text.set_value
+      target:
+        entity_id: "input_text.device_calibration_{{ key }}"
+      data:
+        value: "{{ trigger.to_state.state }}"
+
+- id: repo_device_calibration_after_outage
+  alias: "Device calibration: set again after an outage"
+  description: A device back from an outage gets its last calibration again
+  mode: parallel
+  triggers:
+    - trigger: state
+      entity_id: *calibration_entities
+      from: [unavailable, unknown]
+      not_to: [unavailable, unknown]
+  actions:
+    - action: script.turn_on
+      target:
+        entity_id: script.device_calibration_restore
+      data:
+        variables:
+          entity: "{{ trigger.entity_id }}"
+
+# A device reset while HA was down. On the first start a device's value is only saved.
+# The delay gives the integrations time to load, a device that came back in it has its restore running already
+- id: repo_device_calibration_after_restart
+  alias: "Device calibration: check after a restart"
+  triggers:
+    - trigger: homeassistant
+      event: start
+  actions:
+    - delay: "00:01:00"
+    - repeat:
+        for_each: "{% from 'device_calibration.jinja' import calibration_devices %}{{ calibration_devices() | from_json }}"
+        sequence:
+          - variables:
+              value: "{{ states(repeat.item.entity) }}"
+              saved: "{{ states('input_text.device_calibration_' ~ repeat.item.key) }}"
+          - choose:
+              - conditions: "{{ value | is_number and not saved | is_number }}"
+                sequence:
+                  - action: input_text.set_value
+                    target:
+                      entity_id: "input_text.device_calibration_{{ repeat.item.key }}"
+                    data:
+                      value: "{{ value }}"
+              - conditions: >-
+                  {{ value | is_number and saved | is_number and (value | float - saved | float) | abs >= 0.05
+                     and now().timestamp() >= as_timestamp(states('input_datetime.device_calibration_restore_until_' ~ repeat.item.key), 0) }}
+                sequence:
+                  - action: script.turn_on
+                    target:
+                      entity_id: script.device_calibration_restore
+                    data:
+                      variables:
+                        entity: "{{ repeat.item.entity }}"

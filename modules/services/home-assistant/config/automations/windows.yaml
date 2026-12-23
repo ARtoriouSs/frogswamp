@@ -1,0 +1,96 @@
+# Window alerts. Each window uses its room's temperature (sensor.room_temperature_<room>, packages/room_temperature.yaml)
+
+# Once per opening: the window is open for at least 10 min and the room is more than 2 °C warmer or colder than
+# when it opened. The run waits until then and ends when the window closes
+- id: repo_window_open_temperature
+  alias: "Windows: room temperature changed while open"
+  mode: parallel
+  max: 10
+  triggers:
+    - trigger: state
+      entity_id: binary_sensor.living_room_balcony_window_sensor_contact
+      to: "on"
+      variables:
+        window: Окно в гостиной у балкона
+        temperature: sensor.room_temperature_living_room
+    - trigger: state
+      entity_id: binary_sensor.living_room_kitchen_window_sensor_contact
+      to: "on"
+      variables:
+        window: Окно в гостиной у кухни
+        temperature: sensor.room_temperature_living_room
+    - trigger: state
+      entity_id: binary_sensor.bedroom_window_sensor_contact
+      to: "on"
+      variables:
+        window: Окно в спальне
+        temperature: sensor.room_temperature_bedroom
+    - trigger: state
+      entity_id: binary_sensor.office_window_sensor_contact
+      to: "on"
+      variables:
+        window: Окно в офисе
+        temperature: sensor.room_temperature_office
+  variables:
+    sensor: "{{ trigger.entity_id }}"
+    start: "{{ states(temperature) | float(none) }}"
+    opened: "{{ as_timestamp(now()) }}"
+  conditions:
+    - "{{ start is not none }}"
+  actions:
+    # now() makes the template check again every minute
+    - wait_template: >-
+        {{ not is_state(sensor, 'on')
+           or (as_timestamp(now()) - opened >= 600 and (states(temperature) | float(start) - start) | abs > 2) }}
+      timeout: "12:00:00"
+      continue_on_timeout: false
+    - condition: "{{ is_state(sensor, 'on') }}"
+    - variables:
+        now_temperature: "{{ states(temperature) | float }}"
+        minutes: "{{ ((as_timestamp(now()) - opened) / 60) | round }}"
+    - action: script.send_notification
+      data:
+        id: window_open_temperature
+        title: "{{ window }} открыто"
+        message: >-
+          В комнате стало {{ 'холоднее' if now_temperature < start else 'теплее' }}: {{ start }} °C → {{ now_temperature }} °C
+          за {{ minutes }} мин
+        # A cube or tree sign set to "while event runs" plays while this lasts
+        ongoing:
+          entities: ["{{ sensor }}"]
+          state: "on"
+        data:
+          tag: "window-temperature-{{ sensor }}"
+
+# The windows still open when Vacation starts, in one message. Nothing when they are all closed
+- id: repo_window_open_vacation_start
+  alias: "Windows: open when Vacation starts"
+  triggers:
+    - trigger: state
+      entity_id: input_boolean.vacation
+      from: "off"
+      to: "on"
+  variables:
+    open_windows: >-
+      {{ {'binary_sensor.living_room_balcony_window_sensor_contact': 'гостиная у балкона',
+          'binary_sensor.living_room_kitchen_window_sensor_contact': 'гостиная у кухни',
+          'binary_sensor.bedroom_window_sensor_contact': 'спальня',
+          'binary_sensor.office_window_sensor_contact': 'офис'}.items()
+         | selectattr('0', 'is_state', 'on') | map(attribute='1') | list }}
+  conditions:
+    - "{{ open_windows | count > 0 }}"
+  actions:
+    - action: script.send_notification
+      data:
+        id: vacation_window_open
+        title: "{{ 'Окно открыто' if open_windows | count == 1 else 'Окна открыты' }}, а отпуск начался"
+        message: "Открыто: {{ open_windows | join(', ') }}"
+        # A cube or tree sign set to "while event runs" plays while this lasts
+        ongoing:
+          entities: >-
+            {{ ['binary_sensor.living_room_balcony_window_sensor_contact', 'binary_sensor.living_room_kitchen_window_sensor_contact',
+                'binary_sensor.bedroom_window_sensor_contact', 'binary_sensor.office_window_sensor_contact']
+               | select('is_state', 'on') | list }}
+          state: "on"
+        data:
+          tag: vacation-window-open

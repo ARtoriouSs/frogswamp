@@ -9,6 +9,8 @@ from homeassistant.core import HomeAssistant, ServiceCall, ServiceResponse, Supp
 from homeassistant.helpers import config_validation as cv
 
 from .const import DEFAULT_URL, DOMAIN, OLD_DEFAULT_URL
+from .lookup_ha import entity_history
+from .report import reset_sessions, weekly_report
 from .scheduler import JobScheduler
 
 PLATFORMS = [Platform.CONVERSATION, Platform.SENSOR]
@@ -40,6 +42,27 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     hass.services.async_register(DOMAIN, "list_jobs", list_jobs, vol.Schema({}), SupportsResponse.ONLY)
     hass.services.async_register(
         DOMAIN, "cancel_job", cancel_job, vol.Schema({vol.Required("job_id"): cv.string}), SupportsResponse.ONLY
+    )
+
+    async def report(call: ServiceCall) -> ServiceResponse:
+        return await weekly_report(hass, entry.data[CONF_URL])
+
+    hass.services.async_register(DOMAIN, "weekly_report", report, vol.Schema({}), SupportsResponse.ONLY)
+
+    async def new_session(call: ServiceCall) -> ServiceResponse:
+        return await reset_sessions(entry.data[CONF_URL])
+
+    hass.services.async_register(DOMAIN, "new_session", new_session, vol.Schema({}), SupportsResponse.OPTIONAL)
+
+    async def history_lookup(call: ServiceCall) -> ServiceResponse:
+        return await entity_history(hass, call.data["entity"], call.data.get("hours", 24))
+
+    hass.services.async_register(
+        DOMAIN,
+        "history",
+        history_lookup,
+        vol.Schema({vol.Required("entity"): cv.string, vol.Optional("hours", default=24): vol.Coerce(float)}),
+        SupportsResponse.ONLY,
     )
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     return True

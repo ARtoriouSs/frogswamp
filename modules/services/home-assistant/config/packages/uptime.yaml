@@ -17,6 +17,16 @@ command_line:
       device_class: connectivity
       scan_interval: 30
       command_timeout: 10
+  # The laptop is on Wi-Fi and sleeps with the lid closed, so offline here means off or asleep
+  - binary_sensor:
+      name: Laptop ping
+      unique_id: repo_laptop_ping
+      command: ping -c 2 -W 1 192.168.101.118 >/dev/null && echo on || echo off
+      payload_on: "on"
+      payload_off: "off"
+      device_class: connectivity
+      scan_interval: 30
+      command_timeout: 10
 
 input_select:
   uptime_range:
@@ -26,19 +36,33 @@ input_select:
       - Day
       - Week
       - Month
+      - 3 months
+      - Year
     initial: Day
 
 template:
+  # When HA last started: a trigger sensor keeps its state over a restart, so script.device_status can tell a real
+  # last change from the restart
+  - triggers:
+      - trigger: homeassistant
+        event: start
+    sensor:
+      - name: HA started
+        unique_id: repo_ha_started
+        device_class: timestamp
+        state: "{{ now().isoformat() }}"
   - binary_sensor:
       - name: Blinds right online
         unique_id: repo_uptime_blinds_right
         device_class: connectivity
         state: "{{ not is_state('cover.blinds_right_local', 'unavailable') }}"
-        # The share of time online for the range picked in input_select.uptime_range
+        # The share of time online for the range picked in input_select.uptime_range. The offline sensors go back a
+        # month at most, so 3 months and Year use the month
         attributes: &uptime_attributes
           uptime: >-
             {% set device = this.entity_id.split('.')[1] | replace('_online', '') %}
-            {% set offline = states('sensor.' ~ device ~ '_offline_' ~ states('input_select.uptime_range') | lower) %}
+            {% set range = states('input_select.uptime_range') | lower %}
+            {% set offline = states('sensor.' ~ device ~ '_offline_' ~ ('month' if range in ['3 months', 'year'] else range)) %}
             {{ (100 - offline | float(0)) | round(1) if offline | is_number else none }}
       - name: Blinds middle online
         unique_id: repo_uptime_blinds_middle
@@ -55,7 +79,7 @@ template:
         device_class: connectivity
         state: "{{ not is_state('media_player.living_room_philips_tv', 'unavailable') }}"
         attributes: *uptime_attributes
-      # The PC and the PS5 show the time they are turned on, not an uptime. The `running` class
+      # The PC, the laptop and the PS5 show the time they are turned on, not an uptime. The `running` class
       # gets its own green in the theme, the other devices stay amber
       - name: PS5 online
         unique_id: repo_uptime_ps5
@@ -66,6 +90,13 @@ template:
         unique_id: repo_uptime_fridge
         device_class: connectivity
         state: "{{ not is_state('sensor.living_room_refrigerator_fridge_temperature', 'unavailable') }}"
+        attributes: *uptime_attributes
+      # Home Connect goes through the BSH cloud: offline is the machine's own Wi-Fi link (off) or the cloud
+      # not answering (unavailable). The machine stays online while it is turned off
+      - name: Coffee machine online
+        unique_id: repo_uptime_coffee_machine
+        device_class: connectivity
+        state: "{{ is_state('binary_sensor.living_room_coffee_machine_connectivity', 'on') }}"
         attributes: *uptime_attributes
       # Sleeps between reports, so Z2M counts it offline only after 25 h without a message
       - name: Leak sensor kitchen online
@@ -88,10 +119,20 @@ template:
         device_class: connectivity
         state: "{{ not is_state('light.cube_matrix_192_168_101_121', 'unavailable') }}"
         attributes: *uptime_attributes
+      - name: Twinkly online
+        unique_id: repo_uptime_twinkly
+        device_class: connectivity
+        state: "{{ not is_state('light.living_room_twinkly_654f59', 'unavailable') }}"
+        attributes: *uptime_attributes
       - name: PC online
         unique_id: repo_uptime_pc
         device_class: running
         state: "{{ is_state('binary_sensor.pc_ping', 'on') }}"
+        attributes: *uptime_attributes
+      - name: Laptop online
+        unique_id: repo_uptime_laptop
+        device_class: running
+        state: "{{ is_state('binary_sensor.laptop_ping', 'on') }}"
         attributes: *uptime_attributes
       - name: Printer online
         unique_id: repo_uptime_printer
@@ -123,6 +164,91 @@ template:
         device_class: connectivity
         state: "{{ not is_state('binary_sensor.leak_sensor_master_bathroom_water_leak', 'unavailable') }}"
         attributes: *uptime_attributes
+      # The plugs, not the machines: a plug switched off still counts as online
+      - name: Washing machine plug online
+        unique_id: repo_uptime_washing_machine_plug
+        device_class: connectivity
+        state: "{{ not is_state('switch.master_bathroom_washing_machine_smart_plug', 'unavailable') }}"
+        attributes: *uptime_attributes
+      - name: Dryer plug online
+        unique_id: repo_uptime_dryer_plug
+        device_class: connectivity
+        state: "{{ not is_state('switch.master_bathroom_dryer_smart_plug', 'unavailable') }}"
+        attributes: *uptime_attributes
+      - name: Balcony plug online
+        unique_id: repo_uptime_balcony_plug
+        device_class: connectivity
+        state: "{{ not is_state('switch.balcony_plug_1', 'unavailable') }}"
+        attributes: *uptime_attributes
+      # Without power from the plug's left socket the lights are unavailable, that isn't counted as offline
+      - name: Balcony string lights online
+        unique_id: repo_uptime_balcony_string_lights
+        device_class: connectivity
+        state: >-
+          {{ not is_state('light.balcony_string_lights', 'unavailable')
+             or is_state('switch.balcony_plug_1', 'off') }}
+        attributes: *uptime_attributes
+      # These sleep between reports, so Z2M counts them offline only after 25 h without a message
+      - name: Living room screen online
+        unique_id: repo_uptime_living_room_screen
+        device_class: connectivity
+        state: "{{ not is_state('sensor.living_room_temperature_screen_temperature', 'unavailable') }}"
+        attributes: *uptime_attributes
+      - name: Master bathroom temp sensor online
+        unique_id: repo_uptime_master_bathroom_temp_sensor
+        device_class: connectivity
+        state: "{{ not is_state('sensor.master_bathroom_temperature_sensor_temperature', 'unavailable') }}"
+        attributes: *uptime_attributes
+      - name: Balcony temp sensor online
+        unique_id: repo_uptime_balcony_temp_sensor
+        device_class: connectivity
+        state: "{{ not is_state('sensor.balcony_temperature_sensor_temperature', 'unavailable') }}"
+        attributes: *uptime_attributes
+      - name: Office switch online
+        unique_id: repo_uptime_office_switch
+        device_class: connectivity
+        state: "{{ not is_state('sensor.office_switch_battery', 'unavailable') }}"
+        attributes: *uptime_attributes
+      - name: Living room balcony window online
+        unique_id: repo_uptime_living_room_balcony_window
+        device_class: connectivity
+        state: "{{ not is_state('binary_sensor.living_room_balcony_window_sensor_contact', 'unavailable') }}"
+        attributes: *uptime_attributes
+      - name: Living room kitchen window online
+        unique_id: repo_uptime_living_room_kitchen_window
+        device_class: connectivity
+        state: "{{ not is_state('binary_sensor.living_room_kitchen_window_sensor_contact', 'unavailable') }}"
+        attributes: *uptime_attributes
+      - name: Bedroom window online
+        unique_id: repo_uptime_bedroom_window
+        device_class: connectivity
+        state: "{{ not is_state('binary_sensor.bedroom_window_sensor_contact', 'unavailable') }}"
+        attributes: *uptime_attributes
+      - name: Office window online
+        unique_id: repo_uptime_office_window
+        device_class: connectivity
+        state: "{{ not is_state('binary_sensor.office_window_sensor_contact', 'unavailable') }}"
+        attributes: *uptime_attributes
+      - name: Living room balcony TRV online
+        unique_id: repo_uptime_living_room_balcony_trv
+        device_class: connectivity
+        state: "{{ not is_state('climate.living_room_balcony_trv', 'unavailable') }}"
+        attributes: *uptime_attributes
+      - name: Living room kitchen TRV online
+        unique_id: repo_uptime_living_room_kitchen_trv
+        device_class: connectivity
+        state: "{{ not is_state('climate.living_room_kitchen_trv', 'unavailable') }}"
+        attributes: *uptime_attributes
+      - name: Bedroom TRV online
+        unique_id: repo_uptime_bedroom_trv
+        device_class: connectivity
+        state: "{{ not is_state('climate.bedroom_trv', 'unavailable') }}"
+        attributes: *uptime_attributes
+      - name: Office TRV online
+        unique_id: repo_uptime_office_trv
+        device_class: connectivity
+        state: "{{ not is_state('climate.office_trv', 'unavailable') }}"
+        attributes: *uptime_attributes
       - name: Router online
         unique_id: repo_uptime_router
         device_class: connectivity
@@ -132,6 +258,11 @@ template:
         unique_id: repo_uptime_zigbee_bridge
         device_class: connectivity
         state: "{{ states('binary_sensor.zigbee2mqtt_bridge_connection_state') not in ['off', 'unavailable'] }}"
+        attributes: *uptime_attributes
+      - name: Robot vacuum online
+        unique_id: repo_uptime_robot_vacuum
+        device_class: connectivity
+        state: "{{ not is_state('vacuum.roborock_qrevo_5ae', 'unavailable') }}"
         attributes: *uptime_attributes
       - name: Audi online
         unique_id: repo_uptime_audi
@@ -270,6 +401,32 @@ sensor:
     start: "{{ max(now() - timedelta(hours=744), '2026-10-24T02:09:22+02:00' | as_datetime) }}"
     end: *uptime_end
   - platform: history_stats
+    name: Coffee machine offline day
+    unique_id: repo_uptime_coffee_machine_offline_day
+    entity_id: binary_sensor.living_room_coffee_machine_connectivity
+    state: &coffee_machine_offline
+      - "off"
+      - unavailable
+    type: ratio
+    start: "{{ max(now() - timedelta(hours=24), '2026-11-28T23:27:28+01:00' | as_datetime) }}"
+    end: *uptime_end
+  - platform: history_stats
+    name: Coffee machine offline week
+    unique_id: repo_uptime_coffee_machine_offline_week
+    entity_id: binary_sensor.living_room_coffee_machine_connectivity
+    state: *coffee_machine_offline
+    type: ratio
+    start: "{{ max(now() - timedelta(hours=168), '2026-11-28T23:27:28+01:00' | as_datetime) }}"
+    end: *uptime_end
+  - platform: history_stats
+    name: Coffee machine offline month
+    unique_id: repo_uptime_coffee_machine_offline_month
+    entity_id: binary_sensor.living_room_coffee_machine_connectivity
+    state: *coffee_machine_offline
+    type: ratio
+    start: "{{ max(now() - timedelta(hours=744), '2026-11-28T23:27:28+01:00' | as_datetime) }}"
+    end: *uptime_end
+  - platform: history_stats
     name: Curtains offline day
     unique_id: repo_uptime_curtains_offline_day
     entity_id: cover.curtains_local
@@ -347,6 +504,32 @@ sensor:
     start: "{{ max(now() - timedelta(hours=744), '2026-10-25T19:30:59+01:00' | as_datetime) }}"
     end: *uptime_end
   - platform: history_stats
+    name: Twinkly offline day
+    unique_id: repo_uptime_twinkly_offline_day
+    entity_id: light.living_room_twinkly_654f59
+    state: unavailable
+    type: ratio
+    end: *uptime_end
+    duration:
+      hours: 24
+  - platform: history_stats
+    name: Twinkly offline week
+    unique_id: repo_uptime_twinkly_offline_week
+    entity_id: light.living_room_twinkly_654f59
+    state: unavailable
+    type: ratio
+    end: *uptime_end
+    duration:
+      hours: 168
+  - platform: history_stats
+    name: Twinkly offline month
+    unique_id: repo_uptime_twinkly_offline_month
+    entity_id: light.living_room_twinkly_654f59
+    state: unavailable
+    type: ratio
+    start: "{{ max(now() - timedelta(hours=744), '2026-12-09T19:17:36+01:00' | as_datetime) }}"
+    end: *uptime_end
+  - platform: history_stats
     name: PC offline day
     unique_id: repo_uptime_pc_offline_day
     entity_id: binary_sensor.pc_ping
@@ -370,6 +553,30 @@ sensor:
     state: "off"
     type: ratio
     start: "{{ max(now() - timedelta(hours=744), '2026-11-02T22:14:31+01:00' | as_datetime) }}"
+    end: *uptime_end
+  - platform: history_stats
+    name: Laptop offline day
+    unique_id: repo_uptime_laptop_offline_day
+    entity_id: binary_sensor.laptop_ping
+    state: "off"
+    type: ratio
+    start: "{{ max(now() - timedelta(hours=24), '2026-11-26T17:10:00+01:00' | as_datetime) }}"
+    end: *uptime_end
+  - platform: history_stats
+    name: Laptop offline week
+    unique_id: repo_uptime_laptop_offline_week
+    entity_id: binary_sensor.laptop_ping
+    state: "off"
+    type: ratio
+    start: "{{ max(now() - timedelta(hours=168), '2026-11-26T17:10:00+01:00' | as_datetime) }}"
+    end: *uptime_end
+  - platform: history_stats
+    name: Laptop offline month
+    unique_id: repo_uptime_laptop_offline_month
+    entity_id: binary_sensor.laptop_ping
+    state: "off"
+    type: ratio
+    start: "{{ max(now() - timedelta(hours=744), '2026-11-26T17:10:00+01:00' | as_datetime) }}"
     end: *uptime_end
   - platform: history_stats
     name: PS5 offline day
@@ -582,6 +789,104 @@ sensor:
     start: "{{ max(now() - timedelta(hours=744), '2026-11-13T13:08:20+01:00' | as_datetime) }}"
     end: *uptime_end
   - platform: history_stats
+    name: Washing machine plug offline day
+    unique_id: repo_uptime_washing_machine_plug_offline_day
+    entity_id: switch.master_bathroom_washing_machine_smart_plug
+    state: unavailable
+    type: ratio
+    start: "{{ max(now() - timedelta(hours=24), '2026-11-29T13:36:32+01:00' | as_datetime) }}"
+    end: *uptime_end
+  - platform: history_stats
+    name: Washing machine plug offline week
+    unique_id: repo_uptime_washing_machine_plug_offline_week
+    entity_id: switch.master_bathroom_washing_machine_smart_plug
+    state: unavailable
+    type: ratio
+    start: "{{ max(now() - timedelta(hours=168), '2026-11-29T13:36:32+01:00' | as_datetime) }}"
+    end: *uptime_end
+  - platform: history_stats
+    name: Washing machine plug offline month
+    unique_id: repo_uptime_washing_machine_plug_offline_month
+    entity_id: switch.master_bathroom_washing_machine_smart_plug
+    state: unavailable
+    type: ratio
+    start: "{{ max(now() - timedelta(hours=744), '2026-11-29T13:36:32+01:00' | as_datetime) }}"
+    end: *uptime_end
+  - platform: history_stats
+    name: Dryer plug offline day
+    unique_id: repo_uptime_dryer_plug_offline_day
+    entity_id: switch.master_bathroom_dryer_smart_plug
+    state: unavailable
+    type: ratio
+    start: "{{ max(now() - timedelta(hours=24), '2026-11-29T13:34:11+01:00' | as_datetime) }}"
+    end: *uptime_end
+  - platform: history_stats
+    name: Dryer plug offline week
+    unique_id: repo_uptime_dryer_plug_offline_week
+    entity_id: switch.master_bathroom_dryer_smart_plug
+    state: unavailable
+    type: ratio
+    start: "{{ max(now() - timedelta(hours=168), '2026-11-29T13:34:11+01:00' | as_datetime) }}"
+    end: *uptime_end
+  - platform: history_stats
+    name: Dryer plug offline month
+    unique_id: repo_uptime_dryer_plug_offline_month
+    entity_id: switch.master_bathroom_dryer_smart_plug
+    state: unavailable
+    type: ratio
+    start: "{{ max(now() - timedelta(hours=744), '2026-11-29T13:34:11+01:00' | as_datetime) }}"
+    end: *uptime_end
+  - platform: history_stats
+    name: Balcony plug offline day
+    unique_id: repo_uptime_balcony_plug_offline_day
+    entity_id: switch.balcony_plug_1
+    state: unavailable
+    type: ratio
+    start: "{{ max(now() - timedelta(hours=24), '2026-12-09T21:33:46+01:00' | as_datetime) }}"
+    end: *uptime_end
+  - platform: history_stats
+    name: Balcony plug offline week
+    unique_id: repo_uptime_balcony_plug_offline_week
+    entity_id: switch.balcony_plug_1
+    state: unavailable
+    type: ratio
+    start: "{{ max(now() - timedelta(hours=168), '2026-12-09T21:33:46+01:00' | as_datetime) }}"
+    end: *uptime_end
+  - platform: history_stats
+    name: Balcony plug offline month
+    unique_id: repo_uptime_balcony_plug_offline_month
+    entity_id: switch.balcony_plug_1
+    state: unavailable
+    type: ratio
+    start: "{{ max(now() - timedelta(hours=744), '2026-12-09T21:33:46+01:00' | as_datetime) }}"
+    end: *uptime_end
+  - platform: history_stats
+    name: Balcony string lights offline day
+    unique_id: repo_uptime_balcony_string_lights_offline_day
+    entity_id: binary_sensor.balcony_string_lights_online
+    state: "off"
+    type: ratio
+    end: *uptime_end
+    duration:
+      hours: 24
+  - platform: history_stats
+    name: Balcony string lights offline week
+    unique_id: repo_uptime_balcony_string_lights_offline_week
+    entity_id: binary_sensor.balcony_string_lights_online
+    state: "off"
+    type: ratio
+    end: *uptime_end
+    duration:
+      hours: 168
+  - platform: history_stats
+    name: Balcony string lights offline month
+    unique_id: repo_uptime_balcony_string_lights_offline_month
+    entity_id: binary_sensor.balcony_string_lights_online
+    state: "off"
+    type: ratio
+    end: *uptime_end
+    start: "{{ max(now() - timedelta(hours=744), '2026-12-12T02:00:00+01:00' | as_datetime) }}"
+  - platform: history_stats
     name: Router offline day
     unique_id: repo_uptime_router_offline_day
     entity_id: binary_sensor.huawei_igd_wan_status
@@ -640,6 +945,30 @@ sensor:
     start: "{{ max(now() - timedelta(hours=744), '2026-10-17T15:43:04+02:00' | as_datetime) }}"
     end: *uptime_end
   - platform: history_stats
+    name: Robot vacuum offline day
+    unique_id: repo_uptime_robot_vacuum_offline_day
+    entity_id: vacuum.roborock_qrevo_5ae
+    state: unavailable
+    type: ratio
+    start: "{{ max(now() - timedelta(hours=24), '2026-11-29T01:51:03+01:00' | as_datetime) }}"
+    end: *uptime_end
+  - platform: history_stats
+    name: Robot vacuum offline week
+    unique_id: repo_uptime_robot_vacuum_offline_week
+    entity_id: vacuum.roborock_qrevo_5ae
+    state: unavailable
+    type: ratio
+    start: "{{ max(now() - timedelta(hours=168), '2026-11-29T01:51:03+01:00' | as_datetime) }}"
+    end: *uptime_end
+  - platform: history_stats
+    name: Robot vacuum offline month
+    unique_id: repo_uptime_robot_vacuum_offline_month
+    entity_id: vacuum.roborock_qrevo_5ae
+    state: unavailable
+    type: ratio
+    start: "{{ max(now() - timedelta(hours=744), '2026-11-29T01:51:03+01:00' | as_datetime) }}"
+    end: *uptime_end
+  - platform: history_stats
     name: Audi offline day
     unique_id: repo_uptime_audi_offline_day
     entity_id: sensor.garage_audi_a5_sportback_range
@@ -664,4 +993,316 @@ sensor:
     state: unavailable
     type: ratio
     start: "{{ max(now() - timedelta(hours=744), '2026-10-24T16:25:50+02:00' | as_datetime) }}"
+    end: *uptime_end
+  - platform: history_stats
+    name: Living room screen offline day
+    unique_id: repo_uptime_living_room_screen_offline_day
+    entity_id: sensor.living_room_temperature_screen_temperature
+    state: unavailable
+    type: ratio
+    end: *uptime_end
+    duration:
+      hours: 24
+  - platform: history_stats
+    name: Living room screen offline week
+    unique_id: repo_uptime_living_room_screen_offline_week
+    entity_id: sensor.living_room_temperature_screen_temperature
+    state: unavailable
+    type: ratio
+    end: *uptime_end
+    duration:
+      hours: 168
+  - platform: history_stats
+    name: Living room screen offline month
+    unique_id: repo_uptime_living_room_screen_offline_month
+    entity_id: sensor.living_room_temperature_screen_temperature
+    state: unavailable
+    type: ratio
+    start: "{{ max(now() - timedelta(hours=744), '2026-11-26T22:11:51+01:00' | as_datetime) }}"
+    end: *uptime_end
+  - platform: history_stats
+    name: Master bathroom temp sensor offline day
+    unique_id: repo_uptime_master_bathroom_temp_sensor_offline_day
+    entity_id: sensor.master_bathroom_temperature_sensor_temperature
+    state: unavailable
+    type: ratio
+    end: *uptime_end
+    duration:
+      hours: 24
+  - platform: history_stats
+    name: Master bathroom temp sensor offline week
+    unique_id: repo_uptime_master_bathroom_temp_sensor_offline_week
+    entity_id: sensor.master_bathroom_temperature_sensor_temperature
+    state: unavailable
+    type: ratio
+    end: *uptime_end
+    duration:
+      hours: 168
+  - platform: history_stats
+    name: Master bathroom temp sensor offline month
+    unique_id: repo_uptime_master_bathroom_temp_sensor_offline_month
+    entity_id: sensor.master_bathroom_temperature_sensor_temperature
+    state: unavailable
+    type: ratio
+    start: "{{ max(now() - timedelta(hours=744), '2026-11-26T22:05:19+01:00' | as_datetime) }}"
+    end: *uptime_end
+  - platform: history_stats
+    name: Balcony temp sensor offline day
+    unique_id: repo_uptime_balcony_temp_sensor_offline_day
+    entity_id: sensor.balcony_temperature_sensor_temperature
+    state: unavailable
+    type: ratio
+    end: *uptime_end
+    duration:
+      hours: 24
+  - platform: history_stats
+    name: Balcony temp sensor offline week
+    unique_id: repo_uptime_balcony_temp_sensor_offline_week
+    entity_id: sensor.balcony_temperature_sensor_temperature
+    state: unavailable
+    type: ratio
+    end: *uptime_end
+    duration:
+      hours: 168
+  - platform: history_stats
+    name: Balcony temp sensor offline month
+    unique_id: repo_uptime_balcony_temp_sensor_offline_month
+    entity_id: sensor.balcony_temperature_sensor_temperature
+    state: unavailable
+    type: ratio
+    start: "{{ max(now() - timedelta(hours=744), '2026-11-26T21:54:19+01:00' | as_datetime) }}"
+    end: *uptime_end
+  - platform: history_stats
+    name: Office switch offline day
+    unique_id: repo_uptime_office_switch_offline_day
+    entity_id: sensor.office_switch_battery
+    state: unavailable
+    type: ratio
+    end: *uptime_end
+    duration:
+      hours: 24
+  - platform: history_stats
+    name: Office switch offline week
+    unique_id: repo_uptime_office_switch_offline_week
+    entity_id: sensor.office_switch_battery
+    state: unavailable
+    type: ratio
+    end: *uptime_end
+    duration:
+      hours: 168
+  - platform: history_stats
+    name: Office switch offline month
+    unique_id: repo_uptime_office_switch_offline_month
+    entity_id: sensor.office_switch_battery
+    state: unavailable
+    type: ratio
+    start: "{{ max(now() - timedelta(hours=744), '2026-11-27T00:08:34+01:00' | as_datetime) }}"
+    end: *uptime_end
+  - platform: history_stats
+    name: Living room balcony TRV offline day
+    unique_id: repo_uptime_living_room_balcony_trv_offline_day
+    entity_id: climate.living_room_balcony_trv
+    state: unavailable
+    type: ratio
+    end: *uptime_end
+    duration:
+      hours: 24
+  - platform: history_stats
+    name: Living room balcony TRV offline week
+    unique_id: repo_uptime_living_room_balcony_trv_offline_week
+    entity_id: climate.living_room_balcony_trv
+    state: unavailable
+    type: ratio
+    end: *uptime_end
+    duration:
+      hours: 168
+  - platform: history_stats
+    name: Living room balcony TRV offline month
+    unique_id: repo_uptime_living_room_balcony_trv_offline_month
+    entity_id: climate.living_room_balcony_trv
+    state: unavailable
+    type: ratio
+    start: "{{ max(now() - timedelta(hours=744), '2026-11-29T17:02:27+01:00' | as_datetime) }}"
+    end: *uptime_end
+  - platform: history_stats
+    name: Living room kitchen TRV offline day
+    unique_id: repo_uptime_living_room_kitchen_trv_offline_day
+    entity_id: climate.living_room_kitchen_trv
+    state: unavailable
+    type: ratio
+    end: *uptime_end
+    duration:
+      hours: 24
+  - platform: history_stats
+    name: Living room kitchen TRV offline week
+    unique_id: repo_uptime_living_room_kitchen_trv_offline_week
+    entity_id: climate.living_room_kitchen_trv
+    state: unavailable
+    type: ratio
+    end: *uptime_end
+    duration:
+      hours: 168
+  - platform: history_stats
+    name: Living room kitchen TRV offline month
+    unique_id: repo_uptime_living_room_kitchen_trv_offline_month
+    entity_id: climate.living_room_kitchen_trv
+    state: unavailable
+    type: ratio
+    start: "{{ max(now() - timedelta(hours=744), '2026-11-29T17:10:11+01:00' | as_datetime) }}"
+    end: *uptime_end
+  - platform: history_stats
+    name: Bedroom TRV offline day
+    unique_id: repo_uptime_bedroom_trv_offline_day
+    entity_id: climate.bedroom_trv
+    state: unavailable
+    type: ratio
+    end: *uptime_end
+    duration:
+      hours: 24
+  - platform: history_stats
+    name: Bedroom TRV offline week
+    unique_id: repo_uptime_bedroom_trv_offline_week
+    entity_id: climate.bedroom_trv
+    state: unavailable
+    type: ratio
+    end: *uptime_end
+    duration:
+      hours: 168
+  - platform: history_stats
+    name: Bedroom TRV offline month
+    unique_id: repo_uptime_bedroom_trv_offline_month
+    entity_id: climate.bedroom_trv
+    state: unavailable
+    type: ratio
+    start: "{{ max(now() - timedelta(hours=744), '2026-11-29T17:38:22+01:00' | as_datetime) }}"
+    end: *uptime_end
+  - platform: history_stats
+    name: Office TRV offline day
+    unique_id: repo_uptime_office_trv_offline_day
+    entity_id: climate.office_trv
+    state: unavailable
+    type: ratio
+    end: *uptime_end
+    duration:
+      hours: 24
+  - platform: history_stats
+    name: Office TRV offline week
+    unique_id: repo_uptime_office_trv_offline_week
+    entity_id: climate.office_trv
+    state: unavailable
+    type: ratio
+    end: *uptime_end
+    duration:
+      hours: 168
+  - platform: history_stats
+    name: Office TRV offline month
+    unique_id: repo_uptime_office_trv_offline_month
+    entity_id: climate.office_trv
+    state: unavailable
+    type: ratio
+    start: "{{ max(now() - timedelta(hours=744), '2026-11-29T16:02:52+01:00' | as_datetime) }}"
+    end: *uptime_end
+  - platform: history_stats
+    name: Living room balcony window offline day
+    unique_id: repo_uptime_living_room_balcony_window_offline_day
+    entity_id: binary_sensor.living_room_balcony_window_sensor_contact
+    state: unavailable
+    type: ratio
+    end: *uptime_end
+    duration:
+      hours: 24
+  - platform: history_stats
+    name: Living room balcony window offline week
+    unique_id: repo_uptime_living_room_balcony_window_offline_week
+    entity_id: binary_sensor.living_room_balcony_window_sensor_contact
+    state: unavailable
+    type: ratio
+    end: *uptime_end
+    duration:
+      hours: 168
+  - platform: history_stats
+    name: Living room balcony window offline month
+    unique_id: repo_uptime_living_room_balcony_window_offline_month
+    entity_id: binary_sensor.living_room_balcony_window_sensor_contact
+    state: unavailable
+    type: ratio
+    start: "{{ max(now() - timedelta(hours=744), '2026-12-01T19:42:50+01:00' | as_datetime) }}"
+    end: *uptime_end
+  - platform: history_stats
+    name: Living room kitchen window offline day
+    unique_id: repo_uptime_living_room_kitchen_window_offline_day
+    entity_id: binary_sensor.living_room_kitchen_window_sensor_contact
+    state: unavailable
+    type: ratio
+    end: *uptime_end
+    duration:
+      hours: 24
+  - platform: history_stats
+    name: Living room kitchen window offline week
+    unique_id: repo_uptime_living_room_kitchen_window_offline_week
+    entity_id: binary_sensor.living_room_kitchen_window_sensor_contact
+    state: unavailable
+    type: ratio
+    end: *uptime_end
+    duration:
+      hours: 168
+  - platform: history_stats
+    name: Living room kitchen window offline month
+    unique_id: repo_uptime_living_room_kitchen_window_offline_month
+    entity_id: binary_sensor.living_room_kitchen_window_sensor_contact
+    state: unavailable
+    type: ratio
+    start: "{{ max(now() - timedelta(hours=744), '2026-12-01T19:44:07+01:00' | as_datetime) }}"
+    end: *uptime_end
+  - platform: history_stats
+    name: Bedroom window offline day
+    unique_id: repo_uptime_bedroom_window_offline_day
+    entity_id: binary_sensor.bedroom_window_sensor_contact
+    state: unavailable
+    type: ratio
+    end: *uptime_end
+    duration:
+      hours: 24
+  - platform: history_stats
+    name: Bedroom window offline week
+    unique_id: repo_uptime_bedroom_window_offline_week
+    entity_id: binary_sensor.bedroom_window_sensor_contact
+    state: unavailable
+    type: ratio
+    end: *uptime_end
+    duration:
+      hours: 168
+  - platform: history_stats
+    name: Bedroom window offline month
+    unique_id: repo_uptime_bedroom_window_offline_month
+    entity_id: binary_sensor.bedroom_window_sensor_contact
+    state: unavailable
+    type: ratio
+    start: "{{ max(now() - timedelta(hours=744), '2026-12-01T19:41:45+01:00' | as_datetime) }}"
+    end: *uptime_end
+  - platform: history_stats
+    name: Office window offline day
+    unique_id: repo_uptime_office_window_offline_day
+    entity_id: binary_sensor.office_window_sensor_contact
+    state: unavailable
+    type: ratio
+    end: *uptime_end
+    duration:
+      hours: 24
+  - platform: history_stats
+    name: Office window offline week
+    unique_id: repo_uptime_office_window_offline_week
+    entity_id: binary_sensor.office_window_sensor_contact
+    state: unavailable
+    type: ratio
+    end: *uptime_end
+    duration:
+      hours: 168
+  - platform: history_stats
+    name: Office window offline month
+    unique_id: repo_uptime_office_window_offline_month
+    entity_id: binary_sensor.office_window_sensor_contact
+    state: unavailable
+    type: ratio
+    start: "{{ max(now() - timedelta(hours=744), '2026-12-01T19:24:38+01:00' | as_datetime) }}"
     end: *uptime_end

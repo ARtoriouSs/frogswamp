@@ -1,0 +1,1580 @@
+# Who gets each notification, set on the Notifications tab (owner only). The list of notifications, their
+# defaults and tooltips are in custom_templates/notifications.jinja. Each automation sends through
+# script.send_notification with its id
+template:
+  - sensor:
+      # Read by the card on the Notifications tab. The recorder skips it (configuration.yaml)
+      - name: Notification catalog
+        unique_id: repo_notification_catalog
+        default_entity_id: sensor.notification_catalog
+        icon: mdi:bell-cog
+        state: "{% from 'notifications.jinja' import notification_catalog %}{{ notification_catalog() | from_json | count }}"
+        attributes:
+          items: "{% from 'notifications.jinja' import notification_catalog %}{{ notification_catalog() | from_json }}"
+  # What was sent, newest first, for the History pop-up on the Notifications tab. script.send_notification fires the
+  # event. 150 entries with 1000 characters of text each stay under HA's 256 kB limit of a template's result. The recorder
+  # skips it, HA restores it after a restart
+  - triggers:
+      - trigger: event
+        event_type: frogswamp_notification_sent
+    sensor:
+      - name: Notification history
+        unique_id: repo_notification_history
+        default_entity_id: sensor.notification_history
+        icon: mdi:history
+        device_class: timestamp
+        state: "{{ trigger.event.time_fired.isoformat() }}"
+        attributes:
+          items: >-
+            {% set entry = dict(trigger.event.data, time=trigger.event.time_fired.isoformat(),
+                                title=trigger.event.data.title | string | truncate(200, true, '…'),
+                                message=trigger.event.data.message | string | truncate(1000, true, '…')) %}
+            {{ ([entry] + (state_attr('sensor.notification_history', 'items') or []))[:150] }}
+
+# A comma-separated list of push_admin, push_partner, push_guest, telegram_admin, telegram_partner, telegram_guest,
+# satellite, satellite_guests (the last two have no effect yet). The mute switches below override them all.
+# Empty is the default from the catalogue, none is nobody. No initial, so HA restores them after a restart
+input_text:
+  notification_water_leak:
+    name: "Notify: Water leak"
+    max: 255
+  notification_arm_mode:
+    name: "Notify: Arm mode alert"
+    max: 255
+  notification_arm_mode_off:
+    name: "Notify: Arm mode off"
+    max: 255
+  notification_robot_night_report:
+    name: "Notify: Robot night clean report"
+    max: 255
+  notification_robot_vacation_clean:
+    name: "Notify: Robot cleaning on the last Vacation day"
+    max: 255
+  notification_robot_auto_clean:
+    name: "Notify: Robot cleaning while away"
+    max: 255
+  notification_vacation_window_open:
+    name: "Notify: Window open when Vacation starts"
+    max: 255
+  notification_window_tamper:
+    name: "Notify: Window sensor tampered"
+    max: 255
+  notification_fridge_door:
+    name: "Notify: Fridge door left open"
+    max: 255
+  notification_blinds_window_open:
+    name: "Notify: Balcony blind stopped, window open"
+    max: 255
+  notification_balcony_hot_plate:
+    name: "Notify: Hot plate on the balcony"
+    max: 255
+  notification_window_open_temperature:
+    name: "Notify: Room temperature changed, window open"
+    max: 255
+  notification_laundry_finished:
+    name: "Notify: Washing machine finished"
+    max: 255
+  notification_dryer_finished:
+    name: "Notify: Dryer finished"
+    max: 255
+  notification_robot_vacuum_error:
+    name: "Notify: Robot vacuum error"
+    max: 255
+  notification_robot_vacuum_part:
+    name: "Notify: Robot vacuum part to change"
+    max: 255
+  notification_coffee_machine_care:
+    name: "Notify: Coffee machine needs care"
+    max: 255
+  notification_coffee_water_tank:
+    name: "Notify: Coffee machine water tank"
+    max: 255
+  notification_coffee_order:
+    name: "Notify: Coffee not made"
+    max: 255
+  notification_printer_ink:
+    name: "Notify: Printer ink low"
+    max: 255
+  notification_fridge_filter:
+    name: "Notify: Fridge filter"
+    max: 255
+  notification_battery_low:
+    name: "Notify: Battery low"
+    max: 255
+  notification_battery_low_sensor_leak_sensor_kitchen_battery:
+    name: "Notify: Battery low: Leak sensor kitchen"
+    max: 255
+  notification_battery_low_sensor_leak_sensor_master_bathroom_battery:
+    name: "Notify: Battery low: Leak sensor master bathroom"
+    max: 255
+  notification_battery_low_sensor_living_room_temperature_screen_battery:
+    name: "Notify: Battery low: Living room temp. screen"
+    max: 255
+  notification_battery_low_sensor_master_bathroom_temperature_sensor_battery:
+    name: "Notify: Battery low: Master bathroom temp. sensor"
+    max: 255
+  notification_battery_low_sensor_balcony_temperature_sensor_battery:
+    name: "Notify: Battery low: Balcony temp. sensor"
+    max: 255
+  notification_battery_low_sensor_office_switch_battery:
+    name: "Notify: Battery low: Office switch"
+    max: 255
+  notification_battery_low_sensor_living_room_balcony_window_sensor_battery:
+    name: "Notify: Battery low: Window sensor living room, balcony"
+    max: 255
+  notification_battery_low_sensor_living_room_kitchen_window_sensor_battery:
+    name: "Notify: Battery low: Window sensor living room, kitchen"
+    max: 255
+  notification_battery_low_sensor_bedroom_window_sensor_battery:
+    name: "Notify: Battery low: Window sensor bedroom"
+    max: 255
+  notification_battery_low_sensor_office_window_sensor_battery:
+    name: "Notify: Battery low: Window sensor office"
+    max: 255
+  notification_battery_low_sensor_living_room_balcony_trv_battery:
+    name: "Notify: Battery low: Radiator valve living room, balcony"
+    max: 255
+  notification_battery_low_sensor_living_room_kitchen_trv_battery:
+    name: "Notify: Battery low: Radiator valve living room, kitchen"
+    max: 255
+  notification_battery_low_sensor_bedroom_trv_battery:
+    name: "Notify: Battery low: Radiator valve bedroom"
+    max: 255
+  notification_battery_low_sensor_office_trv_battery:
+    name: "Notify: Battery low: Radiator valve office"
+    max: 255
+  notification_radiator_valve_problem:
+    name: "Notify: Radiator valve problem"
+    max: 255
+  notification_voice_job:
+    name: "Notify: Voice job"
+    max: 255
+  notification_voice_job_partner:
+    name: "Notify: Voice job (partner)"
+    max: 255
+  notification_timed_heat:
+    name: "Notify: Timed heat didn't turn off"
+    max: 255
+  notification_calibration_restore:
+    name: "Notify: Calibration not restored"
+    max: 255
+  notification_mode_ended:
+    name: "Notify: Mode ended"
+    max: 255
+  notification_mode_ended_day_off:
+    name: "Notify: Mode ended: Day off"
+    max: 255
+  notification_mode_ended_vacation:
+    name: "Notify: Mode ended: Vacation"
+    max: 255
+  notification_mode_ended_guests:
+    name: "Notify: Mode ended: Guests"
+    max: 255
+  notification_mode_ended_arm_mode:
+    name: "Notify: Mode ended: Arm mode"
+    max: 255
+  notification_suggest_vacation:
+    name: "Notify: Suggest Vacation"
+    max: 255
+  notification_desk_up:
+    name: "Notify: Desk went up"
+    max: 255
+  notification_desk_down:
+    name: "Notify: Desk went down"
+    max: 255
+  notification_blinds_opening:
+    name: "Notify: Blinds opening"
+    max: 255
+  notification_blinds_closing:
+    name: "Notify: Blinds closing"
+    max: 255
+  notification_curtains_opening:
+    name: "Notify: Curtains opening"
+    max: 255
+  notification_curtains_closing:
+    name: "Notify: Curtains closing"
+    max: 255
+  notification_mode_on:
+    name: "Notify: Mode turned on by hand"
+    max: 255
+  notification_mode_off:
+    name: "Notify: Mode turned off by hand"
+    max: 255
+  notification_tv_cast:
+    name: "Notify: TV cast started"
+    max: 255
+  notification_download_replaced:
+    name: "Notify: Download replaced"
+    max: 255
+  notification_download_replaced_radarr:
+    name: "Notify: Download replaced, Movies (Radarr)"
+    max: 255
+  notification_download_replaced_sonarr:
+    name: "Notify: Download replaced, Shows (Sonarr)"
+    max: 255
+  notification_tv_library_failed:
+    name: "Notify: Library title didn't play"
+    max: 255
+  notification_coffee_ready:
+    name: "Notify: Coffee ready"
+    max: 255
+  notification_robot_done:
+    name: "Notify: Robot vacuum finished"
+    max: 255
+  notification_printer_started:
+    name: "Notify: Printer started"
+    max: 255
+  notification_meeting_soon:
+    name: "Notify: Work meeting soon"
+    max: 255
+  notification_problem_integration:
+    name: "Notify: Integration problem"
+    max: 255
+  notification_problem_server:
+    name: "Notify: Server problem"
+    max: 255
+  notification_car_fuel:
+    name: "Notify: Car fuel low"
+    max: 255
+  notification_car_part:
+    name: "Notify: Car part due"
+    max: 255
+  notification_car_part_days:
+    name: "Notify: Car part due in a month"
+    max: 255
+  notification_adblue:
+    name: "Notify: AdBlue low"
+    max: 255
+  notification_nutrition_over_goal:
+    name: "Notify: Over the nutrition goal"
+    max: 255
+  notification_nutrition_reminder:
+    name: "Notify: Nutrition not logged yet"
+    max: 255
+  notification_work_alarm:
+    name: "Notify: Set the alarm"
+    max: 255
+  notification_battery_hot:
+    name: "Notify: Phone or watch battery hot"
+    max: 255
+  notification_phone_warm_charge:
+    name: "Notify: Phone charges while warm"
+    max: 255
+  notification_phone_battery_evening:
+    name: "Notify: Phone won't last till the evening"
+    max: 255
+  notification_device_offline:
+    name: "Notify: Device offline"
+    max: 255
+  notification_integration_down:
+    name: "Notify: Integration down"
+    max: 255
+  notification_balcony_lights_failed:
+    name: "Notify: Balcony lights: Govee didn't answer"
+    max: 255
+  notification_zigbee_bridge:
+    name: "Notify: Zigbee bridge down"
+    max: 255
+  notification_internet_down:
+    name: "Notify: Internet was down"
+    max: 255
+  notification_weekly_report:
+    name: "Notify: Weekly report"
+    max: 255
+  notification_backup_old:
+    name: "Notify: Backup is old"
+    max: 255
+  notification_backup_disk:
+    name: "Notify: Backup disk missing"
+    max: 255
+  notification_server_disk:
+    name: "Notify: Server disk almost full"
+    max: 255
+  notification_server_cpu:
+    name: "Notify: Server CPU hot"
+    max: 255
+  notification_work_calendar:
+    name: "Notify: Work calendar is old"
+    max: 255
+  notification_nutrition_sync:
+    name: "Notify: Nutrition sync is old"
+    max: 255
+  notification_google_health:
+    name: "Notify: Google Health sync"
+    max: 255
+
+  # Child rows: empty = Own settings off, the parent row applies
+  notification_device_offline_cover_blinds_left_door_local:
+    name: "Notify: Device offline: Blinds left / door"
+    max: 255
+  notification_device_offline_cover_blinds_middle_local:
+    name: "Notify: Device offline: Blinds middle"
+    max: 255
+  notification_device_offline_cover_blinds_right_local:
+    name: "Notify: Device offline: Blinds right"
+    max: 255
+  notification_device_offline_cover_curtains_local:
+    name: "Notify: Device offline: Curtains"
+    max: 255
+  notification_device_offline_climate_thermostat_guest_local:
+    name: "Notify: Device offline: Guest thermostat"
+    max: 255
+  notification_device_offline_climate_thermostat_master_local:
+    name: "Notify: Device offline: Master thermostat"
+    max: 255
+  notification_device_offline_climate_guest_bathroom_towel_heat_guest:
+    name: "Notify: Device offline: Guest towel heat"
+    max: 255
+  notification_device_offline_switch_master_bathroom_towel_heat_relay:
+    name: "Notify: Device offline: Master towel heat relay"
+    max: 255
+  notification_device_offline_switch_desk_child_lock:
+    name: "Notify: Device offline: Desk"
+    max: 255
+  notification_device_offline_binary_sensor_leak_sensor_kitchen_water_leak:
+    name: "Notify: Device offline: Leak sensor kitchen"
+    max: 255
+  notification_device_offline_binary_sensor_leak_sensor_master_bathroom_water_leak:
+    name: "Notify: Device offline: Leak sensor master bathroom"
+    max: 255
+  notification_device_offline_switch_master_bathroom_washing_machine_smart_plug:
+    name: "Notify: Device offline: Washing machine plug"
+    max: 255
+  notification_device_offline_switch_master_bathroom_dryer_smart_plug:
+    name: "Notify: Device offline: Dryer plug"
+    max: 255
+  notification_device_offline_switch_balcony_plug_1:
+    name: "Notify: Device offline: Balcony plug"
+    max: 255
+  notification_device_offline_sensor_living_room_temperature_screen_temperature:
+    name: "Notify: Device offline: Living room temp. screen"
+    max: 255
+  notification_device_offline_sensor_master_bathroom_temperature_sensor_temperature:
+    name: "Notify: Device offline: Master bathroom temp. sensor"
+    max: 255
+  notification_device_offline_sensor_balcony_temperature_sensor_temperature:
+    name: "Notify: Device offline: Balcony temp. sensor"
+    max: 255
+  notification_device_offline_sensor_office_switch_battery:
+    name: "Notify: Device offline: Office switch"
+    max: 255
+  notification_device_offline_binary_sensor_living_room_balcony_window_sensor_contact:
+    name: "Notify: Device offline: Window sensor living room, balcony"
+    max: 255
+  notification_device_offline_binary_sensor_living_room_kitchen_window_sensor_contact:
+    name: "Notify: Device offline: Window sensor living room, kitchen"
+    max: 255
+  notification_device_offline_binary_sensor_bedroom_window_sensor_contact:
+    name: "Notify: Device offline: Window sensor bedroom"
+    max: 255
+  notification_device_offline_binary_sensor_office_window_sensor_contact:
+    name: "Notify: Device offline: Window sensor office"
+    max: 255
+  notification_device_offline_climate_living_room_balcony_trv:
+    name: "Notify: Device offline: Radiator valve living room, balcony"
+    max: 255
+  notification_device_offline_climate_living_room_kitchen_trv:
+    name: "Notify: Device offline: Radiator valve living room, kitchen"
+    max: 255
+  notification_device_offline_climate_bedroom_trv:
+    name: "Notify: Device offline: Radiator valve bedroom"
+    max: 255
+  notification_device_offline_climate_office_trv:
+    name: "Notify: Device offline: Radiator valve office"
+    max: 255
+  notification_device_offline_light_cube_matrix_192_168_101_121:
+    name: "Notify: Device offline: Cube"
+    max: 255
+  notification_device_offline_light_living_room_twinkly_654f59:
+    name: "Notify: Device offline: Twinkly"
+    max: 255
+  notification_device_offline_light_balcony_string_lights:
+    name: "Notify: Device offline: Balcony string lights"
+    max: 255
+  notification_device_offline_sensor_living_room_refrigerator_fridge_temperature:
+    name: "Notify: Device offline: Fridge"
+    max: 255
+  notification_device_offline_binary_sensor_living_room_coffee_machine_connectivity:
+    name: "Notify: Device offline: Coffee machine"
+    max: 255
+  notification_device_offline_vacuum_roborock_qrevo_5ae:
+    name: "Notify: Device offline: Robot vacuum"
+    max: 255
+  notification_device_offline_binary_sensor_workday_sensor_pl:
+    name: "Notify: Device offline: Workday calendar"
+    max: 255
+  notification_integration_down_backup:
+    name: "Notify: Integration down: Backup"
+    max: 255
+  notification_integration_down_cast:
+    name: "Notify: Integration down: Google Cast"
+    max: 255
+  notification_integration_down_claude_bridge:
+    name: "Notify: Integration down: Claude bridge"
+    max: 255
+  notification_integration_down_cubematrix:
+    name: "Notify: Integration down: Cube Matrix"
+    max: 255
+  notification_integration_down_google_translate:
+    name: "Notify: Integration down: Google Translate TTS"
+    max: 255
+  notification_integration_down_holiday:
+    name: "Notify: Integration down: Holidays"
+    max: 255
+  notification_integration_down_home_connect:
+    name: "Notify: Integration down: Home Connect"
+    max: 255
+  notification_integration_down_home_connect_alt:
+    name: "Notify: Integration down: Home Connect Alt"
+    max: 255
+  notification_integration_down_ipp:
+    name: "Notify: Integration down: Printer (IPP)"
+    max: 255
+  notification_integration_down_jellyfin:
+    name: "Notify: Integration down: Jellyfin"
+    max: 255
+  notification_integration_down_kodi:
+    name: "Notify: Integration down: Kodi"
+    max: 255
+  notification_integration_down_localthings:
+    name: "Notify: Integration down: LocalThings (fridge)"
+    max: 255
+  notification_integration_down_marketplace:
+    name: "Notify: Integration down: Marketplace"
+    max: 255
+  notification_integration_down_matter:
+    name: "Notify: Integration down: Matter"
+    max: 255
+  notification_integration_down_mobile_app:
+    name: "Notify: Integration down: Mobile app"
+    max: 255
+  notification_integration_down_mqtt:
+    name: "Notify: Integration down: MQTT"
+    max: 255
+  notification_integration_down_music_assistant:
+    name: "Notify: Integration down: Music Assistant"
+    max: 255
+  notification_integration_down_playstation_network:
+    name: "Notify: Integration down: PlayStation Network"
+    max: 255
+  notification_integration_down_qbittorrent:
+    name: "Notify: Integration down: qBittorrent"
+    max: 255
+  notification_integration_down_radarr:
+    name: "Notify: Integration down: Radarr"
+    max: 255
+  notification_integration_down_remote_calendar:
+    name: "Notify: Integration down: Remote calendar"
+    max: 255
+  notification_integration_down_roborock:
+    name: "Notify: Integration down: Roborock"
+    max: 255
+  notification_integration_down_shopping_list:
+    name: "Notify: Integration down: Shopping list"
+    max: 255
+  notification_integration_down_sonarr:
+    name: "Notify: Integration down: Sonarr"
+    max: 255
+  notification_integration_down_spotify:
+    name: "Notify: Integration down: Spotify"
+    max: 255
+  notification_integration_down_sun:
+    name: "Notify: Integration down: Sun"
+    max: 255
+  notification_integration_down_systemmonitor:
+    name: "Notify: Integration down: System Monitor"
+    max: 255
+  notification_integration_down_tailscale:
+    name: "Notify: Integration down: Tailscale"
+    max: 255
+  notification_integration_down_template:
+    name: "Notify: Integration down: Template"
+    max: 255
+  notification_integration_down_tuya:
+    name: "Notify: Integration down: Tuya (cloud)"
+    max: 255
+  notification_integration_down_tuya_local:
+    name: "Notify: Integration down: Tuya Local"
+    max: 255
+  notification_integration_down_twinkly:
+    name: "Notify: Integration down: Twinkly"
+    max: 255
+  notification_integration_down_vag_connect:
+    name: "Notify: Integration down: VW Group (car)"
+    max: 255
+  notification_integration_down_watchman:
+    name: "Notify: Integration down: Watchman"
+    max: 255
+  notification_integration_down_workday:
+    name: "Notify: Integration down: Workday"
+    max: 255
+  notification_integration_down_wyoming:
+    name: "Notify: Integration down: Wyoming (voice)"
+    max: 255
+  # The sign on the balcony lights, "scene:seconds" (the scene as a slug) or none (off). Empty is the catalogue's
+  notification_balcony_water_leak:
+    name: "Notify balcony: Water leak"
+    max: 255
+  notification_balcony_arm_mode:
+    name: "Notify balcony: Arm mode alert"
+    max: 255
+  notification_balcony_arm_mode_off:
+    name: "Notify balcony: Arm mode off"
+    max: 255
+  notification_balcony_window_tamper:
+    name: "Notify balcony: Window sensor tampered"
+    max: 255
+  notification_balcony_fridge_door:
+    name: "Notify balcony: Fridge door left open"
+    max: 255
+  notification_balcony_blinds_window_open:
+    name: "Notify balcony: Balcony blind stopped, window open"
+    max: 255
+  notification_balcony_balcony_hot_plate:
+    name: "Notify balcony: Hot plate on the balcony"
+    max: 255
+  notification_balcony_robot_night_report:
+    name: "Notify balcony: Robot night clean report"
+    max: 255
+  notification_balcony_robot_vacation_clean:
+    name: "Notify balcony: Robot cleaning on the last Vacation day"
+    max: 255
+  notification_balcony_robot_auto_clean:
+    name: "Notify balcony: Robot cleaning while away"
+    max: 255
+  notification_balcony_vacation_window_open:
+    name: "Notify balcony: Window open when Vacation starts"
+    max: 255
+  notification_balcony_window_open_temperature:
+    name: "Notify balcony: Room temperature changed, window open"
+    max: 255
+  notification_balcony_laundry_finished:
+    name: "Notify balcony: Washing machine finished"
+    max: 255
+  notification_balcony_dryer_finished:
+    name: "Notify balcony: Dryer finished"
+    max: 255
+  notification_balcony_robot_vacuum_error:
+    name: "Notify balcony: Robot vacuum error"
+    max: 255
+  notification_balcony_robot_vacuum_part:
+    name: "Notify balcony: Robot vacuum part to change"
+    max: 255
+  notification_balcony_coffee_machine_care:
+    name: "Notify balcony: Coffee machine needs care"
+    max: 255
+  notification_balcony_coffee_water_tank:
+    name: "Notify balcony: Coffee machine water tank"
+    max: 255
+  notification_balcony_coffee_order:
+    name: "Notify balcony: Coffee not made"
+    max: 255
+  notification_balcony_printer_ink:
+    name: "Notify balcony: Printer ink low"
+    max: 255
+  notification_balcony_fridge_filter:
+    name: "Notify balcony: Fridge filter"
+    max: 255
+  notification_balcony_battery_low:
+    name: "Notify balcony: Battery low"
+    max: 255
+  notification_balcony_radiator_valve_problem:
+    name: "Notify balcony: Radiator valve problem"
+    max: 255
+  notification_balcony_timed_heat:
+    name: "Notify balcony: Timed heat didn't turn off"
+    max: 255
+  notification_balcony_calibration_restore:
+    name: "Notify balcony: Calibration not restored"
+    max: 255
+  notification_balcony_mode_ended:
+    name: "Notify balcony: Mode ended"
+    max: 255
+  notification_balcony_suggest_vacation:
+    name: "Notify balcony: Suggest Vacation"
+    max: 255
+  notification_balcony_desk_up:
+    name: "Notify balcony: Desk went up"
+    max: 255
+  notification_balcony_desk_down:
+    name: "Notify balcony: Desk went down"
+    max: 255
+  notification_balcony_blinds_opening:
+    name: "Notify balcony: Blinds opening"
+    max: 255
+  notification_balcony_blinds_closing:
+    name: "Notify balcony: Blinds closing"
+    max: 255
+  notification_balcony_curtains_opening:
+    name: "Notify balcony: Curtains opening"
+    max: 255
+  notification_balcony_curtains_closing:
+    name: "Notify balcony: Curtains closing"
+    max: 255
+  notification_balcony_mode_on:
+    name: "Notify balcony: Mode turned on by hand"
+    max: 255
+  notification_balcony_mode_off:
+    name: "Notify balcony: Mode turned off by hand"
+    max: 255
+  notification_balcony_tv_cast:
+    name: "Notify balcony: TV cast started"
+    max: 255
+  notification_balcony_download_replaced:
+    name: "Notify balcony: Download replaced"
+    max: 255
+  notification_balcony_tv_library_failed:
+    name: "Notify balcony: Library title didn't play"
+    max: 255
+  notification_balcony_coffee_ready:
+    name: "Notify balcony: Coffee ready"
+    max: 255
+  notification_balcony_robot_done:
+    name: "Notify balcony: Robot vacuum finished"
+    max: 255
+  notification_balcony_printer_started:
+    name: "Notify balcony: Printer started"
+    max: 255
+  notification_balcony_meeting_soon:
+    name: "Notify balcony: Work meeting soon"
+    max: 255
+  notification_balcony_problem_integration:
+    name: "Notify balcony: Integration problem"
+    max: 255
+  notification_balcony_problem_server:
+    name: "Notify balcony: Server problem"
+    max: 255
+  notification_balcony_car_fuel:
+    name: "Notify balcony: Car fuel low"
+    max: 255
+  notification_balcony_car_part:
+    name: "Notify balcony: Car part due"
+    max: 255
+  notification_balcony_car_part_days:
+    name: "Notify balcony: Car part due in a month"
+    max: 255
+  notification_balcony_adblue:
+    name: "Notify balcony: AdBlue low"
+    max: 255
+  notification_balcony_nutrition_over_goal:
+    name: "Notify balcony: Over the nutrition goal"
+    max: 255
+  notification_balcony_nutrition_reminder:
+    name: "Notify balcony: Nutrition not logged yet"
+    max: 255
+  notification_balcony_work_alarm:
+    name: "Notify balcony: Set the alarm"
+    max: 255
+  notification_balcony_voice_job:
+    name: "Notify balcony: Voice job"
+    max: 255
+  notification_balcony_voice_job_partner:
+    name: "Notify balcony: Voice job (partner)"
+    max: 255
+  notification_balcony_battery_hot:
+    name: "Notify balcony: Phone or watch battery hot"
+    max: 255
+  notification_balcony_phone_warm_charge:
+    name: "Notify balcony: Phone charges while warm"
+    max: 255
+  notification_balcony_phone_battery_evening:
+    name: "Notify balcony: Phone won't last till the evening"
+    max: 255
+  notification_balcony_device_offline:
+    name: "Notify balcony: Device offline"
+    max: 255
+  notification_balcony_integration_down:
+    name: "Notify balcony: Integration down"
+    max: 255
+  notification_balcony_balcony_lights_failed:
+    name: "Notify balcony: Balcony lights: Govee didn't answer"
+    max: 255
+  notification_balcony_zigbee_bridge:
+    name: "Notify balcony: Zigbee bridge down"
+    max: 255
+  notification_balcony_internet_down:
+    name: "Notify balcony: Internet was down"
+    max: 255
+  notification_balcony_weekly_report:
+    name: "Notify balcony: Weekly report"
+    max: 255
+  notification_balcony_backup_old:
+    name: "Notify balcony: Backup is old"
+    max: 255
+  notification_balcony_backup_disk:
+    name: "Notify balcony: Backup disk missing"
+    max: 255
+  notification_balcony_server_disk:
+    name: "Notify balcony: Server disk almost full"
+    max: 255
+  notification_balcony_server_cpu:
+    name: "Notify balcony: Server CPU hot"
+    max: 255
+  notification_balcony_work_calendar:
+    name: "Notify balcony: Work calendar is old"
+    max: 255
+  notification_balcony_nutrition_sync:
+    name: "Notify balcony: Nutrition sync is old"
+    max: 255
+  notification_balcony_google_health:
+    name: "Notify balcony: Google Health sync"
+    max: 255
+  # The sign on the Twinkly tree, "event:seconds" or none (off). Empty is the tree from the catalogue
+  notification_tree_water_leak:
+    name: "Notify tree: Water leak"
+    max: 255
+  notification_tree_arm_mode:
+    name: "Notify tree: Arm mode alert"
+    max: 255
+  notification_tree_arm_mode_off:
+    name: "Notify tree: Arm mode off"
+    max: 255
+  notification_tree_window_tamper:
+    name: "Notify tree: Window sensor tampered"
+    max: 255
+  notification_tree_fridge_door:
+    name: "Notify tree: Fridge door left open"
+    max: 255
+  notification_tree_blinds_window_open:
+    name: "Notify tree: Balcony blind stopped, window open"
+    max: 255
+  notification_tree_balcony_hot_plate:
+    name: "Notify tree: Hot plate on the balcony"
+    max: 255
+  notification_tree_robot_night_report:
+    name: "Notify tree: Robot night clean report"
+    max: 255
+  notification_tree_robot_vacation_clean:
+    name: "Notify tree: Robot cleaning on the last Vacation day"
+    max: 255
+  notification_tree_robot_auto_clean:
+    name: "Notify tree: Robot cleaning while away"
+    max: 255
+  notification_tree_vacation_window_open:
+    name: "Notify tree: Window open when Vacation starts"
+    max: 255
+  notification_tree_window_open_temperature:
+    name: "Notify tree: Room temperature changed, window open"
+    max: 255
+  notification_tree_laundry_finished:
+    name: "Notify tree: Washing machine finished"
+    max: 255
+  notification_tree_dryer_finished:
+    name: "Notify tree: Dryer finished"
+    max: 255
+  notification_tree_robot_vacuum_error:
+    name: "Notify tree: Robot vacuum error"
+    max: 255
+  notification_tree_robot_vacuum_part:
+    name: "Notify tree: Robot vacuum part to change"
+    max: 255
+  notification_tree_coffee_machine_care:
+    name: "Notify tree: Coffee machine needs care"
+    max: 255
+  notification_tree_coffee_water_tank:
+    name: "Notify tree: Coffee machine water tank"
+    max: 255
+  notification_tree_coffee_order:
+    name: "Notify tree: Coffee not made"
+    max: 255
+  notification_tree_printer_ink:
+    name: "Notify tree: Printer ink low"
+    max: 255
+  notification_tree_fridge_filter:
+    name: "Notify tree: Fridge filter"
+    max: 255
+  notification_tree_battery_low:
+    name: "Notify tree: Battery low"
+    max: 255
+  notification_tree_radiator_valve_problem:
+    name: "Notify tree: Radiator valve problem"
+    max: 255
+  notification_tree_timed_heat:
+    name: "Notify tree: Timed heat didn't turn off"
+    max: 255
+  notification_tree_calibration_restore:
+    name: "Notify tree: Calibration not restored"
+    max: 255
+  notification_tree_mode_ended:
+    name: "Notify tree: Mode ended"
+    max: 255
+  notification_tree_suggest_vacation:
+    name: "Notify tree: Suggest Vacation"
+    max: 255
+  notification_tree_desk_up:
+    name: "Notify tree: Desk went up"
+    max: 255
+  notification_tree_desk_down:
+    name: "Notify tree: Desk went down"
+    max: 255
+  notification_tree_blinds_opening:
+    name: "Notify tree: Blinds opening"
+    max: 255
+  notification_tree_blinds_closing:
+    name: "Notify tree: Blinds closing"
+    max: 255
+  notification_tree_curtains_opening:
+    name: "Notify tree: Curtains opening"
+    max: 255
+  notification_tree_curtains_closing:
+    name: "Notify tree: Curtains closing"
+    max: 255
+  notification_tree_mode_on:
+    name: "Notify tree: Mode turned on by hand"
+    max: 255
+  notification_tree_mode_off:
+    name: "Notify tree: Mode turned off by hand"
+    max: 255
+  notification_tree_tv_cast:
+    name: "Notify tree: TV cast started"
+    max: 255
+  notification_tree_download_replaced:
+    name: "Notify tree: Download replaced"
+    max: 255
+  notification_tree_tv_library_failed:
+    name: "Notify tree: Library title didn't play"
+    max: 255
+  notification_tree_coffee_ready:
+    name: "Notify tree: Coffee ready"
+    max: 255
+  notification_tree_robot_done:
+    name: "Notify tree: Robot vacuum finished"
+    max: 255
+  notification_tree_printer_started:
+    name: "Notify tree: Printer started"
+    max: 255
+  notification_tree_meeting_soon:
+    name: "Notify tree: Work meeting soon"
+    max: 255
+  notification_tree_problem_integration:
+    name: "Notify tree: Integration problem"
+    max: 255
+  notification_tree_problem_server:
+    name: "Notify tree: Server problem"
+    max: 255
+  notification_tree_car_fuel:
+    name: "Notify tree: Car fuel low"
+    max: 255
+  notification_tree_car_part:
+    name: "Notify tree: Car part due"
+    max: 255
+  notification_tree_car_part_days:
+    name: "Notify tree: Car part due in a month"
+    max: 255
+  notification_tree_adblue:
+    name: "Notify tree: AdBlue low"
+    max: 255
+  notification_tree_nutrition_over_goal:
+    name: "Notify tree: Over the nutrition goal"
+    max: 255
+  notification_tree_nutrition_reminder:
+    name: "Notify tree: Nutrition not logged yet"
+    max: 255
+  notification_tree_work_alarm:
+    name: "Notify tree: Set the alarm"
+    max: 255
+  notification_tree_voice_job:
+    name: "Notify tree: Voice job"
+    max: 255
+  notification_tree_voice_job_partner:
+    name: "Notify tree: Voice job (partner)"
+    max: 255
+  notification_tree_battery_hot:
+    name: "Notify tree: Phone or watch battery hot"
+    max: 255
+  notification_tree_phone_warm_charge:
+    name: "Notify tree: Phone charges while warm"
+    max: 255
+  notification_tree_phone_battery_evening:
+    name: "Notify tree: Phone won't last till the evening"
+    max: 255
+  notification_tree_device_offline:
+    name: "Notify tree: Device offline"
+    max: 255
+  notification_tree_integration_down:
+    name: "Notify tree: Integration down"
+    max: 255
+  notification_tree_balcony_lights_failed:
+    name: "Notify tree: Balcony lights: Govee didn't answer"
+    max: 255
+  notification_tree_zigbee_bridge:
+    name: "Notify tree: Zigbee bridge down"
+    max: 255
+  notification_tree_internet_down:
+    name: "Notify tree: Internet was down"
+    max: 255
+  notification_tree_weekly_report:
+    name: "Notify tree: Weekly report"
+    max: 255
+  notification_tree_backup_old:
+    name: "Notify tree: Backup is old"
+    max: 255
+  notification_tree_backup_disk:
+    name: "Notify tree: Backup disk missing"
+    max: 255
+  notification_tree_server_disk:
+    name: "Notify tree: Server disk almost full"
+    max: 255
+  notification_tree_server_cpu:
+    name: "Notify tree: Server CPU hot"
+    max: 255
+  notification_tree_work_calendar:
+    name: "Notify tree: Work calendar is old"
+    max: 255
+  notification_tree_nutrition_sync:
+    name: "Notify tree: Nutrition sync is old"
+    max: 255
+  notification_tree_google_health:
+    name: "Notify tree: Google Health sync"
+    max: 255
+  # The sign on the office cube, "preset:seconds" or none (off). Empty is the cube from the catalogue
+  notification_cube_water_leak:
+    name: "Notify cube: Water leak"
+    max: 255
+  notification_cube_arm_mode:
+    name: "Notify cube: Arm mode alert"
+    max: 255
+  notification_cube_arm_mode_off:
+    name: "Notify cube: Arm mode off"
+    max: 255
+  notification_cube_window_tamper:
+    name: "Notify cube: Window sensor tampered"
+    max: 255
+  notification_cube_fridge_door:
+    name: "Notify cube: Fridge door left open"
+    max: 255
+  notification_cube_blinds_window_open:
+    name: "Notify cube: Balcony blind stopped, window open"
+    max: 255
+  notification_cube_balcony_hot_plate:
+    name: "Notify cube: Hot plate on the balcony"
+    max: 255
+  notification_cube_robot_night_report:
+    name: "Notify cube: Robot night clean report"
+    max: 255
+  notification_cube_robot_vacation_clean:
+    name: "Notify cube: Robot cleaning on the last Vacation day"
+    max: 255
+  notification_cube_robot_auto_clean:
+    name: "Notify cube: Robot cleaning while away"
+    max: 255
+  notification_cube_vacation_window_open:
+    name: "Notify cube: Window open when Vacation starts"
+    max: 255
+  notification_cube_window_open_temperature:
+    name: "Notify cube: Room temperature changed, window open"
+    max: 255
+  notification_cube_laundry_finished:
+    name: "Notify cube: Washing machine finished"
+    max: 255
+  notification_cube_dryer_finished:
+    name: "Notify cube: Dryer finished"
+    max: 255
+  notification_cube_robot_vacuum_error:
+    name: "Notify cube: Robot vacuum error"
+    max: 255
+  notification_cube_robot_vacuum_part:
+    name: "Notify cube: Robot vacuum part to change"
+    max: 255
+  notification_cube_coffee_machine_care:
+    name: "Notify cube: Coffee machine needs care"
+    max: 255
+  notification_cube_coffee_water_tank:
+    name: "Notify cube: Coffee machine water tank"
+    max: 255
+  notification_cube_coffee_order:
+    name: "Notify cube: Coffee not made"
+    max: 255
+  notification_cube_printer_ink:
+    name: "Notify cube: Printer ink low"
+    max: 255
+  notification_cube_fridge_filter:
+    name: "Notify cube: Fridge filter"
+    max: 255
+  notification_cube_battery_low:
+    name: "Notify cube: Battery low"
+    max: 255
+  notification_cube_radiator_valve_problem:
+    name: "Notify cube: Radiator valve problem"
+    max: 255
+  notification_cube_timed_heat:
+    name: "Notify cube: Timed heat didn't turn off"
+    max: 255
+  notification_cube_calibration_restore:
+    name: "Notify cube: Calibration not restored"
+    max: 255
+  notification_cube_mode_ended:
+    name: "Notify cube: Mode ended"
+    max: 255
+  notification_cube_suggest_vacation:
+    name: "Notify cube: Suggest Vacation"
+    max: 255
+  notification_cube_desk_up:
+    name: "Notify cube: Desk went up"
+    max: 255
+  notification_cube_desk_down:
+    name: "Notify cube: Desk went down"
+    max: 255
+  notification_cube_blinds_opening:
+    name: "Notify cube: Blinds opening"
+    max: 255
+  notification_cube_blinds_closing:
+    name: "Notify cube: Blinds closing"
+    max: 255
+  notification_cube_curtains_opening:
+    name: "Notify cube: Curtains opening"
+    max: 255
+  notification_cube_curtains_closing:
+    name: "Notify cube: Curtains closing"
+    max: 255
+  notification_cube_mode_on:
+    name: "Notify cube: Mode turned on by hand"
+    max: 255
+  notification_cube_mode_off:
+    name: "Notify cube: Mode turned off by hand"
+    max: 255
+  notification_cube_tv_cast:
+    name: "Notify cube: TV cast started"
+    max: 255
+  notification_cube_download_replaced:
+    name: "Notify cube: Download replaced"
+    max: 255
+  notification_cube_tv_library_failed:
+    name: "Notify cube: Library title didn't play"
+    max: 255
+  notification_cube_coffee_ready:
+    name: "Notify cube: Coffee ready"
+    max: 255
+  notification_cube_robot_done:
+    name: "Notify cube: Robot vacuum finished"
+    max: 255
+  notification_cube_printer_started:
+    name: "Notify cube: Printer started"
+    max: 255
+  notification_cube_meeting_soon:
+    name: "Notify cube: Work meeting soon"
+    max: 255
+  notification_cube_problem_integration:
+    name: "Notify cube: Integration problem"
+    max: 255
+  notification_cube_problem_server:
+    name: "Notify cube: Server problem"
+    max: 255
+  notification_cube_car_fuel:
+    name: "Notify cube: Car fuel low"
+    max: 255
+  notification_cube_car_part:
+    name: "Notify cube: Car part due"
+    max: 255
+  notification_cube_car_part_days:
+    name: "Notify cube: Car part due in a month"
+    max: 255
+  notification_cube_adblue:
+    name: "Notify cube: AdBlue low"
+    max: 255
+  notification_cube_nutrition_over_goal:
+    name: "Notify cube: Over the nutrition goal"
+    max: 255
+  notification_cube_nutrition_reminder:
+    name: "Notify cube: Nutrition not logged yet"
+    max: 255
+  notification_cube_work_alarm:
+    name: "Notify cube: Set the alarm"
+    max: 255
+  notification_cube_voice_job:
+    name: "Notify cube: Voice job"
+    max: 255
+  notification_cube_voice_job_partner:
+    name: "Notify cube: Voice job (partner)"
+    max: 255
+  notification_cube_battery_hot:
+    name: "Notify cube: Phone or watch battery hot"
+    max: 255
+  notification_cube_phone_warm_charge:
+    name: "Notify cube: Phone charges while warm"
+    max: 255
+  notification_cube_phone_battery_evening:
+    name: "Notify cube: Phone won't last till the evening"
+    max: 255
+  notification_cube_device_offline:
+    name: "Notify cube: Device offline"
+    max: 255
+  notification_cube_integration_down:
+    name: "Notify cube: Integration down"
+    max: 255
+  notification_cube_balcony_lights_failed:
+    name: "Notify cube: Balcony lights: Govee didn't answer"
+    max: 255
+  notification_cube_zigbee_bridge:
+    name: "Notify cube: Zigbee bridge down"
+    max: 255
+  notification_cube_internet_down:
+    name: "Notify cube: Internet was down"
+    max: 255
+  notification_cube_weekly_report:
+    name: "Notify cube: Weekly report"
+    max: 255
+  notification_cube_backup_old:
+    name: "Notify cube: Backup is old"
+    max: 255
+  notification_cube_backup_disk:
+    name: "Notify cube: Backup disk missing"
+    max: 255
+  notification_cube_server_disk:
+    name: "Notify cube: Server disk almost full"
+    max: 255
+  notification_cube_server_cpu:
+    name: "Notify cube: Server CPU hot"
+    max: 255
+  notification_cube_work_calendar:
+    name: "Notify cube: Work calendar is old"
+    max: 255
+  notification_cube_nutrition_sync:
+    name: "Notify cube: Nutrition sync is old"
+    max: 255
+  notification_cube_google_health:
+    name: "Notify cube: Google Health sync"
+    max: 255
+
+# Mute switches on the Notifications tab. Mute all stops every notification (push, Telegram, the Satellite1) and
+# the voice job announcements and the cube and tree signs; Mute Satellite1 stops only the satellite ones. No initial,
+# so HA restores them
+input_boolean:
+  # The cube and tree switches on the Light & media and Schedules tabs. On = paused, so a new install starts with
+  # them working. Events: the home events (gate events in the catalogue), Alerts: every other notification's tree sign
+  cube_events_paused:
+    name: Cube events paused
+    icon: mdi:animation-play
+  tree_events_paused:
+    name: Tree events paused
+    icon: mdi:animation-play
+  tree_alerts_paused:
+    name: Tree alerts paused
+    icon: mdi:alarm-light
+  notifications_muted:
+    name: Mute all notifications
+    icon: mdi:bell-off
+  notifications_satellite_muted:
+    name: Mute Satellite1 notifications
+    icon: mdi:speaker-off
+
+# The battery % that triggers a notification, set on the Notifications tab. 0 is not set: a device follows Battery low,
+# the others the level in the catalogue. No initial, so HA restores them after a restart
+input_number:
+  notification_level_battery_low:
+    name: "Notify level: Battery low"
+    min: 0
+    max: 100
+    step: 1
+    mode: box
+    unit_of_measurement: "%"
+  notification_level_battery_low_sensor_leak_sensor_kitchen_battery:
+    name: "Notify level: Battery low: Leak sensor kitchen"
+    min: 0
+    max: 100
+    step: 1
+    mode: box
+    unit_of_measurement: "%"
+  notification_level_battery_low_sensor_leak_sensor_master_bathroom_battery:
+    name: "Notify level: Battery low: Leak sensor master bathroom"
+    min: 0
+    max: 100
+    step: 1
+    mode: box
+    unit_of_measurement: "%"
+  notification_level_battery_low_sensor_living_room_temperature_screen_battery:
+    name: "Notify level: Battery low: Living room temp. screen"
+    min: 0
+    max: 100
+    step: 1
+    mode: box
+    unit_of_measurement: "%"
+  notification_level_battery_low_sensor_master_bathroom_temperature_sensor_battery:
+    name: "Notify level: Battery low: Master bathroom temp. sensor"
+    min: 0
+    max: 100
+    step: 1
+    mode: box
+    unit_of_measurement: "%"
+  notification_level_battery_low_sensor_balcony_temperature_sensor_battery:
+    name: "Notify level: Battery low: Balcony temp. sensor"
+    min: 0
+    max: 100
+    step: 1
+    mode: box
+    unit_of_measurement: "%"
+  notification_level_battery_low_sensor_office_switch_battery:
+    name: "Notify level: Battery low: Office switch"
+    min: 0
+    max: 100
+    step: 1
+    mode: box
+    unit_of_measurement: "%"
+  notification_level_battery_low_sensor_living_room_balcony_window_sensor_battery:
+    name: "Notify level: Battery low: Window sensor living room, balcony"
+    min: 0
+    max: 100
+    step: 1
+    mode: box
+    unit_of_measurement: "%"
+  notification_level_battery_low_sensor_living_room_kitchen_window_sensor_battery:
+    name: "Notify level: Battery low: Window sensor living room, kitchen"
+    min: 0
+    max: 100
+    step: 1
+    mode: box
+    unit_of_measurement: "%"
+  notification_level_battery_low_sensor_bedroom_window_sensor_battery:
+    name: "Notify level: Battery low: Window sensor bedroom"
+    min: 0
+    max: 100
+    step: 1
+    mode: box
+    unit_of_measurement: "%"
+  notification_level_battery_low_sensor_office_window_sensor_battery:
+    name: "Notify level: Battery low: Window sensor office"
+    min: 0
+    max: 100
+    step: 1
+    mode: box
+    unit_of_measurement: "%"
+  notification_level_battery_low_sensor_living_room_balcony_trv_battery:
+    name: "Notify level: Battery low: Radiator valve living room, balcony"
+    min: 0
+    max: 100
+    step: 1
+    mode: box
+    unit_of_measurement: "%"
+  notification_level_battery_low_sensor_living_room_kitchen_trv_battery:
+    name: "Notify level: Battery low: Radiator valve living room, kitchen"
+    min: 0
+    max: 100
+    step: 1
+    mode: box
+    unit_of_measurement: "%"
+  notification_level_battery_low_sensor_bedroom_trv_battery:
+    name: "Notify level: Battery low: Radiator valve bedroom"
+    min: 0
+    max: 100
+    step: 1
+    mode: box
+    unit_of_measurement: "%"
+  notification_level_battery_low_sensor_office_trv_battery:
+    name: "Notify level: Battery low: Radiator valve office"
+    min: 0
+    max: 100
+    step: 1
+    mode: box
+    unit_of_measurement: "%"
+  notification_level_phone_battery_evening:
+    name: "Notify level: Phone won't last till the evening"
+    min: 0
+    max: 100
+    step: 1
+    mode: box
+    unit_of_measurement: "%"
+  notification_level_phone_warm_charge:
+    name: "Notify level: Phone charges while warm"
+    min: 0
+    max: 100
+    step: 1
+    mode: box
+    unit_of_measurement: "%"
+
+script:
+  send_notification:
+    alias: Send a notification
+    description: Sends one notification to the people and channels picked for it on the Notifications tab
+    icon: mdi:bell-ring
+    mode: parallel
+    max: 50
+    fields:
+      id:
+        description: The notification's id in custom_templates/notifications.jinja
+        required: true
+        selector:
+          text:
+      title:
+        required: true
+        selector:
+          text:
+      message:
+        required: true
+        selector:
+          text:
+      key:
+        description: A device's entity id or an integration's domain, for its own row under the notification
+        selector:
+          text:
+      data:
+        description: Android push extras (tag, channel, importance, priority, ttl, clickAction). Without channel the group's channel is used
+        selector:
+          object:
+      reply_script:
+        description: >-
+          A script a short Telegram reply like "готово" runs, e.g. script.laundry_unloaded. The bot takes only the
+          scripts in its replies.py
+        selector:
+          text:
+      home_only:
+        description: Skip the owner or the partner while away, if the other one is home. Both away get it as usual
+        selector:
+          boolean:
+      ongoing:
+        description: >-
+          When the event ends, for a cube, tree or balcony sign set to "while event runs": {entities: [...], state: "on"} or
+          {entities: [...], states: [...]}, it runs while any of them is in that state. Without it such a sign plays 10 s
+        selector:
+          object:
+    sequence:
+      - variables:
+          picked: "{% from 'notifications.jinja' import notification_tokens %}{{ notification_tokens(id, key | default('')) }}"
+          away: >-
+            {% set people = {'admin': 'binary_sensor.alexander_home', 'partner': 'binary_sensor.natallia_home'} %}
+            {% set home = people.items() | selectattr('1', 'is_state', 'on') | map(attribute='0') | list %}
+            {{ people.keys() | reject('in', home) | list if home_only | default(false) and home | count > 0 else [] }}
+          present: "{{ picked | reject('match', '.*_(' ~ away | join('|') ~ ')$') | list if away | count > 0 else picked }}"
+          tokens: >-
+            {% if is_state('input_boolean.notifications_muted', 'on') %}[]
+            {% elif is_state('input_boolean.notifications_satellite_muted', 'on') %}{{ present | reject('match', 'satellite') | list }}
+            {% else %}{{ present }}{% endif %}
+          # A home event (gate events) follows the cube's and the tree's Events switches, the tree's other signs its
+          # Alerts switch (Light & media tab)
+          event_row: >-
+            {% from 'notifications.jinja' import notification_catalog %}
+            {{ notification_catalog() | from_json | selectattr('id', 'eq', id) | selectattr('gate', 'defined')
+               | selectattr('gate', 'eq', 'events') | list | count > 0 }}
+          cube: >-
+            {% from 'notifications.jinja' import notification_sign %}
+            {{ {} if is_state('input_boolean.notifications_muted', 'on')
+                     or (event_row and is_state('input_boolean.cube_events_paused', 'on'))
+               else notification_sign('cube', id) }}
+          tree: >-
+            {% from 'notifications.jinja' import notification_sign %}
+            {{ {} if is_state('input_boolean.notifications_muted', 'on')
+                     or is_state('input_boolean.tree_events_paused' if event_row else 'input_boolean.tree_alerts_paused', 'on')
+               else notification_sign('tree', id) }}
+          # The balcony lights follow only Mute all
+          balcony: >-
+            {% from 'notifications.jinja' import notification_sign %}
+            {{ {} if is_state('input_boolean.notifications_muted', 'on') else notification_sign('balcony', id) }}
+          # A "while event runs" sign goes to script.notification_signs_while, or plays 10 s when the caller can't
+          # say when the event ends
+          has_ongoing: "{{ ongoing is defined and ongoing is mapping and (ongoing.entities | default([])) | count > 0 }}"
+          cube_while: "{{ cube if cube and cube.duration == 'while' and has_ongoing else {} }}"
+          tree_while: "{{ tree if tree and tree.duration == 'while' and has_ongoing else {} }}"
+          cube_now: "{{ {} if cube_while else (dict(cube, duration=10) if cube and cube.duration == 'while' else cube) }}"
+          tree_now: "{{ {} if tree_while else (dict(tree, duration=10) if tree and tree.duration == 'while' else tree) }}"
+          known: >-
+            {% from 'notifications.jinja' import notification_catalog %}
+            {{ notification_catalog() | from_json | selectattr('id', 'eq', id) | list | count > 0 }}
+          roles: "{{ tokens | select('match', 'telegram_') | map('replace', 'telegram_', '') | list }}"
+          # Without its own channel a push goes to the Android channel named after its group on the Notifications
+          # tab, so each group has its own sound and Do Not Disturb settings on the phone
+          android: >-
+            {%- set extras = data if data is mapping else {} -%}
+            {%- from 'notifications.jinja' import notification_catalog -%}
+            {%- set row = notification_catalog() | from_json | selectattr('id', 'eq', id) | first | default({}) -%}
+            {{- extras if 'channel' in extras or row.group is not defined else dict(extras, channel=row.group) -}}
+          # iOS has no channels: the alarm channel and high priority become time-sensitive, clickAction becomes url
+          ios: >-
+            {% set ns = namespace(out={}) %}
+            {% if 'tag' in android %}{% set ns.out = dict(ns.out, tag=android.tag) %}{% endif %}
+            {% if 'clickAction' in android %}{% set ns.out = dict(ns.out, url=android.clickAction) %}{% endif %}
+            {% if 'actions' in android %}{% set ns.out = dict(ns.out, actions=android.actions) %}{% endif %}
+            {% if android.get('channel') == 'alarm_stream' or android.get('priority') == 'high' %}
+              {% set ns.out = dict(ns.out, push={'interruption-level': 'time-sensitive'}) %}
+            {% elif android.get('importance') in ['low', 'min'] %}
+              {% set ns.out = dict(ns.out, push={'interruption-level': 'passive'}) %}
+            {% endif %}
+            {{ ns.out }}
+      - if: "{{ not known }}"
+        then:
+          - action: system_log.write
+            data:
+              level: warning
+              logger: notifications
+              message: "Unknown notification id {{ id }}, sent to the owner"
+      - if: "{{ tokens | count == 0 and cube | count == 0 and tree | count == 0 and balcony | count == 0 }}"
+        then:
+          - stop: Nobody picked, or muted
+      # For the log (sensor.notification_history). The satellite has no effect yet, so it isn't a recipient
+      - variables:
+          recipients: "{{ tokens | reject('match', 'satellite') | list }}"
+      - if: "{{ recipients | count > 0 or cube | count > 0 or tree | count > 0 or balcony | count > 0 }}"
+        then:
+          - event: frogswamp_notification_sent
+            event_data:
+              id: "{{ id }}"
+              key: "{{ key | default('') }}"
+              title: "{{ title }}"
+              message: "{{ message }}"
+              recipients: "{{ recipients }}"
+              cube: "{{ cube }}"
+              tree: "{{ tree }}"
+              balcony: "{{ balcony }}"
+              push: "{{ android if recipients | select('match', 'push_') | list | count > 0 else {} }}"
+              reply_script: "{{ reply_script | default('') }}"
+              home_only: "{{ home_only | default(false) }}"
+              away: "{{ away }}"
+              ongoing: "{{ ongoing | default({}) }}"
+      # Each push runs as its own script started with turn_on, so a phone whose notify service is gone only logs
+      # an error there and can't stop the other channels or the caller (continue_on_error doesn't catch that)
+      - variables:
+          pushes: >-
+            {% set ns = namespace(list=[]) %}
+            {% if 'push_admin' in tokens %}{% set ns.list = ns.list + [{'service': 'notify.mobile_app_pixel_7', 'data': android}] %}{% endif %}
+            {% if 'push_partner' in tokens %}{% set ns.list = ns.list + [{'service': 'notify.mobile_app_iphone', 'data': ios}] %}{% endif %}
+            {% if 'push_guest' in tokens %}
+              {% from 'notifications.jinja' import notification_guest_phones %}
+              {% for phone in notification_guest_phones() | from_json %}
+                {% set ns.list = ns.list + [{'service': phone.service, 'data': ios if phone.ios else android}] %}
+              {% endfor %}
+            {% endif %}
+            {{ ns.list }}
+      - repeat:
+          for_each: "{{ pushes }}"
+          sequence:
+            - action: script.turn_on
+              target:
+                entity_id: script.notification_push
+              data:
+                variables:
+                  service: "{{ repeat.item.service }}"
+                  title: "{{ title }}"
+                  message: "{{ message }}"
+                  data: "{{ repeat.item.data }}"
+      - if: "{{ roles | count > 0 }}"
+        then:
+          - action: script.telegram_alert
+            continue_on_error: true
+            data:
+              audience: "{{ roles }}"
+              title: "{{ title }}"
+              message: "{{ message }}"
+              reply_script: "{{ reply_script | default('') }}"
+      - if: "{{ cube_while | count > 0 or tree_while | count > 0 }}"
+        then:
+          - action: script.turn_on
+            target:
+              entity_id: script.notification_signs_while
+            data:
+              variables:
+                cube: "{{ cube_while }}"
+                tree: "{{ tree_while }}"
+                ongoing: "{{ ongoing }}"
+      # The signs are dicts: an HA condition reads a dict as false, so their count is checked
+      # The balcony lights' sign runs on its own and puts the lights back after it, also for "while event runs"
+      - if: "{{ balcony | count > 0 }}"
+        then:
+          - action: script.turn_on
+            target:
+              entity_id: script.balcony_lights_sign
+            data:
+              variables:
+                preset: "{{ balcony.preset }}"
+                duration: "{{ balcony.duration if balcony.duration != 'while' or has_ongoing else 10 }}"
+                ongoing: "{{ ongoing if has_ongoing else {} }}"
+      # The tree's service plays it on its own, so this doesn't wait
+      - if: "{{ tree_now | count > 0 }}"
+        then:
+          - action: script.twinkly_event
+            continue_on_error: true
+            data:
+              event: "{{ tree_now.preset }}"
+              duration: "{{ tree_now.duration }}"
+      # Last, as it waits for the animation to end: the problem signs play one after the other
+      - if: "{{ cube_now | count > 0 }}"
+        then:
+          - action: script.cube_event
+            continue_on_error: true
+            data:
+              preset: "{{ cube_now.preset }}"
+              repeat: forever
+              duration: "{{ cube_now.duration }}"
+
+  # A cube or tree sign set to "while event runs": it plays until none of the ongoing entities is in its state,
+  # an hour at most. The cube's show starts again every minute, so another event on the cube doesn't end it
+  notification_signs_while:
+    alias: Play a notification sign while its event runs
+    icon: mdi:alarm-light
+    mode: parallel
+    max: 10
+    fields:
+      cube:
+        description: '{"preset": ...} or {}'
+        selector:
+          object:
+      tree:
+        description: '{"preset": ...} or {}'
+        selector:
+          object:
+      ongoing:
+        description: "{entities: [...], state: on}"
+        selector:
+          object:
+    sequence:
+      - variables:
+          entities: "{{ ongoing.entities | default([]) }}"
+          wanted: "{{ (ongoing.states if ongoing.states is defined else [ongoing.state | default('on')]) | map('string') | list }}"
+      - if: "{{ tree | count > 0 }}"
+        then:
+          - action: script.twinkly_event
+            continue_on_error: true
+            data:
+              event: "{{ tree.preset }}"
+              duration: while
+      - repeat:
+          sequence:
+            - if: "{{ cube | count > 0 }}"
+              then:
+                - action: script.turn_on
+                  target:
+                    entity_id: script.cube_event
+                  data:
+                    variables:
+                      preset: "{{ cube.preset }}"
+                      repeat: forever
+                      duration: 65
+            - wait_template: "{{ entities | select('is_state', wanted) | list | count == 0 }}"
+              timeout: "00:01:00"
+          until: "{{ entities | select('is_state', wanted) | list | count == 0 or repeat.index >= 60 }}"
+      - if: "{{ tree | count > 0 }}"
+        then:
+          - action: script.twinkly_event_stop
+            continue_on_error: true
+            data:
+              event: "{{ tree.preset }}"
+      - if: "{{ cube | count > 0 }}"
+        then:
+          - action: script.cube_event_stop
+
+  notification_push:
+    alias: Send one push
+    description: One push of script.send_notification, started on its own so a failure stays here
+    icon: mdi:cellphone-message
+    mode: parallel
+    max: 50
+    fields:
+      service:
+        description: e.g. notify.mobile_app_pixel_7
+        required: true
+        selector:
+          text:
+      title:
+        required: true
+        selector:
+          text:
+      message:
+        required: true
+        selector:
+          text:
+      data:
+        selector:
+          object:
+    sequence:
+      - action: "{{ service }}"
+        data:
+          title: "{{ title }}"
+          message: "{{ message }}"
+          data: "{{ data if data is mapping else {} }}"

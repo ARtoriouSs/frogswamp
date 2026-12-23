@@ -1,0 +1,242 @@
+# Slat angle of each living room blind, from the motor's own commands (the Motor command event that our
+# Tuya Local profile adds, tuya-local/zemismart_am25_rollerblind.yaml) and from HA's set_cover_position calls,
+# which the motor never reports. State: the angle in half-steps, 0 = shut by `close` presses (room-side edge up),
+# 9 = default open, 18 = shut by `open` presses (room-side edge down), unknown until a travel or 10 presses one way.
+# The machine itself is custom_templates/blind_slats.jinja. The blind moves (scripts/blinds.yaml) and the sun
+# (automations/blinds.yaml) plan their slat presses from these sensors
+input_boolean:
+  # The TV mode button: it turns the TV on (automations/movie_mode.yaml) and the slats let in as little sun as they
+  # can. The TV turning off ends it
+  tv_mode:
+    name: TV mode
+    icon: mdi:television-shimmer
+
+input_number:
+  # The last sun target the sun automation applied (automations/blinds.yaml): after an HA restart it catches up
+  # only when the target moved meanwhile, so slats turned by hand stay
+  blinds_sun_applied_target:
+    name: Blinds sun target applied
+    icon: mdi:sun-angle-outline
+    min: 0
+    max: 18
+    step: 1
+    mode: box
+
+template:
+  - triggers:
+      - trigger: state
+        entity_id: event.living_room_blinds_left_door_local_motor_command
+        not_from: [unavailable, unknown]
+        not_to: [unavailable, unknown]
+        id: event
+      # Nothing for 3 s after a command: that was travel (a lost stop of a press is caught by the next command)
+      - trigger: state
+        entity_id: event.living_room_blinds_left_door_local_motor_command
+        not_to: [unavailable, unknown]
+        for:
+          seconds: 3
+        id: settle
+      - trigger: event
+        event_type: call_service
+        event_data:
+          domain: cover
+          service: set_cover_position
+        id: set_position
+      - trigger: state
+        entity_id: cover.blinds_left_door_local
+        attribute: current_position
+        id: position
+      - trigger: state
+        entity_id: [cover.blinds_left_door_local, event.living_room_blinds_left_door_local_motor_command]
+        to: unavailable
+        id: unavailable
+      - trigger: state
+        entity_id: [cover.blinds_left_door_local, event.living_room_blinds_left_door_local_motor_command]
+        from: unavailable
+        id: available
+    actions:
+      - variables:
+          cover: cover.blinds_left_door_local
+          slat_sensor: sensor.blind_slats_left_door
+      - &slat_step
+        variables:
+          # `this` isn't there in a trigger block's actions, so the sensor's last state is read by its id
+          machine: "{{ state_attr(slat_sensor, 'machine') or {'angle': none, 'last_dir': none, 'known': false, 'run_len': 0} }}"
+          slat_input: >-
+            {% set kind = trigger.id %}
+            {% set ts = as_timestamp(now()) %}
+            {% set pos = state_attr(cover, 'current_position') %}
+            {# The motor's step setting (dp 109, 1–10), its own number entity in our Tuya Local profile #}
+            {% set tilt = states(cover | replace('cover.blinds_', 'number.living_room_blinds_') ~ '_slat_step') | float(none) %}
+            {% if kind == 'event' %}
+              {{ {'kind': 'event', 'type': trigger.to_state.attributes.event_type,
+                  'ts': as_timestamp(trigger.to_state.state, ts), 'pos': pos, 'tilt': tilt} }}
+            {% elif kind == 'set_position' %}
+              {% set data = trigger.event.data.service_data %}
+              {% set ids = data.get('entity_id', []) %}
+              {% set ids = [ids] if ids is string else ids %}
+              {% if cover in ids and data.get('position') is not none %}
+                {{ {'kind': 'set_position', 'target': data.position | int, 'pos': pos, 'ts': ts} }}
+              {% else %}
+                {{ none }}
+              {% endif %}
+            {% elif kind == 'position' %}
+              {{ {'kind': 'position', 'pos': trigger.to_state.attributes.get('current_position'), 'ts': ts, 'tilt': tilt} }}
+            {% else %}
+              {{ {'kind': kind, 'ts': ts} }}
+            {% endif %}
+          next: >-
+            {% from 'blind_slats.jinja' import slats_next %}
+            {{ slats_next(machine, slat_input) | from_json if slat_input is mapping else machine }}
+    sensor:
+      - name: Blind slats left / door
+        unique_id: repo_blind_slats_left_door
+        default_entity_id: sensor.blind_slats_left_door
+        icon: mdi:blinds-horizontal-closed
+        state: &slat_state "{{ next.angle if next.known else 'unknown' }}"
+        attributes: &slat_attributes
+          machine: "{{ next }}"
+          # The tilt in degrees, room-side edge down positive (the estimate in blind_slats.jinja until measured)
+          degrees: >-
+            {% from 'blind_slats.jinja' import slat_degrees %}
+            {{ slat_degrees(next.angle) if next.known else none }}
+          # Degrees for each half-step 0–18, for the blinds card's angle slider
+          degree_table: >-
+            {% from 'blind_slats.jinja' import slat_degree_table %}
+            {{ slat_degree_table() | from_json }}
+
+  - triggers:
+      - trigger: state
+        entity_id: event.living_room_blinds_middle_local_motor_command
+        not_from: [unavailable, unknown]
+        not_to: [unavailable, unknown]
+        id: event
+      - trigger: state
+        entity_id: event.living_room_blinds_middle_local_motor_command
+        not_to: [unavailable, unknown]
+        for:
+          seconds: 3
+        id: settle
+      - trigger: event
+        event_type: call_service
+        event_data:
+          domain: cover
+          service: set_cover_position
+        id: set_position
+      - trigger: state
+        entity_id: cover.blinds_middle_local
+        attribute: current_position
+        id: position
+      - trigger: state
+        entity_id: [cover.blinds_middle_local, event.living_room_blinds_middle_local_motor_command]
+        to: unavailable
+        id: unavailable
+      - trigger: state
+        entity_id: [cover.blinds_middle_local, event.living_room_blinds_middle_local_motor_command]
+        from: unavailable
+        id: available
+    actions:
+      - variables:
+          cover: cover.blinds_middle_local
+          slat_sensor: sensor.blind_slats_middle
+      - *slat_step
+    sensor:
+      - name: Blind slats middle
+        unique_id: repo_blind_slats_middle
+        default_entity_id: sensor.blind_slats_middle
+        icon: mdi:blinds-horizontal-closed
+        state: *slat_state
+        attributes: *slat_attributes
+
+  - triggers:
+      - trigger: state
+        entity_id: event.living_room_blinds_right_local_motor_command
+        not_from: [unavailable, unknown]
+        not_to: [unavailable, unknown]
+        id: event
+      - trigger: state
+        entity_id: event.living_room_blinds_right_local_motor_command
+        not_to: [unavailable, unknown]
+        for:
+          seconds: 3
+        id: settle
+      - trigger: event
+        event_type: call_service
+        event_data:
+          domain: cover
+          service: set_cover_position
+        id: set_position
+      - trigger: state
+        entity_id: cover.blinds_right_local
+        attribute: current_position
+        id: position
+      - trigger: state
+        entity_id: [cover.blinds_right_local, event.living_room_blinds_right_local_motor_command]
+        to: unavailable
+        id: unavailable
+      - trigger: state
+        entity_id: [cover.blinds_right_local, event.living_room_blinds_right_local_motor_command]
+        from: unavailable
+        id: available
+    actions:
+      - variables:
+          cover: cover.blinds_right_local
+          slat_sensor: sensor.blind_slats_right
+      - *slat_step
+    sensor:
+      - name: Blind slats right
+        unique_id: repo_blind_slats_right
+        default_entity_id: sensor.blind_slats_right
+        icon: mdi:blinds-horizontal-closed
+        state: *slat_state
+        attributes: *slat_attributes
+
+  # Sunny or cloudy for the slats, with a gap between the lines so they don't flap (sun_shines in blind_slats.jinja).
+  # A trigger block, so the last state is kept over a restart
+  - triggers:
+      - trigger: state
+        entity_id: weather.forecast_home_assistant
+      - trigger: homeassistant
+        event: start
+    binary_sensor:
+      - name: Blinds sunny
+        unique_id: repo_blinds_sunny
+        default_entity_id: binary_sensor.blinds_sunny
+        icon: mdi:weather-sunny
+        state: >-
+          {% from 'blind_slats.jinja' import sun_shines %}
+          {{ sun_shines(state_attr('weather.forecast_home_assistant', 'cloud_coverage'),
+             states('weather.forecast_home_assistant'), this.state == 'on') | from_json }}
+        attributes:
+          cloud_coverage: "{{ state_attr('weather.forecast_home_assistant', 'cloud_coverage') }}"
+
+  # Where the sun wants the slats: as much sun as they let in by blinds day, as little as they let in without
+  # shutting in TV mode, shut at 0 at blinds night like Close (sun_slats in blind_slats.jinja)
+  - sensor:
+      - name: Blinds sun slats
+        unique_id: repo_blinds_sun_slats
+        default_entity_id: sensor.blinds_sun_slats
+        icon: mdi:sun-angle
+        availability: "{{ has_value('sun.sun') }}"
+        # Clouds: the default open (9) by day and in TV mode, the sun only counts while it can shine
+        # (binary_sensor.blinds_sunny)
+        state: >-
+          {% from 'blind_slats.jinja' import sun_slats %}
+          {% set sunny = is_state('binary_sensor.blinds_sunny', 'on') %}
+          {% set mode = 'night' if is_state('binary_sensor.blinds_night', 'on')
+             else 'tv' if is_state('input_boolean.tv_mode', 'on') else 'day' %}
+          {% if mode != 'night' and not sunny %}
+            9
+          {% else %}
+            {{ (sun_slats(state_attr('sun.sun', 'elevation') | float(0), state_attr('sun.sun', 'azimuth') | float(0),
+                mode) | from_json).target }}
+          {% endif %}
+        attributes:
+          mode: >-
+            {{ 'night' if is_state('binary_sensor.blinds_night', 'on')
+               else 'tv' if is_state('input_boolean.tv_mode', 'on') else 'day' }}
+          sunny: "{{ is_state('binary_sensor.blinds_sunny', 'on') }}"
+          profile: >-
+            {% from 'blind_slats.jinja' import sun_slats %}
+            {{ (sun_slats(state_attr('sun.sun', 'elevation') | float(0), state_attr('sun.sun', 'azimuth') | float(0),
+                'day') | from_json).profile }}

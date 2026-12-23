@@ -1,0 +1,15 @@
+# Twinkly: live effects on the tree
+
+`twinkly-stream.service` (`twinkly_stream.py`) draws live effects and short event animations on the Twinkly string (TWS400STP, the tree in the living room). It uses the LED positions from the camera scan, so a wave goes up the tree and a beam turns around it. HA picks the effect and plays events through `packages/twinkly.yaml` (see [Lights](../home-assistant/docs/lights.md) and the Notifications tab, Tree column).
+
+- **Address:** the string at `192.168.101.143` (`frogswamp.twinkly.host`, a DHCP reservation in the router). A new IP needs this option changed.
+- **API:** HTTP on `127.0.0.1:8133`, for HA's `rest_command` and rest sensor:
+  - `GET /status`: what plays now, the lists of effects and events
+  - `POST /effect {"effect": "fire", "speed": 1}`: `off` gives the string back to its own mode
+  - `POST /event {"event": "pulse", "color": [255, 0, 0], "duration": 5}`: `"while"` plays until `/event/stop` (1 h at most)
+  - `POST /event/stop {"event": "water_leak"}`: ends that event, or any event without a name
+- **Protocol:** not documented by Twinkly, it follows the xled project: a login over HTTP (the token lasts 4 h, renewed before), the mode set to `rt`, then frames over UDP 7777.
+- **State:** `/var/lib/twinkly-stream`: the running effect, its speed and the string's own mode, so they come back after a restart.
+- **Tests:** `test_twinkly_stream.py`, run by `just check` (`tests/twinkly-stream.nix`).
+
+**When it doesn't work:** `journalctl -u twinkly-stream`; `curl -s http://127.0.0.1:8133/status` on the server. The Twinkly integration in HA (on/off, brightness, the string's own effects) talks to the string directly and works without this service.

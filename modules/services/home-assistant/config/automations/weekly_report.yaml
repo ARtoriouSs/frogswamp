@@ -1,0 +1,18 @@
+# Claude's weekly report at the Times table's weekly report day and time (voice/README.md, Weekly report).
+# The action never fails, a problem comes back as its error and is sent the same way
+- id: repo_weekly_report
+  alias: Weekly report
+  mode: single
+  triggers:
+    - trigger: time
+      at: sensor.time_weekly_report
+  actions:
+    - action: claude_bridge.weekly_report
+      response_variable: result
+    - action: script.send_notification
+      data:
+        id: weekly_report
+        title: Отчёт за неделю
+        message: "{{ result.report if result.report else 'Отчёт не получился: ' ~ result.error }}"
+        data:
+          tag: weekly-report

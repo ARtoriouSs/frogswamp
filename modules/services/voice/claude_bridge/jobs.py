@@ -10,10 +10,14 @@ from dataclasses import asdict, dataclass
 from datetime import datetime, time, timedelta
 from typing import Callable, Protocol
 
-PEOPLE = {"owner": "person.aleksander_cieslowski", "wife": "person.natallia_radziuk"}
-WHO = ("owner", "wife", "anyone", "everyone")
+PEOPLE = {"owner": "person.alexander", "partner": "person.natallia"}
+WHO = ("owner", "partner", "anyone", "everyone")
+# who gets the job's messages, through the Notifications tab in HA
+ASKED_BY = ("owner", "partner")
+# jobs saved before the rename have "wife"
+OLD_WHO = {"wife": "partner"}
 HEAT_DEVICES = ("towel_master", "towel_guest", "floor_master", "floor_guest")
-# the lease devices; runs of these go through script.heat_lease only
+# the lease devices; runs of these go through script.heat_lease, or script.heat_no_end for 0 minutes
 HEATER_ENTITIES = frozenset(
     {
         "switch.master_bathroom_towel_heat_relay",
@@ -34,7 +38,13 @@ MAX_ACTIVE = 10
 MAX_CONDITIONS = 5
 MAX_ACTIONS = 5
 MAX_LEASE_MIN = 360
+DEFAULT_HEAT_MIN = 120
 MAX_EXPIRY_MIN = 43200
+COFFEE_DRINKS = "input_select.coffee_beverage"
+COFFEE_MILK = ("90", "80", "70")
+COFFEE_ML = (10, 500)
+COFFEE_STRENGTH = ("1", "2", "3", "4", "5")
+COFFEE_AROMA = {"fine": "мягкий", "balanced": "сбалансированный", "distinctive": "выразительный"}
 DEFAULT_EXPIRY_MIN = 1440
 KEEP_FINISHED = timedelta(hours=24)
 
@@ -54,6 +64,8 @@ class Home(Protocol):
 
     def satellites(self, area: str | None) -> list[str]: ...
 
+    def select_options(self, entity_id: str) -> list[str]: ...
+
 
 @dataclass
 class Job:
@@ -67,6 +79,7 @@ class Job:
     status: str
     armed_at: datetime | None = None
     finished_at: datetime | None = None
+    asked_by: str = "owner"
 
 
 def _number(spec, key, low, high, required=True):
@@ -124,6 +137,8 @@ def next_at(hhmm: str, now: datetime) -> datetime:
 
 
 def _parse_person(spec, now, home):
+    who = spec.get("who")
+    spec = dict(spec, who=OLD_WHO.get(who, who) if isinstance(who, str) else who)
     out = {"type": "person", "who": _choice(spec, "who", WHO), "state": _choice(spec, "state", ("home", "away"))}
     out["for_min"] = _number(spec, "for_min", 0, MAX_EXPIRY_MIN, required=False) or 0
     return out
@@ -220,10 +235,12 @@ def _allowed_entity(spec, home):
 
 
 def _parse_heat(spec, home):
+    """0 minutes is a run without an end"""
+    minutes = _number(spec, "minutes", 0, MAX_LEASE_MIN, required=False)
     return {
         "type": "heat",
         "device": _choice(spec, "device", HEAT_DEVICES),
-        "minutes": _number(spec, "minutes", 1, MAX_LEASE_MIN),
+        "minutes": DEFAULT_HEAT_MIN if minutes is None else minutes,
     }
 
 
@@ -261,6 +278,41 @@ def _parse_announce(spec, home):
     return {"type": "announce", "message": _text(spec, "message"), "area": area, "entities": entities}
 
 
+def _parse_coffee(spec, home):
+    """Only the words are checked here; the drink's own range is checked by script.coffee_order when it runs"""
+    drinks = home.select_options(COFFEE_DRINKS)
+    wanted = _text(spec, "drink").casefold()
+    drink = next((name for name in drinks if name.casefold() == wanted), None)
+    if drink is None:
+        raise JobError(f"coffee: no drink {spec['drink']}, use one of {', '.join(drinks)}")
+    out = {"type": "coffee", "drink": drink}
+    amount = spec.get("amount_ml")
+    if amount in ("min", "max"):
+        out["amount_ml"] = amount
+    elif amount is not None:
+        try:
+            out["amount_ml"] = _number(spec, "amount_ml", *COFFEE_ML)
+        except JobError:
+            raise JobError(f"coffee: amount_ml must be min, max or {COFFEE_ML[0]} to {COFFEE_ML[1]} mL") from None
+    if spec.get("milk") is not None:
+        milk = str(spec["milk"]).rstrip("%").strip()
+        # Claude may send 80.0
+        milk = str(int(float(milk))) if milk.replace(".", "", 1).isdigit() else milk
+        out["milk"] = _choice(dict(spec, milk=milk), "milk", COFFEE_MILK)
+    if spec.get("two_cups") is not None:
+        if not isinstance(spec["two_cups"], bool):
+            raise JobError("coffee: two_cups must be true or false")
+        out["two_cups"] = spec["two_cups"]
+    if spec.get("strength") is not None:
+        strength = str(spec["strength"]).strip().removesuffix(".0")
+        out["strength"] = _choice(dict(spec, strength=strength), "strength", COFFEE_STRENGTH)
+        if strength == "5" and out.get("two_cups"):
+            raise JobError("coffee: strength 5 can't be made in two cups")
+    if spec.get("aroma") is not None:
+        out["aroma"] = _choice(dict(spec, aroma=str(spec["aroma"]).strip().lower()), "aroma", COFFEE_AROMA)
+    return out
+
+
 ACTION_PARSERS = {
     "heat": _parse_heat,
     "turn_on": _parse_turn_on,
@@ -268,6 +320,7 @@ ACTION_PARSERS = {
     "set_temperature": _parse_set_temperature,
     "notify": _parse_notify,
     "announce": _parse_announce,
+    "coffee": _parse_coffee,
 }
 
 
@@ -307,7 +360,12 @@ def parse_job(raw: str | dict, now: datetime, home: Home, job_id: str, active_co
     arm_when = _items(raw, "arm_when", 0, MAX_CONDITIONS, CONDITION_PARSERS, condition)
     run_when = _items(raw, "run_when", 1, MAX_CONDITIONS, CONDITION_PARSERS, condition)
     do = _items(raw, "do", 1, MAX_ACTIONS, ACTION_PARSERS, action)
+    if sum(item["type"] == "coffee" for item in do) > 1:
+        raise JobError("do: one coffee per job, the machine makes one drink at a time")
     expiry = _number({"type": "job", **raw}, "expires_in_min", 1, MAX_EXPIRY_MIN, required=False)
+    asked_by = raw.get("asked_by") or "owner"
+    if asked_by not in ASKED_BY:
+        raise JobError(f"asked_by: use one of {', '.join(ASKED_BY)}")
     job = Job(
         id=job_id,
         title=title.strip(),
@@ -317,6 +375,7 @@ def parse_job(raw: str | dict, now: datetime, home: Home, job_id: str, active_co
         created=now,
         expires=now + timedelta(minutes=expiry or DEFAULT_EXPIRY_MIN),
         status="waiting_arm",
+        asked_by=asked_by,
     )
     if not arm_when:
         _arm(job, now)
@@ -538,8 +597,16 @@ def dump(jobs: list[Job], leases: list[Lease]) -> dict:
     }
 
 
+def _rename_old_who(job: Job) -> Job:
+    for conditions in (job.arm_when, job.run_when):
+        for cond in conditions:
+            if cond.get("type") == "person":
+                cond["who"] = OLD_WHO.get(cond.get("who"), cond.get("who"))
+    return job
+
+
 def load(data: dict) -> tuple[list[Job], list[Lease]]:
-    jobs = [Job(**_times_from_text(item, JOB_TIMES)) for item in data.get("jobs", [])]
+    jobs = [_rename_old_who(Job(**_times_from_text(item, JOB_TIMES))) for item in data.get("jobs", [])]
     leases = [Lease(**_times_from_text(item, ("ends",))) for item in data.get("leases", [])]
     return jobs, leases
 
@@ -564,13 +631,13 @@ DEVICE_NAMES = {
 FINISHED_LABELS = {"done": "выполнено", "expired": "истекло", "cancelled": "отменено"}
 LEAVE_LABELS = {
     "owner": "ждёт, пока ты уйдёшь",
-    "wife": "ждёт, пока уйдёт жена",
+    "partner": "ждёт, пока уйдёт жена",
     "anyone": "ждёт, пока кто-нибудь уйдёт",
     "everyone": "ждёт, пока все уйдут",
 }
 BACK_LABELS = {
     "owner": "ждёт, пока вернёшься",
-    "wife": "ждёт, пока вернётся жена",
+    "partner": "ждёт, пока вернётся жена",
     "anyone": "ждёт, пока кто-нибудь вернётся",
     "everyone": "ждёт, пока все вернутся",
 }
@@ -602,7 +669,8 @@ def describe_action(action: dict, name: str | None = None) -> str:
     label = f"«{name or action.get('entity_id')}»"
     kind = action["type"]
     if kind == "heat":
-        return f"включил {DEVICE_NAMES[action['device']]} на {duration_text(action['minutes'])}"
+        length = f"на {duration_text(action['minutes'])}" if action["minutes"] else "без ограничения по времени"
+        return f"включил {DEVICE_NAMES[action['device']]} {length}"
     if kind == "turn_on":
         return f"включил {label}" + (f" на {duration_text(action['minutes'])}" if "minutes" in action else "")
     if kind == "turn_off":
@@ -611,6 +679,20 @@ def describe_action(action: dict, name: str | None = None) -> str:
         return f"поставил {label} на {action['temperature']} °C"
     if kind == "notify":
         return f"напомнил: {action['message']}"
+    if kind == "coffee":
+        parts = [f"заказал «{action['drink']}»"]
+        if "amount_ml" in action:
+            words = {"max": "большой", "min": "маленький"}
+            parts.append(words.get(action["amount_ml"], f"{action['amount_ml']} мл"))
+        if "milk" in action:
+            parts.append(f"молоко {action['milk']} %")
+        if action.get("two_cups"):
+            parts.append("две чашки")
+        if "strength" in action:
+            parts.append(f"крепость {action['strength']}")
+        if "aroma" in action:
+            parts.append(f"аромат {COFFEE_AROMA[action['aroma']]}")
+        return ", ".join(parts)
     return f"объявил: {action['message']}"
 
 

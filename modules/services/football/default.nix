@@ -94,7 +94,28 @@ in
           "kodi_password:${cfg.kodi.passwordFile}"
           "ha_token:${cfg.haTokenFile}"
         ];
+        ProtectSystem = "strict";
         ProtectHome = true;
+        PrivateTmp = true;
+        PrivateDevices = true;
+        NoNewPrivileges = true;
+        ProtectProc = "invisible";
+        ProtectKernelTunables = true;
+        ProtectKernelModules = true;
+        ProtectKernelLogs = true;
+        ProtectControlGroups = true;
+        ProtectClock = true;
+        ProtectHostname = true;
+        RestrictNamespaces = true;
+        RestrictRealtime = true;
+        LockPersonality = true;
+        SystemCallArchitectures = "native";
+        CapabilityBoundingSet = "";
+        InaccessiblePaths = [
+          "-/var/lib/home-assistant"
+          "-/run/secrets"
+          "-/etc/nixos"
+        ];
         RestrictAddressFamilies = [
           "AF_INET"
           "AF_INET6"

@@ -27,6 +27,18 @@ intents:
           - "закрой (дверь|проход|выход) на балкон"
         slots:
           lang: ru
+  FrogBalconyToggle:
+    data:
+      - sentences:
+          - "(балкон|дверь)"
+        slots:
+          lang: ru
+  FrogBlindsByTime:
+    data:
+      - sentences:
+          - "жалюзи"
+        slots:
+          lang: ru
   FrogCurtainsOpen:
     data:
       - sentences:
@@ -42,9 +54,16 @@ intents:
   FrogFloorHeatingOn:
     data:
       - sentences:
-          - "включи (тёплый|теплый) пол в {bathroom}"
+          - "включи (тёплый|теплый) пол в {bathroom} [на {heat_minutes}]"
+          - "включи на {heat_minutes} (тёплый|теплый) пол в {bathroom}"
         slots:
           lang: ru
+      - sentences:
+          - "включи (тёплый|теплый) пол в {bathroom} <no_limit>"
+          - "включи <no_limit> (тёплый|теплый) пол в {bathroom}"
+        slots:
+          lang: ru
+          heat_minutes: 0
   FrogFloorHeatingOff:
     data:
       - sentences:
@@ -54,9 +73,16 @@ intents:
   FrogTowelHeatOn:
     data:
       - sentences:
-          - "включи полотенцесушитель в {bathroom}"
+          - "включи полотенцесушитель в {bathroom} [на {heat_minutes}]"
+          - "включи на {heat_minutes} полотенцесушитель в {bathroom}"
         slots:
           lang: ru
+      - sentences:
+          - "включи полотенцесушитель в {bathroom} <no_limit>"
+          - "включи <no_limit> полотенцесушитель в {bathroom}"
+        slots:
+          lang: ru
+          heat_minutes: 0
   FrogTowelHeatOff:
     data:
       - sentences:
@@ -70,7 +96,31 @@ intents:
           - "сколько [сейчас] градусов в {room}"
         slots:
           lang: ru
+      - sentences:
+          - "(какая|сколько) [сейчас] температур(а|ы) на балконе"
+          - "сколько [сейчас] градусов на балконе"
+        slots:
+          lang: ru
+          room: balcony
+  FrogRoomHumidity:
+    data:
+      - sentences:
+          - "(какая|сколько) [сейчас] влажност(ь|и) в {room}"
+        slots:
+          lang: ru
+      - sentences:
+          - "(какая|сколько) [сейчас] влажност(ь|и) на балконе"
+        slots:
+          lang: ru
+          room: balcony
   # HA's own timer phrases answer "not supported" without a voice satellite; these go to Claude's voice jobs
+  # a house joke: only the single word, a longer sentence goes on as usual
+  FrogStart:
+    data:
+      - sentences:
+          - "начать"
+        slots:
+          lang: ru
   FrogTimer:
     data:
       - sentences:
@@ -78,9 +128,100 @@ intents:
           - "засеки {timer_text}"
         slots:
           lang: ru
+  # "Я сделал уборку в спальне": marks it as cleaned (script.cleaning_done). Without a place, the whole home
+  FrogCleaningDone:
+    data:
+      - sentences:
+          - "[(я|мы)] [только что] <cleaned> [в комнате] {clean_area}"
+        slots:
+          lang: ru
+      - sentences:
+          - "(я|мы) [только что] <cleaned>"
+        slots:
+          lang: ru
+          clean_area: all
+  # "Стиралка разгружена": marks the washing machine and the dryer as unloaded (script.laundry_unloaded)
+  FrogTvVolumeBig:
+    data:
+      - sentences:
+          - "[сделай] [(потише|погромче)] {volume_direction} [на телевизоре]"
+        slots:
+          lang: ru
+          steps: 7
+      - sentences:
+          - "[сделай] (сильно|намного|гораздо|очень) {volume_direction} [на телевизоре]"
+        slots:
+          lang: ru
+          steps: 15
+  FrogLaundryUnloaded:
+    data:
+      - sentences:
+          - "[(я|мы)] [уже] <unload> <laundry_object>"
+          - "<laundry_object> [уже] <unload>"
+          - "[(я|мы)] [уже] <take> (бельё|белье) [из <laundry_from>]"
+          - "<laundry_subject> [уже] <unloaded>"
+        slots:
+          lang: ru
 lists:
+  volume_direction:
+    values:
+      - in: тише
+        out: down
+      - in: громче
+        out: up
+  clean_area:
+    values:
+      - in: "(во (всём|всем) доме|во всей квартире|везде)"
+        out: all
+      - in: "в спальне"
+        out: bedroom
+      - in: "в (гостиной|гостинной|зале)"
+        out: living_room
+      - in: "в (кабинете|офисе)"
+        out: office
+      - in: "в (прихожей|коридоре)"
+        out: hall
+      - in: "в (большой ванной|мастер ванной|мастер санузле)"
+        out: master_bathroom
+      - in: "в (гостевой ванной|гостевом санузле)"
+        out: guest_bathroom
+      - in: "на кухне"
+        out: kitchen
+      - in: "(у|возле|вокруг) стола"
+        out: around_the_table
+      - in: "(у|возле) дивана"
+        out: couch
   timer_text:
     wildcard: true
+  # Other lengths go to Claude, which makes a voice job
+  heat_minutes:
+    values:
+      - in: "(10|десять) минут"
+        out: 10
+      - in: "(15|пятнадцать) минут"
+        out: 15
+      - in: "(20|двадцать) минут"
+        out: 20
+      - in: "(полчаса|30 минут|тридцать минут)"
+        out: 30
+      - in: "(40|сорок) минут"
+        out: 40
+      - in: "(45|сорок пять) минут"
+        out: 45
+      - in: "(час|1 час|один час)"
+        out: 60
+      - in: "(полтора часа|90 минут|1,5 часа)"
+        out: 90
+      - in: "(2|два) часа"
+        out: 120
+      - in: "(3|три) часа"
+        out: 180
+      - in: "(4|четыре) часа"
+        out: 240
+      - in: "(5|пять) часов"
+        out: 300
+      - in: "(6|шесть) часов"
+        out: 360
   bathroom:
     values:
       - in: "(гостевом санузле|гостевой ванной)"
@@ -93,3 +234,16 @@ lists:
         out: bedroom
       - in: "(прихожей|коридоре)"
         out: hall
+      - in: "(гостиной|гостинной)"
+        out: living_room
+      - in: "(большой ванной|мастер ванной|мастер санузле)"
+        out: master_bathroom
+expansion_rules:
+  laundry_object: "(стиралку|стиральную (машину|машинку)|машинку|сушилку|сушильную (машину|машинку)|бельё|белье)"
+  laundry_subject: "(стиралка|стиральная (машина|машинка)|машинка|сушилка|сушильная (машина|машинка)|бельё|белье)"
+  laundry_from: "(стиралки|стиральной (машины|машинки)|машинки|сушилки|сушильной (машины|машинки))"
+  unload: "(разгрузил|разгрузила|разгрузили|выгрузил|выгрузила|выгрузили)"
+  take: "(достал|достала|достали|вытащил|вытащила|вытащили|забрал|забрала|забрали)"
+  unloaded: "(разгружена|разгружено|разгружен|разгружены|выгружена|выгружено|выгружены)"
+  cleaned: "((сделал|сделала|сделали|закончил|закончила|закончили) уборку|убрал|убрала|убрали|убрался|убралась|убрались)"
+  no_limit: "(без ограничения [по] времени|без ограничений [по времени]|без лимита [времени]|без таймера|без аренды|пока не выключу)"

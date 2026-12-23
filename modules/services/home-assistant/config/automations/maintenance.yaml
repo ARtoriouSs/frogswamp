@@ -1,0 +1,23 @@
+# The first snowboard service dates, once (input_boolean.snowboard_dates_ready). After that the Maintenance tab sets them
+- id: repo_snowboard_first_dates
+  alias: "Maintenance: first snowboard dates"
+  triggers:
+    - trigger: homeassistant
+      event: start
+    - trigger: event
+      event_type: automation_reloaded
+  conditions:
+    - condition: state
+      entity_id: input_boolean.snowboard_dates_ready
+      state: "off"
+  actions:
+    - action: input_datetime.set_datetime
+      target:
+        entity_id:
+          - input_datetime.snowboard_edges_sharpened
+          - input_datetime.snowboard_waxed
+      data:
+        date: "2024-02-01"
+    - action: input_boolean.turn_on
+      target:
+        entity_id: input_boolean.snowboard_dates_ready

@@ -1,6 +1,18 @@
 # English versions of custom_sentences/ru/voice.yaml, same intents and actions (packages/voice_intents.yaml)
 language: en
 intents:
+  FrogTvVolumeBig:
+    data:
+      - sentences:
+          - "(make it|turn it) {volume_direction}"
+        slots:
+          lang: en
+          steps: 7
+      - sentences:
+          - "(make it|turn it) (much|way|a lot) {volume_direction}"
+        slots:
+          lang: en
+          steps: 15
   FrogBlindsOpen:
     data:
       - sentences:
@@ -25,6 +37,18 @@ intents:
           - "close [the] (balcony door|door to the balcony|way to the balcony)"
         slots:
           lang: en
+  FrogBalconyToggle:
+    data:
+      - sentences:
+          - "[the] (balcony|door)"
+        slots:
+          lang: en
+  FrogBlindsByTime:
+    data:
+      - sentences:
+          - "[the] blinds"
+        slots:
+          lang: en
   FrogCurtainsOpen:
     data:
       - sentences:
@@ -40,10 +64,16 @@ intents:
   FrogFloorHeatingOn:
     data:
       - sentences:
-          - "(turn|switch) on [the] <floor_heating> in the {bathroom}"
-          - "(turn|switch) [the] <floor_heating> on in the {bathroom}"
+          - "(turn|switch) on [the] <floor_heating> in the {bathroom} [for {heat_minutes}]"
+          - "(turn|switch) [the] <floor_heating> on in the {bathroom} [for {heat_minutes}]"
         slots:
           lang: en
+      - sentences:
+          - "(turn|switch) on [the] <floor_heating> in the {bathroom} <no_limit>"
+          - "(turn|switch) [the] <floor_heating> on in the {bathroom} <no_limit>"
+        slots:
+          lang: en
+          heat_minutes: 0
   FrogFloorHeatingOff:
     data:
       - sentences:
@@ -54,10 +84,16 @@ intents:
   FrogTowelHeatOn:
     data:
       - sentences:
-          - "(turn|switch) on [the] <towel_heater> in the {bathroom}"
-          - "(turn|switch) [the] <towel_heater> on in the {bathroom}"
+          - "(turn|switch) on [the] <towel_heater> in the {bathroom} [for {heat_minutes}]"
+          - "(turn|switch) [the] <towel_heater> on in the {bathroom} [for {heat_minutes}]"
         slots:
           lang: en
+      - sentences:
+          - "(turn|switch) on [the] <towel_heater> in the {bathroom} <no_limit>"
+          - "(turn|switch) [the] <towel_heater> on in the {bathroom} <no_limit>"
+        slots:
+          lang: en
+          heat_minutes: 0
   FrogTowelHeatOff:
     data:
       - sentences:
@@ -72,15 +108,112 @@ intents:
           - "how (warm|cold|hot) is [it in] the {room}"
         slots:
           lang: en
+      - sentences:
+          - "(what is|what's) the temperature on the balcony"
+          - "how (warm|cold|hot) is it on the balcony"
+        slots:
+          lang: en
+          room: balcony
+  FrogRoomHumidity:
+    data:
+      - sentences:
+          - "(what is|what's) the humidity in the {room}"
+          - "how humid is it in the {room}"
+        slots:
+          lang: en
+      - sentences:
+          - "(what is|what's) the humidity on the balcony"
+          - "how humid is it on the balcony"
+        slots:
+          lang: en
+          room: balcony
   FrogTimer:
     data:
       - sentences:
           - "(set|start) [a] timer {timer_text}"
         slots:
           lang: en
+  # "I cleaned the bedroom": marks it as cleaned (script.cleaning_done). Without a place, the whole home
+  FrogCleaningDone:
+    data:
+      - sentences:
+          - "[I|we] [just] <cleaned> [in] [the] {clean_area}"
+        slots:
+          lang: en
+      - sentences:
+          - "(I|we) [just] <cleaned>"
+        slots:
+          lang: en
+          clean_area: all
+  # "The washing machine is unloaded": marks the washing machine and the dryer as unloaded (script.laundry_unloaded)
+  FrogLaundryUnloaded:
+    data:
+      - sentences:
+          - "[I|we] [just|already] (unloaded|emptied) the <laundry>"
+          - "[I|we] [just|already] took the laundry out [of the <laundry>]"
+          - "[the] <laundry> is [already] (unloaded|empty)"
+        slots:
+          lang: en
 lists:
+  volume_direction:
+    values:
+      - in: "(quieter|down)"
+        out: down
+      - in: "(louder|up)"
+        out: up
+  clean_area:
+    values:
+      - in: "(whole (home|house|apartment|flat)|everywhere)"
+        out: all
+      - in: "bedroom"
+        out: bedroom
+      - in: "living room"
+        out: living_room
+      - in: "office"
+        out: office
+      - in: "(hall|hallway|corridor)"
+        out: hall
+      - in: "(master bathroom|main bathroom)"
+        out: master_bathroom
+      - in: "(guest bathroom|guest toilet)"
+        out: guest_bathroom
+      - in: "kitchen"
+        out: kitchen
+      - in: "around the table"
+        out: around_the_table
+      - in: "(around the couch|couch|sofa)"
+        out: couch
   timer_text:
     wildcard: true
+  # Other lengths go to Claude, which makes a voice job
+  heat_minutes:
+    values:
+      - in: "(10|ten) minutes"
+        out: 10
+      - in: "(15|fifteen) minutes"
+        out: 15
+      - in: "(20|twenty) minutes"
+        out: 20
+      - in: "(half an hour|30 minutes|thirty minutes)"
+        out: 30
+      - in: "(40|forty) minutes"
+        out: 40
+      - in: "(45|forty five) minutes"
+        out: 45
+      - in: "(an hour|1 hour|one hour)"
+        out: 60
+      - in: "(an hour and a half|90 minutes|1.5 hours)"
+        out: 90
+      - in: "(2|two) hours"
+        out: 120
+      - in: "(3|three) hours"
+        out: 180
+      - in: "(4|four) hours"
+        out: 240
+      - in: "(5|five) hours"
+        out: 300
+      - in: "(6|six) hours"
+        out: 360
   bathroom:
     values:
       - in: "(guest bathroom|guest toilet)"
@@ -93,6 +226,13 @@ lists:
         out: bedroom
       - in: "(hall|hallway|corridor)"
         out: hall
+      - in: "living room"
+        out: living_room
+      - in: "(master bathroom|main bathroom)"
+        out: master_bathroom
 expansion_rules:
+  laundry: "(washing machine|washer|dryer|tumble dryer|laundry)"
+  cleaned: "(cleaned [up]|tidied [up]|(did|have done|finished) the cleaning)"
+  no_limit: "(without a time limit|with no time limit|without a timer|without a lease|until I turn it off)"
   floor_heating: "(floor heating|heated floor|underfloor heating)"
   towel_heater: "(towel heater|towel warmer|towel rail|heated towel rail)"

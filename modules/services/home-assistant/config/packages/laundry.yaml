@@ -1,0 +1,143 @@
+# The washing machine's cycle from its plug's power (SONOFF S60). Running while it draws more than 10 W; it
+# ends after 10 min at low power, so the short pauses of a wash don't end it. A run of 15 min or more
+# (25 min with those 10) counts as a finished wash, see automations/laundry.yaml for the reminder. Not unloaded
+# within 36 h of its finish, it counts as unloaded.
+# script.laundry_unloaded (Unloaded button, voice, a Telegram reply) marks both machines as unloaded now
+input_datetime:
+  laundry_unloaded:
+    name: Laundry unloaded
+    icon: mdi:basket-check
+    has_date: true
+    has_time: true
+
+input_select:
+  # The range of the laundry charts on the Appliances and Maintenance tabs
+  laundry_range:
+    name: Laundry chart range
+    icon: mdi:calendar-range
+    options:
+      - Day
+      - Week
+      - Month
+      - 3 months
+      - Year
+    initial: Month
+
+template:
+  - binary_sensor:
+      - name: Washing machine running
+        unique_id: repo_washing_machine_running
+        default_entity_id: binary_sensor.washing_machine_running
+        device_class: running
+        icon: mdi:washing-machine
+        state: "{{ states('sensor.master_bathroom_washing_machine_smart_plug_power') | float(0) > 10 }}"
+        availability: "{{ has_value('switch.master_bathroom_washing_machine_smart_plug') }}"
+        delay_on: "00:00:30"
+        delay_off: "00:10:00"
+      # The dryer's cycle the same way, for Arm mode and its reminder
+      - name: Dryer running
+        unique_id: repo_dryer_running
+        default_entity_id: binary_sensor.dryer_running
+        device_class: running
+        icon: mdi:tumble-dryer
+        state: "{{ states('sensor.master_bathroom_dryer_smart_plug_power') | float(0) > 10 }}"
+        availability: "{{ has_value('switch.master_bathroom_dryer_smart_plug') }}"
+        delay_on: "00:00:30"
+        delay_off: "00:10:00"
+      # One session, with pauses of up to 10 min, for the counters at the end of this file
+      - name: Washing session
+        unique_id: repo_washing_session
+        default_entity_id: binary_sensor.washing_session
+        icon: mdi:washing-machine
+        availability: "{{ has_value('binary_sensor.washing_machine_running') }}"
+        state: "{{ is_state('binary_sensor.washing_machine_running', 'on') }}"
+        delay_off: "00:10:00"
+      - name: Drying session
+        unique_id: repo_drying_session
+        default_entity_id: binary_sensor.drying_session
+        icon: mdi:tumble-dryer
+        availability: "{{ has_value('binary_sensor.dryer_running') }}"
+        state: "{{ is_state('binary_sensor.dryer_running', 'on') }}"
+        delay_off: "00:10:00"
+      # A finished run nobody has unloaded yet. machines: washing_machine, dryer
+      - name: Laundry to unload
+        unique_id: repo_laundry_to_unload
+        default_entity_id: binary_sensor.laundry_to_unload
+        icon: mdi:basket-unfill
+        # A finish more than 36 h ago counts as unloaded; the next run's finish starts the 36 h again
+        state: >-
+          {% set unloaded = [state_attr('input_datetime.laundry_unloaded', 'timestamp') or 0, as_timestamp(now()) - 36 * 3600] | max %}
+          {{ (is_state('binary_sensor.washing_machine_running', 'off') and as_timestamp(states('sensor.washing_machine_finished'), 0) > unloaded)
+             or (is_state('binary_sensor.dryer_running', 'off') and as_timestamp(states('sensor.dryer_finished'), 0) > unloaded) }}
+        attributes:
+          machines: >-
+            {% set unloaded = [state_attr('input_datetime.laundry_unloaded', 'timestamp') or 0, as_timestamp(now()) - 36 * 3600] | max %}
+            {% set ns = namespace(machines=[]) %}
+            {% for machine in ['washing_machine', 'dryer'] %}
+              {% if is_state('binary_sensor.' ~ machine ~ '_running', 'off')
+                    and as_timestamp(states('sensor.' ~ machine ~ '_finished'), 0) > unloaded %}
+                {% set ns.machines = ns.machines + [machine] %}
+              {% endif %}
+            {% endfor %}
+            {{ ns.machines }}
+
+  # When the last wash ended (the power went low, so 10 min before running turned off). Kept over restarts
+  - triggers:
+      - trigger: state
+        entity_id: binary_sensor.washing_machine_running
+        from: "on"
+        to: "off"
+    conditions:
+      - "{{ trigger.to_state.last_changed - trigger.from_state.last_changed >= timedelta(minutes=25) }}"
+    sensor:
+      - name: Washing machine finished
+        unique_id: repo_washing_machine_finished
+        default_entity_id: sensor.washing_machine_finished
+        device_class: timestamp
+        icon: mdi:washing-machine-alert
+        state: "{{ (trigger.to_state.last_changed - timedelta(minutes=10)).isoformat() }}"
+
+  # When the last drying ended, the same way
+  - triggers:
+      - trigger: state
+        entity_id: binary_sensor.dryer_running
+        from: "on"
+        to: "off"
+    conditions:
+      - "{{ trigger.to_state.last_changed - trigger.from_state.last_changed >= timedelta(minutes=25) }}"
+    sensor:
+      - name: Dryer finished
+        unique_id: repo_dryer_finished
+        default_entity_id: sensor.dryer_finished
+        device_class: timestamp
+        icon: mdi:tumble-dryer-alert
+        state: "{{ (trigger.to_state.last_changed - timedelta(minutes=10)).isoformat() }}"
+
+  # The sessions, only grow, for the days of the laundry chart older than the raw states (like packages/kalik.yaml)
+  - triggers:
+      - trigger: state
+        entity_id: binary_sensor.washing_session
+        from: "off"
+        to: "on"
+        id: washing
+      - trigger: state
+        entity_id: binary_sensor.drying_session
+        from: "off"
+        to: "on"
+        id: drying
+      - trigger: homeassistant
+        event: start
+        id: start
+    sensor:
+      - name: Washing sessions
+        unique_id: repo_washing_sessions
+        default_entity_id: sensor.washing_sessions
+        icon: mdi:counter
+        state_class: total_increasing
+        state: "{{ this.state | int(0) + (1 if trigger.id == 'washing' else 0) }}"
+      - name: Drying sessions
+        unique_id: repo_drying_sessions
+        default_entity_id: sensor.drying_sessions
+        icon: mdi:counter
+        state_class: total_increasing
+        state: "{{ this.state | int(0) + (1 if trigger.id == 'drying' else 0) }}"

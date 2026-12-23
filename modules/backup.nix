@@ -19,6 +19,7 @@ let
     "/var/lib/radarr"
     "/var/lib/sonarr"
     "/var/lib/private/prowlarr"
+    "/var/lib/private/seerr"
     "/var/lib/bazarr"
     "/var/lib/matter-server"
     "/var/lib/music-assistant"
@@ -34,6 +35,7 @@ let
     "/var/lib/radarr/.config/Radarr/radarr.db"
     "/var/lib/sonarr/.config/NzbDrone/sonarr.db"
     "/var/lib/private/prowlarr/prowlarr.db"
+    "/var/lib/private/seerr/db/db.sqlite3"
     "/var/lib/bazarr/db/bazarr.db"
   ];
   # Service users whose state dirs get re-owned after restore (UIDs differ on a fresh install)
@@ -60,6 +62,7 @@ let
     "radarr"
     "sonarr"
     "prowlarr"
+    "seerr"
     "bazarr"
     "podman-matter-server"
     "podman-music-assistant"
@@ -101,6 +104,8 @@ let
       "/var/lib/home-assistant/deps"
       "/var/lib/home-assistant/tts"
       "/var/lib/home-assistant/*.log*"
+      # HA's own daily backups: encrypted tars that restic can't dedupe, and restic already has the same state
+      "/var/lib/home-assistant/backups"
       "/var/lib/jellyfin/transcodes"
       # Arr caches and their own backups: re-creatable, often large
       "/var/lib/radarr/.config/Radarr/MediaCover"
@@ -112,6 +117,8 @@ let
       "/var/lib/private/prowlarr/Backups"
       "/var/lib/private/prowlarr/logs"
       "/var/lib/bazarr/log"
+      "/var/lib/private/seerr/logs"
+      "/var/lib/private/seerr/cache"
       # log databases: copied live they can be inconsistent, and the apps create new ones
       "/var/lib/radarr/.config/Radarr/logs.db*"
       "/var/lib/sonarr/.config/NzbDrone/logs.db*"
@@ -131,9 +138,11 @@ let
     initialize = true;
     createWrapper = true;
     pruneOpts = [
-      "--keep-daily 7"
-      "--keep-weekly 4"
-      "--keep-monthly 6"
+      # one retention for all snapshots, not one per path set: the paths change when a service is added
+      "--group-by host"
+      "--keep-daily 5"
+      "--keep-weekly 2"
+      "--keep-monthly 3"
     ];
     timerConfig = {
       OnCalendar = "03:30";

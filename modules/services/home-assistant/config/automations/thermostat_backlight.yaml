@@ -1,43 +1,53 @@
-# Thermostat screens: dim 1 h after bedtime, back at wakeup. Vacation keeps them off (automations/modes.yaml)
+# Thermostat screens: dim and back at the times picked on the Schedule tab (1 h after the actual bedtime, sensor.actual_bedtime, and at wakeup by default). Vacation keeps them off (automations/modes.yaml), and so does nobody home
 - id: repo_thermostat_backlight_schedule
   alias: "Thermostat screens: night and day brightness"
   mode: queued
   triggers:
     - trigger: time
       id: wakeup
-      at:
-        entity_id: sensor.wakeup
+      at: sensor.time_screens_bright
     - trigger: time
-      id: night_workday
-      at:
-        entity_id: input_datetime.bedtime_workday
-        offset: "01:00:00"
-    - trigger: time
-      id: night_weekend
-      at:
-        entity_id: input_datetime.bedtime_weekend
-        offset: "01:00:00"
+      id: night
+      at: sensor.time_screens_dim
+  conditions:
+    - condition: state
+      entity_id:
+        - input_boolean.vacation
+        - input_boolean.nobody_home
+      state: "off"
+  actions:
+    - action: script.thermostat_backlight_set
+      data:
+        level: "{{ 'night' if trigger.id == 'night' else 'day' }}"
+
+# Off at the Vacation level while nobody is home. Back at day or night brightness, whichever time comes next tells
+# which one is now. Vacation keeps them off, its own end brings them back
+- id: repo_thermostat_backlight_nobody_home
+  alias: "Thermostat screens: off while nobody is home"
+  mode: queued
+  triggers:
+    - trigger: state
+      entity_id: input_boolean.nobody_home
+      from:
+        - "off"
+        - "on"
+      to:
+        - "off"
+        - "on"
   conditions:
     - condition: state
       entity_id: input_boolean.vacation
       state: "off"
   actions:
-    # Same choice of the night as in floor_warming.yaml
-    - if: "{{ 'night' in trigger.id }}"
-      then:
-        - action: workday.check_date
-          target:
-            entity_id: binary_sensor.workday_sensor_pl
-          data:
-            check_date: "{{ (now() - timedelta(hours=12)).date() + timedelta(days=1) }}"
-          response_variable: workday
-        - condition: template
-          value_template: >-
-            {{ (workday['binary_sensor.workday_sensor_pl'].workday and is_state('binary_sensor.day_off_next_day', 'off'))
-               == trigger.id.endswith('workday') }}
+    - variables:
+        night_now: >-
+          {% set dim_at = states('sensor.time_screens_dim') | as_datetime(none) %}
+          {% set bright_at = states('sensor.time_screens_bright') | as_datetime(none) %}
+          {{ dim_at is not none and bright_at is not none and bright_at < dim_at }}
     - action: script.thermostat_backlight_set
       data:
-        level: "{{ 'night' if 'night' in trigger.id else 'day' }}"
+        level: >-
+          {{ 'vacation' if trigger.to_state.state == 'on' else ('night' if night_now else 'day') }}
 
 # HA restores the levels after that, so changes on the Light & media tab stay. Only a fresh install has all four at 0
 - id: repo_thermostat_backlight_first_values

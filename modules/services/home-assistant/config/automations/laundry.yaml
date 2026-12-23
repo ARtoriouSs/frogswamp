@@ -1,0 +1,66 @@
+# A finished wash or drying (packages/laundry.yaml). Who gets it is set on the Notifications tab, but only the ones
+# at home get it while someone is home. Once more after 1 h, unless the machine has started again by then or someone
+# marked the laundry as unloaded (script.laundry_unloaded: the Unloaded button, the push button, voice, a Telegram reply)
+- id: repo_laundry_washing_machine_finished
+  alias: "Laundry: washing machine or dryer finished"
+  description: Reminds to unload the washing machine or the dryer, again after 1 hour unless it was unloaded
+  mode: parallel
+  triggers:
+    - trigger: state
+      entity_id: sensor.washing_machine_finished
+      id: washing_machine
+    - trigger: state
+      entity_id: sensor.dryer_finished
+      id: dryer
+  # Only a new finish, not the value restored after a restart
+  conditions:
+    - "{{ trigger.to_state.state | as_datetime(none) is not none and now() - (trigger.to_state.state | as_datetime) < timedelta(minutes=15) }}"
+  variables:
+    machine: >-
+      {{ {'washing_machine': {'title': 'Стирка закончилась', 'id': 'laundry_finished', 'tag': 'washing-machine-finished',
+                              'running': 'binary_sensor.washing_machine_running'},
+          'dryer': {'title': 'Сушка закончилась', 'id': 'dryer_finished', 'tag': 'dryer-finished',
+                    'running': 'binary_sensor.dryer_running'}}[trigger.id] }}
+    finished: "{{ as_timestamp(trigger.to_state.state) }}"
+  actions:
+    - repeat:
+        count: 2
+        sequence:
+          - if: "{{ (state_attr('input_datetime.laundry_unloaded', 'timestamp') or 0) > finished }}"
+            then:
+              - stop: Already unloaded
+          - variables:
+              message: >-
+                {{ 'Пора разгрузить' if repeat.first else 'Всё ещё ждёт разгрузки, готово с '
+                   ~ as_local(as_datetime(trigger.to_state.state)).strftime('%H:%M') }}
+          - action: script.send_notification
+            data:
+              id: "{{ machine.id }}"
+              title: "{{ machine.title }}"
+              message: "{{ message }}"
+              home_only: true
+              reply_script: script.laundry_unloaded
+              data:
+                tag: "{{ machine.tag }}"
+                actions:
+                  - action: LAUNDRY_UNLOADED
+                    title: Разгружено
+          - if: "{{ repeat.first }}"
+            then:
+              - wait_template: >-
+                  {{ is_state(machine.running, 'on')
+                     or (state_attr('input_datetime.laundry_unloaded', 'timestamp') or 0) > finished }}
+                timeout: "01:00:00"
+              - if: "{{ wait.completed }}"
+                then:
+                  - stop: The machine started again or was unloaded
+
+- id: repo_laundry_unloaded_from_push
+  alias: "Laundry: unloaded from the push"
+  triggers:
+    - trigger: event
+      event_type: mobile_app_notification_action
+      event_data:
+        action: LAUNDRY_UNLOADED
+  actions:
+    - action: script.laundry_unloaded

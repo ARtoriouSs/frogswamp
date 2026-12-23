@@ -5,23 +5,141 @@ timer:
     duration: "00:30:00"
     restore: true
 
+input_select:
+  # Each chart on the Appliances tab has its own range: the desk standing hours and the fridge targets
+  desk_chart_range:
+    name: Desk chart range
+    icon: mdi:calendar-range
+    options:
+      - Day
+      - Week
+      - Month
+      - 3 months
+      - Year
+    initial: Week
+  fridge_chart_range:
+    name: Fridge chart range
+    icon: mdi:calendar-range
+    options:
+      - Day
+      - Week
+      - Month
+    initial: Week
+
+input_number:
+  # The lease of the Desk up button (script.desk_up_for), set with its arrows: 0 = no lease. Back to 0 after each press
+  desk_up_minutes:
+    name: Desk up lease
+    icon: mdi:timer-arrow-up
+    min: 0
+    max: 240
+    step: 10
+    initial: 0
+    unit_of_measurement: min
+    mode: box
+
 input_boolean:
   # On from the start of a lease until the desk is sent down, so a lease can end later:
-  # after a restart, or when Aleksander is back home
+  # after a restart, or when Alexander is back home
   desk_lease_run:
     name: Desk lease run
     icon: mdi:timer-outline
   desk_location_paused:
     name: Desk location rule paused
     icon: mdi:map-marker-off
+  # Standing breaks (automations/desk.yaml), set on the Schedule tab: on/off, start and length of each.
+  # No initial, so HA keeps what is set there. The first start sets 09:00, 11:00 (both off), 13:00, 15:00, 17:00, 30 min
+  desk_breaks_ready:
+    name: Standing breaks set up
+    icon: mdi:check
+  desk_break_1:
+    name: Standing break 1
+    icon: mdi:desk
+  desk_break_2:
+    name: Standing break 2
+    icon: mdi:desk
+  desk_break_3:
+    name: Standing break 3
+    icon: mdi:desk
+  desk_break_4:
+    name: Standing break 4
+    icon: mdi:desk
+  desk_break_5:
+    name: Standing break 5
+    icon: mdi:desk
 
-# Only Aleksander's location counts, nobody else uses the desk. Like in the presence automations,
-# unknown and unavailable don't count as away
+# Start and length of each standing break. A length is kept from 10 min to 4 h
+input_datetime:
+  desk_break_1_start:
+    name: Standing break 1 start
+    icon: mdi:clock-start
+    has_date: false
+    has_time: true
+  desk_break_1_length:
+    name: Standing break 1 length
+    icon: mdi:timer-outline
+    has_date: false
+    has_time: true
+  desk_break_2_start:
+    name: Standing break 2 start
+    icon: mdi:clock-start
+    has_date: false
+    has_time: true
+  desk_break_2_length:
+    name: Standing break 2 length
+    icon: mdi:timer-outline
+    has_date: false
+    has_time: true
+  desk_break_3_start:
+    name: Standing break 3 start
+    icon: mdi:clock-start
+    has_date: false
+    has_time: true
+  desk_break_3_length:
+    name: Standing break 3 length
+    icon: mdi:timer-outline
+    has_date: false
+    has_time: true
+  desk_break_4_start:
+    name: Standing break 4 start
+    icon: mdi:clock-start
+    has_date: false
+    has_time: true
+  desk_break_4_length:
+    name: Standing break 4 length
+    icon: mdi:timer-outline
+    has_date: false
+    has_time: true
+  desk_break_5_start:
+    name: Standing break 5 start
+    icon: mdi:clock-start
+    has_date: false
+    has_time: true
+  desk_break_5_length:
+    name: Standing break 5 length
+    icon: mdi:timer-outline
+    has_date: false
+    has_time: true
+
+# Only Alexander's location counts, nobody else uses the desk. binary_sensor.alexander_away waits 5 min on a
+# zone change, and unknown and unavailable don't count as away
 template:
+  # The Desk up button's line: the lease picked for the next press, and when a running one ends
+  - sensor:
+      - name: Desk up lease
+        unique_id: repo_desk_up_lease
+        default_entity_id: sensor.desk_up_lease
+        icon: mdi:timer-arrow-up
+        state: >-
+          {% set minutes = states('input_number.desk_up_minutes') | int(0) %}
+          {% set next = 'No lease' if minutes == 0 else 'For ' ~ minutes ~ ' min' %}
+          {% if is_state('timer.desk_lease', 'active') %}Down at {{ as_timestamp(state_attr('timer.desk_lease', 'finishes_at'), 0) | timestamp_custom('%H:%M') }} · {{ next }}
+          {% else %}{{ next }}
+          {% endif %}
   - binary_sensor:
       - name: Desk automations allowed
         unique_id: repo_desk_automations_allowed
         icon: mdi:desk
         state: >-
           {{ is_state('input_boolean.desk_location_paused', 'on')
-             or states('person.aleksander_cieslowski') in ['home', 'unknown', 'unavailable'] }}
+             or not is_state('binary_sensor.alexander_away', 'on') }}

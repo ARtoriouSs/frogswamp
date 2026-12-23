@@ -65,19 +65,6 @@ def _times(event, tz):
     )
 
 
-def clip_to_hours(start, end, tz, day_start, day_end):
-    """The parts of a meeting inside the allowed hours, one for each day it covers"""
-    parts = []
-    day = start.astimezone(tz).date()
-    while dt.datetime.combine(day, day_start, tz) < end:
-        part_start = max(start, dt.datetime.combine(day, day_start, tz))
-        part_end = min(end, dt.datetime.combine(day, day_end, tz))
-        if part_start < part_end:
-            parts.append((part_start, part_end))
-        day += dt.timedelta(days=1)
-    return parts
-
-
 def _is_out_of_office(event, email):
     title = re.sub(r"[\s-]+", "", str(event.get("SUMMARY", ""))).lower()
     if title != "outofoffice" or str(event.get("STATUS", "")).upper() == "CANCELLED":
@@ -98,7 +85,7 @@ def _whole_days(event, tz):
     return [start + dt.timedelta(days=offset) for offset in range((end - start).days)]
 
 
-def meetings(feed, email, now, tz, day_start, day_end):
+def meetings(feed, email, now, tz):
     email = email.strip().lower()
     calendar = icalendar.Calendar.from_ical(feed)
     # Expanding the repeats also applies changes to a single meeting of a series, e.g. declining just that one
@@ -113,19 +100,17 @@ def meetings(feed, email, now, tz, day_start, day_end):
         if not counts_as_meeting(event, email):
             continue
         times = _times(event, tz)
-        if times is None:
+        if times is None or times[0].astimezone(tz).date() in away:
             continue
-        for start, end in clip_to_hours(*times, tz, day_start, day_end):
-            if start.astimezone(tz).date() in away:
-                continue
-            found.append(
-                {
-                    "uid": f"{event.get('UID', '')}|{start.isoformat()}",
-                    "start": start.astimezone(dt.timezone.utc),
-                    "end": end.astimezone(dt.timezone.utc),
-                    "title": str(event.get("SUMMARY", "")).strip() or "Busy",
-                }
-            )
+        start, end = times
+        found.append(
+            {
+                "uid": f"{event.get('UID', '')}|{start.isoformat()}",
+                "start": start.astimezone(dt.timezone.utc),
+                "end": end.astimezone(dt.timezone.utc),
+                "title": str(event.get("SUMMARY", "")).strip() or "Busy",
+            }
+        )
     return found
 
 
@@ -154,9 +139,9 @@ def read_feed(url):
         return response.read()
 
 
-def refresh(url, email, output, tz, day_start, day_end):
+def refresh(url, email, output, tz):
     now = dt.datetime.now(dt.timezone.utc)
-    found = meetings(read_feed(url), email, now, tz, day_start, day_end)
+    found = meetings(read_feed(url), email, now, tz)
     temp = output.with_suffix(".tmp")
     temp.write_bytes(render(found, now))
     os.replace(temp, output)
@@ -224,8 +209,6 @@ def main():
     parser.add_argument("--state-dir", required=True, type=pathlib.Path)
     parser.add_argument("--port", required=True, type=int)
     parser.add_argument("--timezone", required=True)
-    parser.add_argument("--day-start", required=True, type=dt.time.fromisoformat)
-    parser.add_argument("--day-end", required=True, type=dt.time.fromisoformat)
     args = parser.parse_args()
     logging.basicConfig(level=logging.INFO, format="%(levelname)s %(message)s")
 
@@ -233,7 +216,7 @@ def main():
     email = (args.credentials / "email").read_text().strip()
     output = args.state_dir / "work-meetings.ics"
     tz = zoneinfo.ZoneInfo(args.timezone)
-    reader = Reader(lambda: refresh(url, email, output, tz, args.day_start, args.day_end))
+    reader = Reader(lambda: refresh(url, email, output, tz))
     # The first copy, so HA finds one when it starts
     reader.asked()
     http.server.ThreadingHTTPServer(("127.0.0.1", args.port), make_handler(output, reader)).serve_forever()

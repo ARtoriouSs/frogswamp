@@ -6,8 +6,14 @@ homeassistant:
   latitude: !secret latitude
   longitude: !secret longitude
   elevation: 85
-  radius: 50
+  # Small like the Gym zone 97 m away, so a coarse fix at home doesn't land in the gym
+  radius: 30
   packages: !include_dir_named packages
+  # Mounted read-only in default.nix. Only images, video and audio show in the media browser
+  media_dirs:
+    inbox: /media/inbox
+    movies: /media/movies
+    shows: /media/shows
 
 automation manual: !include_dir_merge_list automations
 automation ui: !include automations.yaml
@@ -27,25 +33,86 @@ recorder:
       - sensor.energy_history_data
       # The whole car service log; Notion keeps the history
       - sensor.car_log
+      - sensor.assistant_usage_data
+      - sensor.notification_catalog
+      # Its own log of the last 150, HA restores it after a restart
+      - sensor.notification_history
+
+# States for the Home dashboard in Grafana (modules/services/monitoring), read by Prometheus every minute.
+# Charts use these entity ids, so a rename needs the dashboard updated too. No phone, health or car data
+prometheus:
+  filter:
+    include_domains:
+      - person
+      - cover
+      - vacuum
+    include_entity_globs:
+      - sensor.room_temperature_*
+      - sensor.room_target_now_*
+      - sensor.floor_target_*
+      - sensor.*_heating_today
+      - sensor.*_temperature_sensor_humidity
+      - sensor.*_refrigerator_f*_temperature
+      - sensor.*_power
+      - sensor.*_cost_month
+      - sensor.speedtest_*
+      - sensor.assistant_tokens*
+      - sensor.assistant_cost*
+      - sensor.*_trv_battery
+      - sensor.*_window_sensor_battery
+      - sensor.*_temperature_sensor_battery
+      - sensor.leak_sensor_*_battery
+      - sensor.*_offline_day
+      - binary_sensor.heating_*
+      - binary_sensor.*_window_sensor_contact
+    include_entities:
+      - sensor.outside_temperature
+      - sensor.outside_humidity
+      - sensor.home_temperature
+      - sensor.home_humidity
+      - sensor.living_room_temperature_screen_humidity
+      - sensor.living_room_temperature_screen_battery
+      - sensor.office_switch_battery
+      - sensor.roborock_qrevo_5ae_battery
+      - sensor.qbittorrent_download_speed
+      - sensor.qbittorrent_upload_speed
+      - binary_sensor.window_open_living_room
+      - binary_sensor.washing_machine_running
+      - binary_sensor.dryer_running
+      - binary_sensor.ps5_online
+    # an include glob wins over an exclude glob, so matches of the globs above are listed one by one
+    exclude_entities:
+      - person.guest
+      - sensor.audi_offline_day
 
 # The "frog:" icon set; www/ is mounted at /config/www/frogswamp, served as /local/frogswamp
 frontend:
   extra_module_url:
     - /local/frogswamp/icons.js
-    - /local/frogswamp/presence-sidebar.js?v=2
+    - /local/frogswamp/presence-sidebar.js?v=5
     # HA serves /local with a 31-day cache, so bump ?v= after a change or browsers keep the old file
-    - /local/frogswamp/tab-dividers.js?v=2
-    - /local/frogswamp/hint-card.js?v=2
+    - /local/frogswamp/tab-dividers.js?v=5
+    - /local/frogswamp/guest-landing.js
+    - /local/frogswamp/hint-card.js?v=3
+    - /local/frogswamp/vacation-dialog.js
     - /local/frogswamp/bar-card.js?v=6
+    # Cards of unavailable entities go grey with a red outline
+    - /local/frogswamp/unavailable-outline.js?v=1
     - /local/frogswamp/car-log-card.js?v=2
     - /local/frogswamp/calendar-resize.js
-    - /local/frogswamp/daily-chart.js?v=17
-    # Installed through HACS, its config is custom-sidebar-config.yaml
-    - /hacsfiles/custom-sidebar/custom-sidebar-plugin.js
+    - /local/frogswamp/blinds-card.js?v=6
+    - /local/frogswamp/coffee-history.js?v=1
+    - /local/frogswamp/slider-card.js?v=1
+    - /local/frogswamp/daily-chart.js?v=48
+    - /local/frogswamp/notification-settings.js?v=25
+    - /local/frogswamp/notification-history.js?v=1
+    # Installed through the Marketplace, its config is custom-sidebar-config.yaml. The -public file reads that file,
+    # the folder's custom-sidebar.js only waits for it
+    - /local/community/custom-sidebar/custom-sidebar-plugin-public.js
   themes: !include_dir_merge_named themes
 
+# The default dashboard stays in storage (the top-level `mode` option is gone from HA)
 lovelace:
-  mode: storage
   dashboards:
     main-yaml:
       mode: yaml

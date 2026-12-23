@@ -5,7 +5,7 @@ script:
     alias: Log food
     description: >-
       Writes one food or drink item to the nutrition log. Call it only when the owner says they ate or drank
-      something, never for a question about food. One call per item. Plain water: product "Вода", water_ml, kcal 0
+      something, or says yes to logging a coffee just made for them, never for a question about food. One call per item. Plain water: product "Вода", water_ml, kcal 0
     icon: mdi:food-apple
     mode: parallel
     fields:

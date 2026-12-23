@@ -1,0 +1,351 @@
+# The room number is looked up by name on each run: a new map or an edit of the rooms in the Roborock app can change it
+robot_clean_room:
+  alias: "Robot vacuum: clean a room"
+  description: >-
+    Sends the robot vacuum to clean one or more rooms now, in this order, with the current cleaning mode, mop route
+    and mop water. room is one of: Living room, Bedroom, Office, Hall, Master bathroom, Guest bathroom; more rooms
+    with commas between them, e.g. Office, Hall
+  icon: mdi:robot-vacuum
+  mode: single
+  fields:
+    room:
+      description: The room's name in the Roborock app, or several names with commas
+      required: true
+      example: Office
+      selector:
+        text:
+  sequence:
+    - action: roborock.get_maps
+      target:
+        entity_id: vacuum.roborock_qrevo_5ae
+      response_variable: found
+    - variables:
+        segments: >-
+          {% set ns = namespace(ids=[]) %}
+          {% for wanted in room.split(',') | map('trim') | reject('eq', '') %}
+            {% set inner = namespace(id=none) %}
+            {% for map in found['vacuum.roborock_qrevo_5ae'].maps %}
+              {% for id, name in map.rooms.items() if inner.id is none and name | lower == wanted | lower %}
+                {% set inner.id = id | int %}
+              {% endfor %}
+            {% endfor %}
+            {% if inner.id is not none and inner.id not in ns.ids %}{% set ns.ids = ns.ids + [inner.id] %}{% endif %}
+          {% endfor %}
+          {{ ns.ids }}
+        missing: >-
+          {% set ns = namespace(names=[]) %}
+          {% for wanted in room.split(',') | map('trim') | reject('eq', '') %}
+            {% set ns2 = namespace(hit=false) %}
+            {% for map in found['vacuum.roborock_qrevo_5ae'].maps %}
+              {% for id, name in map.rooms.items() if name | lower == wanted | lower %}{% set ns2.hit = true %}{% endfor %}
+            {% endfor %}
+            {% if not ns2.hit %}{% set ns.names = ns.names + [wanted] %}{% endif %}
+          {% endfor %}
+          {{ ns.names }}
+    - if: "{{ segments | count == 0 or missing | count > 0 }}"
+      then:
+        - stop: "The Roborock map has no room with one of these names"
+          error: true
+    - action: vacuum.send_command
+      target:
+        entity_id: vacuum.roborock_qrevo_5ae
+      data:
+        command: app_segment_clean
+        params:
+          - segments: "{{ segments }}"
+            repeat: 1
+
+# Start in the robot controls (Remote pop-up, Appliances tab): the rooms and zones picked there, or the whole home with none (packages/robot_vacuum.yaml). Rooms and
+# zones need different commands, so the zones go first and the rooms after the robot has finished them.
+# A zone is [x1, y1, x2, y2] in the robot's map (mm), read at two opposite corners with
+# roborock.get_vacuum_current_position: the robot's center, so the real edge is about 17 cm further out
+robot_clean_selected:
+  alias: "Robot vacuum: clean the picked rooms"
+  icon: mdi:robot-vacuum
+  mode: single
+  fields:
+    area_keys:
+      description: >-
+        Area keys to clean in place of the picked ones (script.robot_run_plan),
+        whole_home for all
+      example: "[kitchen]"
+      selector:
+        object:
+  variables:
+    zone_corners:
+      # The measured corners [22936, 18580, 24223, 22008], 20 cm wider on each side so it reaches the walls
+      kitchen: [22736, 18380, 24423, 22208]
+      # The Kitchen's second measured corner and the opposite one by the table
+      around_the_table: [21249, 20374, 22936, 22008]
+      # The measured corners [20367, 22268, 23305, 24187], 10 cm wider on each side
+      couch: [20267, 22168, 23405, 24287]
+  sequence:
+    - variables:
+        # The given areas, or the ones picked on the Hall and Remote tabs
+        picked: >-
+          {% set ns = namespace(keys=[]) %}
+          {% for key in ['living_room', 'bedroom', 'office', 'hall', 'master_bathroom', 'guest_bathroom']
+                        + zone_corners.keys() | list
+                if is_state('input_boolean.robot_area_' ~ key, 'on') %}
+            {% set ns.keys = ns.keys + [key] %}
+          {% endfor %}
+          {{ area_keys if area_keys | default([]) | count > 0 else ns.keys }}
+        rooms: >-
+          {% set ns = namespace(names=[]) %}
+          {% for key, name in [('living_room', 'Living room'), ('bedroom', 'Bedroom'), ('office', 'Office'), ('hall', 'Hall'),
+                               ('master_bathroom', 'Master bathroom'), ('guest_bathroom', 'Guest bathroom')]
+                if key in picked %}
+            {% set ns.names = ns.names + [name] %}
+          {% endfor %}
+          {{ ns.names | join(', ') }}
+        zones: >-
+          {% set ns = namespace(zones=[]) %}
+          {% for key, corners in zone_corners.items() if key in picked %}
+            {% set ns.zones = ns.zones + [corners + [1]] %}
+          {% endfor %}
+          {{ ns.zones }}
+    - if: "{{ 'whole_home' in picked or (rooms == '' and zones | count == 0) }}"
+      then:
+        - action: input_boolean.turn_on
+          target:
+            entity_id: input_boolean.robot_touches_blinds_zone
+        - action: vacuum.start
+          target:
+            entity_id: vacuum.roborock_qrevo_5ae
+        - stop: Whole home
+    - if: "{{ zones | count > 0 }}"
+      then:
+        # Only the zone by the table is near the blinds
+        - action: "input_boolean.turn_{{ 'on' if 'around_the_table' in picked else 'off' }}"
+          target:
+            entity_id: input_boolean.robot_touches_blinds_zone
+        # For automations/cleaning.yaml, which marks these zones as cleaned
+        - action: input_text.set_value
+          target:
+            entity_id: input_text.robot_job_zones
+          data:
+            value: "{{ zone_corners.keys() | select('in', picked) | join(',') }}"
+        - action: vacuum.send_command
+          target:
+            entity_id: vacuum.roborock_qrevo_5ae
+          data:
+            command: app_zoned_clean
+            params: "{{ zones }}"
+        - if: "{{ rooms != '' }}"
+          then:
+            - wait_template: "{{ is_state('binary_sensor.roborock_qrevo_5ae_cleaning', 'on') }}"
+              timeout: "00:03:00"
+            - wait_template: "{{ is_state('binary_sensor.roborock_qrevo_5ae_cleaning', 'off') }}"
+              timeout: "03:00:00"
+              continue_on_timeout: false
+    - if: "{{ rooms != '' }}"
+      then:
+        - action: input_boolean.turn_on
+          target:
+            entity_id: input_boolean.robot_touches_blinds_zone
+        - action: script.robot_clean_room
+          data:
+            room: "{{ rooms }}"
+
+# For the voice assistant, which has no tools for selects and no vacuum stop
+robot_control:
+  alias: "Robot vacuum: control"
+  description: >-
+    Controls the robot vacuum. command: start cleans the whole apartment, or goes on after a pause; pause; stop
+    ends the cleaning and the robot stays where it is; return_to_base sends it to the dock; locate makes it
+    play a sound so it can be found
+  icon: mdi:robot-vacuum
+  mode: queued
+  fields:
+    command:
+      required: true
+      selector:
+        select:
+          options:
+            - start
+            - pause
+            - stop
+            - return_to_base
+            - locate
+  sequence:
+    - if: "{{ command not in ['start', 'pause', 'stop', 'return_to_base', 'locate'] }}"
+      then:
+        - stop: "Unknown command"
+          error: true
+    - action: "vacuum.{{ command }}"
+      target:
+        entity_id: vacuum.roborock_qrevo_5ae
+
+robot_settings:
+  alias: "Robot vacuum: settings"
+  description: >-
+    Sets the robot vacuum's suction, cleaning mode, mop water and mop route. Pass only what should change
+  icon: mdi:tune
+  mode: queued
+  fields:
+    suction:
+      description: Suction power
+      selector:
+        select:
+          options:
+            - Quiet
+            - Balanced
+            - Turbo
+            - Max
+            - Max+
+            - SmartPlan
+    cleaning_mode:
+      description: vac_and_mop is both, smart_mode lets the robot decide
+      selector:
+        select:
+          options:
+            - vacuum
+            - vac_and_mop
+            - mop
+            - smart_mode
+    mop_water:
+      description: How wet the mop is
+      selector:
+        select:
+          options:
+            - "off"
+            - low
+            - medium
+            - high
+            - smart_mode
+    mop_route:
+      description: How thoroughly it mops, from fast to deep_plus
+      selector:
+        select:
+          options:
+            - fast
+            - standard
+            - deep
+            - deep_plus
+            - smart_mode
+  sequence:
+    - repeat:
+        for_each:
+          - select: select.roborock_qrevo_5ae_cleaning_mode
+            option: "{{ cleaning_mode | default('') }}"
+          - select: select.roborock_qrevo_5ae_mop_intensity
+            option: "{{ mop_water | default('') }}"
+          - select: select.roborock_qrevo_5ae_mop_mode
+            option: "{{ mop_route | default('') }}"
+          # Last: a new cleaning mode can change the suction
+          - select: select.robot_vacuum_suction
+            option: "{{ suction | default('') }}"
+        sequence:
+          # The robot beeps on each change, so a value it already has isn't sent again
+          - if: "{{ repeat.item.option | string | length > 0 and states(repeat.item.select) != repeat.item.option }}"
+            then:
+              - action: select.select_option
+                target:
+                  entity_id: "{{ repeat.item.select }}"
+                data:
+                  option: "{{ repeat.item.option }}"
+
+# A tap on an area of a robot plan on the Schedule tab (packages/robot_vacuum.yaml). whole_home clears the areas,
+# because no areas means the whole home
+robot_plan_toggle_area:
+  alias: "Robot vacuum: plan area on or off"
+  icon: mdi:floor-plan
+  mode: queued
+  fields:
+    plan:
+      required: true
+      example: night
+      selector:
+        text:
+    key:
+      required: true
+      example: kitchen
+      selector:
+        text:
+  variables:
+    order: [living_room, bedroom, office, hall, master_bathroom, guest_bathroom, kitchen, around_the_table, couch]
+    entity: "input_text.robot_plan_{{ plan }}_areas"
+    before: >-
+      {% set raw = states(entity) %}
+      {{ [] if raw in ['', 'unknown', 'unavailable'] else raw.split(',') }}
+    after: >-
+      {% if key == 'whole_home' %}{{ [] }}
+      {% elif key in before %}{{ before | reject('eq', key) | list }}
+      {% else %}{{ order | select('in', before + [key]) | list }}{% endif %}
+  sequence:
+    - action: input_text.set_value
+      target:
+        entity_id: "{{ entity }}"
+      data:
+        value: "{{ after | join(',') }}"
+
+# Runs a robot automation's plan from the Schedule tab: its 4 options, then its areas without the ones cleaned
+# within its skip days. No areas is the whole home: then it is the six rooms, and only if none is skipped it runs as
+# a whole home job. Gives back the area keys and their names, no keys when everything was cleaned recently
+robot_run_plan:
+  alias: "Robot vacuum: run a plan"
+  icon: mdi:robot-vacuum
+  mode: single
+  fields:
+    plan:
+      description: night, out or vacation
+      required: true
+      example: night
+      selector:
+        text:
+  variables:
+    rooms: [living_room, bedroom, office, hall, master_bathroom, guest_bathroom]
+    value: >-
+      {{ {'Vacuum': 'vacuum', 'Vacuum and mop': 'vac_and_mop', 'Mop': 'mop', 'Off': 'off', 'Low': 'low',
+          'Medium': 'medium', 'High': 'high', 'Fast': 'fast', 'Standard': 'standard', 'Deep': 'deep',
+          'Deep+': 'deep_plus', 'Smart': 'smart_mode'} }}
+    raw: "{{ states('input_text.robot_plan_' ~ plan ~ '_areas') }}"
+    picked: "{{ [] if raw in ['', 'unknown', 'unavailable'] else raw.split(',') }}"
+    skip_days: "{{ states('input_number.robot_plan_' ~ plan ~ '_skip_days') | float(0) }}"
+    fresh: >-
+      {% set ns = namespace(keys=[]) %}
+      {% for key in picked or rooms %}
+        {% if skip_days == 0 or state_attr('input_datetime.last_cleaned_' ~ key, 'timestamp') | float(0)
+              < as_timestamp(now()) - skip_days * 86400 %}
+          {% set ns.keys = ns.keys + [key] %}
+        {% endif %}
+      {% endfor %}
+      {{ ns.keys }}
+    areas: "{{ ['whole_home'] if not picked and fresh | count == rooms | count else fresh }}"
+  sequence:
+    - if: "{{ areas | count == 0 }}"
+      then:
+        - variables:
+            result: {areas: []}
+        - stop: Everything was cleaned recently
+          response_variable: result
+    - action: script.robot_settings
+      data:
+        suction: "{{ states('input_select.robot_plan_' ~ plan ~ '_suction') }}"
+        cleaning_mode: "{{ value.get(states('input_select.robot_plan_' ~ plan ~ '_cleaning'), '') }}"
+        mop_water: "{{ value.get(states('input_select.robot_plan_' ~ plan ~ '_mop_water'), '') }}"
+        mop_route: "{{ value.get(states('input_select.robot_plan_' ~ plan ~ '_mop_route'), '') }}"
+    # Not waited for: a zone job with rooms after it runs for a long time
+    - action: script.turn_on
+      target:
+        entity_id: script.robot_clean_selected
+      data:
+        variables:
+          area_keys: "{{ areas }}"
+    - variables:
+        names:
+          whole_home: Весь дом
+          living_room: Гостиная
+          bedroom: Спальня
+          office: Офис
+          hall: Прихожая
+          master_bathroom: Большая ванная
+          guest_bathroom: Гостевая ванная
+          kitchen: Кухня
+          around_the_table: Вокруг стола
+          couch: Диван
+        result:
+          areas: "{{ areas }}"
+          text: "{% for key in areas %}{{ names[key] }}{{ ', ' if not loop.last }}{% endfor %}"
+    - stop: Started
+      response_variable: result

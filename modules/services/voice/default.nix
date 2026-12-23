@@ -8,8 +8,9 @@ let
   cfg = config.frogswamp.voice;
   stateDir = "/var/lib/voice-agent";
   credentials = "/run/credentials/voice-bridge.service";
-  # the bridge's Unix socket; only its own user and root (HA's container) can open it
-  socketDir = "/run/voice-bridge";
+  # the bridge's Unix socket; only its own user, the voice-bridge group (the Telegram bot) and root
+  # (HA's container) can open it
+  socketDir = "/run/voice-agent";
   sileroPort = 10202;
 
   claudeSettings = pkgs.writeText "claude-settings.json" (
@@ -19,6 +20,8 @@ let
           "mcp__homeassistant"
           "WebSearch"
           "WebFetch"
+          # the topic rules in ./skills, loaded only when a request needs them
+          "Skill"
         ];
         deny = [
           "Bash"
@@ -70,14 +73,25 @@ let
   bridgeConfig = pkgs.writeText "voice-bridge.json" (
     builtins.toJSON {
       listen = "unix:${socketDir}/bridge.sock";
+      socket_group = "voice-bridge";
       backend = "claude-code";
       # web search plus reading a page takes 10-15 s; HA waits 30 s
       timeout = 25;
-      # one Claude session for the whole home, forgotten after 6 hours of silence
-      shared_session = true;
-      session_ttl = 6 * 3600;
+      # the bot may ask for a longer wait than HA's voice pipeline allows
+      max_timeout = 90;
+      people = config.frogswamp.people;
+      inherit (import ./scopes.nix) role_scopes scopes;
+      # one Claude session per person, forgotten after 6 hours of silence
+      # HA starts new sessions every morning (claude_bridge.new_session), this only ends one that wasn't reset
+      session_ttl = 30 * 3600;
       debug_log = cfg.debugLog;
       system_prompt_file = "${./system-prompt.md}";
+      # the weekly report (report.py), asked for by HA's claude_bridge.weekly_report
+      report_prompt_file = "${./report-prompt.md}";
+      reports_dir = "${stateDir}/reports";
+      # token use per source and person, GET /usage serves it to HA's sensors
+      usage_file = "${stateDir}/usage.json";
+      report_timeout = 600;
       # the home's name and place come from HA's general settings, the repo is public
       ha_config_url = "http://127.0.0.1:8123/api/config";
       # a template helper made in HA's UI, the street address is kept out of the repo
@@ -86,6 +100,7 @@ let
       claude-code = {
         claude = lib.getExe' cfg.claudePackage "claude";
         inherit (cfg) model;
+        report_model = cfg.reportModel;
         mcp_config = "${mcpConfig}";
         settings = "${claudeSettings}";
         workdir = "${stateDir}/work";
@@ -95,6 +110,14 @@ let
       };
     }
   );
+  bridgeSource = lib.fileset.toSource {
+    root = ./.;
+    fileset = lib.fileset.unions [
+      ./bridge.py
+      ./report.py
+      ./usage.py
+    ];
+  };
   integration = lib.fileset.toSource {
     root = ./claude_bridge;
     fileset = lib.fileset.difference ./claude_bridge (
@@ -117,8 +140,6 @@ let
     ps.wyoming
     ps.num2words
   ]);
-  # Russian only: English names inside Russian speech come in Cyrillic and Claude turns them back
-  sttPort = 10300;
 in
 {
   options.frogswamp.voice = {
@@ -157,6 +178,12 @@ in
         description = "Default voice; the Russian pipeline picks aidar itself";
       };
     };
+    reportModel = lib.mkOption {
+      type = lib.types.str;
+      default = cfg.model;
+      defaultText = lib.literalExpression "config.frogswamp.voice.model";
+      description = "Claude model for the weekly report";
+    };
     debugLog = lib.mkOption {
       type = lib.types.bool;
       default = false;
@@ -172,16 +199,31 @@ in
         type = lib.types.str;
         default = "auto";
       };
+      port = lib.mkOption {
+        type = lib.types.port;
+        default = 10300;
+        description = "Port on 127.0.0.1 of the Russian Whisper server (HA and the Telegram bot use it)";
+      };
     };
   };
 
   config = lib.mkIf cfg.enable {
+    users = {
+      groups.voice-bridge = { };
+      # a static user, so the socket folder can belong to the voice-bridge group
+      users.voice-agent = {
+        isSystemUser = true;
+        group = "voice-bridge";
+      };
+    };
+
+    # Russian only: English names inside Russian speech come in Cyrillic and Claude turns them back
     services.wyoming.faster-whisper.servers.ru = {
       enable = true;
       language = "ru";
       sttLibrary = cfg.stt.library;
       inherit (cfg.stt) model;
-      uri = "tcp://127.0.0.1:${toString sttPort}";
+      uri = "tcp://127.0.0.1:${toString cfg.stt.port}";
       zeroconf.enable = false;
     };
 
@@ -191,7 +233,8 @@ in
     virtualisation.oci-containers.containers = lib.mkIf config.frogswamp.homeAssistant.enable {
       home-assistant.volumes = [
         "${integration}:/config/custom_components/claude_bridge:ro"
-        "${socketDir}:${socketDir}"
+        # HA's config entry keeps the old path inside the container
+        "${socketDir}:/run/voice-bridge"
       ];
     };
 
@@ -260,35 +303,63 @@ in
         };
       };
 
-      # with DynamicUser the socket folder is /run/private/voice-bridge behind a symlink, made when the
-      # bridge starts; HA's container must mount it after that
+      # the socket folder is made when the bridge starts; HA's container must mount it after that
       podman-home-assistant = lib.mkIf config.frogswamp.homeAssistant.enable {
         after = [ "voice-bridge.service" ];
         wants = [ "voice-bridge.service" ];
       };
 
+      # After DynamicUser the state folder is owned by nobody, and systemd then only maps it inside
+      # the unit, so even a "+" command there can't fix it. This runs outside the unit.
+      voice-agent-state = {
+        description = "Give the voice bridge's state folder to its static user";
+        serviceConfig.Type = "oneshot";
+        script = ''
+          if [ -L ${stateDir} ] && [ -d /var/lib/private/voice-agent ]; then
+            ${pkgs.coreutils}/bin/rm ${stateDir}
+            ${pkgs.coreutils}/bin/mv /var/lib/private/voice-agent ${stateDir}
+          fi
+          if [ -d ${stateDir} ]; then
+            ${pkgs.coreutils}/bin/chown -R voice-agent:voice-bridge ${stateDir}
+            ${pkgs.coreutils}/bin/chmod 0700 ${stateDir}
+          fi
+        '';
+      };
+
       voice-bridge = {
         description = "Voice bridge: HA voice requests to Claude Code";
         wantedBy = [ "multi-user.target" ];
-        after = [ "network-online.target" ];
+        after = [
+          "network-online.target"
+          "voice-agent-state.service"
+        ];
         wants = [ "network-online.target" ];
+        requires = [ "voice-agent-state.service" ];
         preStart = ''
-          mkdir -p ${stateDir}/work/.claude ${stateDir}/claude
+          mkdir -p ${stateDir}/work/.claude ${stateDir}/claude ${stateDir}/reports
           ln -sfn ${./skills} ${stateDir}/work/.claude/skills
         '';
         serviceConfig = {
-          ExecStart = "${pkgs.python3}/bin/python3 ${./bridge.py} --config ${bridgeConfig}";
+          ExecStart = "${pkgs.python3}/bin/python3 ${bridgeSource}/bridge.py --config ${bridgeConfig}";
           Restart = "on-failure";
-          DynamicUser = true;
+          User = "voice-agent";
+          # the group makes the socket folder reachable for the Telegram bot
+          Group = "voice-bridge";
           StateDirectory = "voice-agent";
-          RuntimeDirectory = "voice-bridge";
-          RuntimeDirectoryMode = "0700";
+          # Claude's transcripts are in there; the socket mode is set by the bridge itself
+          StateDirectoryMode = "0700";
+          UMask = "0077";
+          RuntimeDirectory = "voice-agent";
+          RuntimeDirectoryMode = "0750";
           # HA's container keeps the folder mounted, it must stay the same folder across restarts
           RuntimeDirectoryPreserve = true;
           LoadCredential = [
             "claude_token:${cfg.claudeTokenFile}"
             "ha_token:${cfg.haTokenFile}"
           ];
+          # what DynamicUser used to give
+          RemoveIPC = true;
+          RestrictSUIDSGID = true;
           ProtectSystem = "strict";
           ProtectHome = true;
           PrivateTmp = true;

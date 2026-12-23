@@ -5,26 +5,135 @@
 # The button scripts below start blinds_run and return at once. It starts one script per blind, each in
 # restart mode: a new command cancels what is left of its own blind's previous one. Door commands touch only
 # the door blind, and the blinds don't wait for each other
-# (with the door open, the other two finish Reset long before it does)
+# (with the door open, the other two finish Reset long before it does).
+# While the balcony window is open the door blind doesn't travel, only slat moves reach it; a close or open it missed
+# runs 1 min after the window closes (automations/blinds.yaml). While the balcony plug draws
+# over 500 W or the balcony door lease runs (packages/blinds.yaml) Open and the automatic closes skip the door blind,
+# which takes the middle blind's state when that is over (match_middle)
 blinds_run:
   alias: "Blinds: run a move"
   icon: mdi:blinds
   mode: parallel
   fields:
     move:
-      description: full_close, open, full_close_open, open_door, close_door, slats_open, slats_close or stop
+      description: full_close, open, full_close_open, open_door, close_door, match_middle, slats_open, slats_close, slats_reset, raise, raise_reset or stop
       required: true
       example: full_close
+    keep_open_door:
+      description: Leaves the door blind alone when it is fully open
+      selector:
+        boolean:
+    door_only:
+      description: Runs the move on the door blind alone (the close the balcony door lease put off)
+      selector:
+        boolean:
+    scheduled:
+      description: A Close from a schedule, which the balcony door lease holds back for the door blind like Open
+      selector:
+        boolean:
   sequence:
+    - variables:
+        door_open: "{{ state_attr('cover.blinds_left_door_local', 'current_position') | int(0) >= 95 }}"
+        base_blinds: >-
+          {{ ['left_door'] if move in ['open_door', 'close_door'] or door_only | default(false)
+             else (['middle', 'right'] if keep_open_door | default(false) and door_open else ['left_door', 'middle', 'right']) }}
+        # The balcony plug over 500 W (coals for the hookah) or the balcony door lease running (the hot plate cools
+        # outside): Open, or a Close from a schedule, leaves the door blind open and keeps the move for later.
+        # The Close button and the door's own buttons still close it
+        door_deferred: >-
+          {{ 'left_door' in base_blinds and not door_only | default(false)
+             and (move == 'full_close_open' or (move == 'full_close' and scheduled | default(false)))
+             and is_state('input_boolean.balcony_blind_power_hold_paused', 'off')
+             and (states('sensor.balcony_plug_power') | float(0) > 500
+                  or (state_attr('input_datetime.balcony_door_lease_until', 'timestamp') or 0) > now().timestamp()) }}
+        blinds: "{{ base_blinds | reject('eq', 'left_door') | list if door_deferred else base_blinds }}"
+        # The balcony button closes the door like "Жалюзи" by voice: Close at blinds night, Reset by day
+        door_close_move: "{{ 'full_close' if is_state('binary_sensor.blinds_night', 'on') else 'full_close_open' }}"
+        # The balcony window open: the door blind could catch on it, so it is left out of the move
+        door_held: >-
+          {{ 'left_door' in blinds and move not in ['slats_open', 'slats_close', 'slats_reset', 'stop']
+             and is_state('binary_sensor.living_room_balcony_window_sensor_contact', 'on')
+             and is_state('input_boolean.balcony_blind_hold_paused', 'off') }}
+        # match_middle: the door blind takes the middle blind's state: up, down with the same slat angle, or the
+        # same position
+        middle_pos: "{{ state_attr('cover.blinds_middle_local', 'current_position') | int(0) }}"
+        middle_machine: "{{ state_attr('sensor.blind_slats_middle', 'machine') or {} }}"
+        door_move: >-
+          {{ door_close_move if move == 'close_door'
+             else ('open_door' if middle_pos >= 95 else 'close_slats' if middle_pos <= 3 else 'position')
+                  if move == 'match_middle'
+             else move }}
+        door_target: >-
+          {{ (middle_machine.angle if middle_machine.get('known', false) and middle_machine.get('angle') is not none
+              else 9) if door_move == 'close_slats' else middle_pos if door_move == 'position' else none }}
+        # The door's move kept for when the window closes, empty when there is none
+        door_window_move: >-
+          {{ (move if move == 'match_middle' else door_move) if door_held
+             and door_move in ['full_close', 'full_close_open', 'open', 'open_door', 'close_slats', 'position'] else '' }}
+    # The Blinds opening or closing notification (the cube and tree signs), started on its own so the move doesn't
+    # wait for the cube. The Events switches are checked there
+    - if: "{{ move != 'stop' }}"
+      then:
+        - variables:
+            opening: >-
+              {{ move in ['open', 'full_close_open', 'open_door', 'slats_open', 'slats_reset', 'raise', 'raise_reset']
+                 or (move == 'match_middle' and door_move == 'open_door') }}
+        - action: script.turn_on
+          target:
+            entity_id: script.send_notification
+          data:
+            variables:
+              id: "{{ 'blinds_opening' if opening else 'blinds_closing' }}"
+              title: "{{ 'Жалюзи открываются' if opening else 'Жалюзи закрываются' }}"
+              message: >-
+                {{ {'open': 'Открыть', 'full_close': 'Закрыть', 'full_close_open': 'Закрыть полностью и открыть',
+                    'open_door': 'Открыть дверь',
+                    'close_door': 'Закрыть дверь' if door_close_move == 'full_close' else 'Закрыть дверь, ламели открыты', 'slats_open': 'Ламели открыть',
+                    'slats_close': 'Ламели закрыть', 'slats_reset': 'Ламели сбросить', 'raise': 'Поднять',
+                    'raise_reset': 'Поднять и сбросить', 'match_middle': 'Дверь как средние жалюзи'}.get(move, move | replace('_', ' ')) }}
+    # The door blind left out takes the middle blind's state later; a later move of the door blind does instead
+    - if: >-
+        {{ (door_deferred or ('left_door' in blinds and move not in ['slats_open', 'slats_close', 'slats_reset', 'stop']))
+           and door_deferred != is_state('input_boolean.balcony_door_skipped', 'on') }}
+      then:
+        - action: "input_boolean.turn_{{ 'on' if door_deferred else 'off' }}"
+          target:
+            entity_id: input_boolean.balcony_door_skipped
+    # A later move of the door blind also replaces the one kept for the window
+    - if: >-
+        {{ 'left_door' in blinds and move not in ['slats_open', 'slats_close', 'slats_reset', 'stop']
+           and states('input_text.balcony_door_window_pending') != door_window_move }}
+      then:
+        - action: input_text.set_value
+          target:
+            entity_id: input_text.balcony_door_window_pending
+          data:
+            value: "{{ door_window_move }}"
+    - if: "{{ door_held }}"
+      then:
+        - action: script.send_notification
+          data:
+            id: blinds_window_open
+            title: Жалюзи у балкона не поехали
+            message: >-
+              {{ 'Окно на балкон открыто. Жалюзи на двери поедут через минуту после того, как его закроешь'
+                 if door_window_move else 'Окно на балкон открыто. Закрой его и попробуй снова' }}
+            # A cube or tree sign set to "while event runs" plays while this lasts
+            ongoing:
+              entities: [binary_sensor.living_room_balcony_window_sensor_contact]
+              state: "on"
+            data:
+              tag: blinds-window-open
     - repeat:
-        for_each: "{{ ['left_door'] if move in ['open_door', 'close_door'] else ['left_door', 'middle', 'right'] }}"
+        for_each: "{{ blinds | reject('eq', 'left_door') | list if door_held else blinds }}"
         sequence:
           - action: script.turn_on
             target:
               entity_id: "script.blind_run_{{ repeat.item }}"
             data:
               variables:
-                move: "{{ 'full_close_open' if move == 'close_door' else move }}"
+                move: "{{ door_move }}"
+                target: "{{ door_target }}"
 
 blind_run_left_door:
   alias: "Blinds: run a move on left / door"
@@ -34,47 +143,122 @@ blind_run_left_door:
     move:
       required: true
       example: full_close
+    target:
+      description: The slat angle for move slats_target, 0–18 half-steps (packages/blind_slats.yaml)
+      example: 9
   variables:
     blind: cover.blinds_left_door_local
   sequence: &blind_sequence
-    - choose:
-        - conditions: "{{ move in ['full_close', 'open', 'full_close_open'] }}"
-          sequence:
-            # Read before the command: the position data point is also the target, so it can jump to 0 at once
-            - variables:
-                start: "{{ state_attr(blind, 'current_position') | int(100) }}"
-            - action: cover.set_cover_position
-              target:
-                entity_id: "{{ blind }}"
+    - variables:
+        slat_sensor: "{{ blind | replace('cover.blinds_', 'sensor.blind_slats_') | replace('_local', '') }}"
+        # Read before the command: the position data point is also the target, so it can jump to 0 at once
+        start: "{{ state_attr(blind, 'current_position') | int(100) }}"
+        slats_known: "{{ (state_attr(slat_sensor, 'machine') or {}).get('known', false) }}"
+        # After a down press (Close ends with one) the motor uses the next position command up only to turn the
+        # slats back and doesn't travel, so a move up presses once first. Not needed when the last one went up
+        turn_first: "{{ (state_attr(slat_sensor, 'machine') or {}).get('last_dir') != 'open' }}"
+        # Where the slats end (packages/blind_slats.yaml): Reset, Slats reset and the robot's raise by day leave them
+        # at the default open (9). Close has no target: its single position command shuts them at 0. Open and Open
+        # door neither: on a blind gathered at the top the angle doesn't show, and each press would lower it a bit
+        slat_target: >-
+          {{ target | int if move in ['slats_target', 'close_slats']
+             else {'full_close_open': 9, 'slats_reset': 9, 'raise_reset': 9}.get(move) }}
+        # The door blind run on its own (the blinds card, the sun) with the balcony window open: it could catch on
+        # the window, so only slat moves go. blinds_run leaves the door blind out itself
+        window_held: >-
+          {{ blind == 'cover.blinds_left_door_local'
+             and move not in ['slats_open', 'slats_close', 'slats_reset', 'slats_target', 'stop']
+             and is_state('binary_sensor.living_room_balcony_window_sensor_contact', 'on')
+             and is_state('input_boolean.balcony_blind_hold_paused', 'off') }}
+    - if: "{{ window_held }}"
+      then:
+        - action: script.turn_on
+          target:
+            entity_id: script.send_notification
+          data:
+            variables:
+              id: blinds_window_open
+              title: Жалюзи у балкона не поехали
+              message: Окно на балкон открыто. Закрой его и попробуй снова
+              ongoing:
+                entities: [binary_sensor.living_room_balcony_window_sensor_contact]
+                state: "on"
               data:
-                position: 0
-            # One slat step after arriving: a blind that was already down barely moves, so its slats
-            # stop a step short. The step stops a blind still on its way, and the motors can't tell when
-            # they stop (the position can jump to the target at once), so this waits the time the run
-            # needs: 3 s for the slats to turn before it travels, then 0.47 s per percent
-            - if: "{{ move in ['full_close', 'full_close_open'] }}"
+                tag: blinds-window-open
+        - stop: The balcony window is open
+    - choose:
+        # Close: always the single position command, quicker than turning the slats step by step.
+        # Open (full_close_open) and close_slats (down with the slats at `target`) close first unless the blind is
+        # down (0–3 %, the motors rarely report 0 when down) with a known angle: then only its slats turn. The
+        # command also makes an unknown angle known at 0
+        - conditions: "{{ move in ['full_close', 'full_close_open', 'close_slats'] }}"
+          sequence:
+            - if: >-
+                {{ move == 'full_close' or start > 3 or not slats_known }}
               then:
+                - action: cover.set_cover_position
+                  target:
+                    entity_id: "{{ blind }}"
+                  data:
+                    position: 0
+                # One slat step after arriving: a blind that was already down barely moves, so its slats
+                # stop a step short. The step stops a blind still on its way, and the motors can't tell when
+                # they stop (the position can jump to the target at once), so this waits the time the run
+                # needs: 3 s for the slats to turn before it travels, then 0.47 s per percent
                 - delay:
                     milliseconds: "{{ 3000 + start * 470 }}"
                 - delay: "00:00:01"
                 - action: cover.close_cover
                   target:
                     entity_id: "{{ blind }}"
-            # Open: five slat steps, 1 s apart
-            - if: "{{ move in ['open', 'full_close_open'] }}"
+        - conditions: "{{ move == 'open' }}"
+          sequence:
+            - if: "{{ start < 98 }}"
               then:
-                - repeat:
-                    count: 5
-                    sequence:
-                      - delay: "00:00:01"
-                      - action: cover.open_cover
-                        target:
-                          entity_id: "{{ blind }}"
+                - if: "{{ turn_first }}"
+                  then:
+                    - action: cover.open_cover
+                      target:
+                        entity_id: "{{ blind }}"
+                    - delay: "00:00:02"
+                - action: cover.set_cover_position
+                  target:
+                    entity_id: "{{ blind }}"
+                  data:
+                    position: 100
+                - delay:
+                    milliseconds: "{{ 3000 + (100 - start) * 470 }}"
+        - conditions: "{{ move in ['raise', 'raise_reset'] }}"
+          sequence:
+            - variables:
+                start: "{{ state_attr(blind, 'current_position') | int(0) }}"
+            - if: "{{ start >= 20 }}"
+              then:
+                - stop: Already up
+            - if: "{{ turn_first }}"
+              then:
+                - action: cover.open_cover
+                  target:
+                    entity_id: "{{ blind }}"
+                - delay: "00:00:02"
+            - action: cover.set_cover_position
+              target:
+                entity_id: "{{ blind }}"
+              data:
+                position: 20
+            - delay:
+                milliseconds: "{{ 3000 + (20 - start) * 470 }}"
         # Nothing follows the wait yet: the script just stays running for the time the run needs
         - conditions: "{{ move == 'open_door' }}"
           sequence:
             - variables:
                 start: "{{ state_attr(blind, 'current_position') | int(0) }}"
+            - if: "{{ turn_first }}"
+              then:
+                - action: cover.open_cover
+                  target:
+                    entity_id: "{{ blind }}"
+                - delay: "00:00:02"
             - action: cover.set_cover_position
               target:
                 entity_id: "{{ blind }}"
@@ -82,6 +266,16 @@ blind_run_left_door:
                 position: 100
             - delay:
                 milliseconds: "{{ 3000 + (100 - start) * 470 }}"
+        # To `target` %, for a door blind that takes a part-way middle blind's state
+        - conditions: "{{ move == 'position' }}"
+          sequence:
+            - action: cover.set_cover_position
+              target:
+                entity_id: "{{ blind }}"
+              data:
+                position: "{{ target | int }}"
+            - delay:
+                milliseconds: "{{ 3000 + ((target | int) - start) | abs * 470 }}"
         # The Stop button. A position command right after a stop may be ignored by the motor
         - conditions: "{{ move == 'stop' }}"
           sequence:
@@ -93,6 +287,37 @@ blind_run_left_door:
             - action: "cover.{{ 'open' if move == 'slats_open' else 'close' }}_cover"
               target:
                 entity_id: "{{ blind }}"
+    # The slats to their target from the angle the slat sensor knows, exactly. With the angle unknown a lowered
+    # blind shuts first (one position 0 command, which makes it known at 0), a raised one gets the fixed presses
+    # from before: 5 up from shut give the default open, 10 reach the end.
+    # After the robot's raise travel up leaves them at 18, so that is known
+    - if: "{{ slat_target is not none }}"
+      then:
+        - delay: "00:00:01"
+        - variables:
+            planned: >-
+              {% from 'blind_slats.jinja' import slats_to %}
+              {{ slats_to(state_attr(slat_sensor, 'machine') or {}, slat_target,
+                          position=state_attr(blind, 'current_position')) | from_json }}
+            presses: "{{ planned if planned is not none else ['open'] * (10 if slat_target == 18 else 5) }}"
+        # At most 40 steps (blind_slats.jinja's MAX_PRESSES), whatever the plan says. `shut` is a position 0
+        # command: on a lowered blind it shuts the slats at 0 in one go, quicker than pressing all the way
+        - repeat:
+            for_each: "{{ presses[:40] }}"
+            sequence:
+              - delay: "00:00:01"
+              - if: "{{ repeat.item == 'shut' }}"
+                then:
+                  - action: cover.set_cover_position
+                    target:
+                      entity_id: "{{ blind }}"
+                    data:
+                      position: 0
+                  - delay: "00:00:03"
+                else:
+                  - action: "cover.{{ repeat.item }}_cover"
+                    target:
+                      entity_id: "{{ blind }}"
 
 blind_run_middle:
   alias: "Blinds: run a move on middle"
@@ -102,6 +327,9 @@ blind_run_middle:
     move:
       required: true
       example: full_close
+    target:
+      description: The slat angle for move slats_target, 0–18 half-steps (packages/blind_slats.yaml)
+      example: 9
   variables:
     blind: cover.blinds_middle_local
   sequence: *blind_sequence
@@ -114,19 +342,19 @@ blind_run_right:
     move:
       required: true
       example: full_close
+    target:
+      description: The slat angle for move slats_target, 0–18 half-steps (packages/blind_slats.yaml)
+      example: 9
   variables:
     blind: cover.blinds_right_local
   sequence: *blind_sequence
 
-# The balcony button: an open door blind gets a Reset of its own (closes, then the slats open),
-# otherwise it opens fully, also from the middle. Ignored while packages/blinds.yaml's lock runs
+# The balcony button: an open door blind closes (Close at blinds night, Reset by day, see blinds_run),
+# otherwise it opens fully, also from the middle
 blinds_balcony_toggle:
   alias: "Blinds: toggle balcony"
   icon: mdi:door-open
   sequence:
-    - condition: state
-      entity_id: timer.blinds_toggle_lock
-      state: idle
     - if: "{{ state_attr('cover.blinds_left_door_local', 'current_position') | int(0) >= 95 }}"
       then:
         - action: script.blinds_close_door
@@ -134,12 +362,9 @@ blinds_balcony_toggle:
         - action: script.blinds_open_door
 
 blinds_close_door:
-  alias: "Blinds: close door, slats open"
+  alias: "Blinds: close door"
   icon: mdi:door-closed
   sequence:
-    - action: timer.start
-      target:
-        entity_id: timer.blinds_toggle_lock
     - action: script.turn_on
       target:
         entity_id: script.blinds_run
@@ -148,8 +373,13 @@ blinds_close_door:
           move: close_door
 
 blinds_full_close:
-  alias: "Blinds: full close"
+  alias: "Blinds: close"
   icon: mdi:roller-shade-closed
+  fields:
+    scheduled:
+      description: "From a schedule: the balcony door lease holds the door blind back"
+      selector:
+        boolean:
   sequence:
     - action: script.turn_on
       target:
@@ -157,6 +387,7 @@ blinds_full_close:
       data:
         variables:
           move: full_close
+          scheduled: "{{ scheduled | default(false) }}"
 
 blinds_open:
   alias: "Blinds: open"
@@ -170,7 +401,7 @@ blinds_open:
           move: open
 
 blinds_full_close_open:
-  alias: "Blinds: full close + open"
+  alias: "Blinds: close + open"
   icon: mdi:roller-shade
   sequence:
     - action: script.turn_on
@@ -184,15 +415,36 @@ blinds_open_door:
   alias: "Blinds: open door"
   icon: mdi:door-open
   sequence:
-    - action: timer.start
-      target:
-        entity_id: timer.blinds_toggle_lock
     - action: script.turn_on
       target:
         entity_id: script.blinds_run
       data:
         variables:
           move: open_door
+
+# "Жалюзи" by voice: Close at night (binary_sensor.blinds_night), Reset the rest of the day
+blinds_by_time:
+  alias: "Blinds: close at night, Reset by day"
+  icon: mdi:blinds
+  sequence:
+    - if:
+        - condition: state
+          entity_id: binary_sensor.blinds_night
+          state: "on"
+      then:
+        - action: script.blinds_full_close
+        - variables:
+            result:
+              night: true
+        - stop: Close
+          response_variable: result
+      else:
+        - action: script.blinds_full_close_open
+        - variables:
+            result:
+              night: false
+        - stop: Reset
+          response_variable: result
 
 blinds_stop:
   alias: "Blinds: stop"
@@ -215,6 +467,17 @@ blinds_slats_open:
       data:
         variables:
           move: slats_open
+
+blinds_slats_reset:
+  alias: "Blinds: slats reset"
+  icon: mdi:blinds-open
+  sequence:
+    - action: script.turn_on
+      target:
+        entity_id: script.blinds_run
+      data:
+        variables:
+          move: slats_reset
 
 blinds_slats_close:
   alias: "Blinds: slats v"
@@ -243,3 +506,64 @@ curtains_close:
     - action: cover.close_cover
       target:
         entity_id: cover.bedroom_curtains_local
+
+# The hot plate taken in from the balcony after the coals (automations/blinds.yaml): the balcony window opened and
+# closed, Done on the reminder push or a "готово" reply to it in Telegram. The reminders stop and their push goes
+# off the phones, the balcony door lease ends and the door blind takes the middle blind's state. Only while the
+# hot plate was out or the lease ran, so a later window opening doesn't move the door blind
+balcony_hot_plate_taken:
+  alias: "Blinds: balcony hot plate taken in"
+  description: Marks the hot plate as taken in from the balcony, stops its reminders and ends the balcony door lease
+  icon: mdi:stove
+  mode: queued
+  sequence:
+    - variables:
+        active: >-
+          {{ is_state('input_boolean.balcony_hot_plate_out', 'on')
+             or (state_attr('input_datetime.balcony_door_lease_until', 'timestamp') or 0) > now().timestamp() }}
+    - if: "{{ is_state('input_boolean.balcony_hot_plate_out', 'on') }}"
+      then:
+        - action: input_boolean.turn_off
+          target:
+            entity_id: input_boolean.balcony_hot_plate_out
+        # Takes the reminder push off the phones
+        - repeat:
+            for_each: [notify.mobile_app_pixel_7, notify.mobile_app_iphone]
+            sequence:
+              - action: script.turn_on
+                target:
+                  entity_id: script.notification_push
+                data:
+                  variables:
+                    service: "{{ repeat.item }}"
+                    title: ""
+                    message: clear_notification
+                    data:
+                      tag: balcony-hot-plate
+    - if: "{{ (state_attr('input_datetime.balcony_door_lease_until', 'timestamp') or 0) > now().timestamp() }}"
+      then:
+        - action: input_datetime.set_datetime
+          target:
+            entity_id: input_datetime.balcony_door_lease_until
+          data:
+            timestamp: "{{ now().timestamp() }}"
+    - if: >-
+        {{ active and states('sensor.balcony_plug_power') | float(0) <= 500
+           and is_state('input_boolean.balcony_blind_power_hold_paused', 'off') }}
+      then:
+        - action: script.balcony_door_match_middle
+
+# The door blind takes the middle blind's state, after the balcony plug or the balcony door lease held it
+# (automations/blinds.yaml): up, down with the same slat angle, or the same position. Through blinds_run, so the
+# balcony window check holds
+balcony_door_match_middle:
+  alias: "Blinds: balcony door like the middle blind"
+  icon: mdi:door
+  sequence:
+    - action: input_boolean.turn_off
+      target:
+        entity_id: input_boolean.balcony_door_skipped
+    - action: script.blinds_run
+      data:
+        move: match_middle
+        door_only: true

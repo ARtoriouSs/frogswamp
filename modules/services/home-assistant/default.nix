@@ -8,12 +8,6 @@ let
   cfg = config.frogswamp.homeAssistant;
   stateDir = "/var/lib/home-assistant";
   configDir = ./config;
-  hacsPin = import ./hacs.nix;
-  hacs = pkgs.fetchzip {
-    url = "https://github.com/hacs/integration/releases/download/${hacsPin.version}/hacs.zip";
-    inherit (hacsPin) hash;
-    stripRoot = false;
-  };
   # Mounted as /dev/bus/usb in the container, see the Bluetooth recovery below
   usbWatchDir = "/run/home-assistant/usb-watch";
   repoOwned = [
@@ -48,30 +42,7 @@ in
       default = ./ui-snapshot;
       description = "Files copied by `just ha-pull`; they seed the UI-owned files on a fresh install";
     };
-    hacs = lib.mkOption {
-      type = lib.types.bool;
-      default = false;
-      description = "HACS (community store), pinned in hacs.nix and mounted read-only. What it installs goes to the writable custom_components/";
-    };
-    cubematrix = {
-      enable = lib.mkEnableOption "the Yeelight Cube Matrix integration (pinned in cubematrix.nix, mounted read-only)";
-      src = lib.mkOption {
-        type = lib.types.path;
-        default =
-          let
-            pin = import ./cubematrix.nix;
-          in
-          pkgs.fetchFromGitHub {
-            inherit (pin)
-              owner
-              repo
-              rev
-              hash
-              ;
-          };
-        description = "Source of the integration repo; tests read the parser from it";
-      };
-    };
+    cubematrix.enable = lib.mkEnableOption "the Yeelight Cube Matrix presets from config/cubematrix (the integration itself is installed by HA's Marketplace)";
     speedtest = lib.mkEnableOption "Ookla's speedtest CLI in the container, run by HA on demand (packages/speedtest.yaml). Unfree: the host allows ookla-speedtest";
     recoverBluetooth = lib.mkOption {
       type = lib.types.bool;
@@ -100,17 +71,20 @@ in
           "${configDir}/www:/config/www/frogswamp:ro"
           # Custom Sidebar reads its config only from this path
           "${configDir}/custom-sidebar-config.yaml:/config/www/custom-sidebar-config.yaml:ro"
+          # Media → My media (homeassistant.media_dirs). The bot's /file inbox and the Jellyfin libraries
+          "/srv/media/inbox:/media/inbox:ro"
+          "/srv/media/movies:/media/movies:ro"
+          "/srv/media/shows:/media/shows:ro"
         ]
         ++ map (name: "${configDir}/${name}:/config/${name}:ro") repoOwned
-        # The daily nutrition CSV, served as /local/nutrition/daily.csv
-        ++ lib.optional config.frogswamp.nutrition.enable "/var/lib/nutrition-sync/www:/config/www/nutrition:ro"
-        ++ lib.optional cfg.hacs "${hacs}:/config/custom_components/hacs:ro"
+        # Health data: not in www/, which HA serves without a login. frogswamp_files serves it to the charts
+        ++ lib.optionals config.frogswamp.nutrition.enable [
+          "/var/lib/nutrition-sync/www:/nutrition:ro"
+          "${../nutrition/frogswamp_files}:/config/custom_components/frogswamp_files:ro"
+        ]
         # a static binary, so the file alone is enough
         ++ lib.optional cfg.speedtest "${pkgs.ookla-speedtest}/bin/speedtest:/usr/local/bin/speedtest:ro"
-        ++ lib.optionals cfg.cubematrix.enable [
-          "${cfg.cubematrix.src}/custom_components/cubematrix:/config/custom_components/cubematrix:ro"
-          "${./config/cubematrix}:/config/cubematrix:ro"
-        ]
+        ++ lib.optional cfg.cubematrix.enable "${./config/cubematrix}:/config/cubematrix:ro"
         ++ lib.optional cfg.recoverBluetooth "${usbWatchDir}:/dev/bus/usb:ro";
         extraOptions = [
           "--network=host"
@@ -124,12 +98,13 @@ in
 
     # UI-owned files: created once so the !include lines resolve, never overwritten
     systemd.tmpfiles.settings."10-home-assistant" = {
+      # HA writes most of .storage world-readable, with the integrations' passwords and keys in it
       ${stateDir}.d = {
-        mode = "0755";
+        mode = "0700";
         user = "root";
         group = "root";
       };
-      # integrations installed by HACS land here (HACS itself is mounted in it)
+      # integrations installed by HA's Marketplace land here
       "${stateDir}/custom_components".d = {
         mode = "0755";
         user = "root";
@@ -176,6 +151,13 @@ in
         # Files from the Nix store are always dated 1970, so Watchman thinks they never change.
         # Without its scan cache it reads them again after each deploy. Its settings are not in this file
         "rm -f ${stateDir}/.storage/watchman_v2.db*"
+        # Our blinds profile adds the motor command event. A HACS update of Tuya Local puts the stock file back,
+        # so this restores ours before every start
+        ''
+          if [ -d ${stateDir}/custom_components/tuya_local/devices ]; then
+            install -m 0644 ${./tuya-local/zemismart_am25_rollerblind.yaml} ${stateDir}/custom_components/tuya_local/devices/zemismart_am25_rollerblind.yaml
+          fi
+        ''
       ];
       home-assistant-bluetooth-recover = lib.mkIf cfg.recoverBluetooth {
         description = "Reload Home Assistant's Bluetooth integration after the adapter re-appears";

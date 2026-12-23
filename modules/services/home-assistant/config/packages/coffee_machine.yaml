@@ -1,0 +1,73 @@
+# The drink for script.coffee_make, picked in the coffee machine controls (Remote pop-up, Appliances tab). A helper and not the machine's own
+# Selected program, because the machine takes a new program only while it is on.
+# Every drink the machine has. No initial value, so the last pick stays after a restart. A new drink goes here and in custom_templates/coffee_machine.jinja
+input_select:
+  coffee_beverage:
+    name: Coffee beverage
+    icon: mdi:coffee
+    options:
+      - Flat white
+      - Cappuccino
+      - Caffè latte
+      - Latte macchiato
+      - Espresso
+      - Americano
+      - Coffee
+      - Espresso doppio
+      - Espresso macchiato
+      - Ristretto
+      - Cortado
+      - Caffè grande
+      - XL coffee
+      - Café au lait
+      - Hot water
+      - Milk froth
+      - Warm milk
+      - Red eye
+      - Black eye
+      - Dead eye
+      - Doppio (Coffee World)
+      - Koffie verkeerd
+      - Kleiner Brauner
+      - Großer Brauner
+      - Verlängerter Brauner
+      - Verlängerter
+      - Wiener Melange
+      - Kaapi
+      - Café con leche
+      - Café cortado
+      - Galão
+      - Garoto
+
+# Each drink's amount range and milk choices, learned when the drink is selected on a machine that is on:
+# the machine reports them only for the selected drink. The voice assistant reads them with script.coffee_options.
+# The 10 s wait skips the moment after a selection, when the entities still show the old drink's range
+template:
+  - triggers:
+      - trigger: state
+        entity_id:
+          - select.living_room_coffee_machine_selected_program
+          - number.living_room_coffee_machine_fill_quantity
+          - select.living_room_coffee_machine_coffee_milk_ratio
+          - switch.living_room_coffee_machine_multiple_beverages
+          # a drink already selected before power on is seen once the rinse is over
+          - sensor.living_room_coffee_machine_operation_state
+        for: "00:00:10"
+    sensor:
+      - name: Coffee drink options
+        unique_id: repo_coffee_drink_options
+        icon: mdi:coffee-outline
+        state: "{{ (this.attributes.get('drinks') or {}) | count }}"
+        attributes:
+          drinks: >-
+            {% from 'coffee_machine.jinja' import selected_options %}
+            {% set drinks = this.attributes.get('drinks') or {} %}
+            {% set program = states('select.living_room_coffee_machine_selected_program') %}
+            {% if is_state('switch.living_room_coffee_machine_power', 'on')
+                  and is_state('sensor.living_room_coffee_machine_operation_state', 'ready')
+                  and has_value('number.living_room_coffee_machine_fill_quantity')
+                  and program.startswith('consumer_products_coffee_maker_program_') %}
+              {{ dict(drinks.items() | list + [(program, selected_options() | from_json)]) }}
+            {% else %}
+              {{ drinks }}
+            {% endif %}

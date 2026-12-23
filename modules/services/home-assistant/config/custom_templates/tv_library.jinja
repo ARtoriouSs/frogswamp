@@ -1,0 +1,110 @@
+{# Jellyfin answers shaped for the voice assistant, and the Kodi add-on URL (packages/voice_tv_library.yaml).
+   Plain Jinja with to_json only, so tests/ha-tv-library.nix renders them like HA does #}
+
+{%- macro _episode(item) -%}
+{{- {'id': item.Id, 'series': item.SeriesName | default(none), 'season': item.ParentIndexNumber | default(none),
+     'episode': item.IndexNumber | default(none), 'title': item.Name} | to_json -}}
+{%- endmacro -%}
+
+{# "Home.Alone.1990.Remux" → "home alone 1990 remux", to compare torrent names with titles #}
+{%- macro _plain(text) -%}
+{{- (text | default('') | string | lower | replace('.', ' ') | replace('_', ' ') | replace('-', ' ')).split() | join(' ') -}}
+{%- endmacro -%}
+
+{# Movies and shows, at most 5. Right after an import a movie is there twice (download and library copy):
+   the library copy wins, so the hit stays valid after the download copy goes away. An unmatched download keeps
+   its torrent name; it is left out too when its name starts with a title and year the library already has #}
+{%- macro library_hits(items) -%}
+{%- set ns = namespace(hits=[], keys=[], titles=[], known=false) -%}
+{%- for downloads in [false, true] -%}
+  {%- for item in items if item.Type in ['Movie', 'Series']
+        and (item.Path | default('') | string).startswith('/srv/media/downloads/') == downloads -%}
+    {%- set key = item.Type ~ '|' ~ item.Name ~ '|' ~ (item.ProductionYear | default('')) -%}
+    {%- set plain = _plain(item.Name) -%}
+    {%- set ns.known = false -%}
+    {%- for title in ns.titles if downloads and (plain ~ ' ').startswith(title ~ ' ') -%}
+      {%- set ns.known = true -%}
+    {%- endfor -%}
+    {%- if key not in ns.keys and not ns.known -%}
+      {%- set ns.keys = ns.keys + [key] -%}
+      {%- if not downloads -%}
+        {%- set ns.titles = ns.titles + [(plain ~ ' ' ~ (item.ProductionYear | default(''))) | trim] -%}
+      {%- endif -%}
+      {%- set ns.hits = ns.hits + [{'id': item.Id, 'type': item.Type | lower, 'title': item.Name,
+                                    'year': item.ProductionYear | default(none)}] -%}
+    {%- endif -%}
+  {%- endfor -%}
+{%- endfor -%}
+{{- ns.hits[:5] | to_json -}}
+{%- endmacro -%}
+
+{# One named episode of a season (the season alone goes to series_pick) #}
+{%- macro episode_hits(items, season, episode) -%}
+{%- set ns = namespace(hits=[]) -%}
+{%- for item in items if item.ParentIndexNumber | default(none) == season | int
+      and (episode | int == 0 or item.IndexNumber | default(none) == episode | int) -%}
+  {%- set ns.hits = ns.hits + [_episode(item) | from_json] -%}
+{%- endfor -%}
+{{- ns.hits[:30] | to_json -}}
+{%- endmacro -%}
+
+{# Seasons on disk with their first and last episode, for "that episode isn't there" #}
+{%- macro seasons_available(items) -%}
+{%- set ns = namespace(seasons=[]) -%}
+{%- for season in items | map(attribute='ParentIndexNumber', default=0) | reject('none') | select('gt', 0)
+      | unique | sort -%}
+  {%- set numbers = items | selectattr('ParentIndexNumber', 'defined') | selectattr('ParentIndexNumber', 'eq', season)
+                    | map(attribute='IndexNumber', default=none) | reject('none') | list -%}
+  {%- if numbers -%}
+    {%- set ns.seasons = ns.seasons + [{'season': season, 'episodes': [numbers | min, numbers | max]}] -%}
+  {%- endif -%}
+{%- endfor -%}
+{{- ns.seasons | to_json -}}
+{%- endmacro -%}
+
+{# The episode to play when no episode is named (season 0 = the whole show). The last watched or started episode,
+   by its last played date (by order when there are no dates), decides: watched or at 70 % or more → the next one,
+   under 70 % → that one again. Nothing watched → the first. Specials (season 0) and extras without numbers are
+   left out #}
+{%- macro series_pick(items, season) -%}
+{%- set ns = namespace(regular=[], last=-1, last_date='', pick=none, kind='next') -%}
+{%- for item in items if (item.ParentIndexNumber | default(none) or 0) > 0 and (item.IndexNumber | default(none) or 0) > 0
+      and (season | int == 0 or item.ParentIndexNumber == season | int) -%}
+  {%- set ns.regular = ns.regular + [item] -%}
+{%- endfor -%}
+{%- for item in ns.regular -%}
+  {%- set data = item.UserData | default({}) -%}
+  {%- if data.Played | default(false) or (data.PlayedPercentage | default(none) or 0) > 0 -%}
+    {%- set date = data.LastPlayedDate | default('') or '' -%}
+    {%- if date >= ns.last_date -%}
+      {%- set ns.last = loop.index0 -%}
+      {%- set ns.last_date = date -%}
+    {%- endif -%}
+  {%- endif -%}
+{%- endfor -%}
+{%- if ns.last < 0 -%}
+  {%- set ns.pick = ns.regular[0] if ns.regular else none -%}
+{%- else -%}
+  {%- set data = ns.regular[ns.last].UserData | default({}) -%}
+  {%- if not data.Played | default(false) and (data.PlayedPercentage | default(none) or 0) < 70 -%}
+    {%- set ns.pick = ns.regular[ns.last] -%}
+    {%- set ns.kind = 'resume' -%}
+  {%- elif ns.last + 1 < ns.regular | count -%}
+    {%- set ns.pick = ns.regular[ns.last + 1] -%}
+  {%- endif -%}
+{%- endif -%}
+{%- if ns.pick is not none -%}
+  {{- dict(_episode(ns.pick) | from_json, pick=ns.kind) | to_json -}}
+{%- else -%}
+  {{- {} | to_json -}}
+{%- endif -%}
+{%- endmacro -%}
+
+{# Kodi plays through its Jellyfin add-on, so watched status and resume go back to Jellyfin #}
+{%- macro kodi_file(item_id, addon) -%}
+{%- if addon == 'jellycon' -%}
+  plugin://plugin.video.jellycon/?mode=PLAY&item_id={{ item_id }}
+{%- else -%}
+  plugin://plugin.video.jellyfin/?mode=play&id={{ item_id }}
+{%- endif -%}
+{%- endmacro -%}

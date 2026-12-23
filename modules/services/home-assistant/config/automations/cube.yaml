@@ -2,11 +2,11 @@
 # when it is turned off, so there is no off schedule) and shows a random animated frog, plus
 # short animations when the desk, blinds or modes change. The short ones play even when the
 # cube is off (wake) and then go back to what was there before.
-# Quiet mode, from bedtime to wakeup, during Vacation and while nobody is home: only a green dot at 0%.
+# Quiet mode, from bedtime to wakeup, during Vacation, while nobody is home and at night while guests sleep in the
+# office (22:00 to 12:00 by default, the Times on the Schedule tab): only a green dot at 0%.
 # Frogs and problem signs stop, event animations still play at 100%
 
-# Bedtime and wakeup turn Cube night on and off with the same workday logic as the floor warming
-# (packages/schedule.yaml). The background tells if the cube is dimmed now: the dot means it is.
+# Cube night goes on and off at the times picked on the Schedule tab (the actual bedtime, sensor.actual_bedtime, and wakeup by default). The background tells if the cube is dimmed now: the dot means it is.
 # A wakeup missed while HA was down is not caught up, the cube stays dimmed until the next one or until
 # Cube night is turned off by hand
 - id: repo_cube_quiet
@@ -14,14 +14,26 @@
   mode: queued
   triggers:
     - trigger: time
-      id: night_start_workday
-      at: input_datetime.bedtime_workday
-    - trigger: time
-      id: night_start_weekend
-      at: input_datetime.bedtime_weekend
+      id: night_start
+      at: sensor.time_cube_night_on
     - trigger: time
       id: night_end
-      at: sensor.wakeup
+      at: sensor.time_cube_night_off
+    - trigger: time
+      id: guests
+      at: sensor.time_cube_guests_quiet
+    - trigger: time
+      id: guests
+      at: sensor.time_cube_guests_back
+    - trigger: state
+      id: guests
+      entity_id: binary_sensor.guests_in_office
+      from:
+        - "on"
+        - "off"
+      to:
+        - "on"
+        - "off"
     # Cube night also by hand, e.g. after a missed wakeup
     - trigger: state
       id: mode
@@ -40,31 +52,13 @@
       id: start
       event: start
   actions:
-    - if: "{{ trigger.id.startswith('night_start') }}"
-      then:
-        # A night start goes by the next day
-        # (12 h back from any time between noon and the next noon is the day the night started)
-        - action: workday.check_date
-          target:
-            entity_id: binary_sensor.workday_sensor_pl
-          data:
-            check_date: "{{ (now() - timedelta(hours=12)).date() + timedelta(days=1) }}"
-          response_variable: workday
-        # Day off on counts as a weekend day
-        - if:
-            - condition: template
-              value_template: >-
-                {{ (workday['binary_sensor.workday_sensor_pl'].workday and is_state('binary_sensor.day_off_next_day', 'off'))
-                   != trigger.id.endswith('workday') }}
-          then:
-            - stop: Not this day's timing
     - if: "{{ trigger.id.startswith('night') }}"
       then:
-        - action: "input_boolean.turn_{{ 'on' if trigger.id.startswith('night_start') else 'off' }}"
+        - action: "input_boolean.turn_{{ 'on' if trigger.id == 'night_start' else 'off' }}"
           target:
             entity_id: input_boolean.cube_night
     - variables:
-        quiet: "{{ is_state('input_boolean.vacation', 'on') or is_state('input_boolean.cube_night', 'on') or is_state('input_boolean.nobody_home', 'on') }}"
+        quiet: "{% from 'cube.jinja' import cube_quiet %}{{ cube_quiet() }}"
         dimmed: "{{ is_state('select.cube_matrix_192_168_101_121_background', 'dot') }}"
     - choose:
         - conditions: "{{ quiet and not dimmed }}"
@@ -87,13 +81,7 @@
     - condition: state
       entity_id: light.cube_matrix_192_168_101_121
       state: "on"
-    - &not_quiet
-      condition: state
-      entity_id:
-        - input_boolean.vacation
-        - input_boolean.cube_night
-        - input_boolean.nobody_home
-      state: "off"
+    - &not_quiet "{% from 'cube.jinja' import cube_quiet %}{{ not cube_quiet() | bool }}"
   variables:
     frogs: &frogs
       - frog_jump
@@ -112,6 +100,8 @@
 # A short tap on the lamp's button: the next frog, always in the same order
 - id: repo_cube_tap_next_frog
   alias: "Cube: next frog on button tap"
+  # Always on, it has no switch on the dashboard
+  initial_state: true
   mode: queued
   triggers:
     - trigger: state
@@ -136,45 +126,65 @@
 
 # The desk: a scene's state is the time it was last run from HA, so a new value means it just ran.
 # The modes: only a tap by a person, so the calendar doesn't flash the cube at midnight.
-# The blinds and curtains: their button scripts. Moves from the Tuya app or by hand are not seen here
+# The curtains: their scripts. The blinds send theirs from script.blinds_run, so every move counts. Moves from
+# the Tuya app or by hand are not seen.
+# The printer is polled by IPP once a minute, so a very short job may be missed.
+# Each event is a notification (on the Notifications tab, gate events): its cube and tree signs and anyone to tell are
+# picked there. The washing machine, the dryer and the robot's errors play their sign from their own alerts
 - id: repo_cube_event_animations
-  alias: "Cube: animations for desk, blinds and modes"
+  alias: "Cube: event animations"
+  # Always on, it also starts the tree's signs. The cube's and the tree's Events switches are checked in
+  # script.send_notification
+  initial_state: true
   mode: restart
   triggers:
     - trigger: state
       entity_id: scene.office_desk_up
-      id: arrow_up
+      id: desk_up
     - trigger: state
       entity_id: scene.office_desk_down
-      id: arrow_down
-    # The blinds button scripts, when they start
-    - trigger: state
-      entity_id:
-        - script.blinds_open
-        - script.blinds_full_close_open
-        - script.blinds_open_door
-      to: "on"
-      id: blinds_open
-    - trigger: state
-      entity_id:
-        - script.blinds_full_close
-        - script.blinds_close_door
-      to: "on"
-      id: blinds_close
+      id: desk_down
     # The curtains have their own animation (cubematrix/curtains.yaml)
     - trigger: state
       entity_id: script.curtains_open
       to: "on"
-      id: curtains_open
+      id: curtains_opening
     - trigger: state
       entity_id: script.curtains_close
       to: "on"
-      id: curtains_close
+      id: curtains_closing
+    # Something starts playing through the TV's Chromecast: Jellyfin cast from the phone, or a match
+    # from the football page. Kodi isn't in HA, so a match played in Kodi isn't seen
+    # Only a start: buffering in the middle of a film and a resume after a pause don't count
+    - trigger: state
+      entity_id: media_player.philips_tv_google_cast
+      from:
+        - "off"
+        - idle
+        - standby
+      to:
+        - buffering
+        - playing
+      id: tv_cast
+    - trigger: state
+      entity_id: sensor.living_room_coffee_machine_operation_state
+      from: run
+      to: finished
+      id: coffee_ready
+    # The same "job done" as in robot_blinds.yaml: a mop wash in the middle is docked too, but still cleaning
+    - trigger: template
+      value_template: "{{ is_state('vacuum.roborock_qrevo_5ae', 'docked') and is_state('binary_sensor.roborock_qrevo_5ae_cleaning', 'off') }}"
+      for: "00:00:05"
+      id: robot_done
+    - trigger: state
+      entity_id: sensor.office_printer
+      to: printing
+      id: printer_started
     - trigger: state
       entity_id:
         - input_boolean.day_off
         - input_boolean.vacation
-        - input_boolean.guests_in_living_room
+        - input_boolean.guests
       from:
         - "on"
         - "off"
@@ -190,33 +200,32 @@
            and trigger.from_state.state not in ['unavailable', 'unknown']
            and trigger.to_state.state not in ['unavailable', 'unknown']
            and (trigger.id != 'mode' or trigger.to_state.context.user_id is not none) }}
+  variables:
+    id: "{{ 'mode_' ~ trigger.to_state.state if trigger.id == 'mode' else trigger.id }}"
+    title: >-
+      {{ {'desk_up': 'Стол поднялся', 'desk_down': 'Стол опустился', 'curtains_opening': 'Шторы открываются', 'curtains_closing': 'Шторы закрываются',
+          'mode_on': 'Mode turned on', 'mode_off': 'Mode turned off', 'tv_cast': 'Трансляция на телевизор',
+          'coffee_ready': 'Кофе готов', 'robot_done': 'Пылесос закончил',
+          'printer_started': 'Принтер печатает'}[id] }}
+    # The modes are system messages and stay in English
+    message: >-
+      {% if trigger.id == 'mode' %}{{ state_attr(trigger.entity_id, 'friendly_name') }}
+      {%- elif trigger.id == 'tv_cast' %}{{ state_attr(trigger.entity_id, 'media_title') or 'Что-то играет через Chromecast' }}
+      {%- else %}{{ {'desk_up': 'Стол поднялся в положение стоя', 'desk_down': 'Стол опустился в положение сидя',
+                     'curtains_opening': 'Шторы в спальне открываются', 'curtains_closing': 'Шторы в спальне закрываются',
+                     'coffee_ready': 'Напиток готов, можно забирать', 'robot_done': 'Пылесос закончил уборку и вернулся на базу',
+                     'printer_started': 'Принтер начал печать'}[id] }}{% endif %}
+    # For a sign set to "while event runs": the printer prints, the cast plays
+    ongoing: >-
+      {{ {'printer_started': {'entities': ['sensor.office_printer'], 'state': 'printing'},
+          'tv_cast': {'entities': ['media_player.philips_tv_google_cast'], 'states': ['playing', 'buffering', 'paused']}}.get(id, {}) }}
   actions:
-    - action: script.cube_event
+    - action: script.send_notification
       data:
-        # A mode turned on shows the green check, turned off the red one
-        preset: >-
-          {% if trigger.id == 'mode' %}{{ 'check' if trigger.to_state.state == 'on' else 'check_red' }}{% else %}{{ trigger.id }}{% endif %}
-        # The checks are still pictures, the rest are animations looped for the time
-        repeat: forever
-        duration: "{{ 10 if trigger.id == 'mode' else 5 }}"
-
-# Something starts playing through the TV's Chromecast: Jellyfin cast from the phone, or a match
-# from the football page. Kodi isn't in HA, so a match played in Kodi isn't seen
-- id: repo_cube_tv_play
-  alias: "Cube: play sign when the TV starts casting"
-  mode: restart
-  triggers:
-    - trigger: state
-      entity_id: media_player.philips_tv_google_cast
-      to: playing
-      not_from:
-        - unavailable
-        - unknown
-  actions:
-    - action: script.cube_event
-      data:
-        preset: play
-        duration: 5
+        id: "{{ id }}"
+        title: "{{ title }}"
+        message: "{{ message }}"
+        ongoing: "{{ ongoing }}"
 
 # The same problems as in alerts.yaml, shown when they start and again every hour (at :30, between
 # the frog changes) while they last. A failed integration is amber, a server problem pulses red
@@ -226,17 +235,10 @@
   variables:
     integration_down: "{{ states('sensor.failed_integrations') | int(0) > 0 }}"
     server_problem: &server_problem >-
-      {% set ns = namespace(old=false) %}
-      {% for repo in ['local', 'b2'] %}
-        {% set s = states('sensor.backup_last_' ~ repo) %}
-        {% set t = as_timestamp(s, none) %}
-        {% if s in ['none', 'unreachable'] or (t is not none and now().timestamp() - t > 48 * 3600) %}
-          {% set ns.old = true %}
-        {% endif %}
-      {% endfor %}
+      {% from 'backup.jinja' import backup_old %}
       {% set disk = states.sensor.backup_disk %}
       {% set zigbee = states.binary_sensor.zigbee2mqtt_bridge_connection_state %}
-      {{ ns.old
+      {{ backup_old('local') | bool or backup_old('b2') | bool
          or (disk is not none and disk.state == 'missing' and now() - disk.last_changed > timedelta(minutes=30))
          or (zigbee is not none and zigbee.state != 'on' and now() - zigbee.last_changed > timedelta(minutes=10)) }}
   triggers:
@@ -250,26 +252,19 @@
   conditions:
     - "{{ integration_down or server_problem }}"
     - *not_quiet
+  # The signs are the Integration problem and Server problem notifications (System on the Notifications tab)
   actions:
     - if: "{{ integration_down }}"
       then:
-        - action: cubematrix.show
-          target:
-            entity_id: light.cube_matrix_192_168_101_121
+        - action: script.send_notification
           data:
-            preset: integration_down
-            repeat: forever
-            duration: 10
-            wait: true
-            wake: true
+            id: problem_integration
+            title: Проблема с интеграциями
+            message: "Не работают интеграции: {{ states('sensor.failed_integrations') }}"
     - if: "{{ server_problem }}"
       then:
-        - action: cubematrix.show
-          target:
-            entity_id: light.cube_matrix_192_168_101_121
+        - action: script.send_notification
           data:
-            preset: server_problem
-            repeat: forever
-            duration: 10
-            wait: true
-            wake: true
+            id: problem_server
+            title: Проблема с сервером
+            message: Устарел бэкап, нет диска для бэкапов или не работает Zigbee

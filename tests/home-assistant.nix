@@ -69,7 +69,6 @@ pkgs.testers.runNixOSTest {
         autoStart = false; # no registry access in the test sandbox
         secretsFile = "${./fixtures/ha-secrets.yaml}";
         uiSnapshotDir = ./fixtures/ha-ui-snapshot;
-        hacs = true;
         cubematrix.enable = true;
       };
     };
@@ -93,8 +92,8 @@ pkgs.testers.runNixOSTest {
     assert "/config/automations:ro" in unit, unit
     assert "/config/secrets.yaml:ro" in unit, unit
     assert "/run/dbus:/run/dbus:ro" in unit, unit
-    assert "/config/custom_components/hacs:ro" in unit, unit
-    assert "/config/custom_components/cubematrix:ro" in unit, unit
+    assert "custom_components/hacs" not in unit, unit
+    assert "/config/custom_components/cubematrix" not in unit, unit
     assert "/config/cubematrix:ro" in unit, unit
     assert "/config/www/frogswamp:ro" in unit, unit
     # an empty folder stands in for /dev/bus/usb, so the recovery can wake up HA's USB watcher

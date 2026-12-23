@@ -1,0 +1,286 @@
+# The robot marks a room as cleaned when it stops cleaning there after 3 min or more, so driving through the hall to
+# another room doesn't count. A short part after a pause or an error doesn't count on its own
+- id: repo_cleaning_robot_room
+  alias: "Cleaning: room cleaned by the robot"
+  mode: queued
+  triggers:
+    - trigger: state
+      entity_id:
+        - binary_sensor.robot_cleaning_living_room
+        - binary_sensor.robot_cleaning_bedroom
+        - binary_sensor.robot_cleaning_office
+        - binary_sensor.robot_cleaning_hall
+        - binary_sensor.robot_cleaning_master_bathroom
+        - binary_sensor.robot_cleaning_guest_bathroom
+      from: "on"
+      to: "off"
+  conditions:
+    - "{{ now() - trigger.from_state.last_changed >= timedelta(minutes=3) }}"
+  actions:
+    - action: script.cleaning_done
+      data:
+        area: "{{ trigger.entity_id | replace('binary_sensor.robot_cleaning_', '') }}"
+        by_robot: true
+
+# A zone job's zones (input_text.robot_job_zones, set by script.robot_clean_selected) after 1 min of zone cleaning.
+# A zone job from the Roborock app has no zones there, so it marks nothing
+- id: repo_cleaning_robot_zones
+  alias: "Cleaning: zones cleaned by the robot"
+  mode: queued
+  triggers:
+    - trigger: state
+      entity_id: binary_sensor.robot_cleaning_zones
+      from: "on"
+      to: "off"
+  conditions:
+    - "{{ now() - trigger.from_state.last_changed >= timedelta(minutes=1) }}"
+    - "{{ states('input_text.robot_job_zones') | trim not in ['', 'unknown', 'unavailable'] }}"
+  actions:
+    - action: script.cleaning_done
+      data:
+        area: "{{ states('input_text.robot_job_zones') }}"
+        by_robot: true
+
+- id: repo_cleaning_robot_job_end
+  alias: "Cleaning: forget the job's zones when it ends"
+  triggers:
+    - trigger: state
+      entity_id: binary_sensor.roborock_qrevo_5ae_cleaning
+      from: "on"
+      to: "off"
+      for: "00:01:00"
+  actions:
+    - action: input_text.set_value
+      target:
+        entity_id: input_text.robot_job_zones
+      data:
+        value: ""
+
+# After any job the robot's 4 options go back to Smart, so a plan's options (the night clean) don't stay for the
+# next job. It starts from the job's end and not from "docked", because the robot coming back from unavailable (an HA
+# restart, a reconnect) is docked too. A mop wash in the middle is docked, but still cleaning
+- id: repo_cleaning_robot_smart_after_job
+  alias: "Cleaning: robot options back to Smart after a job"
+  triggers:
+    - trigger: state
+      entity_id: binary_sensor.roborock_qrevo_5ae_cleaning
+      from: "on"
+      to: "off"
+  actions:
+    - wait_template: "{{ is_state('vacuum.roborock_qrevo_5ae', 'docked') }}"
+      timeout: "01:00:00"
+      continue_on_timeout: false
+    - delay: "00:00:05"
+    - condition: state
+      entity_id: binary_sensor.roborock_qrevo_5ae_cleaning
+      state: "off"
+    - action: script.robot_settings
+      data:
+        suction: SmartPlan
+        cleaning_mode: smart_mode
+        mop_water: smart_mode
+        mop_route: smart_mode
+
+# A new date and time helper starts at that day's midnight, which would look like a cleaning. 1970 shows as Never
+- id: repo_cleaning_first_values
+  alias: "Cleaning: first values"
+  triggers:
+    - trigger: homeassistant
+      event: start
+    - trigger: event
+      event_type: automation_reloaded
+  conditions:
+    - condition: state
+      entity_id: input_boolean.cleaning_ready
+      state: "off"
+  actions:
+    - action: input_datetime.set_datetime
+      target:
+        entity_id:
+          - input_datetime.last_cleaned_living_room
+          - input_datetime.last_cleaned_bedroom
+          - input_datetime.last_cleaned_office
+          - input_datetime.last_cleaned_hall
+          - input_datetime.last_cleaned_master_bathroom
+          - input_datetime.last_cleaned_guest_bathroom
+          - input_datetime.last_cleaned_kitchen
+          - input_datetime.last_cleaned_around_the_table
+          - input_datetime.last_cleaned_couch
+      data:
+        datetime: "1970-01-01 00:00:00"
+    - action: input_boolean.turn_on
+      target:
+        entity_id: input_boolean.cleaning_ready
+
+# Both at the gym or more than 1 km away for 10 min (5 min in the sensor, then 5 min here): the robot runs its "out" plan (Schedule tab, script.robot_run_plan).
+# Not with guests or on Vacation. Its own switch only, Nobody home automations doesn't pause it. The push has Cancel
+# and dock (the automation below). The plan's options stay set after the run
+- id: repo_cleaning_robot_when_out
+  alias: "Cleaning: robot when both are out"
+  triggers:
+    - trigger: state
+      entity_id: binary_sensor.both_out_of_range
+      to: "on"
+      for: "00:05:00"
+  conditions:
+    - condition: state
+      entity_id:
+        - input_boolean.guests
+        - input_boolean.vacation
+      state: "off"
+    - condition: state
+      entity_id: vacuum.roborock_qrevo_5ae
+      state: docked
+  actions:
+    - action: script.robot_run_plan
+      data:
+        plan: out
+      response_variable: run
+    - if: "{{ run.areas | count > 0 }}"
+      then:
+        - action: script.send_notification
+          data:
+            id: robot_auto_clean
+            title: Пылесос начал уборку
+            message: "Вас обоих нет дома. Уборка: {{ run.text }}"
+            data:
+              tag: robot-auto-clean
+              actions:
+                - action: ROBOT_AUTO_CLEAN_CANCEL
+                  title: Отменить и на базу
+
+- id: repo_cleaning_robot_when_out_cancel
+  alias: "Cleaning: cancel the robot from the push"
+  triggers:
+    - trigger: event
+      event_type: mobile_app_notification_action
+      event_data:
+        action: ROBOT_AUTO_CLEAN_CANCEL
+  actions:
+    - action: vacuum.return_to_base
+      target:
+        entity_id: vacuum.roborock_qrevo_5ae
+    - action: script.send_notification
+      data:
+        id: robot_auto_clean
+        title: Уборка отменена
+        message: Пылесос едет на базу
+        data:
+          tag: robot-auto-clean
+
+# At the night clean time (the Times on the Schedule tab, 04:00 by default) the robot runs its "night" plan (Schedule
+# tab, script.robot_run_plan). Only once bedtime has come (sensor.actual_bedtime, which moves later while the screens
+# are on), so not while someone is still up. Not on Vacation or with Guests
+- id: repo_cleaning_robot_night
+  alias: "Cleaning: robot at night"
+  mode: single
+  triggers:
+    - trigger: time
+      at: sensor.time_night_clean
+  conditions:
+    - "{{ as_datetime(states('sensor.actual_bedtime'), none) is not none and as_datetime(states('sensor.actual_bedtime')) <= now() }}"
+    - condition: state
+      entity_id:
+        - input_boolean.vacation
+        - input_boolean.guests
+      state: "off"
+    - condition: state
+      entity_id: vacuum.roborock_qrevo_5ae
+      state: docked
+  actions:
+    - action: script.robot_run_plan
+      data:
+        plan: night
+
+# The report starts empty at bedtime, so the morning push has only the night's robot cleaning
+- id: repo_cleaning_robot_report_reset
+  alias: "Cleaning: start the night report at bedtime"
+  triggers:
+    - trigger: time
+      at: sensor.actual_bedtime
+  actions:
+    - action: input_text.set_value
+      target:
+        entity_id: input_text.robot_cleaned_overnight
+      data:
+        value: ""
+
+# A quiet push at the night clean report time (wakeup by default) with what the robot cleaned since bedtime
+- id: repo_cleaning_robot_night_report
+  alias: "Cleaning: robot night report"
+  triggers:
+    - trigger: time
+      at: sensor.time_night_clean_report
+  variables:
+    cleaned: >-
+      {% set raw = states('input_text.robot_cleaned_overnight') %}
+      {{ [] if raw in ['', 'unknown', 'unavailable'] else raw.split(',') }}
+    names:
+      living_room: Гостиная
+      bedroom: Спальня
+      office: Офис
+      hall: Прихожая
+      master_bathroom: Большая ванная
+      guest_bathroom: Гостевая ванная
+      kitchen: Кухня
+      around_the_table: Вокруг стола
+      couch: Диван
+  conditions:
+    - "{{ cleaned | count > 0 }}"
+  actions:
+    - action: script.send_notification
+      data:
+        id: robot_night_report
+        title: Пылесос убирал ночью
+        message: >-
+          {% set rooms = names.items() | selectattr('0', 'in', cleaned) | rejectattr('0', 'in', ['kitchen', 'around_the_table', 'couch'])
+             | map(attribute='1') | list %}
+          {% set zones = names.items() | selectattr('0', 'in', cleaned) | selectattr('0', 'in', ['kitchen', 'around_the_table', 'couch'])
+             | map(attribute='1') | list %}
+          {% if 'living_room' in cleaned %}{% set zones = [] %}{% endif %}
+          {{ ((rooms + zones) | join(', ')) ~ ('' if 'living_room' not in cleaned else ' (с зонами кухни, стола и дивана)') }}
+        data:
+          tag: robot-night-report
+          importance: low
+    - action: input_text.set_value
+      target:
+        entity_id: input_text.robot_cleaned_overnight
+      data:
+        value: ""
+
+# 12:00 on the last day of a Vacation with an end (binary_sensor.vacation_last_day): the robot runs its "vacation" plan
+# (Schedule tab, script.robot_run_plan), so it is clean on return. The push has Cancel and dock like the one above.
+# Not with Guests, like the other automatic cleanings: buttons and voice still start the robot
+- id: repo_cleaning_robot_vacation_last_day
+  alias: "Cleaning: robot on the last Vacation day"
+  triggers:
+    - trigger: time
+      at: "12:00:00"
+  conditions:
+    - condition: state
+      entity_id:
+        - input_boolean.vacation
+        - binary_sensor.vacation_last_day
+      state: "on"
+    - condition: state
+      entity_id: input_boolean.guests
+      state: "off"
+    - condition: state
+      entity_id: vacuum.roborock_qrevo_5ae
+      state: docked
+  actions:
+    - action: script.robot_run_plan
+      data:
+        plan: vacation
+      response_variable: run
+    - condition: "{{ run.areas | count > 0 }}"
+    - action: script.send_notification
+      data:
+        id: robot_vacation_clean
+        title: Пылесос начал уборку
+        message: "Последний день отпуска. Уборка: {{ run.text }}"
+        data:
+          tag: robot-auto-clean
+          actions:
+            - action: ROBOT_AUTO_CLEAN_CANCEL
+              title: Отменить и на базу

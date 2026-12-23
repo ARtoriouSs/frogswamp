@@ -1,0 +1,666 @@
+# The dashboard's Start while the machine is off: the drink from input_select.coffee_beverage with what the Amount, Milk and Two cups
+# cards set on the machine
+coffee_make:
+  alias: "Make coffee from the picker"
+  icon: mdi:coffee
+  mode: single
+  sequence:
+    - action: script.coffee_order
+      data:
+        drink: "{{ states('input_select.coffee_beverage') }}"
+        two_cups: "{{ is_state('switch.living_room_coffee_machine_multiple_beverages', 'on') }}"
+      response_variable: order
+    - if: "{{ not order.accepted | default(false) }}"
+      then:
+        - stop: "{{ order.error | default('Кофемашина занята') }}"
+          error: true
+
+# The repeat button of the coffee history card (www/coffee-history.js): a past drink with the settings it had
+coffee_repeat:
+  alias: "Repeat a past coffee"
+  icon: mdi:repeat
+  mode: single
+  fields:
+    drink:
+      required: true
+      selector:
+        text:
+    amount_ml:
+      selector:
+        text:
+    milk:
+      description: Percent of milk
+      selector:
+        text:
+    two_cups:
+      selector:
+        boolean:
+    strength:
+      description: 1 to 5
+      selector:
+        text:
+    aroma:
+      description: fine, balanced or distinctive
+      selector:
+        text:
+  sequence:
+    - action: script.coffee_order
+      data:
+        drink: "{{ drink }}"
+        amount_ml: "{{ amount_ml | default('') }}"
+        milk: "{{ milk | default('') }}"
+        two_cups: "{{ two_cups | default(false) }}"
+        strength: "{{ strength | default('') }}"
+        aroma: "{{ aroma | default('') }}"
+      response_variable: order
+    - if: "{{ not order.accepted | default(false) }}"
+      then:
+        - stop: "{{ order.error | default('Кофемашина занята') }}"
+          error: true
+
+# The voice assistant's coffee, also used by Start, the history's repeat and the voice jobs. It only checks the request and answers at
+# once: the bridge times out after 25 s, a machine that is off needs about a minute. coffee_order_run does the rest
+# and sends the coffee_order notification when it can't make the drink
+coffee_order:
+  alias: "Make coffee"
+  description: >-
+    Makes one coffee drink now. drink: its English name, e.g. Flat white, Cappuccino, Latte macchiato, Caffè latte,
+    Espresso; a wrong name returns the list. Optional: amount_ml (mL, or min / max), milk (90, 80 or 70: percent
+    of milk), two_cups (true / false), strength (1 to 5), aroma (fine, balanced, distinctive); leave out what the speaker didn't ask for. Read the choices first with
+    "Coffee options". Answers with accepted and a note to say, or
+    accepted false and an error to say
+  icon: mdi:coffee
+  mode: single
+  fields:
+    drink:
+      required: true
+      selector:
+        text:
+    amount_ml:
+      description: A number of mL, or min / max
+      selector:
+        text:
+    milk:
+      description: 90, 80 or 70 (percent of milk)
+      selector:
+        select:
+          options: ["90", "80", "70"]
+    two_cups:
+      selector:
+        boolean:
+    strength:
+      description: 1 (mild) to 5 (doubleShot, not with two cups)
+      selector:
+        select:
+          options: ["1", "2", "3", "4", "5"]
+    aroma:
+      description: fine, balanced or distinctive. Only some drinks have it
+      selector:
+        select:
+          options: ["fine", "balanced", "distinctive"]
+  sequence:
+    - variables:
+        name: "{% from 'coffee_machine.jinja' import drink_name %}{{ drink_name(drink | default('')) }}"
+        program: "{% from 'coffee_machine.jinja' import program %}{{ program(name) }}"
+        amount: "{{ amount_ml | default('') | string | trim | lower }}"
+        milk_value: "{{ milk | default('') | string | replace('%', '') | trim }}"
+        two: "{{ two_cups | default(false) | string | lower }}"
+        strength_value: "{{ strength | default('') | string | trim }}"
+        aroma_value: "{{ aroma | default('') | string | trim | lower }}"
+        options: >-
+          {% from 'coffee_machine.jinja' import drink_options %}
+          {{ drink_options(program) | from_json if program else {'known': false} }}
+        was_off: "{{ is_state('switch.living_room_coffee_machine_power', 'off') }}"
+        error: >-
+          {% from 'coffee_machine.jinja' import milk_option %}
+          {% set busy = states('sensor.living_room_coffee_machine_operation_state')
+                        in ['run', 'pause', 'delayedstart', 'aborting', 'actionrequired'] %}
+          {% if not program %}
+            Нет напитка «{{ drink }}». Есть: {{ state_attr('input_select.coffee_beverage', 'options') | join(', ') }}
+          {% elif milk_value | string != '' and not milk_option(milk_value) %}
+            Доли молока {{ milk_value }} % у кофемашины нет
+          {% elif strength_value | string not in ['', '1', '2', '3', '4', '5'] %}
+            Крепость можно от 1 до 5
+          {% elif strength_value | string == '5' and two == 'true' %}
+            Крепость 5 не делается в две чашки
+          {% elif aroma_value not in ['', 'fine', 'balanced', 'distinctive'] %}
+            Аромат можно fine, balanced или distinctive
+          {% elif amount not in ['', 'min', 'max'] and not (amount | is_number and amount | float > 0) %}
+            Объём — это число мл, min или max
+          {% elif is_state('script.coffee_order_run', 'on') or busy %}
+            Кофемашина занята
+          {% elif not has_value('switch.living_room_coffee_machine_power') %}
+            Кофемашина не на связи
+          {% elif options.known and amount != '' and options.amount is none %}
+            У {{ name }} объём не выбирается
+          {% elif options.known and amount | is_number
+                  and not (options.amount.min <= amount | float <= options.amount.max
+                           and (amount | float - options.amount.min) % options.amount.step == 0) %}
+            Объём {{ name }}: от {{ options.amount.min }} до {{ options.amount.max }} мл, шаг {{ options.amount.step }}
+          {% elif options.known and milk_value != '' and options.milk is none %}
+            У {{ name }} молоко не выбирается
+          {% elif options.known and milk_value != '' and milk_value | string not in options.milk %}
+            Молоко у {{ name }}: {{ options.milk | join(', ') }} %
+          {% elif options.known and two == 'true' and not options.two_cups %}
+            {{ name }} не делается в две чашки
+          {% endif %}
+    - if: "{{ error | trim != '' }}"
+      then:
+        - variables:
+            result:
+              accepted: false
+              error: "{{ error | trim }}"
+        - stop: Refused
+          response_variable: result
+    - action: script.turn_on
+      target:
+        entity_id: script.coffee_order_run
+      data:
+        variables:
+          name: "{{ name }}"
+          program: "{{ program }}"
+          amount: "{{ amount }}"
+          milk_value: "{{ milk_value }}"
+          two: "{{ two }}"
+          strength_value: "{{ strength_value }}"
+          aroma_value: "{{ aroma_value }}"
+    - variables:
+        result:
+          accepted: true
+          drink: "{{ name }}"
+          note: "{{ 'Включаю кофемашину, ' ~ name ~ ' будет через минуту' if was_off else 'Делаю ' ~ name }}"
+    - stop: Done
+      response_variable: result
+
+# The slow part of coffee_order, with its checked fields. Options are set on the selected drink, then the drink
+# starts with them. Anything it can't do ends without a drink and with the coffee_order notification
+coffee_order_run:
+  alias: "Make coffee, the run"
+  icon: mdi:coffee-maker-outline
+  mode: single
+  variables:
+    power: switch.living_room_coffee_machine_power
+    operation: sensor.living_room_coffee_machine_operation_state
+    selected: select.living_room_coffee_machine_selected_program
+    strength_select: select.living_room_coffee_machine_local_coffee_strength
+    aroma_select: select.living_room_coffee_machine_local_aroma_select
+  sequence:
+    - action: input_select.select_option
+      target:
+        entity_id: input_select.coffee_beverage
+      data:
+        option: "{{ name }}"
+    - if: "{{ is_state(power, 'off') }}"
+      then:
+        - action: switch.turn_on
+          target:
+            entity_id: "{{ power }}"
+    # After power on it rinses, and for a few seconds after the last drink it isn't ready yet
+    - wait_template: "{{ is_state(operation, 'ready') }}"
+      timeout: "00:03:00"
+    - if: "{{ not is_state(operation, 'ready') }}"
+      then:
+        - action: script.send_notification
+          data:
+            id: coffee_order
+            title: Кофе не сделан
+            message: "{{ name }}: кофемашина не готова ({{ states(operation) }})"
+        - stop: Not ready
+    - action: script.coffee_reload_options
+    # A new selection resets the options to the drink's defaults and changes their ranges
+    - if: "{{ not is_state(selected, program) }}"
+      then:
+        - variables:
+            before: "{% from 'coffee_machine.jinja' import selected_options %}{{ selected_options() }}"
+            learned: >-
+              {% set seen = (state_attr('sensor.coffee_drink_options', 'drinks') or {}).get(program) %}
+              {{ seen if seen and seen.amount else none }}
+        - action: select.select_option
+          target:
+            entity_id: "{{ selected }}"
+          data:
+            option: "{{ program }}"
+        - wait_template: "{{ is_state(selected, program) }}"
+          timeout: "00:00:15"
+        # The options show the old drink for a moment: wait until they match what was learned for this drink,
+        # or change. Two drinks with the same range only cost the 15 s
+        - wait_template: >-
+            {% from 'coffee_machine.jinja' import selected_options %}
+            {% set now = selected_options() %}
+            {{ (learned and (now | from_json) == learned) or (not learned and now != before) }}
+          timeout: "00:00:15"
+    # Home Connect Local follows the selected drink on its own. It writes the same program name without underscores
+    - if: "{{ strength_value | string != '' or aroma_value != '' }}"
+      then:
+        - wait_template: >-
+            {{ states('select.living_room_coffee_machine_local_selected_program') | replace('_', '') == program | replace('_', '')
+               and (strength_value | string == '' or has_value(strength_select))
+               and (aroma_value == '' or has_value(aroma_select)) }}
+          timeout: "00:00:10"
+    - variables:
+        live: "{% from 'coffee_machine.jinja' import selected_options %}{{ selected_options() | from_json }}"
+        target_ml: >-
+          {% if amount == 'min' and live.amount %}{{ live.amount.min }}
+          {% elif amount == 'max' and live.amount %}{{ live.amount.max }}
+          {% else %}{{ amount }}{% endif %}
+        problem: >-
+          {% if not is_state(selected, program) %}не выбрался напиток
+          {% elif amount != '' and live.amount is none %}объём не выбирается
+          {% elif target_ml | is_number and not (live.amount.min <= target_ml | float <= live.amount.max
+                  and (target_ml | float - live.amount.min) % live.amount.step == 0) %}объём от {{ live.amount.min }} до {{ live.amount.max }} мл, шаг {{ live.amount.step }}
+          {% elif milk_value != '' and live.milk is none %}молоко не выбирается
+          {% elif milk_value != '' and milk_value | string not in live.milk %}молоко только {{ live.milk | join(', ') }} %
+          {% elif two == 'true' and not live.two_cups %}нельзя в две чашки
+          {% elif strength_value | string != '' and not has_value(strength_select) %}крепость не выбирается
+          {% elif aroma_value != '' and not has_value(aroma_select) %}аромат не выбирается
+          {% endif %}
+    - if: "{{ problem | trim != '' }}"
+      then:
+        - action: script.send_notification
+          data:
+            id: coffee_order
+            title: Кофе не сделан
+            message: "{{ name }}: {{ problem | trim }}"
+        - stop: Can't
+    # A failed call doesn't stop the script: each change is checked afterwards, so a failure always notifies
+    - if: "{{ target_ml | trim | is_number }}"
+      then:
+        - action: number.set_value
+          continue_on_error: true
+          target:
+            entity_id: number.living_room_coffee_machine_fill_quantity
+          data:
+            value: "{{ target_ml | trim | float }}"
+    - if: "{{ milk_value != '' }}"
+      then:
+        - action: select.select_option
+          continue_on_error: true
+          target:
+            entity_id: select.living_room_coffee_machine_coffee_milk_ratio
+          data:
+            option: "{% from 'coffee_machine.jinja' import milk_option %}{{ milk_option(milk_value) }}"
+    - if: "{{ two in ['true', 'false'] and live.two_cups }}"
+      then:
+        - action: "switch.turn_{{ 'on' if two == 'true' else 'off' }}"
+          continue_on_error: true
+          target:
+            entity_id: switch.living_room_coffee_machine_multiple_beverages
+    - if: "{{ strength_value | string != '' }}"
+      then:
+        - action: select.select_option
+          continue_on_error: true
+          target:
+            entity_id: "{{ strength_select }}"
+          data:
+            option: "strength{{ strength_value }}"
+    - if: "{{ aroma_value != '' }}"
+      then:
+        - action: select.select_option
+          continue_on_error: true
+          target:
+            entity_id: "{{ aroma_select }}"
+          data:
+            option: "{{ aroma_value }}"
+    - wait_template: >-
+        {% from 'coffee_machine.jinja' import milk_option %}
+        {{ (not (target_ml | trim | is_number)
+            or states('number.living_room_coffee_machine_fill_quantity') | float(0) == target_ml | trim | float)
+           and (milk_value == '' or is_state('select.living_room_coffee_machine_coffee_milk_ratio', milk_option(milk_value)))
+           and (not (two in ['true', 'false'] and live.two_cups)
+                or is_state('switch.living_room_coffee_machine_multiple_beverages', 'on' if two == 'true' else 'off'))
+           and (strength_value | string == '' or is_state(strength_select, 'strength' ~ strength_value))
+           and (aroma_value == '' or is_state(aroma_select, aroma_value)) }}
+      timeout: "00:00:15"
+    - if: "{{ not wait.completed }}"
+      then:
+        - action: script.send_notification
+          data:
+            id: coffee_order
+            title: Кофе не сделан
+            message: "{{ name }}: кофемашина не приняла настройки"
+        - stop: Settings not taken
+    - action: select.select_option
+      continue_on_error: true
+      target:
+        entity_id: select.living_room_coffee_machine_active_program
+      data:
+        option: "{{ program }}"
+    # The script stays on until the machine reports the drink, so a second order in between is refused as busy
+    - wait_template: >-
+        {{ states(operation) in ['run', 'pause', 'actionrequired', 'finished'] }}
+      timeout: "00:00:30"
+    - if: "{{ not wait.completed }}"
+      then:
+        - action: script.send_notification
+          data:
+            id: coffee_order
+            title: Кофе не сделан
+            message: "{{ name }}: кофемашина не запустила напиток ({{ states(operation) }})"
+        - stop: Not started
+    # The start goes through the cloud, which doesn't know strength and aroma: tell if it reset them
+    - delay: "00:00:03"
+    - if: >-
+        {{ (strength_value | string != '' and has_value(strength_select) and not is_state(strength_select, 'strength' ~ strength_value))
+           or (aroma_value != '' and has_value(aroma_select) and not is_state(aroma_select, aroma_value)) }}
+      then:
+        - action: script.send_notification
+          data:
+            id: coffee_order
+            title: Кофе с другими настройками
+            message: "{{ name }}: крепость или аромат сбросились при запуске"
+
+# The official integration loads a drink's options (amount, milk, two cups) only when the selected drink changes or
+# at its own start with the machine on. After an HA restart with the machine off they stay unavailable for the drink
+# that is already selected, while Home Connect Local has them: then it is reloaded. Does nothing otherwise
+coffee_reload_options:
+  alias: "Coffee machine: reload the drink's options"
+  icon: mdi:reload
+  mode: single
+  max_exceeded: silent
+  sequence:
+    - if: >-
+        {{ is_state('sensor.living_room_coffee_machine_operation_state', 'ready')
+           and not has_value('number.living_room_coffee_machine_fill_quantity')
+           and has_value('number.living_room_coffee_machine_local_fill_quantity') }}
+      then:
+        - action: homeassistant.reload_config_entry
+          continue_on_error: true
+          target:
+            entity_id: select.living_room_coffee_machine_selected_program
+        - wait_template: >-
+            {{ has_value('number.living_room_coffee_machine_fill_quantity')
+               and is_state('sensor.living_room_coffee_machine_operation_state', 'ready') }}
+          timeout: "00:00:30"
+
+# Read only, for the voice assistant: a drink's choices, to name them when asking
+coffee_options:
+  alias: "Coffee options"
+  description: >-
+    Read only. For one drink (its English name): the amount range in mL (min, max, step), the milk choices in
+    percent of milk, and whether it can be made in two cups. known false means the drink was never selected on
+    the machine while it was on, so its range isn't known yet: the machine checks it when making it. set_now is
+    what the machine is set to for this drink now (null when it isn't selected), for logging a made coffee. Strength
+    is 1 to 5 for coffee drinks, aroma is fine, balanced or distinctive and only some drinks have it. When asking the speaker about a setting, always name its choices
+    ("Сколько молока? Можно 90, 80 или 70 %")
+  icon: mdi:coffee-outline
+  mode: parallel
+  fields:
+    drink:
+      required: true
+      selector:
+        text:
+  sequence:
+    - variables:
+        name: "{% from 'coffee_machine.jinja' import drink_name %}{{ drink_name(drink | default('')) }}"
+        result: >-
+          {% from 'coffee_machine.jinja' import program, drink_options, drink_settings %}
+          {% if name %}
+            {{ dict(drink_options(program(name)) | from_json, drink=name, set_now=drink_settings(program(name)) | from_json) }}
+          {% else %}
+            {{ {'error': 'Нет напитка «' ~ drink ~ '». Есть: ' ~ state_attr('input_select.coffee_beverage', 'options') | join(', ')} }}
+          {% endif %}
+    - stop: Done
+      response_variable: result
+
+# For the voice assistant: picks a drink without making it, like the dashboard picker. The automation
+# "select the picked drink" puts it on the machine once the machine is on and ready
+coffee_select:
+  alias: "Select coffee drink"
+  description: >-
+    Selects one drink on the coffee machine without making it: drink is its English name, a wrong name returns
+    the list. A machine that is off gets it once it's turned on. To make a drink now use "Make coffee" instead.
+    Answers with selected and the drink, or selected false and an error to say
+  icon: mdi:coffee-to-go-outline
+  mode: queued
+  fields:
+    drink:
+      required: true
+      selector:
+        text:
+  sequence:
+    - variables:
+        name: "{% from 'coffee_machine.jinja' import drink_name %}{{ drink_name(drink | default('')) }}"
+    - if: "{{ not name }}"
+      then:
+        - variables:
+            result:
+              selected: false
+              error: "Нет напитка «{{ drink }}». Есть: {{ state_attr('input_select.coffee_beverage', 'options') | join(', ') }}"
+        - stop: Unknown drink
+          response_variable: result
+    - action: input_select.select_option
+      target:
+        entity_id: input_select.coffee_beverage
+      data:
+        option: "{{ name }}"
+    - variables:
+        result:
+          selected: true
+          drink: "{{ name }}"
+    - stop: Done
+      response_variable: result
+
+# For the voice assistant: Assist can read a select but not set it. Works on the drink selected on the machine.
+# Strength and aroma go through Home Connect Local (the cloud API has neither), the rest through the official one,
+# which knows the drink's own limits. The waits stay under the bridge's 25 s
+coffee_taste:
+  alias: "Coffee drink settings"
+  description: >-
+    Changes settings of the drink selected on the coffee machine, without making it: strength (1 to 5), aroma (fine,
+    balanced, distinctive), amount_ml (mL, or min / max), milk (90, 80 or 70: percent of milk), two_cups (true /
+    false). Give only what the speaker asked for. The machine must be on. Selecting another drink resets them, so to
+    make a drink with them use "Make coffee" instead. Answers with changed true, or changed false and an error to say
+  icon: mdi:coffee-maker-outline
+  mode: queued
+  fields:
+    strength:
+      description: 1 (mild) to 5 (doubleShot, not with two cups)
+      selector:
+        select:
+          options: ["1", "2", "3", "4", "5"]
+    aroma:
+      description: fine, balanced or distinctive
+      selector:
+        select:
+          options: ["fine", "balanced", "distinctive"]
+    amount_ml:
+      description: A number of mL, or min / max
+      selector:
+        text:
+    milk:
+      description: 90, 80 or 70 (percent of milk)
+      selector:
+        select:
+          options: ["90", "80", "70"]
+    two_cups:
+      selector:
+        boolean:
+  variables:
+    strength_select: select.living_room_coffee_machine_local_coffee_strength
+    aroma_select: select.living_room_coffee_machine_local_aroma_select
+    amount_number: number.living_room_coffee_machine_fill_quantity
+    milk_select: select.living_room_coffee_machine_coffee_milk_ratio
+    two_switch: switch.living_room_coffee_machine_multiple_beverages
+  sequence:
+    - variables:
+        strength_value: "{{ strength | default('') | string | trim }}"
+        aroma_value: "{{ aroma | default('') | string | trim | lower }}"
+        amount: "{{ amount_ml | default('') | string | trim | lower }}"
+        milk_value: "{{ milk | default('') | string | replace('%', '') | trim }}"
+        two: "{{ two_cups | default('') | string | lower }}"
+        official: "{{ amount | string != '' or milk_value | string != '' or two | string != '' }}"
+    # Missing options of the official integration are loaded first
+    - if: >-
+        {{ official and not has_value(amount_number)
+           and is_state('sensor.living_room_coffee_machine_operation_state', 'ready')
+           and not is_state('script.coffee_order_run', 'on') }}
+      then:
+        - action: script.turn_on
+          target:
+            entity_id: script.coffee_reload_options
+        - wait_template: >-
+            {{ has_value(amount_number) and is_state('sensor.living_room_coffee_machine_operation_state', 'ready') }}
+          timeout: "00:00:12"
+    - variables:
+        live: "{% from 'coffee_machine.jinja' import selected_options %}{{ selected_options() | from_json }}"
+        target_ml: >-
+          {% if amount == 'min' and live.amount %}{{ live.amount.min }}
+          {% elif amount == 'max' and live.amount %}{{ live.amount.max }}
+          {% else %}{{ amount }}{% endif %}
+        two_after: "{{ two | string | lower == 'true' or (two | string == '' and is_state(two_switch, 'on')) }}"
+        strength_after: "{{ strength_value if strength_value | string != '' else states(strength_select) | replace('strength', '') }}"
+        error: >-
+          {% if strength_value | string == '' and aroma_value == '' and not official %}
+            Нужна хотя бы одна настройка
+          {% elif strength_value | string not in ['', '1', '2', '3', '4', '5'] %}
+            Крепость можно от 1 до 5
+          {% elif aroma_value not in ['', 'fine', 'balanced', 'distinctive'] %}
+            Аромат можно fine, balanced или distinctive
+          {% elif milk_value | string not in ['', '90', '80', '70'] %}
+            Молоко можно только 90, 80 или 70 %
+          {% elif amount not in ['', 'min', 'max'] and not (amount | is_number and amount | float > 0) %}
+            Объём — это число мл, min или max
+          {% elif not is_state('sensor.living_room_coffee_machine_operation_state', 'ready') or is_state('script.coffee_order_run', 'on') %}
+            Кофемашина выключена или занята
+          {% elif official and live.amount is none %}
+            Настройки напитка ещё не загрузились, повтори через минуту
+          {% elif strength_value | string != '' and not has_value(strength_select) %}
+            У этого напитка крепость не выбирается
+          {% elif aroma_value != '' and not has_value(aroma_select) %}
+            У этого напитка аромат не выбирается
+          {% elif target_ml | is_number and not (live.amount.min <= target_ml | float <= live.amount.max
+                  and (target_ml | float - live.amount.min) % live.amount.step == 0) %}
+            Объём: от {{ live.amount.min }} до {{ live.amount.max }} мл, шаг {{ live.amount.step }}
+          {% elif milk_value | string != '' and live.milk is none %}
+            У этого напитка молоко не выбирается
+          {% elif milk_value | string != '' and milk_value | string not in live.milk %}
+            Молоко у этого напитка: {{ live.milk | join(', ') }} %
+          {% elif two | string | lower == 'true' and not live.two_cups %}
+            Этот напиток не делается в две чашки
+          {% elif (strength_value | string != '' or two | string | lower == 'true') and strength_after | string == '5' and two_after %}
+            Крепость 5 не делается в две чашки
+          {% endif %}
+    - if: "{{ error | trim != '' }}"
+      then:
+        - variables:
+            result:
+              changed: false
+              error: "{{ error | trim }}"
+        - stop: Refused
+          response_variable: result
+    # A failed call doesn't stop the script: the changes are checked together afterwards
+    - if: "{{ target_ml | string | trim | is_number }}"
+      then:
+        - action: number.set_value
+          continue_on_error: true
+          target:
+            entity_id: "{{ amount_number }}"
+          data:
+            value: "{{ target_ml | string | trim | float }}"
+    - if: "{{ milk_value | string != '' }}"
+      then:
+        - action: select.select_option
+          continue_on_error: true
+          target:
+            entity_id: "{{ milk_select }}"
+          data:
+            option: "{% from 'coffee_machine.jinja' import milk_option %}{{ milk_option(milk_value) }}"
+    - if: "{{ two | string | lower in ['true', 'false'] and live.two_cups }}"
+      then:
+        - action: "switch.turn_{{ 'on' if two | string | lower == 'true' else 'off' }}"
+          continue_on_error: true
+          target:
+            entity_id: "{{ two_switch }}"
+    - if: "{{ strength_value | string != '' }}"
+      then:
+        - action: select.select_option
+          continue_on_error: true
+          target:
+            entity_id: "{{ strength_select }}"
+          data:
+            option: "strength{{ strength_value }}"
+    - if: "{{ aroma_value != '' }}"
+      then:
+        - action: select.select_option
+          continue_on_error: true
+          target:
+            entity_id: "{{ aroma_select }}"
+          data:
+            option: "{{ aroma_value }}"
+    - wait_template: >-
+        {% from 'coffee_machine.jinja' import milk_option %}
+        {{ (strength_value | string == '' or is_state(strength_select, 'strength' ~ strength_value))
+           and (aroma_value == '' or is_state(aroma_select, aroma_value))
+           and (not (target_ml | string | trim | is_number) or states(amount_number) | float(0) == target_ml | string | trim | float)
+           and (milk_value | string == '' or is_state(milk_select, milk_option(milk_value)))
+           and (not (two | string | lower in ['true', 'false'] and live.two_cups)
+                or is_state(two_switch, 'on' if two | string | lower == 'true' else 'off')) }}
+      timeout: "00:00:08"
+    - variables:
+        result: >-
+          {% from 'coffee_machine.jinja' import drink_settings %}
+          {% if wait.completed %}
+            {{ {'changed': true, 'set_now': drink_settings(states('select.living_room_coffee_machine_selected_program')) | from_json} }}
+          {% else %}
+            {{ {'changed': false, 'error': 'Кофемашина не приняла настройки'} }}
+          {% endif %}
+    - stop: Done
+      response_variable: result
+
+# Cleaning programs go through Home Connect Local: the official integration lists only drinks and the cloud answers
+# Alt with Unsupported operation. The machine then shows each step itself: tablet, water, the milk tube
+coffee_calc_n_clean:
+  alias: "Coffee machine Calc'n'Clean"
+  description: >-
+    Starts the full Calc'n'Clean of the coffee machine (descaling and cleaning, about 30 min, can't be interrupted). The
+    machine then asks for a cleaning tablet, descaler and water. Only when the speaker asks for it by name
+  icon: mdi:shimmer
+  mode: single
+  variables:
+    program: consumerproducts_coffeemaker_program_cleaningmodes_calcnclean
+  sequence: &cleaning_run
+    - if: >-
+        {{ not is_state('sensor.living_room_coffee_machine_local_operation_state', 'ready')
+           or is_state('script.coffee_order_run', 'on') }}
+      then:
+        - stop: Кофемашина выключена, занята или не на связи
+          error: true
+    - action: select.select_option
+      target:
+        entity_id: select.living_room_coffee_machine_local_selected_program
+      data:
+        option: "{{ program }}"
+    # Local starts a start-only program right away on select
+    - wait_template: >-
+        {{ is_state('select.living_room_coffee_machine_local_selected_program', program)
+           or states('sensor.living_room_coffee_machine_local_operation_state') in ['run', 'pause', 'actionrequired'] }}
+      timeout: "00:00:10"
+    - if: "{{ not wait.completed }}"
+      then:
+        - stop: Кофемашина не выбрала программу очистки
+          error: true
+    # The start button runs whatever is selected, so never press it on another program: that could be a drink
+    - if: >-
+        {{ is_state('select.living_room_coffee_machine_local_selected_program', program)
+           and is_state('sensor.living_room_coffee_machine_local_operation_state', 'ready') }}
+      then:
+        - action: button.press
+          target:
+            entity_id: button.living_room_coffee_machine_local_start
+    - wait_template: "{{ states('sensor.living_room_coffee_machine_local_operation_state') in ['run', 'pause', 'actionrequired'] }}"
+      timeout: "00:00:20"
+    - if: "{{ not wait.completed }}"
+      then:
+        - stop: Кофемашина не запустила очистку
+          error: true
+
+coffee_rinse_milk:
+  alias: "Coffee machine milk system rinse"
+  description: >-
+    Rinses the coffee machine's milk system, about 3 min. First the milk tube goes to its locked
+    position
+  icon: mdi:cup-water
+  mode: single
+  variables:
+    program: consumerproducts_coffeemaker_program_cleaningmodes_rinsemilksystem
+  sequence: *cleaning_run

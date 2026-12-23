@@ -11,6 +11,7 @@
     ../../modules
     ./disko.nix
     ./secrets.nix
+    ./update-reminder.nix
   ];
 
   nixpkgs.hostPlatform = "x86_64-linux";
@@ -41,6 +42,16 @@
     adminUser = "pupsich";
     adminSshKeys = [ (lib.fileContents ../../keys/admin.pub) ];
     disk = "/dev/nvme0n1";
+    people = {
+      owner = {
+        name = "Alexander";
+        person = "person.alexander";
+      };
+      partner = {
+        name = "Natallia";
+        person = "person.natallia";
+      };
+    };
     lan = {
       address = "192.168.101.10";
       prefixLength = 24;
@@ -50,7 +61,6 @@
     tailscale.enable = true;
     homeAssistant = {
       enable = true;
-      hacs = true;
       cubematrix.enable = true;
       speedtest = true;
     };
@@ -58,19 +68,30 @@
     matterServer.enable = true;
     # Voice assistant: local STT/TTS for HA Assist, free-form requests to Claude Code
     voice.enable = true;
+    # Private Telegram bot: the assistant in a chat, files to the inbox, failure alerts
+    telegram.enable = true;
     # Spotify on the Voice PE; the Spotify login is made in its web UI (:8095)
     musicAssistant.enable = true;
     # Wake and rest mode of the PS5 in HA; paired once in its web UI, see modules/README.md
     ps5Mqtt.enable = true;
     # The accepted work meetings for HA, from the calendar's secret link
     workCalendar.enable = true;
+    # Live effects and short event animations on the Twinkly string, from HA (packages/twinkly.yaml)
+    twinkly.enable = true;
     # Meals from Notion for the Wellness charts and Google Health, see modules/services/nutrition
     nutrition.enable = true;
     # Car service records from the Notion Maintenance log for HA, see modules/services/car-log
     carLog.enable = true;
     jellyfin.enable = true;
     samba.enable = true;
+    # The HP Tango X in the office, for the Telegram bot's /print
+    printing = {
+      enable = true;
+      uri = "ipp://192.168.101.103/ipp/print";
+    };
     homepage.enable = true;
+    # Server metrics: Prometheus with node and systemd exporters, Grafana on :3000
+    monitoring.enable = true;
     qbittorrent = {
       enable = true;
       # line: ~260 Mbit/s down, ~120 Mbit/s up (measured 2026-10-21); leave room for everything else
@@ -82,6 +103,8 @@
       };
     };
     arr.enable = true;
+    # Movie and show requests from the phone, sent to Radarr and Sonarr
+    seerr.enable = true;
     mediaProvision.enable = true;
     mediaJanitor = {
       enable = true;
@@ -103,6 +126,13 @@
     };
     mqtt = {
       enable = true;
+      # Tasmota's own topics; its HA integration finds devices through tasmota/discovery
+      lanClients.tasmota.acl = [
+        "readwrite cmnd/#"
+        "readwrite stat/#"
+        "readwrite tele/#"
+        "readwrite tasmota/discovery/#"
+      ];
       zigbee2mqtt = {
         package = pkgs-unstable.zigbee2mqtt;
         # Stable link from the udev rule below; avoids the dongle serial in the repo

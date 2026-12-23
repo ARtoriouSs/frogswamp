@@ -1,0 +1,51 @@
+# A fresh install has no picked sensors and every adjustment at -20 (the minimum). This sets them once to the
+# sensors the rooms used before the pickers
+- id: repo_room_sensors_defaults
+  alias: "Room temperature: first sensors"
+  description: Sets each room's temperature sensors and adjustment once, on the first start
+  triggers:
+    - trigger: homeassistant
+      event: start
+    - trigger: event
+      event_type: automation_reloaded
+  conditions:
+    - condition: state
+      entity_id: input_boolean.room_sensors_ready
+      state: "off"
+  variables:
+    rooms:
+      - room: living_room
+        sensors: sensor.living_room_temperature_screen_temperature
+        adjustment: 0
+      - room: bedroom
+        sensors: climate.thermostat_master_local,sensor.bedroom_trv_local_temperature
+        adjustment: 0
+      - room: office
+        sensors: sensor.office_trv_local_temperature
+        adjustment: 0
+      - room: master_bathroom
+        sensors: sensor.master_bathroom_temperature_sensor_temperature
+        adjustment: 0
+      - room: guest_bathroom
+        sensors: climate.guest_bathroom_towel_heat_guest
+        adjustment: -10
+      - room: hall
+        sensors: climate.thermostat_guest_local
+        adjustment: 0
+  actions:
+    - repeat:
+        for_each: "{{ rooms }}"
+        sequence:
+          - action: input_text.set_value
+            target:
+              entity_id: "input_text.room_sensors_{{ repeat.item.room }}"
+            data:
+              value: "{{ repeat.item.sensors }}"
+          - action: input_number.set_value
+            target:
+              entity_id: "input_number.room_temperature_adjustment_{{ repeat.item.room }}"
+            data:
+              value: "{{ repeat.item.adjustment }}"
+    - action: input_boolean.turn_on
+      target:
+        entity_id: input_boolean.room_sensors_ready

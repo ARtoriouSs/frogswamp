@@ -9,18 +9,23 @@
     ./services/jellyfin.nix
     ./services/qbittorrent.nix
     ./services/arr.nix
+    ./services/seerr.nix
     ./services/media-provision
     ./services/media-janitor
     ./services/samba.nix
+    ./services/printing.nix
     ./services/homepage.nix
     ./services/acestream
     ./services/football
     ./services/matter-server
     ./services/voice
+    ./services/telegram-bot
     ./services/music-assistant
     ./services/ps5-mqtt
     ./services/work-calendar
+    ./services/twinkly
     ./services/nutrition
     ./services/car-log
+    ./services/monitoring
   ];
 }

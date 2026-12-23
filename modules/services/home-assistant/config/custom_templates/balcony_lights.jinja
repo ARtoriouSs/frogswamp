@@ -1,0 +1,79 @@
+{# The brightness (0-255) the balcony lights should have now: 10 % on Vacation (automation.balcony_lights_10_on_vacation),
+   25 % from the night dim time to 06:00 (binary_sensor.balcony_lights_night_dim, part of the schedule, automation.balcony_lights_on_in_the_evening_off_before_sunrise),
+   otherwise the kept one. The dimmed ones are never kept (automations/balcony_lights.yaml) #}
+{% macro balcony_lights_brightness() -%}
+{%- if is_state('input_boolean.vacation', 'on') and is_state('automation.balcony_lights_10_on_vacation', 'on') -%}
+26
+{%- elif is_state('binary_sensor.balcony_lights_night_dim', 'on') and is_state('automation.balcony_lights_on_in_the_evening_off_before_sunrise', 'on') -%}
+64
+{%- else -%}
+{{ states('input_number.balcony_lights_brightness') | int(0) }}
+{%- endif -%}
+{%- endmacro %}
+
+{# True while the brightness is the kept one, so a change can be kept #}
+{% macro balcony_lights_brightness_kept() -%}
+{{ not (is_state('input_boolean.vacation', 'on') and is_state('automation.balcony_lights_10_on_vacation', 'on'))
+   and not (is_state('binary_sensor.balcony_lights_night_dim', 'on') and is_state('automation.balcony_lights_on_in_the_evening_off_before_sunrise', 'on')) }}
+{%- endmacro %}
+
+{# The event scene for now: the tree's effect from the table first (see below), then from the event automations
+   that are on (automations/balcony_lights.yaml) the first that applies: Christmas Gift (24-26.12, 31.12 and 01.01), Birthday (input_datetime.date_birthday_mine /
+   _partner), Polish flag (a DIY scene: 11.11 and the majówka 01-03.05), White-red-white (a snapshot:
+   25.03), Halloween (31.10 and 01.11), Easter (the day before to the day after), Valentine's Day, Beer Festival
+   (Oktoberfest: from the Saturday after 15.09 to the first Sunday of October, at least to 03.10), Thunderstorm
+   (met.no shows lightning), Christmas Decor (December and January), Fall (all October), White Light. Empty when
+   none #}
+{% macro balcony_lights_event_scene() -%}
+{%- set today = now().date() -%}
+{%- set y = today.year -%}
+{%- set md = today.strftime('%m-%d') -%}
+{%- set a = y % 19 -%}{%- set b = y // 100 -%}{%- set c = y % 100 -%}
+{%- set h = (19 * a + b - b // 4 - (b - (b + 8) // 25 + 1) // 3 + 15) % 30 -%}
+{%- set l = (32 + 2 * (b % 4) + 2 * (c // 4) - h - c % 4) % 7 -%}
+{%- set m = (a + 11 * h + 22 * l) // 451 -%}
+{%- set easter = as_datetime('%04d-%02d-%02d' | format(y, (h + l - 7 * m + 114) // 31, (h + l - 7 * m + 114) % 31 + 1)).date() -%}
+{%- set sep16 = as_datetime('%04d-09-16' | format(y)).date() -%}
+{%- set oct1 = as_datetime('%04d-10-01' | format(y)).date() -%}
+{%- set fest_start = sep16 + timedelta(days=(5 - sep16.weekday()) % 7) -%}
+{%- set fest_end = [oct1 + timedelta(days=(6 - oct1.weekday()) % 7), as_datetime('%04d-10-03' | format(y)).date()] | max -%}
+{#- An empty birthday (no date set) counts for no day -#}
+{%- set birthdays = ['input_datetime.date_birthday_mine', 'input_datetime.date_birthday_partner'] | map('states')
+      | select('match', '\\d{4}-\\d{2}-\\d{2}') | map('regex_replace', '^\\d{4}-(\\d{2}-\\d{2}).*$', '\\1') | list -%}
+{%- set rules = [
+  ('christmas_gift', 'Christmas Gift', md in ['12-24', '12-25', '12-26', '12-31', '01-01']),
+  ('birthday', 'Birthday', md in birthdays),
+  ('polish_flag', 'Polish flag', md in ['11-11', '05-01', '05-02', '05-03']),
+  ('march_25', 'White-red-white', md == '03-25'),
+  ('halloween', 'Halloween', md in ['10-31', '11-01']),
+  ('easter', 'Easter', ((today - easter).days | abs) <= 1),
+  ('valentine', "Valentine's Day", md == '02-14'),
+  ('oktoberfest', 'Beer Festival', fest_start <= today <= fest_end),
+  ('thunderstorm', 'Thunderstorm', states('weather.forecast_home_assistant') in ['lightning', 'lightning-rainy']),
+  ('christmas_decor', 'Christmas Decor', today.month in [12, 1]),
+  ('fall', 'Fall', today.month == 10),
+  ('white_light', 'White Light', true),
+] -%}
+{%- set ns = namespace(scene='') -%}
+{#- First the tree's effect, while automation.balcony_lights_match_the_tree is on, the tree is online, its effect
+    has a scene in the table and the lights' schedule runs (the next off comes before the next on, or the on has
+    just passed: its time stays for a minute). Only while the blinds are open by their schedule
+    (binary_sensor.blinds_night off) or the hookah's coals heat or their lease runs; on the Christmas and New Year
+    days all the time -#}
+{%- set on_at = as_datetime(states('sensor.time_balcony_lights_on'), none) -%}
+{%- set off_at = as_datetime(states('sensor.time_balcony_lights_off'), none) -%}
+{%- set in_schedule = on_at is not none and off_at is not none and (off_at < on_at or on_at <= now()) -%}
+{%- set lease_until = as_datetime(states('input_datetime.balcony_door_lease_until'), none) -%}
+{%- set holiday = md in ['12-24', '12-25', '12-26', '12-31', '01-01'] -%}
+{%- set tree_time = holiday or is_state('binary_sensor.blinds_night', 'off') or is_state('binary_sensor.balcony_coals_heating', 'on')
+      or (lease_until is not none and as_local(lease_until) > now()) -%}
+{%- set tree_scene = states('input_select.balcony_lights_tree_' ~ (states('input_select.twinkly_effect') | slugify)) -%}
+{%- if is_state('automation.balcony_lights_match_the_tree', 'on') and is_state('binary_sensor.twinkly_online', 'on')
+      and in_schedule and tree_time and tree_scene not in ['Off', 'unknown', 'unavailable', ''] -%}
+  {%- set ns.scene = tree_scene -%}
+{%- endif -%}
+{%- for key, scene, active in rules if ns.scene == '' -%}
+  {%- if active and is_state('automation.balcony_lights_event_' ~ key, 'on') -%}{%- set ns.scene = scene -%}{%- endif -%}
+{%- endfor -%}
+{{ ns.scene }}
+{%- endmacro %}

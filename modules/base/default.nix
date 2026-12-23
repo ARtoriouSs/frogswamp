@@ -20,10 +20,6 @@ in
         "nix-command"
         "flakes"
       ];
-      trusted-users = [
-        "root"
-        "@wheel"
-      ];
       auto-optimise-store = true;
     };
     # Old system generations are removed by pruneGenerations below, so gc only cleans unused paths

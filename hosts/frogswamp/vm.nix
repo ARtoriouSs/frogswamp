@@ -30,6 +30,7 @@
     workCalendar.enable = lib.mkForce false; # same
     nutrition.enable = lib.mkForce false; # same
     carLog.enable = lib.mkForce false; # same
+    telegram.enable = lib.mkForce false; # same, and the bot token is a real secret
     football = {
       kodi.passwordFile = lib.mkForce "/etc/vm-dummy-secret";
       haTokenFile = lib.mkForce "/etc/vm-dummy-secret";
@@ -48,9 +49,16 @@
       zigbee2mqtt.enable = lib.mkForce false;
       haPasswordFile = lib.mkForce "/etc/vm-dummy-secret";
       z2mPasswordFile = lib.mkForce "/etc/vm-dummy-secret";
+      lanClients.tasmota.passwordFile = lib.mkForce "/etc/vm-dummy-secret";
     };
     voice = {
       claudeTokenFile = lib.mkForce "/etc/vm-dummy-secret";
+      haTokenFile = lib.mkForce "/etc/vm-dummy-secret";
+    };
+    monitoring = {
+      adminUserFile = lib.mkForce "/etc/vm-dummy-secret";
+      adminPasswordFile = lib.mkForce "/etc/vm-dummy-secret";
+      secretKeyFile = lib.mkForce "/etc/vm-dummy-secret";
       haTokenFile = lib.mkForce "/etc/vm-dummy-secret";
     };
     # Later tasks add service overrides here.

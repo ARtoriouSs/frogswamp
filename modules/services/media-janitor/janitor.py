@@ -5,6 +5,11 @@
    marks and resume positions move from the download copy to the library copy.
 2. A watched movie or episode is deleted 48 h after it was last played.
 3. Unwatched titles are never deleted, and neither are torrents with videos that weren't imported.
+4. A Radarr/Sonarr download that doesn't start within 5 minutes, gets no new data for 2 hours, or turns out
+   fake (a program or an archive instead of a video) is removed from the queue with blocklist, so the app
+   grabs the next release by itself.
+5. A download whose movie or show was deleted in Radarr/Sonarr (or Seerr) is removed with its files:
+   the apps never stop downloads themselves when a title is deleted.
 
 Decisions live in plan(), a pure function. Everything else is thin I/O around
 the qBittorrent, Jellyfin, Radarr and Sonarr APIs. When in
@@ -25,6 +30,12 @@ from http.cookiejar import CookieJar
 CATEGORIES = ("radarr", "sonarr")
 VIDEO = (".mkv", ".mp4", ".avi", ".m4v", ".ts", ".webm", ".mov")
 SUBTITLES = (".srt", ".ass", ".ssa", ".sub", ".vtt", ".idx")
+# a release with one of these and no video is a fake, or something Radarr/Sonarr can't import
+FAKE_EXTENSIONS = (".exe", ".lnk", ".scr", ".bat", ".cmd", ".msi", ".com", ".vbs", ".ps1", ".jar",
+                   ".rar", ".zip", ".7z", ".iso")
+# paused, waiting in qBittorrent's own queue, checking or broken: not a dead swarm
+INACTIVE_STATES = ("pausedDL", "stoppedDL", "queuedDL", "checkingDL", "checkingResumeData", "moving",
+                   "error", "missingFiles")
 
 
 @dataclass
@@ -40,7 +51,11 @@ class Torrent:
     name: str
     category: str
     complete: bool
-    files: list
+    files: list  # on disk now
+    state: str = ""
+    added_on: float = 0.0
+    downloaded: int = 0
+    names: list = field(default_factory=list)  # all file names in the torrent, also before they exist
 
 
 @dataclass
@@ -71,6 +86,8 @@ class State:
     items: list  # Jellyfin movies and episodes, one per user
     playing_ids: set  # Jellyfin item ids someone is watching now
     queued_hashes: set  # upper-case torrent hashes still in the Radarr/Sonarr queue
+    queue: dict = field(default_factory=dict)  # upper-case hash → {"app", "ids": queue record ids, "title"}
+    orphans: dict = field(default_factory=dict)  # upper-case hash → {"app", "title"}: its title was deleted
 
 
 @dataclass
@@ -79,6 +96,14 @@ class Plan:
     user_data: list = field(default_factory=list)  # (user, item id, played, position, last played) for library copies
     delete: list = field(default_factory=list)  # LibFile
     kept: list = field(default_factory=list)  # (path, reason)
+
+
+@dataclass
+class Replace:
+    hash: str
+    name: str
+    category: str
+    reason: str
 
 
 def is_sample(path):
@@ -145,6 +170,51 @@ def plan(s, now, watched_after_h=48):
     return p
 
 
+def fake_file(names):
+    """The first suspicious file of a torrent without a real video, else None"""
+    if any(n.lower().endswith(VIDEO) and not is_sample(n) for n in names):
+        return None
+    return next((os.path.basename(n) for n in names if n.lower().endswith(FAKE_EXTENSIONS)), None)
+
+
+def replace_plan(torrents, queued, seen, now, start_s=300, stall_s=7200, online=True):
+    """Downloads to replace, and the new progress memory: hash → downloaded, since (last time it grew)
+    and active_since (first run that saw it active). Offline (qBittorrent has no connection) everything
+    stalls, which says nothing about the releases: nothing is replaced and the clocks start again"""
+    picks, memory = [], {}
+    for t in torrents:
+        if t.complete or t.category not in CATEGORIES:
+            continue
+        old = seen.get(t.hash) or {}
+        active = t.state not in INACTIVE_STATES and online
+        if active:
+            active_since = old.get("active_since") or now
+            grew = t.downloaded > old.get("downloaded", 0)
+            since = now if grew or old.get("since") is None else max(old["since"], active_since)
+        else:
+            # paused or queued time doesn't count: both clocks start again when it's active
+            active_since, since = None, None
+        memory[t.hash] = {"downloaded": t.downloaded, "since": since, "active_since": active_since}
+        if t.hash.upper() not in queued or not active:
+            continue
+        fake = fake_file(t.names)
+        if fake:
+            reason = f"fake release: {fake}"
+        elif t.downloaded == 0 and now - active_since >= start_s:
+            reason = f"didn't start in {start_s // 60} min"
+        elif t.downloaded > 0 and now - since >= stall_s:
+            reason = f"no new data for {stall_s // 3600} h"
+        else:
+            continue
+        picks.append(Replace(t.hash, t.name, t.category, reason))
+    return picks, memory
+
+
+def orphan_plan(torrents, orphans):
+    """Radarr/Sonarr torrents whose movie or show no longer exists"""
+    return [t for t in torrents if t.category in CATEGORIES and t.hash.upper() in orphans]
+
+
 # ---------- I/O ----------
 
 def log(msg):
@@ -203,13 +273,16 @@ def collect_torrents(cfg):
     q, opener, out = cfg["qbittorrent"], qbit_opener(cfg), []
     for cat in CATEGORIES:
         for t in http("GET", f"{q['url']}/api/v2/torrents/info?category={cat}", opener=opener) or []:
+            listing = http("GET", f"{q['url']}/api/v2/torrents/files?hash={t['hash']}", opener=opener) or []
             files = []
-            for f in http("GET", f"{q['url']}/api/v2/torrents/files?hash={t['hash']}", opener=opener) or []:
+            for f in listing:
                 path = os.path.join(t["save_path"], f["name"])
                 ino = inode(path)
                 if ino is not None:
                     files.append(File(path, ino, path.lower().endswith(VIDEO)))
-            out.append(Torrent(t["hash"], t["name"], t["category"], (t.get("completion_on") or -1) > 0, files))
+            out.append(Torrent(t["hash"], t["name"], t["category"], (t.get("completion_on") or -1) > 0, files,
+                               state=t.get("state", ""), added_on=t.get("added_on") or 0.0,
+                               downloaded=t.get("downloaded") or 0, names=[f["name"] for f in listing]))
     return out
 
 
@@ -241,16 +314,36 @@ def collect_items(cfg):
     return out
 
 
+def collect_queue(cfg):
+    """The queue by hash, and apart from it the downloads whose title was deleted (the apps list those
+    only with includeUnknown…Items)"""
+    out, orphans = {}, {}
+    for name, include, ref in (("radarr", "Movie", "movieId"), ("sonarr", "Series", "seriesId")):
+        page = arr(cfg, name, "GET",
+                   f"/queue?pageSize=1000&include{include}=true&includeUnknown{include}Items=true") or {}
+        for r in page.get("records", []):
+            if not r.get("downloadId"):
+                continue
+            if not r.get(ref):
+                orphans[r["downloadId"].upper()] = {"app": name, "title": r.get("title", "")}
+                continue
+            entry = out.setdefault(r["downloadId"].upper(), {"app": name, "ids": [], "title": ""})
+            entry["ids"].append(r["id"])
+            entry["title"] = (r.get("movie") or r.get("series") or {}).get("title") or r.get("title", "")
+    return out, orphans
+
+
 def collect(cfg):
+    queue, orphans = collect_queue(cfg)
     return State(
         torrents=collect_torrents(cfg),
         library=collect_library(cfg),
         items=collect_items(cfg),
         playing_ids={s["NowPlayingItem"]["Id"] for s in jellyfin(cfg, "GET", "/Sessions") or []
                      if s.get("NowPlayingItem")},
-        queued_hashes={r["downloadId"].upper() for name in CATEGORIES
-                       for r in (arr(cfg, name, "GET", "/queue?pageSize=1000") or {}).get("records", [])
-                       if r.get("downloadId")},
+        queued_hashes=set(queue),
+        queue=queue,
+        orphans=orphans,
     )
 
 
@@ -296,6 +389,60 @@ def apply(cfg, p, dry_run):
         remove_subtitles(f.path, dry_run)
 
 
+def load_seen(path):
+    try:
+        with open(path) as f:
+            seen = json.load(f)
+        return seen if isinstance(seen, dict) else {}
+    except (OSError, ValueError):
+        return {}
+
+
+def save_seen(path, seen):
+    with open(path + ".tmp", "w") as f:
+        json.dump(seen, f)
+    os.replace(path + ".tmp", path)
+
+
+def notify(cfg, key, title, message):
+    ha = cfg.get("ha")
+    if not ha:
+        return
+    try:
+        http("POST", ha["url"] + "/api/services/script/send_notification",
+             {"Authorization": "Bearer " + read(ha["token_file"])},
+             {"id": "download_replaced", "key": key, "title": title, "message": message})
+    except Exception as e:
+        log(f"notification failed: {e}")
+
+
+def apply_replace(cfg, replaces, queue, dry_run):
+    for r in replaces:
+        entry = queue.get(r.hash.upper())
+        if not entry:
+            continue
+        app = entry["app"]
+        log(f"{'would replace' if dry_run else 'replacing'} {r.name} ({app}): {r.reason}")
+        if dry_run:
+            continue
+        # blocklist and no skipRedownload: the app searches again and grabs the next release
+        arr(cfg, app, "DELETE", "/queue/bulk?removeFromClient=true&blocklist=true&skipRedownload=false",
+            {"ids": entry["ids"]})
+        notify(cfg, app, "Download replaced",
+               f"{entry['title'] or r.name}: {r.reason}. {app.capitalize()} looks for another release")
+
+
+def apply_orphans(cfg, torrents, dry_run):
+    if not torrents:
+        return
+    log(f"{'would remove' if dry_run else 'removing'} downloads of deleted titles with their files: "
+        f"{', '.join(t.name for t in torrents)}")
+    if not dry_run:
+        q = cfg["qbittorrent"]
+        http("POST", q["url"] + "/api/v2/torrents/delete", opener=qbit_opener(cfg),
+             form={"hashes": "|".join(t.hash for t in torrents), "deleteFiles": "true"})
+
+
 def enforce_one_season(cfg, dry_run):
     for series in arr(cfg, "sonarr", "GET", "/series") or []:
         if series.get("monitorNewItems", "none") != "none":
@@ -316,11 +463,26 @@ def run(cfg, now, dry_run):
         f"{len(p.delete)} files to delete, {len(p.kept)} kept")
     for path, reason in p.kept:
         log(f"keeping {path}: {reason}")
-    for step, fn, args in (("apply", apply, (cfg, p, dry_run)), ("one season", enforce_one_season, (cfg, dry_run))):
+    orphans = orphan_plan(state.torrents, state.orphans)
+    for step, fn, args in (("apply", apply, (cfg, p, dry_run)), ("deleted titles", apply_orphans, (cfg, orphans, dry_run)),
+                           ("one season", enforce_one_season, (cfg, dry_run))):
         try:
             fn(*args)
         except Exception as e:
             log(f"FAILED {step}: {e}")
+    try:
+        path = cfg.get("state_file", "/var/lib/media-janitor/progress.json")
+        q = cfg["qbittorrent"]
+        online = (http("GET", q["url"] + "/api/v2/transfer/info", opener=qbit_opener(cfg)) or {}).get(
+            "connection_status") != "disconnected"
+        if not online:
+            log("qBittorrent is offline, replacing nothing")
+        picks, seen = replace_plan(state.torrents, state.queued_hashes, load_seen(path), now,
+                                   cfg.get("start_timeout_min", 5) * 60, cfg.get("stall_timeout_h", 2) * 3600, online)
+        save_seen(path, seen)
+        apply_replace(cfg, picks, state.queue, dry_run)
+    except Exception as e:
+        log(f"FAILED replace: {e}")
 
 
 def main():

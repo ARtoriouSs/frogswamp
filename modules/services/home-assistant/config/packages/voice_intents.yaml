@@ -16,12 +16,29 @@ intent_script:
       - action: script.blinds_open_door
     speech:
       text: "{{ 'Opening the balcony door' if lang == 'en' else 'Открываю дверь на балкон' }}"
-  # Closes the door blind, then its slats open, like Toggle balcony
+  # Closes the door blind like Toggle balcony: Close at blinds night, Reset by day
   FrogBalconyDoorClose:
     action:
       - action: script.blinds_close_door
     speech:
       text: "{{ 'Closing the balcony door' if lang == 'en' else 'Закрываю дверь на балкон' }}"
+  # "Балкон" / "дверь" alone, like the Toggle balcony button
+  FrogBalconyToggle:
+    action:
+      - action: script.blinds_balcony_toggle
+    speech:
+      text: "{{ 'Toggling the balcony door' if lang == 'en' else 'Переключаю дверь на балкон' }}"
+  # "Жалюзи" alone: Close at night, Reset during the day
+  FrogBlindsByTime:
+    action:
+      - action: script.blinds_by_time
+        response_variable: result
+      - stop: Done
+        response_variable: result
+    speech:
+      text: >-
+        {% if action_response.night %}{{ 'Closing the blinds' if lang == 'en' else 'Закрываю жалюзи' }}
+        {%- else %}{{ 'Resetting the blinds' if lang == 'en' else 'Сбрасываю жалюзи' }}{% endif %}
   FrogCurtainsOpen:
     action:
       - action: script.curtains_open
@@ -32,14 +49,25 @@ intent_script:
       - action: script.curtains_close
     speech:
       text: "{{ 'Closing the curtains' if lang == 'en' else 'Закрываю шторы' }}"
+  # heat_minutes comes from the phrase: 2 h if not said, 0 for no time limit
   FrogFloorHeatingOn:
     action:
-      - action: script.floor_warming_set
+      - action: script.heat_by_voice
         data:
-          bathroom: "{{ bathroom }}"
-          state: "on"
+          device: "floor_{{ bathroom }}"
+          minutes: "{{ heat_minutes | default(none) }}"
     speech:
-      text: "{{ 'Turning on the floor heating' if lang == 'en' else 'Включаю тёплый пол' }}"
+      text: >-
+        {% set offline = states('binary_sensor.heat_off_floor_' ~ bathroom) in ['unavailable', 'unknown'] %}
+        {% set minutes = heat_minutes | default(120) | int %}
+        {% set hours = minutes // 60 %}
+        {% if lang == 'en' %}
+        {%- if offline %}The floor heating is offline
+        {%- else %}Turning on the floor heating {{ 'without a time limit' if minutes == 0 else 'for %d minutes' % minutes if minutes % 60 else 'for %d hour%s' % (hours, '' if hours == 1 else 's') }}{% endif %}
+        {%- else %}
+        {%- if offline %}Тёплый пол не в сети
+        {%- else %}Включаю тёплый пол {{ 'без ограничения по времени' if minutes == 0 else 'на %d минут' % minutes if minutes % 60 else 'на %d %s' % (hours, 'час' if hours == 1 else 'часа' if hours < 5 else 'часов') }}{% endif %}
+        {%- endif %}
   FrogFloorHeatingOff:
     action:
       - action: script.floor_warming_set
@@ -48,14 +76,35 @@ intent_script:
           state: "off"
     speech:
       text: "{{ 'Turning off the floor heating' if lang == 'en' else 'Выключаю тёплый пол' }}"
-  # guest towel heat is a Tuya climate, master one a Zigbee relay; homeassistant.turn_on/off works for both
   FrogTowelHeatOn:
     action:
-      - action: homeassistant.turn_on
-        target:
-          entity_id: "{{ {'guest': 'climate.guest_bathroom_towel_heat_guest', 'master': 'switch.master_bathroom_towel_heat_relay'}[bathroom] }}"
+      - action: script.heat_by_voice
+        data:
+          device: "towel_{{ bathroom }}"
+          minutes: "{{ heat_minutes | default(none) }}"
     speech:
-      text: "{{ 'Turning on the towel heater' if lang == 'en' else 'Включаю полотенцесушитель' }}"
+      text: >-
+        {% set offline = states('binary_sensor.heat_off_towel_' ~ bathroom) in ['unavailable', 'unknown'] %}
+        {% set minutes = heat_minutes | default(120) | int %}
+        {% set hours = minutes // 60 %}
+        {% if lang == 'en' %}
+        {%- if offline %}The towel heater is offline
+        {%- else %}Turning on the towel heater {{ 'without a time limit' if minutes == 0 else 'for %d minutes' % minutes if minutes % 60 else 'for %d hour%s' % (hours, '' if hours == 1 else 's') }}{% endif %}
+        {%- else %}
+        {%- if offline %}Полотенцесушитель не в сети
+        {%- else %}Включаю полотенцесушитель {{ 'без ограничения по времени' if minutes == 0 else 'на %d минут' % minutes if minutes % 60 else 'на %d %s' % (hours, 'час' if hours == 1 else 'часа' if hours < 5 else 'часов') }}{% endif %}
+        {%- endif %}
+  # guest towel heat is a Tuya climate, master one a Zigbee relay; homeassistant.turn_off works for both
+  FrogTvVolumeBig:
+    action:
+      - action: script.tv_volume_steps
+        data:
+          direction: "{{ volume_direction }}"
+          steps: "{{ steps | default(7) }}"
+    speech:
+      text: >-
+        {% if lang == 'en' %}{{ 'Quieter' if volume_direction == 'down' else 'Louder' }}
+        {%- else %}{{ 'Сделал тише' if volume_direction == 'down' else 'Сделал громче' }}{% endif %}
   FrogTowelHeatOff:
     action:
       - action: homeassistant.turn_off
@@ -67,23 +116,54 @@ intent_script:
     speech:
       # ru: 23.5 is said as "23,5 градуса"; whole numbers get the right form: 21 градус, 22 градуса, 25 градусов
       text: >-
-        {% set t = states({'bedroom': 'sensor.bedroom_temperature', 'hall': 'sensor.hall_temperature'}[room]) %}
+        {% set t = states({'bedroom': 'sensor.room_temperature_bedroom', 'hall': 'sensor.room_temperature_hall',
+            'living_room': 'sensor.room_temperature_living_room',
+            'master_bathroom': 'sensor.room_temperature_master_bathroom',
+            'balcony': 'sensor.balcony_temperature_sensor_temperature'}[room]) %}
         {% if lang == 'en' %}
-        {%- set where = {'bedroom': 'bedroom', 'hall': 'hall'}[room] %}
-        {%- if not is_number(t) %}I don't know, the {{ where }} sensor is unavailable right now
-        {%- else %}It's {{ t | float | round(1) | string | replace('.0', '') }} degrees in the {{ where }}{% endif %}
+        {%- set name = {'bedroom': 'bedroom', 'hall': 'hall', 'living_room': 'living room',
+            'master_bathroom': 'master bathroom', 'balcony': 'balcony'}[room] %}
+        {%- set where = ('on the ' if room == 'balcony' else 'in the ') ~ name %}
+        {%- if not is_number(t) %}I don't know, the {{ name }} sensor is unavailable right now
+        {%- else %}It's {{ t | float | round(1) | string | replace('.0', '') }} degrees {{ where }}{% endif %}
         {%- else %}
-        {%- set where = {'bedroom': 'спальне', 'hall': 'прихожей'}[room] %}
-        {%- if not is_number(t) %}Не знаю, датчик в {{ where }} сейчас недоступен
+        {%- set where = {'bedroom': 'в спальне', 'hall': 'в прихожей', 'living_room': 'в гостиной',
+            'master_bathroom': 'в большой ванной', 'balcony': 'на балконе'}[room] %}
+        {%- if not is_number(t) %}Не знаю, датчик {{ where }} сейчас недоступен
         {%- else %}
         {%- set n = t | float | round(1) %}
         {%- if n == n | int %}
         {%- set i = n | int %}
         {%- set form = 'градусов' if i % 100 in [11, 12, 13, 14] else {1: 'градус', 2: 'градуса', 3: 'градуса', 4: 'градуса'}.get(i % 10, 'градусов') %}
-        В {{ where }} {{ i }} {{ form }}
-        {%- else %}В {{ where }} {{ n | string | replace('.', ',') }} градуса{% endif %}
+        {{ where | capitalize }} {{ i }} {{ form }}
+        {%- else %}{{ where | capitalize }} {{ n | string | replace('.', ',') }} градуса{% endif %}
         {%- endif %}
         {%- endif %}
+  FrogRoomHumidity:
+    speech:
+      # the bedroom and the hall have only the thermostats' air sensors, no humidity
+      text: >-
+        {% set sensor = {'living_room': 'sensor.living_room_temperature_screen_humidity',
+            'master_bathroom': 'sensor.master_bathroom_temperature_sensor_humidity',
+            'balcony': 'sensor.balcony_temperature_sensor_humidity'}.get(room) %}
+        {% set h = states(sensor) if sensor else none %}
+        {% if lang == 'en' %}
+        {%- set name = {'bedroom': 'bedroom', 'hall': 'hall', 'living_room': 'living room',
+            'master_bathroom': 'master bathroom', 'balcony': 'balcony'}[room] %}
+        {%- set where = ('on the ' if room == 'balcony' else 'in the ') ~ name %}
+        {%- if not sensor %}There is no humidity sensor {{ where }}
+        {%- elif not is_number(h) %}I don't know, the {{ name }} sensor is unavailable right now
+        {%- else %}The humidity {{ where }} is {{ h | float | round(0) | int }}%{% endif %}
+        {%- else %}
+        {%- set where = {'bedroom': 'в спальне', 'hall': 'в прихожей', 'living_room': 'в гостиной',
+            'master_bathroom': 'в большой ванной', 'balcony': 'на балконе'}[room] %}
+        {%- if not sensor %}{{ where | capitalize }} нет датчика влажности
+        {%- elif not is_number(h) %}Не знаю, датчик {{ where }} сейчас недоступен
+        {%- else %}{{ where | capitalize }} влажность {{ h | float | round(0) | int }}%{% endif %}
+        {%- endif %}
+  FrogStart:
+    speech:
+      text: "кончить"
   # Timers go to Claude, which makes a voice job with a phone push (packages/voice_jobs.yaml). Remove this
   # once a voice satellite rings HA's own timers
   FrogTimer:
@@ -98,3 +178,27 @@ intent_script:
         response_variable: answer
     speech:
       text: "{{ action_response.response.speech.plain.speech }}"
+  FrogLaundryUnloaded:
+    action:
+      - action: script.laundry_unloaded
+    speech:
+      text: "{{ 'Marked the laundry as unloaded' if lang == 'en' else 'Отметил, стиралка и сушилка разгружены' }}"
+  FrogCleaningDone:
+    action:
+      - action: script.cleaning_done
+        data:
+          area: "{{ clean_area | default('all') }}"
+    speech:
+      text: >-
+        {% set area = clean_area | default('all') %}
+        {% if lang == 'en' %}
+        {%- set places = {'all': 'the whole home', 'living_room': 'the living room', 'bedroom': 'the bedroom', 'office': 'the office',
+            'hall': 'the hall', 'master_bathroom': 'the master bathroom', 'guest_bathroom': 'the guest bathroom',
+            'kitchen': 'the kitchen', 'around_the_table': 'the area around the table', 'couch': 'the couch area'} %}
+        {{- 'Marked ' ~ places.get(area, 'it') ~ ' as cleaned' }}
+        {%- else %}
+        {%- set places = {'all': 'во всём доме', 'living_room': 'в гостиной', 'bedroom': 'в спальне', 'office': 'в кабинете',
+            'hall': 'в прихожей', 'master_bathroom': 'в большой ванной', 'guest_bathroom': 'в гостевой ванной',
+            'kitchen': 'на кухне', 'around_the_table': 'у стола', 'couch': 'у дивана'} %}
+        {{- 'Отмечаю уборку ' ~ places.get(area, '') }}
+        {%- endif %}

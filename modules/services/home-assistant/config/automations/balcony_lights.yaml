@@ -1,0 +1,570 @@
+# The Govee string lights on the balcony (packages/balcony_lights.yaml). The switch of the schedule is on the
+# Schedules tab, under Light
+
+# On at sunset + 2 h, off at sunrise - 2 h by default. The times are on the Schedule tab (Times). From the night dim
+# time (00:00 by default) to 06:00 the lights are at 25 % (binary_sensor.balcony_lights_night_dim,
+# custom_templates/balcony_lights.jinja), at 06:00 the kept brightness comes back
+- id: repo_balcony_lights_schedule
+  alias: "Balcony lights: on in the evening, off before sunrise"
+  mode: queued
+  triggers:
+    - trigger: time
+      at: sensor.time_balcony_lights_on
+      id: "on"
+    - trigger: time
+      at: sensor.time_balcony_lights_off
+      id: "off"
+    - trigger: state
+      entity_id: binary_sensor.balcony_lights_night_dim
+      from: ["on", "off"]
+      to: ["on", "off"]
+      id: night
+  actions:
+    - if: "{{ trigger.id in ['on', 'off'] }}"
+      then:
+        - action: "script.balcony_lights_{{ trigger.id }}"
+      else:
+        - action: script.balcony_lights_brightness_now
+
+# Keeps the brightness and colour the lights have while on, for the next start of the schedule. A slider sends
+# many changes, so only the last one after 3 s is kept
+- id: repo_balcony_lights_remember
+  alias: "Balcony lights: remember brightness and colour"
+  mode: restart
+  triggers:
+    - trigger: state
+      entity_id: light.balcony_string_lights
+      attribute: brightness
+    - trigger: state
+      entity_id: light.balcony_string_lights
+      attribute: hs_color
+    - trigger: state
+      entity_id: light.balcony_string_lights
+      attribute: color_temp_kelvin
+  conditions:
+    - "{{ is_state('light.balcony_string_lights', 'on') }}"
+    # A scene, music mode and a notification sign change the colours themselves, the cloud then shows theirs
+    - "{{ is_state('input_select.balcony_lights_scene', 'Off') and is_state('input_select.balcony_lights_music', 'Off') }}"
+    - "{{ is_state('input_boolean.balcony_lights_sign', 'off') }}"
+  actions:
+    - delay: "00:00:03"
+    - variables:
+        light: light.balcony_string_lights
+        brightness: "{{ state_attr(light, 'brightness') | int(0) }}"
+        kelvin: "{{ state_attr(light, 'color_temp_kelvin') }}"
+        hs: "{{ state_attr(light, 'hs_color') }}"
+        color: >-
+          {% if state_attr(light, 'color_mode') == 'color_temp' and kelvin is number %}ct:{{ kelvin | int }}
+          {% elif hs is not none and hs | count == 2 %}hs:{{ hs[0] | round(1) }},{{ hs[1] | round(1) }}
+          {% endif %}
+    # The 10 % of Vacation and the 25 % of the night aren't kept
+    - if: >-
+        {% from 'balcony_lights.jinja' import balcony_lights_brightness_kept %}
+        {{ is_state(light, 'on') and brightness > 0 and balcony_lights_brightness_kept() | bool
+           and is_state('input_select.balcony_lights_scene', 'Off') and is_state('input_select.balcony_lights_music', 'Off') }}
+      then:
+        - action: input_number.set_value
+          target:
+            entity_id: input_number.balcony_lights_brightness
+          data:
+            value: "{{ brightness }}"
+    - if: >-
+        {{ is_state(light, 'on') and color | trim != ''
+           and is_state('input_select.balcony_lights_scene', 'Off') and is_state('input_select.balcony_lights_music', 'Off') }}
+      then:
+        - action: input_text.set_value
+          target:
+            entity_id: input_text.balcony_lights_color
+          data:
+            value: "{{ color | trim }}"
+
+# A Govee scene from input_select.balcony_lights_scene (also the light's effect). Off goes back to the kept
+# brightness and colour, unless a colour or brightness change put it to Off (script.balcony_lights_scene_clear)
+- id: repo_balcony_lights_scene
+  alias: "Balcony lights: Govee scene"
+  mode: restart
+  triggers:
+    - trigger: state
+      entity_id: input_select.balcony_lights_scene
+  conditions:
+    - "{{ trigger.to_state.state not in ['unavailable', 'unknown'] }}"
+  actions:
+    - choose:
+        - conditions: "{{ trigger.to_state.state != 'Off' }}"
+          sequence:
+            - action: script.balcony_lights_scene_clear
+              data:
+                keep: scene
+            - action: script.balcony_lights_scene_send
+              data:
+                scene: "{{ trigger.to_state.state }}"
+        - conditions: >-
+            {% set cleared = as_datetime(states('input_datetime.balcony_lights_scene_cleared'), none) %}
+            {{ is_state('light.balcony_string_lights', 'on')
+               and (cleared is none or now() - as_local(cleared) > timedelta(seconds=3)) }}
+          sequence:
+            - action: script.balcony_lights_on
+
+# Music mode from input_select.balcony_lights_music, with its sensitivity and auto colour. Off goes back to the kept
+# brightness and colour, unless something else put it to Off (script.balcony_lights_scene_clear)
+- id: repo_balcony_lights_music
+  alias: "Balcony lights: music mode"
+  mode: restart
+  triggers:
+    - trigger: state
+      entity_id: input_select.balcony_lights_music
+      id: mode
+    - trigger: state
+      entity_id:
+        - input_number.balcony_lights_music_sensitivity
+        - input_boolean.balcony_lights_music_auto_color
+      id: option
+  conditions:
+    - "{{ trigger.to_state.state not in ['unavailable', 'unknown'] }}"
+  actions:
+    - variables:
+        music: "{{ states('input_select.balcony_lights_music') }}"
+    - choose:
+        - conditions: "{{ music != 'Off' }}"
+          sequence:
+            # The slider sends many changes, only the last one counts
+            - if: "{{ trigger.id == 'option' }}"
+              then:
+                - delay: "00:00:02"
+            - action: script.balcony_lights_scene_clear
+              data:
+                keep: music
+            - action: script.balcony_lights_music_send
+        - conditions: >-
+            {% set cleared = as_datetime(states('input_datetime.balcony_lights_scene_cleared'), none) %}
+            {{ trigger.id == 'mode' and is_state('light.balcony_string_lights', 'on')
+               and (cleared is none or now() - as_local(cleared) > timedelta(seconds=3)) }}
+          sequence:
+            - action: script.balcony_lights_on
+
+# The scene and music mode are over when the lights go off, also from the Govee app or the socket. A state read
+# fails now and then for a few seconds, so unavailable counts only after 3 min
+- id: repo_balcony_lights_scene_reset
+  alias: "Balcony lights: scene back to Off"
+  triggers:
+    - trigger: state
+      entity_id: light.balcony_string_lights
+      to: "off"
+    - trigger: state
+      entity_id: light.balcony_string_lights
+      to: unavailable
+      for: "00:03:00"
+  actions:
+    - action: script.balcony_lights_scene_clear
+
+# On Vacation the lights keep their schedule, but at 10 %. When it ends they get the brightness they should have now
+# back (25 % at night). Only while they are on: the schedule's start uses the same rule (script.balcony_lights_on)
+- id: repo_balcony_lights_vacation
+  alias: "Balcony lights: 10 % on Vacation"
+  mode: queued
+  triggers:
+    - trigger: state
+      entity_id: input_boolean.vacation
+      from: "off"
+      to: "on"
+    - trigger: state
+      entity_id: input_boolean.vacation
+      from: "on"
+      to: "off"
+  actions:
+    - action: script.balcony_lights_brightness_now
+
+# Event scenes. Each automation is the switch of one event (Schedules tab, Balcony lights events) and starts
+# script.balcony_lights_event, which picks the first event that applies today among the ones that are on
+# (custom_templates/balcony_lights.jinja): Christmas Gift, Birthday, Polish flag, White-red-white, Halloween, Easter, Valentine's Day,
+# Oktoberfest, Thunderstorm, Christmas Decor, Fall, White Light
+# Birthday on the two birthdays of the Times table
+- id: repo_balcony_lights_event_birthday
+  alias: "Balcony lights event: Birthday"
+  mode: queued
+  triggers:
+    - trigger: state
+      entity_id: light.balcony_string_lights
+      to: "on"
+      id: "on"
+    - trigger: time
+      at: "00:00:05"
+      id: change
+    - trigger: state
+      entity_id:
+        - input_datetime.date_birthday_mine
+        - input_datetime.date_birthday_partner
+      id: change
+  conditions:
+    # Turned on: from off, or after more than a minute unavailable (a failed state read is shorter)
+    - >-
+      {{ trigger.id != 'on' or (trigger.from_state is not none and (trigger.from_state.state == 'off'
+         or (trigger.from_state.state == 'unavailable' and now() - trigger.from_state.last_changed > timedelta(minutes=1)))) }}
+  actions:
+    - action: script.balcony_lights_event
+      data:
+        reason: "{{ 'on' if trigger.id == 'on' else 'change' }}"
+
+# Christmas Gift at Christmas (24-26.12) and New Year (31.12 and 01.01)
+- id: repo_balcony_lights_event_christmas_gift
+  alias: "Balcony lights event: Christmas Gift"
+  mode: queued
+  triggers:
+    - trigger: state
+      entity_id: light.balcony_string_lights
+      to: "on"
+      id: "on"
+    - trigger: time
+      at: "00:00:05"
+      id: change
+  conditions:
+    # Turned on: from off, or after more than a minute unavailable (a failed state read is shorter)
+    - >-
+      {{ trigger.id != 'on' or (trigger.from_state is not none and (trigger.from_state.state == 'off'
+         or (trigger.from_state.state == 'unavailable' and now() - trigger.from_state.last_changed > timedelta(minutes=1)))) }}
+  actions:
+    - action: script.balcony_lights_event
+      data:
+        reason: "{{ 'on' if trigger.id == 'on' else 'change' }}"
+
+# Polish flag (a DIY scene from the Govee app) on Independence Day 11.11 and the majówka 01-03.05
+- id: repo_balcony_lights_event_polish_flag
+  alias: "Balcony lights event: Polish flag"
+  mode: queued
+  triggers:
+    - trigger: state
+      entity_id: light.balcony_string_lights
+      to: "on"
+      id: "on"
+    - trigger: time
+      at: "00:00:05"
+      id: change
+  conditions:
+    # Turned on: from off, or after more than a minute unavailable (a failed state read is shorter)
+    - >-
+      {{ trigger.id != 'on' or (trigger.from_state is not none and (trigger.from_state.state == 'off'
+         or (trigger.from_state.state == 'unavailable' and now() - trigger.from_state.last_changed > timedelta(minutes=1)))) }}
+  actions:
+    - action: script.balcony_lights_event
+      data:
+        reason: "{{ 'on' if trigger.id == 'on' else 'change' }}"
+
+# White-red-white (the snapshot bchb from the Govee app) on 25.03, above Easter when they meet
+- id: repo_balcony_lights_event_march_25
+  alias: "Balcony lights event: March 25"
+  mode: queued
+  triggers:
+    - trigger: state
+      entity_id: light.balcony_string_lights
+      to: "on"
+      id: "on"
+    - trigger: time
+      at: "00:00:05"
+      id: change
+  conditions:
+    # Turned on: from off, or after more than a minute unavailable (a failed state read is shorter)
+    - >-
+      {{ trigger.id != 'on' or (trigger.from_state is not none and (trigger.from_state.state == 'off'
+         or (trigger.from_state.state == 'unavailable' and now() - trigger.from_state.last_changed > timedelta(minutes=1)))) }}
+  actions:
+    - action: script.balcony_lights_event
+      data:
+        reason: "{{ 'on' if trigger.id == 'on' else 'change' }}"
+
+# Halloween on 31.10 and 01.11
+- id: repo_balcony_lights_event_halloween
+  alias: "Balcony lights event: Halloween"
+  mode: queued
+  triggers:
+    - trigger: state
+      entity_id: light.balcony_string_lights
+      to: "on"
+      id: "on"
+    - trigger: time
+      at: "00:00:05"
+      id: change
+  conditions:
+    # Turned on: from off, or after more than a minute unavailable (a failed state read is shorter)
+    - >-
+      {{ trigger.id != 'on' or (trigger.from_state is not none and (trigger.from_state.state == 'off'
+         or (trigger.from_state.state == 'unavailable' and now() - trigger.from_state.last_changed > timedelta(minutes=1)))) }}
+  actions:
+    - action: script.balcony_lights_event
+      data:
+        reason: "{{ 'on' if trigger.id == 'on' else 'change' }}"
+
+# Easter from the day before Easter Sunday to Easter Monday
+- id: repo_balcony_lights_event_easter
+  alias: "Balcony lights event: Easter"
+  mode: queued
+  triggers:
+    - trigger: state
+      entity_id: light.balcony_string_lights
+      to: "on"
+      id: "on"
+    - trigger: time
+      at: "00:00:05"
+      id: change
+  conditions:
+    # Turned on: from off, or after more than a minute unavailable (a failed state read is shorter)
+    - >-
+      {{ trigger.id != 'on' or (trigger.from_state is not none and (trigger.from_state.state == 'off'
+         or (trigger.from_state.state == 'unavailable' and now() - trigger.from_state.last_changed > timedelta(minutes=1)))) }}
+  actions:
+    - action: script.balcony_lights_event
+      data:
+        reason: "{{ 'on' if trigger.id == 'on' else 'change' }}"
+
+# Valentine's Day on 14.02
+- id: repo_balcony_lights_event_valentine
+  alias: "Balcony lights event: Valentine"
+  mode: queued
+  triggers:
+    - trigger: state
+      entity_id: light.balcony_string_lights
+      to: "on"
+      id: "on"
+    - trigger: time
+      at: "00:00:05"
+      id: change
+  conditions:
+    # Turned on: from off, or after more than a minute unavailable (a failed state read is shorter)
+    - >-
+      {{ trigger.id != 'on' or (trigger.from_state is not none and (trigger.from_state.state == 'off'
+         or (trigger.from_state.state == 'unavailable' and now() - trigger.from_state.last_changed > timedelta(minutes=1)))) }}
+  actions:
+    - action: script.balcony_lights_event
+      data:
+        reason: "{{ 'on' if trigger.id == 'on' else 'change' }}"
+
+# Beer Festival during Oktoberfest (Munich dates)
+- id: repo_balcony_lights_event_oktoberfest
+  alias: "Balcony lights event: Oktoberfest"
+  mode: queued
+  triggers:
+    - trigger: state
+      entity_id: light.balcony_string_lights
+      to: "on"
+      id: "on"
+    - trigger: time
+      at: "00:00:05"
+      id: change
+  conditions:
+    # Turned on: from off, or after more than a minute unavailable (a failed state read is shorter)
+    - >-
+      {{ trigger.id != 'on' or (trigger.from_state is not none and (trigger.from_state.state == 'off'
+         or (trigger.from_state.state == 'unavailable' and now() - trigger.from_state.last_changed > timedelta(minutes=1)))) }}
+  actions:
+    - action: script.balcony_lights_event
+      data:
+        reason: "{{ 'on' if trigger.id == 'on' else 'change' }}"
+
+# Thunderstorm while met.no shows lightning at home. Below the holidays, above White Light
+- id: repo_balcony_lights_event_thunderstorm
+  alias: "Balcony lights event: Thunderstorm"
+  mode: queued
+  triggers:
+    - trigger: state
+      entity_id: light.balcony_string_lights
+      to: "on"
+      id: "on"
+    - trigger: state
+      entity_id: weather.forecast_home_assistant
+      id: change
+  conditions:
+    # Turned on: from off, or after more than a minute unavailable (a failed state read is shorter)
+    - >-
+      {{ trigger.id != 'on' or (trigger.from_state is not none and (trigger.from_state.state == 'off'
+         or (trigger.from_state.state == 'unavailable' and now() - trigger.from_state.last_changed > timedelta(minutes=1)))) }}
+  actions:
+    - action: script.balcony_lights_event
+      data:
+        reason: "{{ 'on' if trigger.id == 'on' else 'change' }}"
+
+# Christmas Decor all December and January, below the holidays and the thunderstorm
+- id: repo_balcony_lights_event_christmas_decor
+  alias: "Balcony lights event: Christmas Decor"
+  mode: queued
+  triggers:
+    - trigger: state
+      entity_id: light.balcony_string_lights
+      to: "on"
+      id: "on"
+    - trigger: time
+      at: "00:00:05"
+      id: change
+  conditions:
+    # Turned on: from off, or after more than a minute unavailable (a failed state read is shorter)
+    - >-
+      {{ trigger.id != 'on' or (trigger.from_state is not none and (trigger.from_state.state == 'off'
+         or (trigger.from_state.state == 'unavailable' and now() - trigger.from_state.last_changed > timedelta(minutes=1)))) }}
+  actions:
+    - action: script.balcony_lights_event
+      data:
+        reason: "{{ 'on' if trigger.id == 'on' else 'change' }}"
+
+# Fall all October, below the holidays and the thunderstorm
+- id: repo_balcony_lights_event_fall
+  alias: "Balcony lights event: Fall"
+  mode: queued
+  triggers:
+    - trigger: state
+      entity_id: light.balcony_string_lights
+      to: "on"
+      id: "on"
+    - trigger: time
+      at: "00:00:05"
+      id: change
+  conditions:
+    # Turned on: from off, or after more than a minute unavailable (a failed state read is shorter)
+    - >-
+      {{ trigger.id != 'on' or (trigger.from_state is not none and (trigger.from_state.state == 'off'
+         or (trigger.from_state.state == 'unavailable' and now() - trigger.from_state.last_changed > timedelta(minutes=1)))) }}
+  actions:
+    - action: script.balcony_lights_event
+      data:
+        reason: "{{ 'on' if trigger.id == 'on' else 'change' }}"
+
+# White Light by default, when no other event applies
+- id: repo_balcony_lights_event_white_light
+  alias: "Balcony lights event: White Light"
+  mode: queued
+  triggers:
+    - trigger: state
+      entity_id: light.balcony_string_lights
+      to: "on"
+      id: "on"
+    # Match the tree switched off: the events' scene comes back at once
+    - trigger: state
+      entity_id: automation.balcony_lights_match_the_tree
+      to: "off"
+      id: change
+  conditions:
+    # Turned on: from off, or after more than a minute unavailable (a failed state read is shorter)
+    - >-
+      {{ trigger.id != 'on' or (trigger.from_state is not none and (trigger.from_state.state == 'off'
+         or (trigger.from_state.state == 'unavailable' and now() - trigger.from_state.last_changed > timedelta(minutes=1)))) }}
+  actions:
+    - action: script.balcony_lights_event
+      data:
+        reason: "{{ 'on' if trigger.id == 'on' else 'change' }}"
+
+# A restart in the middle of a notification sign leaves its flag on, which would stop the kept colour and the events
+- id: repo_balcony_lights_sign_reset
+  alias: "Balcony lights: sign flag off at start"
+  triggers:
+    - trigger: homeassistant
+      event: start
+  actions:
+    - action: input_boolean.turn_off
+      target:
+        entity_id: input_boolean.balcony_lights_sign
+
+# The balcony lights follow the Twinkly tree: its effect's scene from the table (Light & media tab), on top of the
+# events (custom_templates/balcony_lights.jinja). Only while the tree is online and the lights' schedule runs, the
+# blinds are open by their schedule or the coals heat or their lease runs; on the Christmas and New Year days all the time.
+# An effect without a scene, or the tree off or offline, gives the events' scene back. Like the events, it replaces
+# only a scene the automations picked, not one picked by hand
+- id: repo_balcony_lights_tree_match
+  alias: "Balcony lights: match the tree"
+  mode: queued
+  triggers:
+    - trigger: state
+      entity_id:
+        - input_select.twinkly_effect
+        - binary_sensor.twinkly_online
+      id: change
+    - trigger: state
+      entity_id:
+        - input_select.balcony_lights_tree_red_core
+        - input_select.balcony_lights_tree_rainbow
+        - input_select.balcony_lights_tree_candy_cane
+        - input_select.balcony_lights_tree_fire
+        - input_select.balcony_lights_tree_fire2
+        - input_select.balcony_lights_tree_snow
+        - input_select.balcony_lights_tree_lighthouse
+        - input_select.balcony_lights_tree_twinkle
+        - input_select.balcony_lights_tree_aurora
+        - input_select.balcony_lights_tree_breathe
+        - input_select.balcony_lights_tree_equalizer
+        - input_select.balcony_lights_tree_matrix
+        - input_select.balcony_lights_tree_fireworks
+        - input_select.balcony_lights_tree_lava_lamp
+        - input_select.balcony_lights_tree_scanner
+      id: change
+    # The on time moves to the next day a minute after the start, the schedule counts as running from then too
+    - trigger: state
+      entity_id: sensor.time_balcony_lights_on
+      id: change
+    # The blinds' schedule, the coals and their lease
+    - trigger: state
+      entity_id:
+        - binary_sensor.blinds_night
+        - binary_sensor.balcony_coals_heating
+        - input_datetime.balcony_door_lease_until
+      id: change
+    - trigger: time
+      at: input_datetime.balcony_door_lease_until
+      id: change
+    - trigger: state
+      entity_id: light.balcony_string_lights
+      to: "on"
+      id: "on"
+  conditions:
+    - >-
+      {{ trigger.id != 'on' or (trigger.from_state is not none and (trigger.from_state.state == 'off'
+         or (trigger.from_state.state == 'unavailable' and now() - trigger.from_state.last_changed > timedelta(minutes=1)))) }}
+  actions:
+    - action: script.balcony_lights_event
+      data:
+        reason: "{{ 'on' if trigger.id == 'on' else 'change' }}"
+
+# The table starts with the scenes that have the effect's name, set once
+- id: repo_balcony_lights_tree_map_first_values
+  alias: "Balcony lights: tree table first values"
+  triggers:
+    - trigger: homeassistant
+      event: start
+    - trigger: event
+      event_type: automation_reloaded
+  conditions:
+    - condition: state
+      entity_id: input_boolean.balcony_lights_tree_map_ready
+      state: "off"
+  actions:
+    - repeat:
+        for_each:
+          - {effect: rainbow, scene: Rainbow}
+          - {effect: aurora, scene: Aurora}
+          - {effect: fireworks, scene: Fireworks}
+          - {effect: candy_cane, scene: Candy Cane}
+        sequence:
+          - action: input_select.select_option
+            target:
+              entity_id: "input_select.balcony_lights_tree_{{ repeat.item.effect }}"
+            data:
+              option: "{{ repeat.item.scene }}"
+    - action: input_boolean.turn_on
+      target:
+        entity_id: input_boolean.balcony_lights_tree_map_ready
+
+# New Year on the balcony lights with the tree's countdown (script.balcony_lights_new_year): started at 23:59:00 on
+# 31.12, it waits for 23:59:50 itself. A restart of HA in that minute starts it again
+- id: repo_balcony_lights_new_year
+  alias: "Balcony lights: New Year"
+  triggers:
+    - trigger: time
+      at: "23:59:00"
+    - trigger: homeassistant
+      event: start
+    - trigger: event
+      event_type: automation_reloaded
+  conditions:
+    - "{{ now().month == 12 and now().day == 31 and now().hour == 23 and now().minute == 59 and now().second < 40 }}"
+  actions:
+    - action: script.turn_on
+      target:
+        entity_id: script.balcony_lights_new_year
+      data:
+        variables:
+          midnight: "{{ (today_at('00:00') + timedelta(days=1)).timestamp() }}"

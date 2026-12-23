@@ -1,0 +1,187 @@
+# Boost for a room, from the target cards, as long as input_number.boost_hours_<room> (1-6 h, 2 by default, 0 = no end).
+# Valves: the valve's Timer mode at 30 °C, so fully open, then back to the target. Its own Boost mode stops at 3 h.
+# With no end the valves get 30 °C in heat mode while input_boolean.room_boost_no_end_<room> is on.
+# Bathrooms: floor and towel heat in a lease, or on with no end. A second tap while it runs ends it
+room_boost:
+  alias: "Room targets: Boost"
+  description: >-
+    Toggles a room's Boost like the button on its target card: starts it for the room's set hours, or ends it
+    while it runs. Valves open fully, bathrooms run the floor and towel heat
+  icon: mdi:fire
+  mode: queued
+  fields:
+    room:
+      description: living_room, bedroom, office, master_bathroom or guest_bathroom
+      required: true
+      example: living_room
+  variables:
+    valves: "{% from 'heating.jinja' import room_valves %}{{ room_valves(room) | from_json }}"
+    heaters: "{% from 'heating.jinja' import room_heaters %}{{ room_heaters(room) | from_json }}"
+    running: "{% from 'heating.jinja' import boost_running %}{{ boost_running(room) | from_json }}"
+  sequence:
+    - if: "{{ running }}"
+      then:
+        - if: "{{ valves | count > 0 }}"
+          then:
+            - action: input_boolean.turn_off
+              target:
+                entity_id: "input_boolean.room_boost_no_end_{{ room }}"
+            - action: timer.cancel
+              target:
+                entity_id: "timer.room_boost_{{ room }}"
+            - action: script.room_boost_valves_stop
+              data:
+                room: "{{ room }}"
+        # Like In bed: the lease ends and the heater is turned off with retries
+        - repeat:
+            for_each: "{{ heaters }}"
+            sequence:
+              - action: timer.cancel
+                target:
+                  entity_id: "timer.heat_{{ repeat.item }}"
+              - action: script.turn_on
+                target:
+                  entity_id: script.heat_timed_off
+                data:
+                  variables:
+                    device: "{{ repeat.item }}"
+      else:
+        - action: script.room_boost_start
+          data:
+            room: "{{ room }}"
+            hours: "{{ states('input_number.boost_hours_' ~ room) | int(2) }}"
+
+# Starts a Boost of hours, 0 = no end. Also when the hours change while one runs (automations/room_targets.yaml)
+room_boost_start:
+  alias: "Room targets: start a Boost"
+  description: >-
+    Starts a room's Boost for some hours, or sets new hours for one that runs: valves open fully (living room,
+    bedroom, office), bathrooms run the floor and towel heat. Use it to heat a room up fast. To end a Boost use
+    Room targets: Boost
+  icon: mdi:fire
+  mode: queued
+  fields:
+    room:
+      description: living_room, bedroom, office, master_bathroom or guest_bathroom
+      required: true
+      example: living_room
+    hours:
+      description: 1-6. 0 is no end, only when asked for that in words
+      required: true
+      example: 2
+  variables:
+    valves: "{% from 'heating.jinja' import room_valves %}{{ room_valves(room) | from_json }}"
+    heaters: "{% from 'heating.jinja' import room_heaters %}{{ room_heaters(room) | from_json }}"
+    length: "{{ '%02d:00:00' % (hours | int) }}"
+  sequence:
+    - if: "{{ valves | count > 0 and hours | int == 0 }}"
+      then:
+        - action: timer.cancel
+          target:
+            entity_id: "timer.room_boost_{{ room }}"
+        - action: script.room_boost_valves_stop
+          data:
+            room: "{{ room }}"
+        # The valves automation gives them 30 °C while this is on
+        - action: input_boolean.turn_on
+          target:
+            entity_id: "input_boolean.room_boost_no_end_{{ room }}"
+    - if: "{{ valves | count > 0 and hours | int > 0 }}"
+      then:
+        - action: input_boolean.turn_off
+          target:
+            entity_id: "input_boolean.room_boost_no_end_{{ room }}"
+        - repeat:
+            for_each: "{{ valves }}"
+            sequence:
+              # A paused valve is off, the Timer mode needs heat. At the end the valves automation turns it off again
+              - if: "{{ is_state('climate.' ~ repeat.item, 'off') }}"
+                then:
+                  - action: climate.set_hvac_mode
+                    continue_on_error: true
+                    target:
+                      entity_id: "climate.{{ repeat.item }}"
+                    data:
+                      hvac_mode: heat
+              - action: number.set_value
+                continue_on_error: true
+                target:
+                  entity_id: "number.{{ repeat.item }}_temporary_mode_target_temperature"
+                data:
+                  value: 30
+              - action: number.set_value
+                continue_on_error: true
+                target:
+                  entity_id: "number.{{ repeat.item }}_temporary_mode_duration"
+                data:
+                  value: "{{ hours | int * 60 }}"
+              - action: select.select_option
+                continue_on_error: true
+                target:
+                  entity_id: "select.{{ repeat.item }}_temporary_mode_mode"
+                data:
+                  option: timer
+        - action: timer.start
+          target:
+            entity_id: "timer.room_boost_{{ room }}"
+          data:
+            duration: "{{ length }}"
+    - repeat:
+        for_each: "{{ heaters }}"
+        sequence:
+          - if: "{{ hours | int == 0 }}"
+            then:
+              - action: script.heat_no_end
+                data:
+                  device: "{{ repeat.item }}"
+            else:
+              - action: script.heat_lease
+                data:
+                  device: "{{ repeat.item }}"
+                  duration: "{{ length }}"
+                  force: true
+
+# Ends the valves' Timer mode of a room. The valves automation then sets them back to the target
+room_boost_valves_stop:
+  alias: "Room targets: end a valve Boost"
+  icon: mdi:fire-off
+  mode: parallel
+  fields:
+    room:
+      required: true
+      example: living_room
+  sequence:
+    - repeat:
+        for_each: "{% from 'heating.jinja' import room_valves %}{{ room_valves(room) | from_json }}"
+        sequence:
+          - action: select.select_option
+            continue_on_error: true
+            target:
+              entity_id: "select.{{ repeat.item }}_temporary_mode_mode"
+            data:
+              option: disabled
+
+# For the assistant: HA's tools can read an input_number but not set it
+room_target_set:
+  alias: "Room targets: set a target"
+  description: >-
+    Sets a room's heating target in °C. The valves and the bathroom floor and towel heat follow it, with the night
+    and morning changes on top. Use it for "make the bedroom 22", not the valves or thermostats themselves
+  icon: mdi:thermometer
+  mode: queued
+  fields:
+    room:
+      description: living_room, bedroom, office, master_bathroom or guest_bathroom
+      required: true
+      example: bedroom
+    temperature:
+      description: 5-30 °C in steps of 0.5
+      required: true
+      example: 21.5
+  sequence:
+    - condition: "{{ room in ['living_room', 'bedroom', 'office', 'master_bathroom', 'guest_bathroom'] }}"
+    - action: input_number.set_value
+      target:
+        entity_id: "input_number.room_target_{{ room }}"
+      data:
+        value: "{{ ([5, (temperature | float(0) * 2) | round / 2, 30] | sort)[1] }}"

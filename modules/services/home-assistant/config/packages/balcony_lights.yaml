@@ -1,0 +1,1020 @@
+# The Govee string lights on the balcony (Govee Outdoor S14 Bulb String Lights 2, H702A), through the Govee cloud
+# API only. Matter is off on the lights: in Matter mode they don't report to the cloud. light.balcony_string_lights
+# is a template light on top of the API, its state is read every minute. A command takes 3-5 s, the cloud waits for
+# the lights to confirm. About 10 000 requests a day are allowed, the reads use about 1 500.
+# Power comes from the left socket of the balcony plug, which also measures them, so they have no Powercalc estimate.
+# The schedule (automations/balcony_lights.yaml) turns them on with the brightness and colour they had the last
+# time they were on, so a change on the dashboard or in the Govee app is used at the next start. From the night dim
+# time (Times on the Schedules tab, 00:00 by default) to 06:00 they are at 25 %, on Vacation at 10 %
+# (custom_templates/balcony_lights.jinja)
+input_number:
+  balcony_lights_brightness:
+    name: Balcony lights brightness
+    icon: mdi:brightness-6
+    min: 0
+    max: 255
+    step: 1
+    mode: box
+  balcony_lights_music_sensitivity:
+    name: Balcony lights music sensitivity
+    icon: mdi:microphone
+    min: 0
+    max: 100
+    step: 5
+    unit_of_measurement: "%"
+    mode: slider
+
+# A Govee scene, the light's effect. Off goes back to the colour kept above
+input_select:
+  balcony_lights_scene:
+    name: Balcony lights scene
+    icon: mdi:palette-swatch-variant
+    options: &govee_scene_options
+      - "Off"
+      - "Rainbow"
+      - "Sunrise"
+      - "Sunset"
+      - "Sunset Glow"
+      - "Aurora"
+      - "Glacier"
+      - "Wave"
+      - "Cherry blossoms"
+      - "Firefly"
+      - "Bonfire"
+      - "Desert"
+      - "Forest"
+      - "Flower Field"
+      - "Spring"
+      - "Summer"
+      - "Fall"
+      - "Winter"
+      - "Starry Sky"
+      - "Meteor"
+      - "Thunderstorm"
+      - "Sunny"
+      - "Cloudy"
+      - "Floating Mist"
+      - "Sunshine"
+      - "Breeze"
+      - "Grassland"
+      - "Lake"
+      - "Mountain Forest"
+      - "Cornfield"
+      - "Rustling leaves"
+      - "Karst Cave"
+      - "Dine Together"
+      - "Children's Day"
+      - "Saint Patrick's Day"
+      - "Carnival"
+      - "Funfair"
+      - "Beer Festival"
+      - "Father's Day"
+      - "Mother's Day"
+      - "Halloween"
+      - "Halloween B"
+      - "Halloween C"
+      - "Halloween D"
+      - "Halloween 2"
+      - "Jack-o'-lantern"
+      - "Ghost"
+      - "Christmas"
+      - "Christmas B"
+      - "Christmas Gift"
+      - "Christmas Decor"
+      - "Dashing Sleigh"
+      - "Christmas Tree"
+      - "Candy Cane"
+      - "Thanksgiving"
+      - "Valentine's Day"
+      - "Easter"
+      - "Birthday"
+      - "Fireworks"
+      - "Party"
+      - "Party B"
+      - "Dance Party"
+      - "White Light"
+      - "Work"
+      - "Reading"
+      - "Siren"
+      - "Leisure"
+      - "Meditation"
+      - "Sleep"
+      - "Neon City"
+      - "Dreamland"
+      - "Sports"
+      - "Dancing"
+      - "Candy"
+      - "Colorful"
+      - "Blossom"
+      - "Dreamlike"
+      - "Refreshing"
+      - "Joyful"
+      - "Energetic"
+      - "Quiet"
+      - "Enthusiastic"
+      - "Mysterious"
+      - "Tension"
+      - "Romantic"
+      - "Healing"
+      - "Warm"
+      - "Soothing"
+      - "Care"
+      - "Mild"
+      - "Meditation 2"
+      - "Light"
+      - "Crazy"
+      - "Fascination"
+      - "Excited"
+      - "Release"
+      - "Fright"
+      - "Mercury"
+      - "Venus"
+      - "Earth"
+      - "Mars"
+      - "Jupiter"
+      - "Saturn"
+      - "Uranus"
+      - "Neptune"
+      - "Milky Way"
+      - "Nebula"
+      - "Fight"
+      - "Game"
+      - "The Piano"
+      - "Swing"
+      - "Spin"
+      - "Flash"
+      - "Gary"
+      - "Judy"
+      - "Nick"
+      - "ZDP Duo"
+      - "ZDP Trio"
+      - "Halloween Night"
+      - "A&M"
+      # DIY scenes and snapshots from the Govee app (custom_templates/govee_scenes.jinja)
+      - "Polish flag"
+      - "Twinkle"
+      - "Equalizer"
+      - "Matrix"
+      - "New Year"
+      - "White-red-white"
+
+# The balcony scene for each Twinkly tree effect (input_select.twinkly_effect), for automation
+# balcony_lights_match_the_tree. Off: no scene, the events pick it. The same list as the Scene card
+  balcony_lights_tree_red_core:
+    name: "Balcony scene for the tree: Red core"
+    icon: mdi:pine-tree
+    options: *govee_scene_options
+  balcony_lights_tree_rainbow:
+    name: "Balcony scene for the tree: Rainbow"
+    icon: mdi:pine-tree
+    options: *govee_scene_options
+  balcony_lights_tree_candy_cane:
+    name: "Balcony scene for the tree: Candy cane"
+    icon: mdi:pine-tree
+    options: *govee_scene_options
+  balcony_lights_tree_fire:
+    name: "Balcony scene for the tree: Fire"
+    icon: mdi:pine-tree
+    options: *govee_scene_options
+  balcony_lights_tree_fire2:
+    name: "Balcony scene for the tree: Fire2"
+    icon: mdi:pine-tree
+    options: *govee_scene_options
+  balcony_lights_tree_snow:
+    name: "Balcony scene for the tree: Snow"
+    icon: mdi:pine-tree
+    options: *govee_scene_options
+  balcony_lights_tree_lighthouse:
+    name: "Balcony scene for the tree: Lighthouse"
+    icon: mdi:pine-tree
+    options: *govee_scene_options
+  balcony_lights_tree_twinkle:
+    name: "Balcony scene for the tree: Twinkle"
+    icon: mdi:pine-tree
+    options: *govee_scene_options
+  balcony_lights_tree_aurora:
+    name: "Balcony scene for the tree: Aurora"
+    icon: mdi:pine-tree
+    options: *govee_scene_options
+  balcony_lights_tree_breathe:
+    name: "Balcony scene for the tree: Breathe"
+    icon: mdi:pine-tree
+    options: *govee_scene_options
+  balcony_lights_tree_equalizer:
+    name: "Balcony scene for the tree: Equalizer"
+    icon: mdi:pine-tree
+    options: *govee_scene_options
+  balcony_lights_tree_matrix:
+    name: "Balcony scene for the tree: Matrix"
+    icon: mdi:pine-tree
+    options: *govee_scene_options
+  balcony_lights_tree_fireworks:
+    name: "Balcony scene for the tree: Fireworks"
+    icon: mdi:pine-tree
+    options: *govee_scene_options
+  balcony_lights_tree_lava_lamp:
+    name: "Balcony scene for the tree: Lava lamp"
+    icon: mdi:pine-tree
+    options: *govee_scene_options
+  balcony_lights_tree_scanner:
+    name: "Balcony scene for the tree: Scanner"
+    icon: mdi:pine-tree
+    options: *govee_scene_options
+# Music mode: the lights react to sound from their own microphone (in the controller on the balcony). Off goes back
+# to the kept colour, like the scene. A scene and music mode end each other
+  balcony_lights_music:
+    name: Balcony lights music mode
+    icon: mdi:music-note
+    options:
+      - "Off"
+      - Rhythm
+      - Sway
+      - Flow
+      - Star
+      - Twinkle
+      - Hopping
+      - Rolling
+      - Day and Night
+      - Piano Keys
+      - Separation
+
+input_boolean:
+  # Off only before the first start, when the tree table gets the scenes with the same name
+  balcony_lights_tree_map_ready:
+    name: Balcony tree table set up
+    icon: mdi:check
+  # On while a notification sign plays (script.balcony_lights_sign): nothing is kept and no event scene starts
+  balcony_lights_sign:
+    name: Balcony lights notification sign
+    icon: mdi:alarm-light
+  # On: the lights pick the colours, off: the light's colour
+  balcony_lights_music_auto_color:
+    name: Balcony lights music auto colour
+    icon: mdi:palette
+
+input_text:
+  # The scene the event automations picked last. A scene picked by hand differs, then a change of the event
+  # doesn't replace it
+  balcony_lights_event_scene:
+    name: Balcony lights event scene
+    icon: mdi:party-popper
+    max: 64
+  # "ct:<kelvin>" or "hs:<hue>,<saturation>", empty before the first change
+  balcony_lights_color:
+    name: Balcony lights colour
+    icon: mdi:palette
+    max: 32
+
+input_datetime:
+  # The last Balcony lights failed notification, so it comes at most every 30 min
+  balcony_lights_failed_at:
+    name: Balcony lights failed at
+    icon: mdi:cloud-alert-outline
+    has_date: true
+    has_time: true
+  # The birthdays for the Birthday scene, only the day and month count. Set on the Schedule tab (Times), kept
+  # only in HA's storage (and so in the backups), not in the repo. Empty means no Birthday day
+  date_birthday_mine:
+    name: My birthday
+    icon: mdi:cake-variant
+    has_date: true
+    has_time: false
+  date_birthday_partner:
+    name: Partner's birthday
+    icon: mdi:cake-variant-outline
+    has_date: true
+    has_time: false
+  # When a colour or brightness change put the scene back to Off, so that Off doesn't bring the kept colour back
+  balcony_lights_scene_cleared:
+    name: Balcony lights scene cleared
+    icon: mdi:clock-outline
+    has_date: true
+    has_time: true
+
+rest:
+  - resource: https://openapi.api.govee.com/router/api/v1/device/state
+    method: POST
+    headers:
+      Govee-API-Key: !secret govee_api_key
+      Content-Type: application/json
+    payload: '{"requestId": "state", "payload": {"sku": "H702A", "device": "24:A7:DB:C3:45:C6:45:19"}}'
+    scan_interval: 60
+    timeout: 20
+    sensor:
+      # The state the cloud has, as JSON: {"online": true, "powerSwitch": 1, "brightness": 50, ...}. The template
+      # light reads it. Only the keys it needs, a state can't be longer than 255 characters
+      - name: Balcony lights cloud state
+        unique_id: repo_balcony_lights_cloud_state
+        icon: mdi:cloud-outline
+        value_template: >-
+          {% set ns = namespace(state={}) %}
+          {% for c in value_json.payload.capabilities | default([])
+                if c.instance in ['online', 'powerSwitch', 'brightness', 'colorRgb', 'colorTemperatureK'] %}
+            {% set ns.state = dict(ns.state, **{c.instance: c.state.value}) %}
+          {% endfor %}
+          {{ ns.state | to_json }}
+
+rest_command:
+  # One capability, see the Govee API: value is a number, a scene with scene_id and param_id, or music mode with
+  # music_mode, sensitivity, auto_color and rgb
+  govee_balcony_lights:
+    url: https://openapi.api.govee.com/router/api/v1/device/control
+    method: post
+    headers:
+      Govee-API-Key: !secret govee_api_key
+    content_type: application/json
+    timeout: 20
+    payload: >-
+      {"requestId": "{{ now().timestamp() | int }}", "payload": {"sku": "H702A", "device": "24:A7:DB:C3:45:C6:45:19",
+       "capability": {"type": "devices.capabilities.{{ type }}", "instance": "{{ instance }}",
+       "value": {% if instance == 'lightScene' %}{"id": {{ scene_id }}, "paramId": {{ param_id }}}
+       {%- elif instance == 'musicMode' %}{"musicMode": {{ music_mode }}, "sensitivity": {{ sensitivity }}, "autoColor": {{ auto_color }}
+         {%- if auto_color | int == 0 %}, "rgb": {{ rgb }}{% endif %}}
+       {%- else %}{{ value | int }}{% endif %}}}}
+
+template:
+  # On from the night dim time (sensor.time_balcony_lights_dim) to 06:00, when the lights are at 25 %. Keeps its state
+  # over restarts; the first start guesses from the hour
+  - trigger:
+      - trigger: time
+        at: sensor.time_balcony_lights_dim
+        id: dim
+      - trigger: time
+        at: "06:00:00"
+        id: bright
+      - trigger: homeassistant
+        event: start
+        id: start
+    binary_sensor:
+      - name: Balcony lights night dim
+        unique_id: repo_balcony_lights_night_dim
+        default_entity_id: binary_sensor.balcony_lights_night_dim
+        icon: mdi:weather-night
+        state: >-
+          {% if trigger.id == 'dim' %}true
+          {% elif trigger.id == 'bright' %}false
+          {% elif this.state in ['on', 'off'] %}{{ this.state == 'on' }}
+          {% else %}{{ now().hour < 6 }}{% endif %}
+  - light:
+      - name: Balcony string lights
+        unique_id: repo_balcony_string_lights
+        default_entity_id: light.balcony_string_lights
+        icon: mdi:string-lights
+        availability: >-
+          {% set s = states('sensor.balcony_lights_cloud_state') %}
+          {{ s.startswith('{') and (s | from_json).get('online') == true }}
+        state: "{{ (states('sensor.balcony_lights_cloud_state') | from_json).get('powerSwitch') == 1 }}"
+        level: "{{ ((states('sensor.balcony_lights_cloud_state') | from_json).get('brightness') | int(0) * 2.55) | round }}"
+        rgb: >-
+          {% set c = (states('sensor.balcony_lights_cloud_state') | from_json).get('colorRgb') | int(0) %}
+          {{ (c // 65536, c // 256 % 256, c % 256) }}
+        temperature_kelvin: >-
+          {% set k = (states('sensor.balcony_lights_cloud_state') | from_json).get('colorTemperatureK') | int(0) %}
+          {{ k if k > 0 else none }}
+        min_kelvin: 2700
+        max_kelvin: 6500
+        effect_list: "{{ state_attr('input_select.balcony_lights_scene', 'options')[1:] }}"
+        effect: >-
+          {% set scene = states('input_select.balcony_lights_scene') %}
+          {{ scene if scene not in ['Off', 'unknown', 'unavailable'] else none }}
+        turn_on:
+          - action: script.balcony_lights_send
+            data:
+              type: on_off
+              instance: powerSwitch
+              value: 1
+        turn_off:
+          - action: script.balcony_lights_send
+            data:
+              type: on_off
+              instance: powerSwitch
+              value: 0
+        # A brightness change keeps a scene or music mode running, a colour ends them
+        set_level:
+          - action: script.balcony_lights_send
+            data:
+              type: range
+              instance: brightness
+              value: "{{ [1, (brightness / 2.55) | round] | max }}"
+        set_rgb:
+          - action: script.balcony_lights_scene_clear
+          - action: script.balcony_lights_send
+            data:
+              type: color_setting
+              instance: colorRgb
+              value: "{{ r * 65536 + g * 256 + b }}"
+          # One call with a colour and a brightness runs only this action, the brightness comes as a variable
+          - if: "{{ brightness is defined }}"
+            then:
+              - action: script.balcony_lights_send
+                data:
+                  type: range
+                  instance: brightness
+                  value: "{{ [1, (brightness / 2.55) | round] | max }}"
+        set_temperature:
+          - action: script.balcony_lights_scene_clear
+          - action: script.balcony_lights_send
+            data:
+              type: color_setting
+              instance: colorTemperatureK
+              value: "{{ [2700, [color_temp_kelvin, 6500] | min] | max }}"
+          # One call with a colour and a brightness runs only this action, the brightness comes as a variable
+          - if: "{{ brightness is defined }}"
+            then:
+              - action: script.balcony_lights_send
+                data:
+                  type: range
+                  instance: brightness
+                  value: "{{ [1, (brightness / 2.55) | round] | max }}"
+        set_effect:
+          - action: input_select.select_option
+            target:
+              entity_id: input_select.balcony_lights_scene
+            data:
+              option: "{{ effect }}"
+          # One call with a colour and a brightness runs only this action, the brightness comes as a variable
+          - if: "{{ brightness is defined }}"
+            then:
+              - action: script.balcony_lights_send
+                data:
+                  type: range
+                  instance: brightness
+                  value: "{{ [1, (brightness / 2.55) | round] | max }}"
+
+script:
+  # One request to the Govee API, up to 3 tries (after 5 s and 15 s) when it doesn't answer, answers 429 or 5xx,
+  # or says the lights are offline (they drop off Wi-Fi for a moment). Another error, like a wrong command, isn't
+  # tried again. Gives {"ok": true/false, "error": "..."}
+  balcony_lights_request:
+    alias: "Balcony lights: one Govee request"
+    icon: mdi:cloud-sync-outline
+    mode: parallel
+    max: 10
+    fields:
+      type:
+        description: Govee capability type without the prefix, e.g. on_off, range, color_setting, dynamic_scene
+      instance:
+        description: Govee instance, e.g. powerSwitch, brightness, colorRgb, colorTemperatureK, lightScene
+      value:
+        description: The number to send, not for lightScene
+      scene_id:
+        description: lightScene only
+      param_id:
+        description: lightScene only
+      music_mode:
+        description: musicMode only, 0-9 (Rhythm ... Separation)
+      sensitivity:
+        description: musicMode only, 0-100
+      auto_color:
+        description: musicMode only, 1 or 0
+      rgb:
+        description: musicMode only, the colour as one number when auto_color is 0
+    sequence:
+      - variables:
+          result: {"ok": false, "error": "not sent"}
+          retry: true
+      - repeat:
+          sequence:
+            - if: "{{ repeat.index > 1 }}"
+              then:
+                - delay:
+                    seconds: "{{ 5 if repeat.index == 2 else 15 }}"
+            # A failed call leaves the response of the try before, so it starts empty
+            - variables:
+                response: none
+            - action: rest_command.govee_balcony_lights
+              continue_on_error: true
+              response_variable: response
+              data:
+                type: "{{ type }}"
+                instance: "{{ instance }}"
+                value: "{{ value | default(0) }}"
+                scene_id: "{{ scene_id | default(0) }}"
+                param_id: "{{ param_id | default(0) }}"
+                music_mode: "{{ music_mode | default(0) }}"
+                sensitivity: "{{ sensitivity | default(50) }}"
+                auto_color: "{{ auto_color | default(1) }}"
+                rgb: "{{ rgb | default(16777215) }}"
+            - variables:
+                status: "{{ response.status | int(0) if response is mapping else 0 }}"
+                content: "{{ response.content if response is mapping and response.content is mapping else {} }}"
+                code: "{{ content.code | default(0) | int(0) }}"
+                message: "{{ content.msg | default(content.message | default('')) | string }}"
+                result: >-
+                  {% if status == 200 and code == 200 %}{{ {'ok': true, 'error': ''} }}
+                  {% elif status == 0 %}{{ {'ok': false, 'error': 'no answer'} }}
+                  {% else %}{{ {'ok': false, 'error': ('HTTP ' ~ status ~ ', code ' ~ code ~ ': ' ~ message)[:200]} }}
+                  {% endif %}
+                retry: "{{ status == 0 or status == 429 or status >= 500 or code == 429 or 'offline' in message | lower }}"
+          until: "{{ result.ok or not retry or repeat.index >= 3 }}"
+      - stop: Done
+        response_variable: result
+
+  # One command to the lights, then the state is read again. A change while they are off turns them on first. On
+  # and off are checked in the state read after them and sent again, up to 3 times. A command that still fails
+  # goes to script.balcony_lights_failed. Gives {"ok": ..., "error": ...}
+  balcony_lights_send:
+    alias: "Balcony lights: send to Govee"
+    icon: mdi:cloud-upload-outline
+    mode: queued
+    fields:
+      type:
+        description: Govee capability type without the prefix, e.g. on_off, range, color_setting, dynamic_scene
+      instance:
+        description: Govee instance, e.g. powerSwitch, brightness, colorRgb, colorTemperatureK, lightScene
+      value:
+        description: The number to send, not for lightScene
+      scene_id:
+        description: lightScene only
+      param_id:
+        description: lightScene only
+      music_mode:
+        description: musicMode only, 0-9 (Rhythm ... Separation)
+      sensitivity:
+        description: musicMode only, 0-100
+      auto_color:
+        description: musicMode only, 1 or 0
+      rgb:
+        description: musicMode only, the colour as one number when auto_color is 0
+    sequence:
+      - if: "{{ instance != 'powerSwitch' and not is_state('light.balcony_string_lights', 'on') }}"
+        then:
+          - action: script.balcony_lights_request
+            response_variable: power
+            data:
+              type: on_off
+              instance: powerSwitch
+              value: 1
+      - variables:
+          result: {"ok": false, "error": "not sent"}
+          power_wanted: "{{ ('on' if value | int(0) == 1 else 'off') if instance == 'powerSwitch' else '' }}"
+      - repeat:
+          sequence:
+            - action: script.balcony_lights_request
+              response_variable: answer
+              data:
+                type: "{{ type }}"
+                instance: "{{ instance }}"
+                value: "{{ value | default(0) }}"
+                scene_id: "{{ scene_id | default(0) }}"
+                param_id: "{{ param_id | default(0) }}"
+                music_mode: "{{ music_mode | default(0) }}"
+                sensitivity: "{{ sensitivity | default(50) }}"
+                auto_color: "{{ auto_color | default(1) }}"
+                rgb: "{{ rgb | default(16777215) }}"
+            - variables:
+                result: "{{ answer }}"
+            # On and off: the state must show it within 15 s (the cloud is a few seconds behind), read every 3 s
+            - if: "{{ result.ok and power_wanted != '' }}"
+              then:
+                - repeat:
+                    sequence:
+                      - delay: "00:00:03"
+                      - action: homeassistant.update_entity
+                        target:
+                          entity_id: sensor.balcony_lights_cloud_state
+                    until: "{{ is_state('light.balcony_string_lights', power_wanted) or repeat.index >= 5 }}"
+                - variables:
+                    result: >-
+                      {{ result if is_state('light.balcony_string_lights', power_wanted)
+                         else {'ok': false, 'error': 'after 15 s the state still shows ' ~ states('light.balcony_string_lights')} }}
+          until: "{{ result.ok or power_wanted == '' or repeat.index >= 3 }}"
+      - if: "{{ not result.ok }}"
+        then:
+          - action: system_log.write
+            data:
+              level: warning
+              logger: balcony_lights
+              message: "Govee {{ instance }} failed: {{ result.error }}"
+          - action: script.balcony_lights_failed
+            data:
+              instance: "{{ instance }}"
+              error: "{{ result.error }}"
+      - action: homeassistant.update_entity
+        target:
+          entity_id: sensor.balcony_lights_cloud_state
+      - stop: Done
+        response_variable: result
+
+  # A command that failed after its tries: the Balcony lights failed notification, at most every 30 min
+  balcony_lights_failed:
+    alias: "Balcony lights: Govee failed"
+    icon: mdi:cloud-alert-outline
+    mode: queued
+    fields:
+      instance:
+        description: The Govee instance that failed, e.g. powerSwitch
+      error:
+        description: What the API said, or no answer
+      note:
+        description: Optional, what HA did instead
+    sequence:
+      - condition: >-
+          {% set last = as_datetime(states('input_datetime.balcony_lights_failed_at'), none) %}
+          {{ last is none or now() - as_local(last) > timedelta(minutes=30) }}
+      - action: input_datetime.set_datetime
+        target:
+          entity_id: input_datetime.balcony_lights_failed_at
+        data:
+          timestamp: "{{ now().timestamp() }}"
+      - action: script.send_notification
+        data:
+          id: balcony_lights_failed
+          title: "Огни на балконе: Govee не ответил"
+          message: >-
+            {{ {'powerSwitch': 'Вкл/выкл', 'brightness': 'Яркость', 'colorRgb': 'Цвет', 'colorTemperatureK': 'Белый',
+                'lightScene': 'Сцена', 'diyScene': 'DIY-сцена', 'snapshot': 'Снимок', 'musicMode': 'Музыкальный режим'}.get(instance, instance) }}:
+            не вышло после 3 попыток: {{ error }}.{{ ' ' ~ note if note is defined and note else '' }}
+          data:
+            tag: balcony-lights-failed
+
+  # A colour or brightness change ends the scene and music mode, a scene ends music mode and the other way round.
+  # The time tells their automations not to bring the kept colour back
+  balcony_lights_scene_clear:
+    alias: "Balcony lights: scene and music cleared"
+    icon: mdi:palette-swatch-variant
+    mode: queued
+    fields:
+      keep:
+        description: scene or music to keep that one, empty to clear both
+    sequence:
+      - variables:
+          selects: >-
+            {{ [('scene', 'input_select.balcony_lights_scene'), ('music', 'input_select.balcony_lights_music')]
+               | rejectattr(0, 'eq', keep | default('')) | map(attribute=1)
+               | reject('is_state', 'Off') | list }}
+      - if: "{{ selects | count > 0 }}"
+        then:
+          - action: input_datetime.set_datetime
+            target:
+              entity_id: input_datetime.balcony_lights_scene_cleared
+            data:
+              timestamp: "{{ now().timestamp() }}"
+          - action: input_select.select_option
+            target:
+              entity_id: "{{ selects }}"
+            data:
+              option: "Off"
+
+  balcony_lights_on:
+    alias: "Balcony lights: on"
+    icon: mdi:string-lights
+    mode: queued
+    sequence:
+      # Without power from the socket the lights are offline, they need about a minute to show up in the cloud
+      - if: "{{ is_state('switch.balcony_plug_1', 'off') }}"
+        then:
+          - action: switch.turn_on
+            target:
+              entity_id: switch.balcony_plug_1
+      - repeat:
+          sequence:
+            - action: homeassistant.update_entity
+              target:
+                entity_id: sensor.balcony_lights_cloud_state
+            - delay: "00:00:10"
+          until: "{{ not is_state('light.balcony_string_lights', 'unavailable') or repeat.index >= 18 }}"
+      - if: "{{ is_state('light.balcony_string_lights', 'unavailable') }}"
+        then:
+          - action: script.balcony_lights_failed
+            data:
+              instance: powerSwitch
+              error: the cloud doesn't see the lights 3 min after the start
+          - stop: The lights don't show up in the cloud
+      - variables:
+          # 10 % on Vacation, 25 % at night, otherwise the kept one
+          brightness: "{% from 'balcony_lights.jinja' import balcony_lights_brightness %}{{ balcony_lights_brightness() | int(0) }}"
+          color: "{{ states('input_text.balcony_lights_color') }}"
+          kind: "{{ color.split(':')[0] if ':' in color else '' }}"
+          values: "{{ color.split(':')[1].split(',') | map('float') | list if ':' in color else [] }}"
+      - action: script.balcony_lights_send
+        data:
+          type: on_off
+          instance: powerSwitch
+          value: 1
+      - if: "{{ brightness > 0 }}"
+        then:
+          - action: script.balcony_lights_send
+            data:
+              type: range
+              instance: brightness
+              value: "{{ [1, (brightness / 2.55) | round] | max }}"
+      - choose:
+          - conditions: "{{ kind == 'ct' and values | count == 1 }}"
+            sequence:
+              - action: script.balcony_lights_send
+                data:
+                  type: color_setting
+                  instance: colorTemperatureK
+                  value: "{{ [2700, [values[0] | int, 6500] | min] | max }}"
+          - conditions: "{{ kind == 'hs' and values | count == 2 }}"
+            sequence:
+              # The template light turns it into RGB
+              - action: light.turn_on
+                target:
+                  entity_id: light.balcony_string_lights
+                data:
+                  hs_color: "{{ values }}"
+
+  # The event scene (custom_templates/balcony_lights.jinja) when the lights turn on, and when an event starts or
+  # ends while they are on, if the scene running is the one the events picked. The automations call it together,
+  # so it waits 3 s and runs once. After the schedule's start, which brings the kept colour first
+  balcony_lights_event:
+    alias: "Balcony lights: event scene"
+    icon: mdi:party-popper
+    mode: restart
+    fields:
+      reason:
+        description: "on: the lights just turned on, change: an event started or ended"
+    sequence:
+      - delay: "00:00:03"
+      - wait_template: "{{ is_state('script.balcony_lights_on', 'off') }}"
+        timeout: "00:03:00"
+      - condition: "{{ is_state('light.balcony_string_lights', 'on') and is_state('input_boolean.balcony_lights_sign', 'off') }}"
+      - variables:
+          winner: "{% from 'balcony_lights.jinja' import balcony_lights_event_scene %}{{ balcony_lights_event_scene() | trim }}"
+          applied: "{{ states('input_text.balcony_lights_event_scene') }}"
+          current: "{{ states('input_select.balcony_lights_scene') }}"
+          fresh: "{{ now() - states.input_select.balcony_lights_scene.last_changed < timedelta(minutes=1) }}"
+      - choose:
+          # Turned on: the event scene, unless it was picked just before (a scene turns the lights on itself)
+          - conditions: "{{ reason == 'on' and winner != '' and not (current == winner and fresh) }}"
+            sequence:
+              - action: input_text.set_value
+                target:
+                  entity_id: input_text.balcony_lights_event_scene
+                data:
+                  value: "{{ winner }}"
+              - action: input_select.select_option
+                target:
+                  entity_id: input_select.balcony_lights_scene
+                data:
+                  option: "{{ winner }}"
+          # An event started or ended: only over a scene the events picked
+          - conditions: "{{ reason == 'change' and current == applied and current != winner }}"
+            sequence:
+              - action: input_text.set_value
+                target:
+                  entity_id: input_text.balcony_lights_event_scene
+                data:
+                  value: "{{ winner }}"
+              - action: input_select.select_option
+                target:
+                  entity_id: input_select.balcony_lights_scene
+                data:
+                  option: "{{ winner if winner != '' else 'Off' }}"
+        default:
+          - stop: No change
+      # A scene can bring its own brightness, the night and Vacation ones stay
+      - delay: "00:00:10"
+      - action: script.balcony_lights_brightness_now
+
+  # A scene by its name on the Scene card: a Govee scene, a DIY scene or a snapshot (custom_templates/govee_scenes.jinja)
+  balcony_lights_scene_send:
+    alias: "Balcony lights: send a scene"
+    icon: mdi:palette-swatch-variant
+    mode: queued
+    fields:
+      scene:
+        description: A name from input_select.balcony_lights_scene, e.g. Aurora, Polish flag
+    sequence:
+      - variables:
+          light_scene: "{% from 'govee_scenes.jinja' import govee_scene %}{{ govee_scene(scene) | string }}"
+          diy: "{% from 'govee_scenes.jinja' import govee_diy %}{{ govee_diy(scene) | string }}"
+          snapshot: "{% from 'govee_scenes.jinja' import govee_snapshot %}{{ govee_snapshot(scene) | string }}"
+      - choose:
+          - conditions: "{{ light_scene | trim != '' }}"
+            sequence:
+              - action: script.balcony_lights_send
+                data:
+                  type: dynamic_scene
+                  instance: lightScene
+                  scene_id: "{{ light_scene.split(' ')[0] }}"
+                  param_id: "{{ light_scene.split(' ')[1] }}"
+          - conditions: "{{ diy | trim != '' }}"
+            sequence:
+              - action: script.balcony_lights_send
+                data:
+                  type: dynamic_scene
+                  instance: diyScene
+                  value: "{{ diy }}"
+          - conditions: "{{ snapshot | trim != '' }}"
+            sequence:
+              - action: script.balcony_lights_send
+                data:
+                  type: dynamic_scene
+                  instance: snapshot
+                  value: "{{ snapshot }}"
+
+  # Music mode as set on the dashboard (style, sensitivity, auto colour)
+  balcony_lights_music_send:
+    alias: "Balcony lights: send music mode"
+    icon: mdi:music-note
+    mode: queued
+    sequence:
+      - variables:
+          music: "{{ states('input_select.balcony_lights_music') }}"
+          rgb: "{{ state_attr('light.balcony_string_lights', 'rgb_color') or [255, 255, 255] }}"
+      - condition: "{{ music != 'Off' }}"
+      - action: script.balcony_lights_send
+        data:
+          type: music_setting
+          instance: musicMode
+          music_mode: "{{ state_attr('input_select.balcony_lights_music', 'options').index(music) - 1 }}"
+          sensitivity: "{{ states('input_number.balcony_lights_music_sensitivity') | int(50) }}"
+          auto_color: "{{ 1 if is_state('input_boolean.balcony_lights_music_auto_color', 'on') else 0 }}"
+          rgb: "{{ rgb[0] * 65536 + rgb[1] * 256 + rgb[2] }}"
+
+  # A notification sign (the Balcony column on the Notifications tab): the scene for some seconds, or while the
+  # event runs, then the lights go back to what they had (off, the scene, music mode or the colour). Not while
+  # the socket is off. A sign during another one waits for it
+  balcony_lights_sign:
+    alias: "Balcony lights: notification sign"
+    icon: mdi:alarm-light
+    mode: queued
+    max: 5
+    fields:
+      preset:
+        description: The scene as a slug, e.g. siren, christmas_decor (the Scene card's names, slugified)
+      duration:
+        description: Seconds, or while (with ongoing)
+      ongoing:
+        description: "For while: {entities: [...], state: on} or {entities: [...], states: [...]}, an hour at most"
+    sequence:
+      - condition: "{{ not is_state('light.balcony_string_lights', 'unavailable') }}"
+      - variables:
+          scene: >-
+            {% set ns = namespace(name='') %}
+            {% for option in state_attr('input_select.balcony_lights_scene', 'options') | reject('eq', 'Off') %}
+              {% if ns.name == '' and option | slugify == preset %}{% set ns.name = option %}{% endif %}
+            {% endfor %}
+            {{ ns.name }}
+          light: light.balcony_string_lights
+          before:
+            state: "{{ states('light.balcony_string_lights') }}"
+            scene: "{{ states('input_select.balcony_lights_scene') }}"
+            music: "{{ states('input_select.balcony_lights_music') }}"
+            brightness: "{{ state_attr('light.balcony_string_lights', 'brightness') | int(0) }}"
+            color_mode: "{{ state_attr('light.balcony_string_lights', 'color_mode') }}"
+            rgb: "{{ state_attr('light.balcony_string_lights', 'rgb_color') or [255, 255, 255] }}"
+            kelvin: "{{ state_attr('light.balcony_string_lights', 'color_temp_kelvin') }}"
+      - condition: "{{ scene | trim != '' }}"
+      - action: input_boolean.turn_on
+        target:
+          entity_id: input_boolean.balcony_lights_sign
+      - action: script.balcony_lights_scene_send
+        data:
+          scene: "{{ scene | trim }}"
+      - if: "{{ duration | string == 'while' and ongoing is defined and ongoing is mapping }}"
+        then:
+          - variables:
+              entities: "{{ ongoing.entities | default([]) }}"
+              wanted: "{{ (ongoing.states if ongoing.states is defined else [ongoing.state | default('on')]) | map('string') | list }}"
+          - wait_template: "{{ entities | select('is_state', wanted) | list | count == 0 }}"
+            timeout: "01:00:00"
+        else:
+          - delay:
+              seconds: "{{ 10 if duration | string == 'while' else duration | float(10) }}"
+      - action: script.balcony_lights_restore
+        data:
+          before: "{{ before }}"
+      - action: input_boolean.turn_off
+        target:
+          entity_id: input_boolean.balcony_lights_sign
+  # The lights back to what they had before a sign or New Year: off, the scene, music mode or the colour, and the
+  # brightness
+  balcony_lights_restore:
+    alias: "Balcony lights: back to what they had"
+    icon: mdi:restore
+    mode: queued
+    fields:
+      before:
+        description: "{state, scene, music, brightness, color_mode, rgb, kelvin} as read before"
+    sequence:
+      - choose:
+          - conditions: "{{ before.state == 'off' }}"
+            sequence:
+              - action: script.balcony_lights_send
+                data:
+                  type: on_off
+                  instance: powerSwitch
+                  value: 0
+          - conditions: "{{ before.scene not in ['Off', 'unknown', 'unavailable'] }}"
+            sequence:
+              - action: script.balcony_lights_scene_send
+                data:
+                  scene: "{{ before.scene }}"
+          - conditions: "{{ before.music not in ['Off', 'unknown', 'unavailable'] }}"
+            sequence:
+              - action: script.balcony_lights_music_send
+          - conditions: "{{ before.color_mode == 'color_temp' and before.kelvin is number }}"
+            sequence:
+              - action: script.balcony_lights_send
+                data:
+                  type: color_setting
+                  instance: colorTemperatureK
+                  value: "{{ [2700, [before.kelvin | int, 6500] | min] | max }}"
+        default:
+          - action: script.balcony_lights_send
+            data:
+              type: color_setting
+              instance: colorRgb
+              value: "{{ before.rgb[0] * 65536 + before.rgb[1] * 256 + before.rgb[2] }}"
+      - if: "{{ before.state == 'on' and before.brightness > 0 }}"
+        then:
+          - action: script.balcony_lights_send
+            data:
+              type: range
+              instance: brightness
+              value: "{{ [1, (before.brightness / 2.55) | round] | max }}"
+
+  # New Year on the balcony lights, with the tree's countdown: the New Year DIY scene from 10 s before midnight to
+  # 5 s after it, then Fireworks for 30 s, then back to what they had. A Govee command takes a few seconds through
+  # the cloud (0.3-4 s measured), so each one goes out lead seconds early. No kept colour or event scene meanwhile
+  balcony_lights_new_year:
+    alias: "Balcony lights: New Year"
+    icon: mdi:party-popper
+    mode: single
+    fields:
+      midnight:
+        description: Midnight as a Unix time
+      lead:
+        description: How many seconds early each command goes out, 3 by default
+    sequence:
+      - condition: "{{ not is_state('light.balcony_string_lights', 'unavailable') }}"
+      - variables:
+          early: "{{ lead | default(3) | float(3) }}"
+          before:
+            state: "{{ states('light.balcony_string_lights') }}"
+            scene: "{{ states('input_select.balcony_lights_scene') }}"
+            music: "{{ states('input_select.balcony_lights_music') }}"
+            brightness: "{{ state_attr('light.balcony_string_lights', 'brightness') | int(0) }}"
+            color_mode: "{{ state_attr('light.balcony_string_lights', 'color_mode') }}"
+            rgb: "{{ state_attr('light.balcony_string_lights', 'rgb_color') or [255, 255, 255] }}"
+            kelvin: "{{ state_attr('light.balcony_string_lights', 'color_temp_kelvin') }}"
+      - delay:
+          seconds: "{{ [0, midnight | float - 10 - early - now().timestamp()] | max }}"
+      - action: input_boolean.turn_on
+        target:
+          entity_id: input_boolean.balcony_lights_sign
+      # Fireworks until the New Year DIY scene has its id in custom_templates/govee_scenes.jinja
+      - action: script.balcony_lights_scene_send
+        data:
+          scene: "{% from 'govee_scenes.jinja' import govee_diy %}{{ 'New Year' if govee_diy('New Year') | trim != '' else 'Fireworks' }}"
+      - delay:
+          seconds: "{{ [0, midnight | float + 5 - early - now().timestamp()] | max }}"
+      - action: script.balcony_lights_scene_send
+        data:
+          scene: Fireworks
+      - delay:
+          seconds: "{{ [0, midnight | float + 35 - early - now().timestamp()] | max }}"
+      - action: script.balcony_lights_restore
+        data:
+          before: "{{ before }}"
+      - action: input_boolean.turn_off
+        target:
+          entity_id: input_boolean.balcony_lights_sign
+
+  # The brightness the lights should have now (Vacation, night or the kept one), only while they are on
+  balcony_lights_brightness_now:
+    alias: "Balcony lights: brightness for now"
+    icon: mdi:brightness-6
+    mode: queued
+    sequence:
+      - condition: "{{ is_state('light.balcony_string_lights', 'on') }}"
+      - variables:
+          brightness: "{% from 'balcony_lights.jinja' import balcony_lights_brightness %}{{ balcony_lights_brightness() | int(0) }}"
+      - condition: "{{ brightness > 0 and (state_attr('light.balcony_string_lights', 'brightness') | int(0) - brightness) | abs > 3 }}"
+      - action: script.balcony_lights_send
+        data:
+          type: range
+          instance: brightness
+          value: "{{ [1, (brightness / 2.55) | round] | max }}"
+
+  balcony_lights_off:
+    alias: "Balcony lights: off"
+    icon: mdi:string-lights-off
+    mode: queued
+    sequence:
+      # The socket stays on, so the lights stay in the cloud. If Govee can't turn them off after all tries (or they
+      # are unavailable), the socket goes off instead; the next start turns it on again
+      - if: "{{ not is_state('light.balcony_string_lights', 'off') }}"
+        then:
+          - if: "{{ is_state('light.balcony_string_lights', 'on') }}"
+            then:
+              - action: script.balcony_lights_send
+                response_variable: sent
+                data:
+                  type: on_off
+                  instance: powerSwitch
+                  value: 0
+          - if: "{{ (sent is not defined or not sent.ok) and is_state('switch.balcony_plug_1', 'on') }}"
+            then:
+              - action: switch.turn_off
+                target:
+                  entity_id: switch.balcony_plug_1
+              - action: script.balcony_lights_failed
+                data:
+                  instance: powerSwitch
+                  error: "{{ sent.error if sent is defined else 'the lights are unavailable' }}"
+                  note: Вместо этого выключена левая розетка балкона, следующий запуск её включит

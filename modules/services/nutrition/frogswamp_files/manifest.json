@@ -1,0 +1,11 @@
+{
+  "domain": "frogswamp_files",
+  "name": "Frogswamp files",
+  "codeowners": [],
+  "dependencies": ["http"],
+  "documentation": "https://github.com/ARtoriouSs/frogswamp/tree/master/modules/services/nutrition",
+  "integration_type": "system",
+  "iot_class": "local_polling",
+  "requirements": [],
+  "version": "0.1.0"
+}

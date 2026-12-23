@@ -1,0 +1,308 @@
+# How warm each room should be. The radiator valves and the bathroom heaters work to reach it
+# (automations/room_targets.yaml). No initial, so HA restores them; a new one starts at 22 °C
+input_number:
+  room_target_living_room:
+    name: Living room target
+    icon: mdi:sofa
+    min: 5
+    max: 30
+    step: 0.5
+    mode: box
+    unit_of_measurement: "°C"
+  room_target_bedroom:
+    name: Bedroom target
+    icon: mdi:bed
+    min: 5
+    max: 30
+    step: 0.5
+    mode: box
+    unit_of_measurement: "°C"
+  room_target_office:
+    name: Office target
+    icon: mdi:chair-rolling
+    min: 5
+    max: 30
+    step: 0.5
+    mode: box
+    unit_of_measurement: "°C"
+  room_target_master_bathroom:
+    name: Master bathroom target
+    icon: mdi:shower-head
+    min: 5
+    max: 30
+    step: 0.5
+    mode: box
+    unit_of_measurement: "°C"
+  room_target_guest_bathroom:
+    name: Guest bathroom target
+    icon: mdi:shower
+    min: 5
+    max: 30
+    step: 0.5
+    mode: box
+    unit_of_measurement: "°C"
+
+  # Added to every room's target at night and in the morning. The first start sets 0 and +1.5
+  room_target_change_night:
+    name: Night target change
+    icon: mdi:weather-night
+    min: -5
+    max: 5
+    step: 0.5
+    mode: box
+    unit_of_measurement: "°C"
+  room_target_change_morning:
+    name: Morning target change
+    icon: mdi:weather-sunset-up
+    min: -5
+    max: 5
+    step: 0.5
+    mode: box
+    unit_of_measurement: "°C"
+
+  # How long a Boost, a towel heat or a floor warming button runs. Set before the start, or while it runs to move its end.
+  # 0 = no end: it runs until it is tapped off. Back to 2 h when a run ends, 0 stays (automations/room_targets.yaml)
+  boost_hours_living_room:
+    name: Living room Boost hours
+    icon: mdi:fire
+    min: 0
+    max: 6
+    step: 1
+    initial: 2
+    mode: box
+    unit_of_measurement: h
+  boost_hours_bedroom:
+    name: Bedroom Boost hours
+    icon: mdi:fire
+    min: 0
+    max: 6
+    step: 1
+    initial: 2
+    mode: box
+    unit_of_measurement: h
+  boost_hours_office:
+    name: Office Boost hours
+    icon: mdi:fire
+    min: 0
+    max: 6
+    step: 1
+    initial: 2
+    mode: box
+    unit_of_measurement: h
+  boost_hours_master_bathroom:
+    name: Master bathroom Boost hours
+    icon: mdi:fire
+    min: 0
+    max: 6
+    step: 1
+    initial: 2
+    mode: box
+    unit_of_measurement: h
+  boost_hours_guest_bathroom:
+    name: Guest bathroom Boost hours
+    icon: mdi:fire
+    min: 0
+    max: 6
+    step: 1
+    initial: 2
+    mode: box
+    unit_of_measurement: h
+  heat_hours_towel_master:
+    name: Master towel heat hours
+    icon: mdi:radiator
+    min: 0
+    max: 6
+    step: 1
+    initial: 2
+    mode: box
+    unit_of_measurement: h
+  heat_hours_towel_guest:
+    name: Guest towel heat hours
+    icon: mdi:radiator
+    min: 0
+    max: 6
+    step: 1
+    initial: 2
+    mode: box
+    unit_of_measurement: h
+  heat_hours_floor_master:
+    name: Master floor warming hours
+    icon: mdi:heating-coil
+    min: 0
+    max: 6
+    step: 1
+    initial: 2
+    mode: box
+    unit_of_measurement: h
+  heat_hours_floor_guest:
+    name: Guest floor warming hours
+    icon: mdi:heating-coil
+    min: 0
+    max: 6
+    step: 1
+    initial: 2
+    mode: box
+    unit_of_measurement: h
+
+input_boolean:
+  # Off only before the first start, when the targets get their 22 °C
+  room_targets_ready:
+    name: Room targets set up
+    icon: mdi:check
+  # Off only before the first start, when the night and morning changes get their values
+  room_target_changes_ready:
+    name: Night and morning changes set up
+    icon: mdi:check
+  # On = the night or the morning change isn't used. Off after a fresh install, so both work
+  room_target_change_night_paused:
+    name: Night target paused
+    icon: mdi:weather-night
+  room_target_change_morning_paused:
+    name: Morning target paused
+    icon: mdi:weather-sunset-up
+  # On = the room's heating automation is off: its valves are off, the bathroom target doesn't heat. May 1st
+  # pauses every room, October 1st starts them again (automations/room_targets.yaml). Leases and Boost still work
+  room_target_paused_living_room:
+    name: Living room heating paused
+    icon: mdi:radiator-off
+  room_target_paused_bedroom:
+    name: Bedroom heating paused
+    icon: mdi:radiator-off
+  room_target_paused_office:
+    name: Office heating paused
+    icon: mdi:radiator-off
+  room_target_paused_master_bathroom:
+    name: Master bathroom heating paused
+    icon: mdi:radiator-off
+  room_target_paused_guest_bathroom:
+    name: Guest bathroom heating paused
+    icon: mdi:radiator-off
+  # On while the target automation keeps a bathroom heater on, so it only turns off what it turned on
+  room_target_on_floor_master:
+    name: Master floor on for the target
+    icon: mdi:heating-coil
+  room_target_on_floor_guest:
+    name: Guest floor on for the target
+    icon: mdi:heating-coil
+  room_target_on_towel_master:
+    name: Master towel heat on for the target
+    icon: mdi:radiator
+  room_target_on_towel_guest:
+    name: Guest towel heat on for the target
+    icon: mdi:radiator
+  # On while a heater the target turned on runs a 1 h fail-safe lease, because its room temperature is unavailable
+  # (automations/room_targets.yaml)
+  room_target_failsafe_floor_master:
+    name: Master floor fail-safe lease
+    icon: mdi:shield-alert-outline
+  room_target_failsafe_floor_guest:
+    name: Guest floor fail-safe lease
+    icon: mdi:shield-alert-outline
+  room_target_failsafe_towel_master:
+    name: Master towel heat fail-safe lease
+    icon: mdi:shield-alert-outline
+  room_target_failsafe_towel_guest:
+    name: Guest towel heat fail-safe lease
+    icon: mdi:shield-alert-outline
+  # A valve room's Boost with no end (hours 0): its valves stay at 30 °C until it is tapped off
+  room_boost_no_end_living_room:
+    name: Living room Boost with no end
+    icon: mdi:fire
+  room_boost_no_end_bedroom:
+    name: Bedroom Boost with no end
+    icon: mdi:fire
+  room_boost_no_end_office:
+    name: Office Boost with no end
+    icon: mdi:fire
+
+# A Boost of the valve rooms. The valves count down on their own too, this keeps the end for the cards and
+# for a changed length
+timer:
+  room_boost_living_room:
+    name: Living room Boost
+    restore: true
+  room_boost_bedroom:
+    name: Bedroom Boost
+    restore: true
+  room_boost_office:
+    name: Office Boost
+    restore: true
+
+# The targets from before Vacation, as JSON. Empty when nothing is saved
+input_text:
+  room_targets_saved:
+    name: Room targets before Vacation
+    max: 255
+
+# The targets the heating works to: the set ones plus the night or the morning change. The inputs keep the set targets.
+# Morning and night start and end at the times picked on the Schedule tab (packages/timings.yaml): morning from 1 h
+# before the first wakeup to 1 h after it, night from 2 h after the actual bedtime
+# (sensor.actual_bedtime) to the start of the morning, by default.
+# A window is on while its next end comes before its next start. Not on Vacation
+template:
+  - sensor:
+      - name: Night heating start
+        unique_id: repo_night_heating_start
+        default_entity_id: sensor.night_heating_start
+        icon: mdi:weather-night
+        device_class: timestamp
+        state: "{{ states('sensor.time_night_target_start') }}"
+        availability: "{{ has_value('sensor.time_night_target_start') }}"
+      # Until the first values are set (automations/room_targets.yaml) the inputs are at their minimum, so they don't count
+      - name: Room target change
+        unique_id: repo_room_target_change
+        default_entity_id: sensor.room_target_change
+        icon: mdi:thermometer-plus
+        unit_of_measurement: "°C"
+        state: >-
+          {% set ready = is_state('input_boolean.room_target_changes_ready', 'on') %}
+          {% if ready and is_state('binary_sensor.morning_warmup', 'on') and is_state('input_boolean.room_target_change_morning_paused', 'off') %}{{ states('input_number.room_target_change_morning') | float(0) }}
+          {% elif ready and is_state('binary_sensor.night_heating', 'on') and is_state('input_boolean.room_target_change_night_paused', 'off') %}{{ states('input_number.room_target_change_night') | float(0) }}
+          {% else %}0.0{% endif %}
+      - name: Living room target now
+        unique_id: repo_room_target_now_living_room
+        default_entity_id: sensor.room_target_now_living_room
+        device_class: temperature
+        unit_of_measurement: "°C"
+        state: "{{ ([5, states('input_number.room_target_living_room') | float(22) + states('sensor.room_target_change') | float(0), 30] | sort)[1] | round(1) }}"
+      - name: Bedroom target now
+        unique_id: repo_room_target_now_bedroom
+        default_entity_id: sensor.room_target_now_bedroom
+        device_class: temperature
+        unit_of_measurement: "°C"
+        state: "{{ ([5, states('input_number.room_target_bedroom') | float(22) + states('sensor.room_target_change') | float(0), 30] | sort)[1] | round(1) }}"
+      - name: Office target now
+        unique_id: repo_room_target_now_office
+        default_entity_id: sensor.room_target_now_office
+        device_class: temperature
+        unit_of_measurement: "°C"
+        state: "{{ ([5, states('input_number.room_target_office') | float(22) + states('sensor.room_target_change') | float(0), 30] | sort)[1] | round(1) }}"
+      - name: Master bathroom target now
+        unique_id: repo_room_target_now_master_bathroom
+        default_entity_id: sensor.room_target_now_master_bathroom
+        device_class: temperature
+        unit_of_measurement: "°C"
+        state: "{{ ([5, states('input_number.room_target_master_bathroom') | float(22) + states('sensor.room_target_change') | float(0), 30] | sort)[1] | round(1) }}"
+      - name: Guest bathroom target now
+        unique_id: repo_room_target_now_guest_bathroom
+        default_entity_id: sensor.room_target_now_guest_bathroom
+        device_class: temperature
+        unit_of_measurement: "°C"
+        state: "{{ ([5, states('input_number.room_target_guest_bathroom') | float(22) + states('sensor.room_target_change') | float(0), 30] | sort)[1] | round(1) }}"
+  - binary_sensor:
+      - name: Morning warm-up
+        unique_id: repo_morning_warmup
+        default_entity_id: binary_sensor.morning_warmup
+        icon: mdi:weather-sunset-up
+        state: >-
+          {% set start = as_datetime(states('sensor.time_morning_target_start'), none) %}
+          {% set end = as_datetime(states('sensor.time_morning_target_end'), none) %}
+          {{ start is not none and end is not none and (is_state('input_boolean.vacation', 'off') or is_state('binary_sensor.vacation_last_day', 'on')) and end < start }}
+      - name: Night heating
+        unique_id: repo_night_heating
+        default_entity_id: binary_sensor.night_heating
+        icon: mdi:weather-night
+        state: >-
+          {% set start = as_datetime(states('sensor.time_night_target_start'), none) %}
+          {% set end = as_datetime(states('sensor.time_morning_target_start'), none) %}
+          {{ start is not none and end is not none and (is_state('input_boolean.vacation', 'off') or is_state('binary_sensor.vacation_last_day', 'on')) and end < start }}

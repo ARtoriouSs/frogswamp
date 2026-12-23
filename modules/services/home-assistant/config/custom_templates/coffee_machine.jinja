@@ -1,0 +1,145 @@
+{# Used by the Maintenance tab. The machine reports each step as its own event sensor (present, confirmed or off),
+   this gives the most urgent one. kind is the middle of the sensor names, verb the end of device_should_be_<verb> #}
+{% macro care(kind, verb) -%}
+{%- set prefix = 'sensor.living_room_coffee_machine_' -%}
+{%- set steps = [
+  ['device_' ~ kind ~ '_blockage', 'Blocked'],
+  ['device_' ~ kind ~ '_overdue', 'Overdue'],
+  ['device_should_be_' ~ verb, 'Due'],
+  [kind ~ '_in_5_cups', 'In 5 cups'],
+  [kind ~ '_in_10_cups', 'In 10 cups'],
+  [kind ~ '_in_15_cups', 'In 15 cups'],
+  [kind ~ '_in_20_cups', 'In 20 cups'],
+] -%}
+{%- set ns = namespace(label=none) -%}
+{%- for step in steps if ns.label is none and states(prefix ~ step[0]) in ['present', 'confirmed'] -%}
+  {%- set ns.label = step[1] -%}
+{%- endfor -%}
+{{- ns.label or ('OK' if has_value(prefix ~ 'device_should_be_' ~ verb) else 'Unavailable') -}}
+{%- endmacro %}
+
+{% macro care_color(label) -%}
+{{- 'green' if label == 'OK' else ('disabled' if label == 'Unavailable' else ('yellow' if label.startswith('In ') else 'red')) -}}
+{%- endmacro %}
+
+{# Water tank and drip tray on the Maintenance tab. Home Connect Local also knows not inserted and nearly empty,
+   the official event sensor (present or confirmed) is the fallback while Local is unavailable #}
+{% macro supply(local, official, official_label) -%}
+{%- set labels = {
+  'sensor.living_room_coffee_machine_local_water_tank':
+    {'empty': 'Empty', 'nearly_empty': 'Nearly empty', 'not_inserted': 'Not inserted', 'full': 'OK'},
+  'sensor.living_room_coffee_machine_local_drip_tray':
+    {'full': 'Full', 'not_inserted': 'Not inserted', 'ok': 'OK'},
+}[local] -%}
+{%- if states(local) in labels -%}
+  {{- labels[states(local)] -}}
+{%- elif has_value(official) -%}
+  {{- official_label if states(official) in ['present', 'confirmed'] else 'OK' -}}
+{%- else -%}
+  Unavailable
+{%- endif -%}
+{%- endmacro %}
+
+{% macro supply_color(label) -%}
+{{- {'OK': 'green', 'Unavailable': 'disabled', 'Nearly empty': 'yellow'}.get(label, 'red') -}}
+{%- endmacro %}
+
+{# The machine's program for a drink name of input_select.coffee_beverage, or nothing for an unknown name.
+   A new drink goes here and in packages/coffee_machine.yaml #}
+{% macro program(name) -%}
+{%- set programs = {
+  "Flat white": "coffee_world_flat_white",
+  "Cappuccino": "beverage_cappuccino",
+  "Caffè latte": "beverage_caffe_latte",
+  "Latte macchiato": "beverage_latte_macchiato",
+  "Espresso": "beverage_espresso",
+  "Americano": "coffee_world_americano",
+  "Coffee": "beverage_coffee",
+  "Espresso doppio": "beverage_espresso_doppio",
+  "Espresso macchiato": "beverage_espresso_macchiato",
+  "Ristretto": "beverage_ristretto",
+  "Cortado": "coffee_world_cortado",
+  "Caffè grande": "beverage_caffe_grande",
+  "XL coffee": "beverage_x_l_coffee",
+  "Café au lait": "coffee_world_cafe_au_lait",
+  "Hot water": "beverage_hot_water",
+  "Milk froth": "beverage_milk_froth",
+  "Warm milk": "beverage_warm_milk",
+  "Red eye": "coffee_world_red_eye",
+  "Black eye": "coffee_world_black_eye",
+  "Dead eye": "coffee_world_dead_eye",
+  "Doppio (Coffee World)": "coffee_world_doppio",
+  "Koffie verkeerd": "coffee_world_koffie_verkeerd",
+  "Kleiner Brauner": "coffee_world_kleiner_brauner",
+  "Großer Brauner": "coffee_world_grosser_brauner",
+  "Verlängerter Brauner": "coffee_world_verlaengerter_braun",
+  "Verlängerter": "coffee_world_verlaengerter",
+  "Wiener Melange": "coffee_world_wiener_melange",
+  "Kaapi": "coffee_world_kaapi",
+  "Café con leche": "coffee_world_cafe_con_leche",
+  "Café cortado": "coffee_world_cafe_cortado",
+  "Galão": "coffee_world_galao",
+  "Garoto": "coffee_world_garoto"
+} -%}
+{{- 'consumer_products_coffee_maker_program_' ~ programs[name] if name in programs else '' -}}
+{%- endmacro %}
+
+{# The machine's milk option for a percent of milk, or nothing for a value it doesn't know. Each drink has only some of them #}
+{% macro milk_option(percent) -%}
+{{- 'consumer_products_coffee_maker_enum_type_coffee_milk_ratio_' ~ percent ~ '_percent' if percent | string in ['10', '20', '25', '30', '40', '50', '55', '60', '65', '67', '70', '75', '80', '85', '90'] else '' -}}
+{%- endmacro %}
+
+{# What the drink selected on the machine offers right now, as JSON: amount range, milk choices, two cups.
+   null for an option the drink doesn't have #}
+{% macro selected_options() -%}
+{%- set amount = 'number.living_room_coffee_machine_fill_quantity' -%}
+{%- set milk = 'select.living_room_coffee_machine_coffee_milk_ratio' -%}
+{%- set two = 'switch.living_room_coffee_machine_multiple_beverages' -%}
+{{- {
+  'amount': {'min': state_attr(amount, 'min') | int, 'max': state_attr(amount, 'max') | int, 'step': state_attr(amount, 'step') | int}
+            if has_value(amount) else none,
+  'milk': (state_attr(milk, 'options') or []) | select('search', '_\\d+_percent$') | map('regex_findall_index', '(\\d+)_percent') | list if has_value(milk) else none,
+  'two_cups': has_value(two),
+} | to_json -}}
+{%- endmacro %}
+
+{# A drink's options as JSON: live when the machine has it selected, else what sensor.coffee_drink_options learned
+   the last time it was selected. known is false for a drink never selected while the machine was on #}
+{% macro drink_options(program) -%}
+{%- if is_state('switch.living_room_coffee_machine_power', 'on')
+      and is_state('select.living_room_coffee_machine_selected_program', program)
+      and has_value('number.living_room_coffee_machine_fill_quantity') -%}
+  {{- dict(selected_options() | from_json, known=true) | to_json -}}
+{%- else -%}
+  {%- set learned = (state_attr('sensor.coffee_drink_options', 'drinks') or {}).get(program) -%}
+  {#- every drink has an amount: without one the options weren't loaded when it was learned -#}
+  {{- dict(learned, known=true) | to_json if learned and learned.amount else {'known': false} | to_json -}}
+{%- endif -%}
+{%- endmacro %}
+
+{# What the machine is set to for this drink, as JSON, to log a coffee with its real amount and milk. null while
+   another drink is selected or the machine is off. order_running: coffee_order_run may still change the settings #}
+{% macro drink_settings(program) -%}
+{%- set amount = 'number.living_room_coffee_machine_fill_quantity' -%}
+{%- set milk = 'select.living_room_coffee_machine_coffee_milk_ratio' -%}
+{%- set selected = is_state('switch.living_room_coffee_machine_power', 'on')
+   and is_state('select.living_room_coffee_machine_selected_program', program) -%}
+{{- {
+  'amount_ml': states(amount) | int if has_value(amount) else none,
+  'milk_percent': (states(milk) | regex_findall('(\\d+)_percent') | first | default(none)) if has_value(milk) else none,
+  'two_cups': is_state('switch.living_room_coffee_machine_multiple_beverages', 'on'),
+  'strength': states('select.living_room_coffee_machine_local_coffee_strength') | replace('strength', '') if has_value('select.living_room_coffee_machine_local_coffee_strength') else none,
+  'aroma': states('select.living_room_coffee_machine_local_aroma_select') if has_value('select.living_room_coffee_machine_local_aroma_select') else none,
+  'machine': states('sensor.living_room_coffee_machine_operation_state'),
+  'order_running': is_state('script.coffee_order_run', 'on'),
+} | to_json if selected else 'null' -}}
+{%- endmacro %}
+
+{# The drink name as in input_select.coffee_beverage for any letter case, or nothing #}
+{% macro drink_name(text) -%}
+{%- set ns = namespace(name='') -%}
+{%- for name in state_attr('input_select.coffee_beverage', 'options') or [] if name | lower == text | string | trim | lower -%}
+  {%- set ns.name = name -%}
+{%- endfor -%}
+{{- ns.name -}}
+{%- endmacro %}

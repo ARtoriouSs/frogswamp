@@ -102,6 +102,10 @@ let
           "--cap-drop=ALL"
           "--security-opt=no-new-privileges"
         ];
+    "acestream not under the admin user's ID" =
+      lib.elem "--uidmap=0:100000:65536" cfg.virtualisation.oci-containers.containers.acestream.extraOptions;
+    "acestream kept off localhost and the LAN" =
+      lib.hasInfix "--uid-owner 101000 -j acestream-out" cfg.networking.firewall.extraCommands;
     "acestream P2P port open" =
       lib.elem 8621 cfg.networking.firewall.allowedTCPPorts
       && lib.elem 8621 cfg.networking.firewall.allowedUDPPorts;
@@ -139,6 +143,7 @@ let
           ]
           [
             "Jellyfin"
+            "Jellyseerr"
             "Ace Stream"
           ]
         ];
@@ -227,7 +232,25 @@ let
     "janitor deletes for real" = !cfg.frogswamp.mediaJanitor.dryRun;
     "janitor waits 48h" = cfg.frogswamp.mediaJanitor.watchedAfterHours == 48;
     "backups off in vm" = !(cfg.virtualisation.vmVariant.services.restic.backups ? local);
-    "mosquitto localhost only" = lib.all (l: l.address == "127.0.0.1") cfg.services.mosquitto.listeners;
+    "media-provision retries don't alert, a good run says recovered" =
+      cfg.systemd.services.media-provision.serviceConfig.RestartMode == "direct"
+      && cfg.systemd.services.media-provision.onSuccess == [ ]
+      && cfg.systemd.services.media-provision.onFailure == [ "telegram-alert@%n.service" ]
+      && lib.any (lib.hasInfix "telegram-alert-ok@%n.service") (
+        lib.toList cfg.systemd.services.media-provision.serviceConfig.ExecStartPost
+      );
+    "media-provision gives up after 5 tries in 10 min, so it alerts" =
+      cfg.systemd.services.media-provision.unitConfig.StartLimitIntervalSec == 600
+      && cfg.systemd.services.media-provision.unitConfig.StartLimitBurst == 5;
+    "voice-agent-state failure alerts, a good run checks for recovered" =
+      cfg.systemd.services.voice-agent-state.onFailure == [ "telegram-alert@%n.service" ]
+      && cfg.systemd.services.voice-agent-state.onSuccess == [ "telegram-alert-ok@%n.service" ];
+    # 1883 (HA, Z2M, PS5-MQTT) stays on localhost. Wi-Fi devices get only the LAN port, with their own users
+    "mosquitto: localhost, plus the LAN port for Wi-Fi devices only" = lib.all (
+      l:
+      l.address == "127.0.0.1"
+      || (l.port == cfg.frogswamp.mqtt.lanPort && !(l.users ? ha) && !(l.users ? z2m) && !(l.users ? ps5))
+    ) cfg.services.mosquitto.listeners;
   };
   failed = lib.attrNames (lib.filterAttrs (_: ok: !ok) checks);
 in

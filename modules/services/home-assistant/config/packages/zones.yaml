@@ -1,0 +1,9 @@
+# Zones besides home (home is set in the UI). The coordinates are in secrets.yaml (just secrets → home_assistant/secrets_yaml).
+# 30 m, like home: the gym is 97 m from home, so bigger zones let a coarse fix at home count as Gym.
+# Presence waits 5 min on every zone change (packages/presence.yaml), so a short jump does nothing
+zone:
+  - name: Gym
+    latitude: !secret gym_latitude
+    longitude: !secret gym_longitude
+    radius: 30
+    icon: mdi:dumbbell

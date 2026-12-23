@@ -12,6 +12,7 @@ from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
 from .const import SESSION_TTL, TIMEOUT, endpoint, error_speech
 from .history import Forwarded, pending_turns
+from .identity import channel_for, speaker_for
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -19,13 +20,14 @@ _LOGGER = logging.getLogger(__name__)
 async def async_setup_entry(
     hass: HomeAssistant, entry: ConfigEntry, async_add_entities: AddConfigEntryEntitiesCallback
 ) -> None:
-    async_add_entities([ClaudeBridgeEntity(entry)])
+    async_add_entities([ClaudeBridgeEntity(entry), ClaudeGuestEntity(entry)])
 
 
 class ClaudeBridgeEntity(conversation.ConversationEntity, conversation.AbstractConversationAgent):
     _attr_has_entity_name = True
     # No device, so the name gives the entity ID: conversation.claude
     _attr_name = "Claude"
+    always_guest = False
 
     def __init__(self, entry: ConfigEntry) -> None:
         self.entry = entry
@@ -35,13 +37,19 @@ class ClaudeBridgeEntity(conversation.ConversationEntity, conversation.AbstractC
 
     async def async_added_to_hass(self) -> None:
         await super().async_added_to_hass()
-        conversation.async_set_agent(self.hass, self.entry, self)
+        self._register()
 
     async def async_will_remove_from_hass(self) -> None:
-        conversation.async_unset_agent(self.hass, self.entry)
+        self._unregister()
         if self.socket_session:
             await self.socket_session.close()
         await super().async_will_remove_from_hass()
+
+    def _register(self) -> None:
+        conversation.async_set_agent(self.hass, self.entry, self)
+
+    def _unregister(self) -> None:
+        conversation.async_unset_agent(self.hass, self.entry)
 
     @property
     def supported_languages(self) -> list[str] | Literal["*"]:
@@ -52,20 +60,32 @@ class ClaudeBridgeEntity(conversation.ConversationEntity, conversation.AbstractC
     ) -> conversation.ConversationResult:
         conv_id = chat_log.conversation_id
         entries = [(c.role, getattr(c, "content", None)) for c in chat_log.content]
-        speech = await self._ask(
-            {
-                "text": user_input.text,
-                "language": user_input.language,
-                "conversation_id": conv_id,
-                # turns HA handled locally, so a follow-up like "and the right one too" has context
-                "earlier": pending_turns(entries, self.forwarded.get(conv_id)),
-            }
-        )
+        payload = {
+            "text": user_input.text,
+            "language": user_input.language,
+            "conversation_id": conv_id,
+            # turns HA handled locally, so a follow-up like "and the right one too" has context
+            "earlier": pending_turns(entries, self.forwarded.get(conv_id)),
+            "channel": self._channel(user_input),
+            "reply": "speech",
+        }
+        speaker = self._speaker(user_input)
+        if speaker:
+            payload["speaker"] = speaker
+        speech = await self._ask(payload)
         chat_log.async_add_assistant_content_without_tools(
             conversation.AssistantContent(agent_id=user_input.agent_id, content=speech)
         )
         self.forwarded.set(conv_id, len(chat_log.content))
         return conversation.async_get_result_from_chat_log(user_input, chat_log)
+
+    def _speaker(self, user_input: conversation.ConversationInput) -> dict | None:
+        persons = [(state.entity_id, state.attributes.get("user_id")) for state in self.hass.states.async_all("person")]
+        return speaker_for(user_input.context.user_id, persons, self.always_guest)
+
+    def _channel(self, user_input: conversation.ConversationInput) -> str:
+        # older HA versions have no satellite_id on the input
+        return channel_for(getattr(user_input, "satellite_id", None))
 
     async def _ask(self, payload: dict) -> str:
         socket_path, base_url = endpoint(self.entry.data[CONF_URL])
@@ -86,3 +106,22 @@ class ClaudeBridgeEntity(conversation.ConversationEntity, conversation.AbstractC
         except (aiohttp.ClientError, TimeoutError, ValueError, KeyError) as err:
             _LOGGER.warning("Voice bridge failed: %s", type(err).__name__)
             return error_speech(payload["language"])
+
+
+class ClaudeGuestEntity(ClaudeBridgeEntity):
+    """Everyone who asks here is a guest, the owner too. For the Assistant button on the Guest tab"""
+
+    # conversation.claude_guest
+    _attr_name = "Claude guest"
+    always_guest = True
+
+    def __init__(self, entry: ConfigEntry) -> None:
+        super().__init__(entry)
+        self._attr_unique_id = f"{entry.entry_id}_guest"
+
+    # HA keeps one agent per config entry, that is conversation.claude
+    def _register(self) -> None:
+        pass
+
+    def _unregister(self) -> None:
+        pass

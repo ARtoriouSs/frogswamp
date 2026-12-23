@@ -1,0 +1,128 @@
+# The devices' own temperature calibrations, set again after an outage (automations/device_calibration.yaml,
+# the list in custom_templates/device_calibration.jinja)
+
+# The last value each device had while it was online. Empty until HA has seen one
+input_text:
+  device_calibration_thermostat_master:
+    name: Calibration to restore, master floor thermostat
+    max: 16
+  device_calibration_thermostat_guest:
+    name: Calibration to restore, guest floor thermostat
+    max: 16
+  device_calibration_towel_guest:
+    name: Calibration to restore, guest towel heat
+    max: 16
+  device_calibration_living_room_screen:
+    name: Calibration to restore, living room screen
+    max: 16
+  device_calibration_master_bathroom_sensor:
+    name: Calibration to restore, master bathroom sensor
+    max: 16
+  device_calibration_balcony_sensor:
+    name: Calibration to restore, balcony sensor
+    max: 16
+
+# Until then a restore is running, so a value the device reports isn't taken as the new one
+input_datetime:
+  device_calibration_restore_until_thermostat_master:
+    name: Calibration restore until, master floor thermostat
+    has_date: true
+    has_time: true
+  device_calibration_restore_until_thermostat_guest:
+    name: Calibration restore until, guest floor thermostat
+    has_date: true
+    has_time: true
+  device_calibration_restore_until_towel_guest:
+    name: Calibration restore until, guest towel heat
+    has_date: true
+    has_time: true
+  device_calibration_restore_until_living_room_screen:
+    name: Calibration restore until, living room screen
+    has_date: true
+    has_time: true
+  device_calibration_restore_until_master_bathroom_sensor:
+    name: Calibration restore until, master bathroom sensor
+    has_date: true
+    has_time: true
+  device_calibration_restore_until_balcony_sensor:
+    name: Calibration restore until, balcony sensor
+    has_date: true
+    has_time: true
+
+script:
+  # Waits 2 min, as a reset device may report its 0 a few seconds after it comes back, then sets the saved value
+  # until the device reports it: every 5 min for 1 h, then the alert
+  device_calibration_restore:
+    alias: "Device calibration: set again"
+    icon: mdi:thermometer-check
+    mode: parallel
+    fields:
+      entity:
+        required: true
+        example: number.towel_heat_guest_temperature_correction
+    variables:
+      device: "{% from 'device_calibration.jinja' import calibration_device %}{{ calibration_device(entity) | from_json }}"
+      saved_helper: "input_text.device_calibration_{{ device.key }}"
+      until_helper: "input_datetime.device_calibration_restore_until_{{ device.key }}"
+    sequence:
+      - action: input_datetime.set_datetime
+        target:
+          entity_id: "{{ until_helper }}"
+        data:
+          timestamp: "{{ now().timestamp() + 150 }}"
+      - delay: "00:02:00"
+      - variables:
+          saved: "{{ states(saved_helper) }}"
+      # Nothing saved yet (a device offline since this was added): its value now is the best there is
+      - if: "{{ not saved | is_number }}"
+        then:
+          - if: "{{ states(entity) | is_number }}"
+            then:
+              - action: input_text.set_value
+                target:
+                  entity_id: "{{ saved_helper }}"
+                data:
+                  value: "{{ states(entity) }}"
+          - stop: Nothing saved
+      - repeat:
+          count: 12
+          sequence:
+            - if: "{{ states(entity) | is_number and (states(entity) | float - saved | float) | abs < 0.05 }}"
+              then:
+                - action: input_datetime.set_datetime
+                  target:
+                    entity_id: "{{ until_helper }}"
+                  data:
+                    timestamp: "{{ now().timestamp() }}"
+                - stop: Restored
+            - action: input_datetime.set_datetime
+              target:
+                entity_id: "{{ until_helper }}"
+              data:
+                timestamp: "{{ now().timestamp() + 330 }}"
+            - action: number.set_value
+              continue_on_error: true
+              target:
+                entity_id: "{{ entity }}"
+              data:
+                value: "{{ saved }}"
+            - wait_template: "{{ states(entity) | is_number and (states(entity) | float - saved | float) | abs < 0.05 }}"
+              timeout: "00:05:00"
+              continue_on_timeout: true
+      - action: input_datetime.set_datetime
+        target:
+          entity_id: "{{ until_helper }}"
+        data:
+          timestamp: "{{ now().timestamp() }}"
+      - if: "{{ states(entity) | is_number and (states(entity) | float - saved | float) | abs < 0.05 }}"
+        then:
+          - stop: Restored on the last try
+      - action: script.send_notification
+        data:
+          id: calibration_restore
+          title: "Calibration not restored: {{ device.name }}"
+          message: >-
+            It came back from an outage with {{ states(entity) }}, 1 h of tries to set {{ saved }} didn't help.
+            Set it on the Climate tab or on the device
+          data:
+            tag: "calibration-restore-{{ device.key }}"

@@ -6,7 +6,8 @@
 # a workday, a late one before a weekend day or a holiday. A day off, by switch or calendar, counts as a weekend day.
 # Work is only on workdays
 #
-# Automations use sensor.wakeup below for wakeup, the two wakeup helpers are only its fallback
+# Automations use sensor.first_wakeup below for wakeup. It follows sensor.wakeup, the two wakeup helpers are only its fallback.
+# For bedtime they use sensor.next_bedtime, which picks one of the two bedtime helpers
 input_datetime:
   wakeup_workday:
     name: Fallback wakeup on workdays
@@ -32,10 +33,28 @@ input_datetime:
     has_date: false
     has_time: true
     initial: "01:00:00"
+  # Food log and alarm reminders (automations/alerts.yaml, automations/work_meetings.yaml)
+  bedtime_reminders:
+    name: Before bedtime reminders
+    icon: mdi:bell-ring-outline
+    has_date: false
+    has_time: true
+    initial: "22:00:00"
 
-# The wakeup of the coming morning: the phone alarm if it rings on that morning from 04:00 to before 12:00,
-# otherwise the fallback for that day. The morning changes at 13:00, after the last possible "wakeup + 1 h" trigger.
-# The phone moves on to its next alarm as soon as one rings, so a wakeup that has passed is kept until 13:00.
+# The period of the bedtime and wakeup chart on the Schedule tab (www/daily-chart.js)
+input_select:
+  sleep_range:
+    name: Sleep times range
+    icon: mdi:calendar-range
+    options:
+      - Week
+      - Month
+      - 3 months
+    initial: Month
+
+# The wakeup of the coming morning: the phone alarm if it rings on that morning from 04:00 to before 13:00,
+# otherwise the fallback for that day. The morning changes at 14:00, after the last possible "wakeup + 1 h" trigger.
+# The phone moves on to its next alarm as soon as one rings, so a wakeup that has passed is kept until 14:00.
 # Without this the fallback would become the wakeup and fire its triggers a second time that morning.
 # An afternoon alarm hides a later morning one until it rings, because the phone reports only the closest alarm
 template:
@@ -46,17 +65,18 @@ template:
           - input_datetime.wakeup_workday
           - input_datetime.wakeup_weekend
           - input_boolean.day_off
+          - input_datetime.mode_end_day_off
           - sensor.calendar_modes
           - binary_sensor.calendar_day_off_today
       - trigger: time
-        at: "13:00:00"
+        at: "14:00:00"
       - trigger: homeassistant
         event: start
       - trigger: event
         event_type: event_template_reloaded
     actions:
       - variables:
-          morning: "{{ ((now() - timedelta(hours=13)).date() + timedelta(days=1)) | string }}"
+          morning: "{{ ((now() - timedelta(hours=14)).date() + timedelta(days=1)) | string }}"
       - action: workday.check_date
         target:
           entity_id: binary_sensor.workday_sensor_pl
@@ -75,12 +95,15 @@ template:
           {% set current = as_datetime(this.state, none) %}
           {% set current = as_local(current) if current else none %}
           {% set current_is_this_morning = current is not none and current.date() | string == morning %}
-          {# The switch counts only when today's event didn't turn it on, that event says nothing about the next morning #}
+          {# The switch counts only when today's event didn't turn it on, that event says nothing about the next morning,
+             or when its end is set to that morning's 12:00 or later #}
           {% set is_day_off = morning in (state_attr('sensor.calendar_modes', 'day_off') or [])
-             or (is_state('input_boolean.day_off', 'on') and is_state('binary_sensor.calendar_day_off_today', 'off')) %}
+             or (is_state('input_boolean.day_off', 'on')
+                 and (is_state('binary_sensor.calendar_day_off_today', 'off')
+                      or state_attr('input_datetime.mode_end_day_off', 'timestamp') | float(0) >= as_timestamp(as_local(as_datetime(morning ~ ' 12:00:00'))))) %}
           {% set is_workday = workday['binary_sensor.workday_sensor_pl'].workday and not is_day_off %}
           {% set fallback = states('input_datetime.wakeup_workday' if is_workday else 'input_datetime.wakeup_weekend') %}
-          {% if alarm and alarm.date() | string == morning and 4 <= alarm.hour < 12 and alarm > now() %}
+          {% if alarm and alarm.date() | string == morning and 4 <= alarm.hour < 13 and alarm > now() %}
             {{ alarm.isoformat() }}
           {# 1 minute of margin, in case the phone reports its next alarm just before this one rings #}
           {% elif current_is_this_morning and (current <= now() + timedelta(minutes=1) or phone_state == 'unavailable') %}
@@ -88,3 +111,229 @@ template:
           {% else %}
             {{ as_local(as_datetime(morning ~ ' ' ~ fallback)).isoformat() }}
           {% endif %}
+
+  # The wakeup for everything: sensor.wakeup moves on to a second alarm of the same morning, this one keeps the first that has passed
+  - triggers:
+      - trigger: state
+        entity_id: sensor.wakeup
+      - trigger: homeassistant
+        event: start
+      - trigger: event
+        event_type: event_template_reloaded
+    sensor:
+      - name: First wakeup
+        unique_id: repo_first_wakeup
+        default_entity_id: sensor.first_wakeup
+        icon: mdi:weather-sunset-up
+        device_class: timestamp
+        state: >-
+          {% set next = as_datetime(states('sensor.wakeup'), none) %}
+          {% set current = as_datetime(this.state, none) %}
+          {# 1 minute of margin, like in sensor.wakeup #}
+          {% if next is none or (current is not none and as_local(current).date() == as_local(next).date()
+                                 and current <= now() + timedelta(minutes=1)) %}
+            {{ current.isoformat() if current is not none else none }}
+          {% else %}
+            {{ next.isoformat() }}
+          {% endif %}
+
+  # The bedtime of the coming night, from noon to the next noon, so triggers with an offset after it still work.
+  # binary_sensor.day_off_next_day also knows weekends and holidays. A bedtime before noon is after midnight,
+  # so it belongs to the next date
+  - sensor:
+      - name: Next bedtime
+        unique_id: repo_next_bedtime
+        default_entity_id: sensor.next_bedtime
+        icon: mdi:bed-clock
+        device_class: timestamp
+        state: >-
+          {% set bedtime = states('input_datetime.bedtime_weekend' if is_state('binary_sensor.day_off_next_day', 'on')
+                                  else 'input_datetime.bedtime_workday') %}
+          {% set evening = (now() - timedelta(hours=12)).date() %}
+          {% set date = evening + timedelta(days=1 if bedtime[:2] | int < 12 else 0) %}
+          {{ as_local(as_datetime(date ~ ' ' ~ bedtime)).isoformat() }}
+        availability: "{{ has_value('input_datetime.bedtime_weekend') and has_value('input_datetime.bedtime_workday') }}"
+
+  # From the actual bedtime to the first wakeup after it. After the wakeup sensor.actual_bedtime stays on last night
+  # until noon, while sensor.first_wakeup has moved on to the next morning, so a gap of 18 h or more doesn't count
+  - binary_sensor:
+      - name: Sleep time
+        unique_id: repo_sleep_time
+        default_entity_id: binary_sensor.sleep_time
+        icon: mdi:sleep
+        state: >-
+          {% set bedtime = as_datetime(states('sensor.actual_bedtime'), none) %}
+          {% set wakeup = as_datetime(states('sensor.first_wakeup'), none) %}
+          {{ bedtime is not none and wakeup is not none and bedtime <= now() < wakeup
+             and wakeup - bedtime < timedelta(hours=18) }}
+
+  # Screens that keep bedtime from coming (sensor.actual_bedtime). Only awake ones count: the TV in standby and
+  # the PS5 in rest mode don't
+  - binary_sensor:
+      - name: Bedtime devices on
+        unique_id: repo_bedtime_devices_on
+        default_entity_id: binary_sensor.bedtime_devices_on
+        icon: mdi:monitor-shimmer
+        state: >-
+          {{ is_state('remote.living_room_philips_tv', 'on') or is_state('switch.ps5_120_power', 'on')
+             or is_state('binary_sensor.pc_ping', 'on') or is_state('binary_sensor.laptop_ping', 'on') }}
+        attributes:
+          devices: >-
+            {{ [('TV', is_state('remote.living_room_philips_tv', 'on')),
+                ('PS5', is_state('switch.ps5_120_power', 'on')),
+                ('PC', is_state('binary_sensor.pc_ping', 'on')),
+                ('Laptop', is_state('binary_sensor.laptop_ping', 'on'))]
+               | selectattr(1) | map(attribute=0) | list }}
+
+  # The bedtime of the coming night as it really happens. It starts at sensor.next_bedtime. 1 min before it, while
+  # binary_sensor.bedtime_devices_on is on, it moves 30 min later, up to 04:00 of that night; at 04:00 it stays.
+  # Once a check finds the devices off it is final. "In bed" (input_boolean.in_bed) turned on from 2 h before the
+  # planned time until 04:00 sets it to the time it turned on. A check missed while HA was down is done at the start.
+  # It also comes early: when the devices have been off for 10 min, from 2 h before the planned time, it is now
+  # (early, automations/bedtime.yaml starts the night heat at once). Only with someone home, and the 10 min count
+  # from when someone came back: devices off in an empty home don't mean anyone went to bed.
+  # On Vacation none of this: it stays at the planned time and is final there, and so it goes to the history
+  # A new night (next_bedtime moves on at noon) or a changed plan starts again from the planned time.
+  # Cube night, the screens dim and the night heating follow it (custom_templates/timings.jinja)
+  - triggers:
+      - trigger: time
+        id: check
+        at:
+          entity_id: sensor.actual_bedtime
+          offset: "-00:01:00"
+      - trigger: state
+        id: plan
+        entity_id:
+          - sensor.next_bedtime
+          - input_boolean.vacation
+      - trigger: state
+        id: in_bed
+        entity_id: input_boolean.in_bed
+        from: "off"
+        to: "on"
+      - trigger: state
+        id: early
+        entity_id: binary_sensor.bedtime_devices_on
+        to: "off"
+        for: "00:10:00"
+      - trigger: state
+        id: early
+        entity_id: input_boolean.nobody_home
+        to: "off"
+        for: "00:10:00"
+      # Devices already off when the early window opens
+      - trigger: time
+        id: early
+        at:
+          entity_id: sensor.next_bedtime
+          offset: "-02:00:00"
+      - trigger: homeassistant
+        id: plan
+        event: start
+      - trigger: event
+        id: plan
+        event_type: event_template_reloaded
+    actions:
+      - variables:
+          bedtime: >-
+            {% set planned = as_datetime(states('sensor.next_bedtime'), none) %}
+            {% set old = as_datetime(states('sensor.actual_bedtime'), none) %}
+            {% if planned is none %}
+              {{ {'at': old.isoformat() if old else none,
+                  'planned': state_attr('sensor.actual_bedtime', 'planned'),
+                  'final': state_attr('sensor.actual_bedtime', 'final') == true,
+                  'early': state_attr('sensor.actual_bedtime', 'early') == true} }}
+            {% else %}
+              {% set planned = as_local(planned) %}
+              {% set night = (planned - timedelta(hours=12)).date() %}
+              {% set latest = [planned, as_local(as_datetime((night + timedelta(days=1)) ~ ' 04:00:00'))] | max %}
+              {% set same = old is not none and state_attr('sensor.actual_bedtime', 'planned') == planned.isoformat() %}
+              {% set ns = namespace(at=as_local(old) if same else planned,
+                                    final=same and state_attr('sensor.actual_bedtime', 'final') == true,
+                                    early=same and state_attr('sensor.actual_bedtime', 'early') == true) %}
+              {% set vacation = is_state('input_boolean.vacation', 'on') %}
+              {% if vacation and not ns.final %}{% set ns.at = planned %}{% endif %}
+              {% set off_since = [states.binary_sensor.bedtime_devices_on.last_changed,
+                                  states.input_boolean.nobody_home.last_changed] | max
+                                 if is_state('binary_sensor.bedtime_devices_on', 'off')
+                                    and is_state('input_boolean.nobody_home', 'off') else none %}
+              {% if trigger.id == 'in_bed' and not vacation and planned - timedelta(hours=2) <= now() and now() <= latest %}
+                {% set ns.at = now().replace(microsecond=0) %}
+                {% set ns.final = true %}
+              {% elif trigger.id == 'early' and not vacation and not ns.final and planned - timedelta(hours=2) <= now() and now() < planned
+                      and off_since is not none and off_since <= now() - timedelta(minutes=10) + timedelta(seconds=5) %}
+                {% set ns.at = now().replace(microsecond=0) %}
+                {% set ns.final = true %}
+                {% set ns.early = true %}
+              {% elif not ns.final and ns.at <= now() + timedelta(minutes=1) %}
+                {% if not vacation and is_state('binary_sensor.bedtime_devices_on', 'on') and ns.at < latest %}
+                  {# One step normally, more after a restart #}
+                  {% for _ in range(48) %}
+                    {% if ns.at <= now() + timedelta(minutes=1) and ns.at < latest %}
+                      {% set ns.at = [ns.at + timedelta(minutes=30), latest] | min %}
+                    {% endif %}
+                  {% endfor %}
+                {% else %}
+                  {% set ns.final = true %}
+                {% endif %}
+              {% endif %}
+              {{ {'at': ns.at.isoformat(), 'planned': planned.isoformat(), 'final': ns.final, 'early': ns.early} }}
+            {% endif %}
+    sensor:
+      - name: Actual bedtime
+        unique_id: repo_actual_bedtime
+        default_entity_id: sensor.actual_bedtime
+        icon: mdi:bed-clock
+        device_class: timestamp
+        state: "{{ bedtime.at }}"
+        attributes:
+          planned: "{{ bedtime.planned }}"
+          final: "{{ bedtime.final }}"
+          early: "{{ bedtime.early }}"
+
+  # The last 90 nights for the chart on the Schedule tab: n is the evening's date, p the planned bedtime, b the
+  # actual one once final, w the first wakeup of the next morning. Short keys keep the attribute small
+  - triggers:
+      - trigger: state
+        id: bedtime
+        entity_id: sensor.actual_bedtime
+      - trigger: time
+        id: wakeup
+        at: sensor.first_wakeup
+      # In case HA was down at the wakeup
+      - trigger: state
+        id: wakeup
+        entity_id: sensor.previous_wakeup
+    conditions:
+      - "{{ trigger.id == 'wakeup' or state_attr('sensor.actual_bedtime', 'final') == true }}"
+    actions:
+      - variables:
+          nights: >-
+            {% set old = state_attr('sensor.sleep_history', 'nights') or [] %}
+            {% if trigger.id == 'bedtime' %}
+              {% set at = as_datetime(states('sensor.actual_bedtime'), none) %}
+              {% set planned = as_datetime(state_attr('sensor.actual_bedtime', 'planned'), none) %}
+              {% set entry = {'n': ((as_local(planned) - timedelta(hours=12)).date()) | string,
+                              'p': as_local(planned).strftime('%H:%M'), 'b': as_local(at).isoformat()}
+                 if at is not none and planned is not none else none %}
+            {% else %}
+              {% set at = as_datetime(states('sensor.first_wakeup' if trigger.platform == 'time' else 'sensor.previous_wakeup'), none) %}
+              {% set entry = {'n': ((as_local(at).date() - timedelta(days=1))) | string, 'w': as_local(at).isoformat()}
+                 if at is not none and at <= now() + timedelta(minutes=1) else none %}
+            {% endif %}
+            {% if entry is none %}
+              {{ old }}
+            {% else %}
+              {% set same = old | selectattr('n', 'eq', entry.n) | list %}
+              {% set merged = dict((same[0] if same else {}).items() | list + entry.items() | list) %}
+              {{ (((old | rejectattr('n', 'eq', entry.n) | list) + [merged]) | sort(attribute='n'))[-90:] }}
+            {% endif %}
+    sensor:
+      - name: Sleep history
+        unique_id: repo_sleep_history
+        default_entity_id: sensor.sleep_history
+        icon: mdi:chart-timeline-variant
+        unit_of_measurement: nights
+        state: "{{ nights | count }}"
+        attributes:
+          nights: "{{ nights }}"

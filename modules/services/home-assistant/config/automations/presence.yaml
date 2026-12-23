@@ -1,18 +1,19 @@
 # The Cube follows input_boolean.nobody_home in automations/cube.yaml: the lamp can't stay off, so its
 # "off" is the green dot at 0%, and it wakes only if it isn't night or Vacation
 
-# Both people must really be out. Unknown or unavailable makes this false and starts the 10 min again.
-# Any state other than home counts as out, so future zones like work work too.
-# Guest mode and Location paused block it, and turning them off starts the 10 min if both are out
+# Both people must really be out (binary_sensor.*_home in packages/presence.yaml: the location or the home Wi-Fi).
+# Unknown or unavailable makes this false and starts the 10 min again. Any state other than home counts as out,
+# so future zones like work work too.
+# Guests and Location paused block it, and turning them off starts the 10 min if both are out
 - id: repo_presence_last_left
   alias: "Presence: last person left"
   triggers:
     - trigger: template
       value_template: >-
-        {{ is_state('input_boolean.guests_in_living_room', 'off')
+        {{ is_state('input_boolean.guests', 'off')
            and is_state('input_boolean.location_paused', 'off')
-           and [states('person.aleksander_cieslowski'), states('person.natallia_radziuk')]
-           | reject('in', ['home', 'unknown', 'unavailable']) | list | count == 2 }}
+           and [states('binary_sensor.alexander_home'), states('binary_sensor.natallia_home')]
+           | select('eq', 'off') | list | count == 2 }}
       for: "00:10:00"
   conditions:
     - condition: state
@@ -29,15 +30,15 @@
       target:
         entity_id: switch.ps5_120_power
 
-# Counts the day away for the Vacation suggestion. Unlike the one above it ignores Guest mode
+# Counts the day away for the Vacation suggestion. Unlike the one above it ignores Guests
 - id: repo_presence_start_day_timer
   alias: "Presence: start counting a day away"
   triggers:
     - trigger: template
       value_template: >-
         {{ is_state('input_boolean.location_paused', 'off')
-           and [states('person.aleksander_cieslowski'), states('person.natallia_radziuk')]
-           | reject('in', ['home', 'unknown', 'unavailable']) | list | count == 2 }}
+           and [states('binary_sensor.alexander_home'), states('binary_sensor.natallia_home')]
+           | select('eq', 'off') | list | count == 2 }}
       for: "00:10:00"
   conditions:
     - condition: state
@@ -48,7 +49,7 @@
       target:
         entity_id: timer.nobody_home
 
-# Only a real "home" ends it: a phone going unavailable while out changes nothing.
+# Only a real "home" (the location or the home Wi-Fi) for 5 min in a row ends it: a phone going unavailable while out or a GPS jump changes nothing.
 # The start trigger catches someone who came back while HA was down
 - id: repo_presence_first_back
   alias: "Presence: first person back"
@@ -56,18 +57,19 @@
   triggers:
     - trigger: state
       entity_id:
-        - person.aleksander_cieslowski
-        - person.natallia_radziuk
-      to: home
+        - binary_sensor.alexander_home
+        - binary_sensor.natallia_home
+      to: "on"
+      for: "00:05:00"
     - trigger: homeassistant
       event: start
   conditions:
     - condition: state
       entity_id:
-        - person.aleksander_cieslowski
-        - person.natallia_radziuk
+        - binary_sensor.alexander_home
+        - binary_sensor.natallia_home
       match: any
-      state: home
+      state: "on"
   actions:
     - action: input_boolean.turn_off
       target:
@@ -104,10 +106,76 @@
       entity_id: input_boolean.vacation
       state: "off"
   actions:
-    - action: notify.mobile_app_pixel_7
+    - action: script.send_notification
       data:
-        title: Nobody home for 24 h
-        message: Turn on Vacation mode? Tap to open Schedule
+        id: suggest_vacation
+        title: Никого нет дома 24 ч
+        message: Включить режим отпуска? Нажми, чтобы открыть Schedules and Automations
         data:
           tag: suggest-vacation
           clickAction: /main-yaml/schedule
+
+# qBittorrent gets full speed while nobody is home or on Vacation. Only the speed limit that was on is turned off,
+# and only that one comes back, when Vacation is off and someone is home. Turning the limit on by hand while away
+# drops the flag, so nothing changes later
+- id: repo_presence_torrent_full_speed
+  alias: "Presence: full torrent speed while nobody is home or on Vacation"
+  mode: queued
+  triggers:
+    - trigger: state
+      entity_id:
+        - input_boolean.nobody_home
+        - input_boolean.vacation
+      from:
+        - "off"
+        - "on"
+      to:
+        - "off"
+        - "on"
+      id: away_changed
+    - trigger: state
+      entity_id: switch.qbittorrent_alternative_speed
+      from: "off"
+      to: "on"
+      id: limit_on
+  variables:
+    away: "{{ is_state('input_boolean.nobody_home', 'on') or is_state('input_boolean.vacation', 'on') }}"
+  actions:
+    - choose:
+        - conditions:
+            - condition: trigger
+              id: limit_on
+          sequence:
+            - action: input_boolean.turn_off
+              target:
+                entity_id: input_boolean.torrent_limit_paused
+        - conditions:
+            - "{{ away }}"
+            - condition: state
+              entity_id: switch.qbittorrent_alternative_speed
+              state: "on"
+          sequence:
+            - action: input_boolean.turn_on
+              target:
+                entity_id: input_boolean.torrent_limit_paused
+            - action: switch.turn_off
+              target:
+                entity_id: switch.qbittorrent_alternative_speed
+        - conditions:
+            - "{{ not away }}"
+            - condition: state
+              entity_id: input_boolean.torrent_limit_paused
+              state: "on"
+          sequence:
+            - action: input_boolean.turn_off
+              target:
+                entity_id: input_boolean.torrent_limit_paused
+            # Only while its lease runs (packages/slow_downloads.yaml)
+            - if:
+                - condition: state
+                  entity_id: timer.slow_downloads
+                  state: active
+              then:
+                - action: switch.turn_on
+                  target:
+                    entity_id: switch.qbittorrent_alternative_speed

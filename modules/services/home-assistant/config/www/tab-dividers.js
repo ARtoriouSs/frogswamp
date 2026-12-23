@@ -1,7 +1,9 @@
-// Vertical lines between groups of tabs on the Main dashboard. Loaded by frontend.extra_module_url in configuration.yaml
-// HA has no setting for this, so the style goes into the shadow root of the tab bar
+// Vertical lines between groups of tabs on the Main dashboard, and empty space at the end of each tab. Loaded by frontend.extra_module_url in configuration.yaml
+// HA has no setting for these, so the style goes into the shadow root of the tab bar
 const DASHBOARD = "/main-yaml";
-const FIRST_TAB_OF_GROUP = ["climate", "monitor", "living-room", "wellness", "guest"];
+const FIRST_TAB_OF_GROUP = ["climate", "maintenance", "wellness"];
+// The bars and pop-up buttons at the bottom of the screen cover the last cards, this lets them scroll clear
+const END_SPACE = "160px";
 const REFRESH_MS = 1000;
 
 // A line only when a visible tab comes before: Guest sees one tab and needs no line
@@ -24,6 +26,10 @@ style.textContent = `
     width: 1px;
     background: var(--app-header-text-color, currentColor);
     opacity: 0.35;
+  }
+  /* Not on a tab with one full-screen card (NeonPlan) */
+  hui-view-container:not(:has(hui-panel-view)) {
+    padding-bottom: calc(${END_SPACE} + env(safe-area-inset-bottom)) !important;
   }
 `;
 

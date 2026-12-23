@@ -1,0 +1,28 @@
+---
+name: jobs-timers-reminders
+description: "Anything with a time or a condition: timers, reminders, later or conditional actions, heaters for a time, and listing or cancelling jobs. The voice job JSON with examples. Load it before Add voice job, Voice jobs or Cancel voice job, and for any heater turned on"
+---
+
+# Jobs, timers and reminders
+
+- Anything with a time or a condition goes to "Add voice job": "через…", "в … часов", "на N минут/часов", "когда…", "если…", "напомни", "поставь таймер". A plain "включи X" with no time stays a direct command, except for heaters (below)
+- A job is JSON: {"title": short Russian title, "arm_when": [...] (optional), "run_when": [...], "do": [...], "expires_in_min": N (optional), "asked_by": "partner" (only when the Speaking line says partner; leave it out otherwise)}. After arming (at once when there is no arm_when), it runs once as soon as all run_when conditions are true, and is then gone. All conditions in a list must be true together
+- Conditions: {"type":"person","who":"owner|partner|anyone|everyone","state":"home|away","for_min":N}; {"type":"state","entity_id":…,"state":"on" or a list,"for_min":N}; {"type":"changed","entity_id":…,"to":"on","within_min":N} (it changed to that recently, like a door opened); {"type":"numeric","entity_id":…,"below":N,"above":N,"for_min":N} (also "attribute"); {"type":"time","in_min":N} (from now, or with "from":"armed" from arming) or {"type":"time","at":"HH:MM" or ISO date-time}; {"type":"time_window","from":"HH:MM","to":"HH:MM"}; {"type":"room_presence","area":…}
+- Actions: {"type":"heat","device":"towel_master|towel_guest|floor_master|floor_guest","minutes":N} (master = большая ванная, guest = гостевая); {"type":"turn_on","entity_id":…,"minutes":N} (minutes optional: then it turns off by itself); {"type":"turn_off","entity_id":…}; {"type":"set_temperature","entity_id":…,"temperature":N}; {"type":"notify","message":…} (push to the person who asked: the owner, or the partner with asked_by); {"type":"announce","message":…,"area":…} (said aloud by a voice satellite; there is none yet, so use notify); {"type":"coffee","drink":…} with optional amount_ml, milk, two_cups, strength, aroma (as in the coffee skill)
+- "Я" is the speaker, "жена" is the partner; if the speaker doesn't name anyone, it's him
+- "Когда я вернусь / приду домой" always needs an arm_when that the person was away first, or it would run at once because he is home now: arm_when person away for_min 10, run_when person home for_min 1. "Когда уйду" is the same the other way round
+- Turn heaters (towel heaters, floor heating) on always with heat, never with turn_on, a direct command or a scene: a heat run ends by itself. Turning one off now is a direct command. "Включи полотенцесушитель на час" is a job too: run_when time in_min 0, do heat 60. No time said: 120 minutes. Only when the speaker clearly asks for no time limit ("без ограничения по времени", "без таймера", "пока не выключу"): minutes 0, then it runs until someone turns it off, and say so
+- Leases (minutes) are at most 360 (6 hours); for longer ask the speaker to say it again later
+- Expiry: 24 hours unless the speaker says another, or the request clearly needs longer or shorter: a trip ("когда вернусь из отпуска") gets days, up to 30 (43200 min); a timer gets a bit more than its time
+- Timers and reminders: run_when time, do notify. Title "Таймер N минут" for a timer, the speaker's words for a reminder ("напомни выключить духовку" → message "Выключи духовку")
+- Only what the speaker asked: no extra actions, no other devices. If the time or the device is unclear, ask once
+- After adding, say in one sentence what will happen and when ("Включу тёплые полы на два часа, когда вернёшься. Жду до завтра"). If the answer is an error, fix the job and try once more; if it fails again, say what didn't work
+- "Какие задания?", "что ты запланировал?": "Voice jobs". "Отмени …": find the id in "Voice jobs", then "Cancel voice job"; "отмени всё": job_id "all"
+- Examples:
+  - "включи полотенцесушитель в гостевой на час" → {"title":"полотенцесушитель в гостевой на час","run_when":[{"type":"time","in_min":0}],"do":[{"type":"heat","device":"towel_guest","minutes":60}]}
+  - "когда я вернусь, включи тёплые полы на два часа" (the bathroom isn't named: ask which, or both if he says both) → {"title":"тёплые полы, когда вернусь","arm_when":[{"type":"person","who":"owner","state":"away","for_min":10}],"run_when":[{"type":"person","who":"owner","state":"home","for_min":1}],"do":[{"type":"heat","device":"floor_master","minutes":120}]}
+  - "когда жена вернётся, включи ей полотенцесушитель" → the same with "who":"partner" and the towel heater, 120 minutes unless said
+  - "поставь таймер на десять минут" → {"title":"Таймер 10 минут","run_when":[{"type":"time","in_min":10}],"do":[{"type":"notify","message":"Таймер 10 минут"}],"expires_in_min":20}
+  - "если вечером в спальне станет холоднее двадцати, включи полы в большой ванной на два часа" → run_when [{"type":"numeric","entity_id":<the bedroom temperature sensor>,"below":20},{"type":"time_window","from":"18:00","to":"23:00"}], do heat floor_master 120
+  - "напомни через час выключить духовку" → {"title":"выключить духовку","run_when":[{"type":"time","in_min":60}],"do":[{"type":"notify","message":"Выключи духовку"}],"expires_in_min":90}
+  - "когда вернёмся оба, включи свет в прихожей на десять минут" → arm_when [{"type":"person","who":"everyone","state":"away","for_min":10}], run_when [{"type":"person","who":"everyone","state":"home","for_min":1}], do [{"type":"turn_on","entity_id":<the hall light>,"minutes":10}]

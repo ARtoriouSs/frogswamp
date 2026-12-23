@@ -23,7 +23,7 @@ pkgs.testers.runNixOSTest {
     server.wait_for_open_port(8082)
     server.wait_until_succeeds("curl -sf http://localhost:8082/ >/dev/null", timeout=120)
     services = server.succeed("curl -sf http://localhost:8082/api/services")
-    for name in ["Home Assistant", "Jellyfin", "Zigbee2MQTT", "Media share", "Router", "Tailscale", "Backblaze B2", "GitHub repo"]:
+    for name in ["Home Assistant", "Jellyfin", "Zigbee2MQTT", "Media share", "Router", "Printer", "Balcony plug", "Tailscale", "Backblaze B2", "GitHub repo"]:
         assert name in services, f"{name} missing: {services}"
     # top-bar widgets get no HOMEPAGE_VAR_* substitution, so no placeholders may reach them
     widgets = server.succeed("curl -sf http://localhost:8082/api/widgets")
@@ -35,7 +35,7 @@ pkgs.testers.runNixOSTest {
     groups = json.loads(services)
     assert [g["name"] for g in groups] == ["Home", "Media", "Infrastructure"], [g["name"] for g in groups]
     rows = lambda name: {r["name"]: [t["name"] for t in r["services"]] for r in next(g for g in groups if g["name"] == name)["groups"]}
-    assert rows("Media")["Stream"] == ["Jellyfin", "Ace Stream"], rows("Media")
+    assert rows("Media")["Stream"] == ["Jellyfin", "Jellyseerr", "Ace Stream"], rows("Media")
     # the subgroups have no titles and list their tiles top to bottom
     server.succeed("grep -A3 'Stream:' /etc/homepage-dashboard/settings.yaml | grep -q 'header: false'")
     server.succeed("grep -A3 'Stream:' /etc/homepage-dashboard/settings.yaml | grep -q 'style: column'")

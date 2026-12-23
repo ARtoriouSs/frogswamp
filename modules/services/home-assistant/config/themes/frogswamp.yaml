@@ -1,7 +1,7 @@
 # The one theme for all of HA (dashboards, tabs, sidebar, dialogs). Made the default by
 # automations/theme.yaml, so it applies to every user who keeps "Backend-selected" in the profile.
 # Dark: deep swamp with a frog green accent and a soft glow on cards. Light: the same, calmer
-Frogswamp:
+Frogswamp: &frogswamp
   # Shared by both modes
   ha-card-border-radius: 16px
   ha-card-border-width: 1px
@@ -85,3 +85,9 @@ Frogswamp:
       switch-checked-color: "#16a34a"
       switch-checked-button-color: "#16a34a"
       switch-checked-track-color: "#86d6a6"
+
+# The same, with sections view columns as wide as the page allows (they stop at 500 px by default). Set per view
+# with theme: in dashboards/main.yaml
+Frogswamp wide:
+  <<: *frogswamp
+  ha-view-sections-column-max-width: 4000px

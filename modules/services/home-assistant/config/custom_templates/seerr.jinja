@@ -1,0 +1,52 @@
+{# Seerr's search shaped for the voice assistant (packages/voice_seerr.yaml), tested by tests/ha-seerr.nix.
+   Plain Jinja with to_json only #}
+
+{# At most 5 movies and shows, people left out. best: the first released hit with the asked title, else the first
+   released hit, else none: Seerr ranks by popularity, so an unreleased sequel often comes first #}
+{%- macro seerr_hits(results, query, today) -%}
+{%- set statuses = {5: 'in library', 4: 'partly in library', 3: 'downloading', 2: 'requested'} -%}
+{%- set ns = namespace(hits=[], best=none, first=none) -%}
+{%- for r in results if r.mediaType | default('') in ['movie', 'tv'] -%}
+  {%- if ns.hits | count < 5 -%}
+    {%- set title = r.title | default(r.name | default('')) -%}
+    {%- set date = r.releaseDate | default(r.firstAirDate | default('')) or '' -%}
+    {%- set released = date != '' and date <= today -%}
+    {%- set status = statuses.get((r.mediaInfo | default({})).status | default(none), 'not requested') -%}
+    {%- if released and ns.first is none -%}{%- set ns.first = ns.hits | count -%}{%- endif -%}
+    {%- if released and ns.best is none and title | lower == query | trim | lower -%}
+      {%- set ns.best = ns.hits | count -%}
+    {%- endif -%}
+    {%- set ns.hits = ns.hits + [{'type': r.mediaType, 'id': r.id, 'title': title,
+                                  'year': date[:4] | int if date else none, 'released': released,
+                                  'votes': r.voteCount | default(0), 'status': status}] -%}
+  {%- endif -%}
+{%- endfor -%}
+{{- {'hits': ns.hits, 'best': ns.best if ns.best is not none else ns.first} | to_json -}}
+{%- endmacro -%}
+
+{# The search script's answer. found is the rest_command response, or none when the call failed #}
+{%- macro seerr_search_result(found, query, today) -%}
+{%- if found is none -%}
+  {{- {'ok': false, 'error': 'Seerr did not answer'} | to_json -}}
+{%- elif found.status | default(0) != 200 or found.content is not mapping -%}
+  {{- {'ok': false, 'error': 'Seerr did not answer: ' ~ found.status | default('?')} | to_json -}}
+{%- else -%}
+  {{- dict(seerr_hits(found.content.results | default([]), query, today) | from_json, ok=true) | to_json -}}
+{%- endif -%}
+{%- endmacro -%}
+
+{# The request script's answer. Seerr says 202 "No seasons available to request" when the seasons are already
+   requested or there, and 409 for a movie requested before #}
+{%- macro seerr_request_result(answer) -%}
+{%- set status = answer.status | default(0) if answer is not none else none -%}
+{%- if status is none -%}
+  {{- {'ok': false, 'error': 'Seerr did not answer'} | to_json -}}
+{%- elif status in [200, 201] -%}
+  {{- {'ok': true} | to_json -}}
+{%- elif status in [202, 409] -%}
+  {{- {'ok': true, 'already': true} | to_json -}}
+{%- else -%}
+  {%- set why = answer.content.message | default('') if answer.content is mapping else '' -%}
+  {{- {'ok': false, 'error': ('Seerr refused: ' ~ status ~ ' ' ~ why) | trim} | to_json -}}
+{%- endif -%}
+{%- endmacro -%}

@@ -2,11 +2,12 @@
 #
 # A run is a lease: a timer that turns the heater off when it ends. Automations only ever ask for one, so they
 # can't turn off a heater someone else is using. A heater turned on by hand has no lease and runs until it is
-# turned off by hand or until 04:00. Only the end of a lease, the button, a manual off, Vacation and the 04:00
-# cleanup turn a heater off
+# turned off by hand. Only the end of a lease, the button, a manual off, Vacation and the room target (only one it
+# turned on itself, automations/room_targets.yaml) turn a heater off
 
 # For automations. Starts a lease if the heater is off, extends a running one if this one ends later,
-# never shortens it. A heater that is on without a lease was turned on by hand, so it's left alone.
+# never shortens it. A heater that is on without a lease was turned on by hand, so it's left alone, unless the
+# room target turned it on: a lease takes priority over the target.
 # force is for voice jobs (the owner asked, like the button): a lease of exactly this length, also on a
 # heater turned on by hand
 heat_lease:
@@ -27,11 +28,9 @@ heat_lease:
     length: "{{ duration | default('03:00:00') }}"
     timer_id: "timer.heat_{{ device }}"
     off_sensor: "binary_sensor.heat_off_{{ device }}"
-    heater: >-
-      {{ {'towel_master': 'switch.master_bathroom_towel_heat_relay',
-          'towel_guest': 'switch.guest_towel_heat',
-          'floor_master': 'switch.master_floor_warming',
-          'floor_guest': 'switch.guest_floor_warming'}[device] }}
+    heater: "{% from 'heating.jinja' import heater_switch %}{{ heater_switch(device) }}"
+    # The card's hours show the run's real length, so + and - move its end from there
+    hours: "{{ ([1, (as_timedelta(length).total_seconds() / 3600) | round(0) | int, 6] | sort)[1] }}"
   sequence:
     - choose:
         # an offline heater wouldn't start, so no countdown for it
@@ -48,6 +47,11 @@ heat_lease:
                 entity_id: "{{ timer_id }}"
               data:
                 duration: "{{ length }}"
+            - action: input_number.set_value
+              target:
+                entity_id: "input_number.heat_hours_{{ device }}"
+              data:
+                value: "{{ hours }}"
         - conditions: "{{ not force | default(false) and is_state(timer_id, 'active') }}"
           sequence:
             - if: >-
@@ -59,7 +63,14 @@ heat_lease:
                     entity_id: "{{ timer_id }}"
                   data:
                     duration: "{{ length }}"
-        - conditions: "{{ not force | default(false) and is_state(off_sensor, 'on') }}"
+                - action: input_number.set_value
+                  target:
+                    entity_id: "input_number.heat_hours_{{ device }}"
+                  data:
+                    value: "{{ hours }}"
+        - conditions: >-
+            {{ not force | default(false)
+               and (is_state(off_sensor, 'on') or is_state('input_boolean.room_target_on_' ~ device, 'on')) }}
           sequence:
             - action: input_boolean.turn_on
               target:
@@ -72,8 +83,14 @@ heat_lease:
                 entity_id: "{{ timer_id }}"
               data:
                 duration: "{{ length }}"
+            - action: input_number.set_value
+              target:
+                entity_id: "input_number.heat_hours_{{ device }}"
+              data:
+                value: "{{ hours }}"
 
-# The button. Starts a lease even if the heater is on by hand, or ends the one in progress and turns it off
+# The button. Starts a lease even if the heater is on by hand, or ends the one in progress and turns it off.
+# With hours 0 it turns the heater on with no end, and a tap while it is on like that turns it off
 heat_timed_press:
   alias: "Timed heat: button"
   icon: mdi:timer-outline
@@ -82,8 +99,11 @@ heat_timed_press:
     device:
       required: true
       example: towel_master
+  variables:
+    hours: "{{ states('input_number.heat_hours_' ~ device) | int(2) }}"
+    no_end: "{% from 'heating.jinja' import heater_no_end %}{{ heater_no_end(device) | from_json }}"
   sequence:
-    - if: "{{ is_state('timer.heat_' ~ device, 'active') }}"
+    - if: "{{ is_state('timer.heat_' ~ device, 'active') or (hours == 0 and no_end) }}"
       then:
         - action: timer.cancel
           target:
@@ -95,6 +115,12 @@ heat_timed_press:
             variables:
               device: "{{ device }}"
       else:
+        - if: "{{ hours == 0 }}"
+          then:
+            - action: script.heat_no_end
+              data:
+                device: "{{ device }}"
+            - stop: No end
         # An offline heater wouldn't start, so no countdown for it. The card says Offline
         - condition: template
           value_template: "{{ states('binary_sensor.heat_off_' ~ device) not in ['unavailable', 'unknown'] }}"
@@ -103,14 +129,71 @@ heat_timed_press:
             entity_id: "input_boolean.heat_run_{{ device }}"
         - action: switch.turn_on
           target:
-            entity_id: >-
-              {{ {'towel_master': 'switch.master_bathroom_towel_heat_relay',
-                  'towel_guest': 'switch.guest_towel_heat',
-                  'floor_master': 'switch.master_floor_warming',
-                  'floor_guest': 'switch.guest_floor_warming'}[device] }}
+            entity_id: "{% from 'heating.jinja' import heater_switch %}{{ heater_switch(device) }}"
+        # As long as the heater's hours setting (packages/room_targets.yaml)
         - action: timer.start
           target:
             entity_id: "timer.heat_{{ device }}"
+          data:
+            duration: "{{ '%02d:00:00' % hours }}"
+
+# For the voice phrases (packages/voice_intents.yaml). Without minutes 2 h, but a longer lease that is running stays
+heat_by_voice:
+  alias: "Timed heat: voice phrase"
+  icon: mdi:microphone-outline
+  mode: parallel
+  fields:
+    device:
+      required: true
+      example: floor_master
+    minutes:
+      description: Length of the run, 2 h if not set, 0 for no end
+      example: 60
+  variables:
+    asked: "{{ minutes | default(none) is not none }}"
+    length: "{{ minutes | int if asked else 120 }}"
+  sequence:
+    - if: "{{ length == 0 }}"
+      then:
+        - action: script.heat_no_end
+          data:
+            device: "{{ device }}"
+      else:
+        - action: script.heat_lease
+          data:
+            device: "{{ device }}"
+            duration: "{{ '%02d:%02d:00' % (length // 60, length % 60) }}"
+            force: "{{ asked or not is_state('timer.heat_' ~ device, 'active') }}"
+
+# Turns a heater on without a lease, as if by hand: it runs until someone turns it off. Ends a lease that is running.
+# Only when someone asked for no time limit
+heat_no_end:
+  alias: "Timed heat: on without an end"
+  icon: mdi:timer-off-outline
+  mode: parallel
+  fields:
+    device:
+      required: true
+      example: floor_master
+  sequence:
+    - condition: template
+      value_template: "{{ states('binary_sensor.heat_off_' ~ device) not in ['unavailable', 'unknown'] }}"
+    # The room target must not turn it off either
+    - action: input_boolean.turn_off
+      target:
+        entity_id: "input_boolean.room_target_on_{{ device }}"
+    - action: timer.cancel
+      target:
+        entity_id: "timer.heat_{{ device }}"
+    - action: switch.turn_on
+      target:
+        entity_id: "{% from 'heating.jinja' import heater_switch %}{{ heater_switch(device) }}"
+    # The room target looks at the heater when the lease ends, so it must already be on
+    - wait_template: "{{ is_state('binary_sensor.heat_off_' ~ device, 'off') }}"
+      timeout: "00:00:30"
+    - action: input_boolean.turn_off
+      target:
+        entity_id: "input_boolean.heat_run_{{ device }}"
 
 # Tries every 5 min for a day until the device confirms it. Tells the phone after 30 min, and again when it worked
 heat_timed_off:
@@ -122,16 +205,11 @@ heat_timed_off:
       required: true
       example: towel_master
   variables:
-    heater: >-
-      {{ {'towel_master': 'switch.master_bathroom_towel_heat_relay',
-          'towel_guest': 'switch.guest_towel_heat',
-          'floor_master': 'switch.master_floor_warming',
-          'floor_guest': 'switch.guest_floor_warming'}[device] }}
+    heater: "{% from 'heating.jinja' import heater_switch %}{{ heater_switch(device) }}"
+    # The notifications are in Russian, heater_label is the English one for the dashboard
     label: >-
-      {{ {'towel_master': 'Master towel heat',
-          'towel_guest': 'Guest towel heat',
-          'floor_master': 'Master floor warming',
-          'floor_guest': 'Guest floor warming'}[device] }}
+      {{ {'floor_master': 'Тёплый пол в большой ванной', 'towel_master': 'Полотенцесушитель в большой ванной',
+          'floor_guest': 'Тёплый пол в гостевой ванной', 'towel_guest': 'Полотенцесушитель в гостевой ванной'}.get(device, device) }}
     confirmed: "binary_sensor.heat_off_{{ device }}"
   sequence:
     - repeat:
@@ -151,24 +229,27 @@ heat_timed_off:
                   entity_id: "input_boolean.heat_run_{{ device }}"
               - if: "{{ repeat.index > 6 }}"
                 then:
-                  - action: notify.mobile_app_pixel_7
+                  - action: script.send_notification
                     data:
-                      title: "{{ label }} is off now"
-                      message: The timed run ended earlier, the device confirmed only now
+                      id: timed_heat
+                      title: "{{ label }}: выключено"
+                      message: Таймер закончился раньше, устройство подтвердило только сейчас
                       data:
                         tag: "heat-off-{{ device }}"
               - stop: Confirmed off
           - if: "{{ repeat.index == 6 }}"
             then:
-              - action: notify.mobile_app_pixel_7
+              - action: script.send_notification
                 data:
-                  title: "{{ label }} didn't turn off"
-                  message: "Its timed run ended, but it's {{ 'offline' if states(confirmed) in ['unavailable', 'unknown'] else 'still on' }} after 30 min of tries. Still trying for a day, check it"
+                  id: timed_heat
+                  title: "{{ label }}: не выключилось"
+                  message: "Таймер закончился, но после 30 минут попыток устройство {{ 'не в сети' if states(confirmed) in ['unavailable', 'unknown'] else 'всё ещё включено' }}. HA пробует ещё сутки, проверь его"
                   data:
                     tag: "heat-off-{{ device }}"
-    - action: notify.mobile_app_pixel_7
+    - action: script.send_notification
       data:
-        title: "{{ label }} still not off"
-        message: A day of tries didn't help, HA stopped trying. Turn it off by hand
+        id: timed_heat
+        title: "{{ label }}: всё ещё не выключено"
+        message: Сутки попыток не помогли, HA больше не пытается. Выключи вручную
         data:
           tag: "heat-off-{{ device }}"

@@ -30,6 +30,7 @@ The same URLs work away from home with the Tailscale app on (playing still happe
    - *Allow remote control via HTTP*: on, port `8080`
    - Username: `kodi`
    - Password: the one from `just secret kodi/password` (run it in your own terminal)
+   - *Allow remote control from applications on other systems*: on (port `9090`). The Football page doesn't need it, but HA's Kodi integration (`media_player.hall_kodi`, used by the TV library voice command) only sees Kodi through it
 3. Home Assistant needs the **Google Cast** integration for the TV (`media_player.philips_tv_google_cast`) for *Chromecast to TV*, and the **Android TV Remote** integration (`remote.living_room_philips_tv`) to wake the TV before Kodi. Both already exist. (The TV rejects HA's "open app" command, so Kodi has to be opened by hand.)
 
 ## When it doesn't work
@@ -51,5 +52,6 @@ Logs: `just ssh journalctl -u football -n 20`.
 
 - **Ports:** 8093 (page), 6878 (engine), 8621 TCP+UDP (P2P).
 - **Fewer peers than possible:** the provider puts the home connection behind its own NAT (CGNAT: the router's WAN address isn't public and changes). So no peer can connect to the server, and port forwarding or UPnP in the router can't change that. The engine still connects out to other peers, which is enough for most matches. Only a public IPv4 address from the provider (a paid "static IP" option) would change it.
+- **Engine isolation:** the container runs under its own ID range (the engine is uid 101000 on the host), and the firewall chain `acestream-out` lets it reach only DNS, its own ports and the internet, not the other services on the server, the LAN or Tailscale. Answers to the TV and the football page are allowed. Its log shows `upnp` and `zc` socket errors because of this, they are harmless. If an engine update needs another port of its own, add it in `modules/services/acestream/default.nix`.
 - **Engine version:** pinned in `modules/services/acestream/image.nix`. To update, change the tag and digest there (`skopeo inspect docker://docker.io/martinbjeldbak/acestream-http-proxy:<tag>`; Docker Hub, because the route to ghcr.io loses packets), then `just deploy`.
 - **Legal:** Ace Stream is legal, but many football streams on it are unlicensed broadcasts. While you watch, the engine also uploads to other viewers, which counts as distribution in the EU. What you watch is your responsibility.

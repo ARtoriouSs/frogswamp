@@ -1,0 +1,10 @@
+# Each speaker starts a new conversation with Claude every morning, so one session keeps the whole day.
+# The time is on the Times table (Wakeup - 2 h by default). The bridge also ends a session after 30 h of silence
+- id: repo_assistant_new_session
+  alias: Assistant new session
+  triggers:
+    - trigger: time
+      at: sensor.time_assistant_session
+  actions:
+    - action: claude_bridge.new_session
+      continue_on_error: true

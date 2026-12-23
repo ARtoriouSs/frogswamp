@@ -4,7 +4,7 @@ from zoneinfo import ZoneInfo
 
 import pytest
 
-from jobs import JobError, parse_job
+from jobs import JobError, describe_action, parse_job
 
 TZ = ZoneInfo("Europe/Warsaw")
 NOW = datetime(2026, 11, 19, 8, 0, tzinfo=TZ)
@@ -29,6 +29,9 @@ class FakeHome:
         if area is None:
             return [e for entities in self._satellites.values() for e in entities]
         return self._satellites.get(area, [])
+
+    def select_options(self, entity_id):
+        return ["Flat white", "Espresso"] if entity_id == "input_select.coffee_beverage" else []
 
 
 HOME = FakeHome(
@@ -108,6 +111,23 @@ def test_missing_title_and_unknown_types():
             parse(bad)
 
 
+def test_heat_default_and_no_end():
+    assert parse(job(do=[{"type": "heat", "device": "towel_guest"}])).do[0]["minutes"] == 120
+    assert parse(job(do=[{"type": "heat", "device": "towel_guest", "minutes": 0}])).do[0]["minutes"] == 0
+    assert describe_action({"type": "heat", "device": "floor_master", "minutes": 0}) == (
+        "включил тёплые полы в большой ванной без ограничения по времени"
+    )
+
+
+def test_asked_by():
+    assert parse(job()).asked_by == "owner"
+    assert parse(job(asked_by="partner")).asked_by == "partner"
+    with pytest.raises(JobError, match="asked_by"):
+        parse(job(asked_by="guest"))
+    saved = load(dump([parse(job(asked_by="partner"))], []))[0][0]
+    assert saved.asked_by == "partner"
+
+
 def test_heater_entity_refused():
     with pytest.raises(JobError, match="use heat"):
         parse(job(do=[{"type": "turn_on", "entity_id": "switch.guest_towel_heat"}]))
@@ -171,8 +191,8 @@ def test_condition_entity_must_exist():
 
 from jobs import EntityState, advance, check, entities_of  # noqa: E402
 
-OWNER = "person.aleksander_cieslowski"
-WIFE = "person.natallia_radziuk"
+OWNER = "person.alexander"
+PARTNER = "person.natallia"
 
 
 def st(state, minutes_ago=60, attributes=None):
@@ -235,8 +255,30 @@ def test_unknown_is_never_true():
     assert not ok
 
 
+def test_partner_role():
+    parsed = parse(job(run_when=[{"type": "person", "who": "partner", "state": "home"}]))
+    assert parsed.run_when[0]["who"] == "partner"
+
+
+def test_old_wife_role_still_parses():
+    parsed = parse(job(run_when=[{"type": "person", "who": "wife", "state": "home"}]))
+    assert parsed.run_when[0]["who"] == "partner"
+
+
+def test_non_string_who_is_job_error():
+    with pytest.raises(JobError):
+        parse(job(run_when=[{"type": "person", "who": ["owner"], "state": "home"}]))
+
+
+def test_old_wife_role_in_stored_job_loads():
+    stored = json.loads(json.dumps(dump([parse(job())], [])))
+    stored["jobs"][0]["run_when"] = [{"type": "person", "who": "wife", "state": "home", "for_min": 0}]
+    jobs, _ = load(stored)
+    assert jobs[0].run_when[0]["who"] == "partner"
+
+
 def test_everyone_and_anyone():
-    states = lookup({OWNER: st("home"), WIFE: st("not_home")})
+    states = lookup({OWNER: st("home"), PARTNER: st("not_home")})
     parsed = parse(job())
 
     def person(who, state):
@@ -244,7 +286,7 @@ def test_everyone_and_anyone():
 
     assert person("anyone", "home")
     assert not person("everyone", "home")
-    assert person("wife", "away")
+    assert person("partner", "away")
     assert not person("everyone", "away")
 
 
@@ -354,7 +396,7 @@ def test_step_labels():
     assert step_label(parsed) == "ждёт, пока ты уйдёшь"
     advance(parsed, NOW, lookup({OWNER: st("not_home", 10)}))
     assert step_label(parsed) == "ждёт, пока вернёшься"
-    wife = parse(dict(BACK_HOME, arm_when=[], run_when=[{"type": "person", "who": "wife", "state": "home"}]))
+    wife = parse(dict(BACK_HOME, arm_when=[], run_when=[{"type": "person", "who": "partner", "state": "home"}]))
     assert step_label(wife) == "ждёт, пока вернётся жена"
     timer = parse(job(run_when=[{"type": "time", "in_min": 40}]))
     assert step_label(timer) == "сработает в 08:40"
@@ -429,3 +471,94 @@ def test_from_armed_without_arm_when_runs():
 def test_past_iso_time_refused():
     with pytest.raises(JobError, match="past"):
         parse(job(run_when=[{"type": "time", "at": "2026-11-18T07:00:00"}]))
+
+
+def coffee_job(*actions):
+    return {"title": "Кофе", "run_when": [{"type": "time", "in_min": 0}], "do": list(actions)}
+
+
+def test_coffee_action_parses():
+    job = parse_job(coffee_job({"type": "coffee", "drink": "Espresso", "amount_ml": 40}), NOW, HOME, "j1", 0)
+    assert job.do == [{"type": "coffee", "drink": "Espresso", "amount_ml": 40}]
+
+
+def test_coffee_keeps_milk_and_two_cups():
+    job = parse_job(coffee_job({"type": "coffee", "drink": "Flat white", "milk": 80, "two_cups": True}), NOW, HOME, "j1", 0)
+    assert job.do == [{"type": "coffee", "drink": "Flat white", "milk": "80", "two_cups": True}]
+
+
+def test_coffee_drink_in_any_case():
+    job = parse_job(coffee_job({"type": "coffee", "drink": "flat WHITE"}), NOW, HOME, "j1", 0)
+    assert job.do[0]["drink"] == "Flat white"
+
+
+def test_coffee_unknown_drink_lists_names():
+    with pytest.raises(JobError, match="Flat white, Espresso"):
+        parse_job(coffee_job({"type": "coffee", "drink": "Mocha"}), NOW, HOME, "j1", 0)
+
+
+def test_coffee_bad_milk():
+    with pytest.raises(JobError, match="milk must be one of 90, 80, 70"):
+        parse_job(coffee_job({"type": "coffee", "drink": "Espresso", "milk": "60"}), NOW, HOME, "j1", 0)
+
+
+@pytest.mark.parametrize("amount", ["max", "min"])
+def test_coffee_amount_keywords(amount):
+    job = parse_job(coffee_job({"type": "coffee", "drink": "Espresso", "amount_ml": amount}), NOW, HOME, "j1", 0)
+    assert job.do[0]["amount_ml"] == amount
+
+
+@pytest.mark.parametrize("amount", [0, 600, "lots"])
+def test_coffee_bad_amount(amount):
+    with pytest.raises(JobError, match="amount_ml"):
+        parse_job(coffee_job({"type": "coffee", "drink": "Espresso", "amount_ml": amount}), NOW, HOME, "j1", 0)
+
+
+@pytest.mark.parametrize("strength", [4, "4", 4.0])
+def test_coffee_keeps_strength_and_aroma(strength):
+    coffee = {"type": "coffee", "drink": "Espresso", "strength": strength, "aroma": "Distinctive"}
+    job = parse_job(coffee_job(coffee), NOW, HOME, "j1", 0)
+    assert job.do == [{"type": "coffee", "drink": "Espresso", "strength": "4", "aroma": "distinctive"}]
+
+
+@pytest.mark.parametrize("strength", [0, 6, "strong", 2.5])
+def test_coffee_bad_strength(strength):
+    with pytest.raises(JobError, match="strength must be one of 1, 2, 3, 4, 5"):
+        parse_job(coffee_job({"type": "coffee", "drink": "Espresso", "strength": strength}), NOW, HOME, "j1", 0)
+
+
+def test_coffee_bad_aroma():
+    with pytest.raises(JobError, match="aroma must be one of fine, balanced, distinctive"):
+        parse_job(coffee_job({"type": "coffee", "drink": "Espresso", "aroma": "nutty"}), NOW, HOME, "j1", 0)
+
+
+def test_coffee_strength_5_not_in_two_cups():
+    coffee = {"type": "coffee", "drink": "Espresso", "strength": 5, "two_cups": True}
+    with pytest.raises(JobError, match="two cups"):
+        parse_job(coffee_job(coffee), NOW, HOME, "j1", 0)
+
+
+def test_describe_coffee_strength_and_aroma():
+    action = {"type": "coffee", "drink": "Espresso", "strength": "4", "aroma": "distinctive"}
+    assert describe_action(action) == "заказал «Espresso», крепость 4, аромат выразительный"
+
+
+def test_coffee_only_once_per_job():
+    coffee = {"type": "coffee", "drink": "Espresso"}
+    with pytest.raises(JobError, match="one coffee per job"):
+        parse_job(coffee_job(coffee, dict(coffee)), NOW, HOME, "j1", 0)
+
+
+def test_describe_coffee():
+    action = {"type": "coffee", "drink": "Flat white", "amount_ml": 200, "milk": "80", "two_cups": True}
+    assert describe_action(action) == "заказал «Flat white», 200 мл, молоко 80 %, две чашки"
+    assert describe_action({"type": "coffee", "drink": "Espresso"}) == "заказал «Espresso»"
+
+
+def test_describe_coffee_amount_keyword():
+    assert describe_action({"type": "coffee", "drink": "Espresso", "amount_ml": "max"}) == "заказал «Espresso», большой"
+
+
+def test_coffee_milk_as_float():
+    job = parse_job(coffee_job({"type": "coffee", "drink": "Espresso", "milk": 80.0}), NOW, HOME, "j1", 0)
+    assert job.do[0]["milk"] == "80"
