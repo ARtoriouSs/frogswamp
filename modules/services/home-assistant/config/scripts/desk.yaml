@@ -8,13 +8,14 @@ desk_move_with_unlock:
   mode: restart
   fields:
     direction:
-      description: up or down
+      description: up, down or service (memory position 3)
       required: true
       selector:
         select:
           options:
             - up
             - down
+            - service
   sequence:
     - action: switch.turn_off
       continue_on_error: true
@@ -23,7 +24,7 @@ desk_move_with_unlock:
     - delay: "00:00:01"
     - action: scene.turn_on
       target:
-        entity_id: "scene.office_desk_{{ direction }}"
+        entity_id: "{{ 'scene.desk_service_position' if direction == 'service' else 'scene.office_desk_' ~ direction }}"
 
 # For automations. Raises the desk for a time and lowers it when the time ends. A running lease is extended if
 # this one ends later, never shortened, and the desk isn't sent up again. Does nothing while Alexander is away
@@ -124,3 +125,12 @@ desk_down:
     - action: script.desk_move_with_unlock
       data:
         direction: down
+
+desk_service:
+  alias: "Desk: service position"
+  icon: mdi:wrench
+  sequence:
+    - action: script.desk_lease_cancel
+    - action: script.desk_move_with_unlock
+      data:
+        direction: service

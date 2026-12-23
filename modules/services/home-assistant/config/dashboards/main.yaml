@@ -5910,6 +5910,21 @@ views:
                         grid_options:
                           columns: 6
                           rows: 1
+                  - <<: *run_base
+                    hold_action:
+                      action: more-info
+                    entity: script.desk_service
+                    primary: Service position
+                    icon: mdi:wrench
+                    color: blue
+                    tap_action:
+                      action: perform-action
+                      perform_action: script.turn_on
+                      target:
+                        entity_id: script.desk_service
+                    grid_options:
+                      columns: 6
+                      rows: 1
                   # The desk ignores its buttons while on
                   - <<: *toggle_base
                     hold_action: *toggle_hold_action

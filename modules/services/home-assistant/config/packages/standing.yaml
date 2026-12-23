@@ -1,7 +1,8 @@
 # Standing at the desk, for the Wellness tab. The desk reports only its child lock (no height), so this follows
-# HA's own commands (scene.office_desk_up / _down, also sent by the lease and the meeting automations):
+# HA's own commands (scene.office_desk_up / _down, also sent by the lease and the meeting automations, and
+# scene.desk_service_position):
 # - up starts standing, but only while the desk is online, else it didn't move
-# - down ends it, online or not. The desk going offline in between changes nothing
+# - down and the service position end it, online or not. The desk going offline in between changes nothing
 # Moves with the desk's own buttons or the Tuya app are not seen
 template:
   - triggers:
@@ -12,7 +13,9 @@ template:
         not_to: [unavailable, unknown]
         id: up
       - trigger: state
-        entity_id: scene.office_desk_down
+        entity_id:
+          - scene.office_desk_down
+          - scene.desk_service_position
         not_from: [unavailable, unknown]
         not_to: [unavailable, unknown]
         id: down
