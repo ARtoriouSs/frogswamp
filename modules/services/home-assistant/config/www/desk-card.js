@@ -26,6 +26,7 @@ const lastRun = (state) => new Date(state?.state ?? "").getTime() || 0;
 class FrogDeskCard extends HTMLElement {
   setConfig(config) {
     this.config = config;
+    this.drawn = null;
     if (!this.shadowRoot) this.attachShadow({ mode: "open" });
     this.build();
     if (this._hass) this.update();
@@ -57,7 +58,7 @@ class FrogDeskCard extends HTMLElement {
       .lock { display: flex; align-items: center; gap: 4px; margin-top: 4px; font-size: 12px; color: var(--secondary-text-color); --mdc-icon-size: 16px; }
       .lock.on ha-icon { color: var(--green-color); }
       svg { display: block; width: 100%; max-width: 300px; margin: 8px auto; }
-      .top, .leg-upper { transition: transform 4s ease-in-out; }
+      .slide .top, .slide .leg-upper { transition: transform 4s ease-in-out; }
       .board { fill: var(--primary-color); }
       .leg-upper rect { fill: var(--secondary-text-color); }
       .leg-lower { fill: var(--primary-text-color); }
@@ -140,6 +141,9 @@ class FrogDeskCard extends HTMLElement {
     const offline = !states[LOCK] || states[LOCK].state === "unavailable";
     const minutes = Math.round(Number(states[MINUTES]?.state) || 0);
 
+    // The card opens at its position, only a later move slides
+    if (this.drawn && this.drawn !== position) root.querySelector(".card").classList.add("slide");
+    this.drawn = position;
     const shift = `translateY(${-RAISED[position]}px)`;
     root.querySelector(".top").style.transform = shift;
     root.querySelector(".leg-upper").style.transform = shift;
