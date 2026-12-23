@@ -9708,7 +9708,7 @@ views:
                     items:
                       - label: Other
                         hint: |-
-                          AdBlue: 15 000 km, no time limit. Refill when the car asks. The percentage is the car's range out of 15 000 km
+                          AdBlue: the bar shows the car's own AdBlue sensor (its range out of 15 000 km), not a countdown from the last refill. Tapping only logs the refill in the history; the bar moves when the car reports the new range. Refill when the car asks
                   - <<: *car_part_base
                     bar: *car_part_bar
                     secondary: *car_part_secondary
