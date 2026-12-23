@@ -245,6 +245,9 @@ input_text:
   notification_adblue:
     name: "Notify: AdBlue low"
     max: 255
+  notification_car_log_failure:
+    name: "Notify: Car service not saved"
+    max: 255
   notification_nutrition_over_goal:
     name: "Notify: Over the nutrition goal"
     max: 255
@@ -656,6 +659,9 @@ input_text:
   notification_balcony_adblue:
     name: "Notify balcony: AdBlue low"
     max: 255
+  notification_balcony_car_log_failure:
+    name: "Notify balcony: Car service not saved"
+    max: 255
   notification_balcony_nutrition_over_goal:
     name: "Notify balcony: Over the nutrition goal"
     max: 255
@@ -864,6 +870,9 @@ input_text:
   notification_tree_adblue:
     name: "Notify tree: AdBlue low"
     max: 255
+  notification_tree_car_log_failure:
+    name: "Notify tree: Car service not saved"
+    max: 255
   notification_tree_nutrition_over_goal:
     name: "Notify tree: Over the nutrition goal"
     max: 255
@@ -1071,6 +1080,9 @@ input_text:
     max: 255
   notification_cube_adblue:
     name: "Notify cube: AdBlue low"
+    max: 255
+  notification_cube_car_log_failure:
+    name: "Notify cube: Car service not saved"
     max: 255
   notification_cube_nutrition_over_goal:
     name: "Notify cube: Over the nutrition goal"

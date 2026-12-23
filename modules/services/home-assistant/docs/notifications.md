@@ -45,4 +45,5 @@ Every notification HA sends goes through `script.send_notification` (`config/pac
 | Robot vacuum part | A part drops below 10% of a new one's hours: main brush, side brush, filter, sensors (clean them) or dock strainer. Once per drop; tap its card on the Maintenance tab after the change |
 | Car part due | A car service row drops below 2000 km left, or reaches 29 days left (checked at the car part check time, 18:00 by default, `sensor.time_car_part_check`, a picker under *Times* on the Schedule tab; its set time is also on the Notifications tab). Each is sent once. A part that's already past a limit stays silent until it's reset; only its card shows it |
 | AdBlue low | The car's AdBlue range drops below 2000 km |
+| Car service not saved | A tap on a car part bar (or its Android Auto button) or a delete on the Service history page fails because car-log-sync or Notion is down. In Russian, with the reason; the Maintenance tab also shows it as a red line |
 | Car fuel low | The reported fuel level drops below 10%. The car reports hours late, so the real level can be lower |

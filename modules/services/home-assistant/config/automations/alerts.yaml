@@ -852,7 +852,8 @@
                           'sensor.car_fuel_filter': 'Топливный фильтр', 'sensor.car_gearbox_hydraulic': 'Гидравлика коробки',
                           'sensor.car_gearbox_mechanical': 'Механика коробки', 'sensor.car_inspection': 'Техосмотр', 'sensor.car_adblue': 'AdBlue',
                           'sensor.car_front_pads': 'Передние колодки', 'sensor.car_front_discs': 'Передние диски',
-                          'sensor.car_rear_pads': 'Задние колодки', 'sensor.car_rear_discs': 'Задние диски'} %}
+                          'sensor.car_rear_pads': 'Задние колодки', 'sensor.car_rear_discs': 'Задние диски',
+                          'sensor.car_brake_fluid': 'Тормозная жидкость'} %}
                 {{ parts.get(repeat.item, state_attr(repeat.item, 'friendly_name')) }}: скоро срок
               message: "Осталось {{ state_attr(repeat.item, 'days_left') }} дн."
               data:

@@ -94,10 +94,12 @@ script:
             {%- elif not answer.content.ok %}{{ answer.content.error }}{% endif %}
       - if: "{{ failure != '' }}"
         then:
-          - action: notify.mobile_app_pixel_7
+          - action: script.send_notification
             data:
-              title: Car service not saved
-              message: "Car service not saved: {{ failure }}"
+              id: car_log_failure
+              title: Сервис не сохранён
+              message: >-
+                {{ {'car-log-sync did not answer': 'car-log-sync не отвечает', 'notion unreachable': 'Notion недоступен'}.get(failure, failure) }}
               data:
                 tag: car-log-failure
           - event: car_log_result
@@ -131,10 +133,12 @@ script:
       - variables: *car_log_failure
       - if: "{{ failure != '' }}"
         then:
-          - action: notify.mobile_app_pixel_7
+          - action: script.send_notification
             data:
-              title: Car record not deleted
-              message: "Car record not deleted: {{ failure }}"
+              id: car_log_failure
+              title: Запись не удалена
+              message: >-
+                {{ {'car-log-sync did not answer': 'car-log-sync не отвечает', 'notion unreachable': 'Notion недоступен'}.get(failure, failure) }}
               data:
                 tag: car-log-failure
           - event: car_log_result
