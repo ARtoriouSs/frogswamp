@@ -43,9 +43,13 @@ class FrogDeskCard extends HTMLElement {
     return { columns: "full", rows: "auto" };
   }
 
+  runButton(action, icon, label) {
+    return `<button class="run" data-action="${action}"><span class="icon"><ha-icon icon="${icon}"></ha-icon></span><span class="label">${label}</span></button>`;
+  }
+
   build() {
     this.shadowRoot.innerHTML = `<style>
-      ha-card { padding: 12px; }
+      .card { padding: 12px; }
       .head { display: flex; justify-content: space-between; gap: 8px; font-size: 14px; }
       .name { font-weight: 500; color: var(--primary-text-color); }
       .state { color: var(--secondary-text-color); text-align: right; }
@@ -58,18 +62,21 @@ class FrogDeskCard extends HTMLElement {
       .screen { fill: rgba(120, 180, 255, 0.25); stroke: var(--secondary-text-color); stroke-width: 2.5; }
       .stand { fill: var(--secondary-text-color); }
       .offline .board { fill: var(--disabled-text-color, #888); }
-      .buttons, .lease { display: flex; gap: 6px; justify-content: center; align-items: center; flex-wrap: wrap; }
-      .lease { margin-bottom: 10px; font-size: 13px; color: var(--primary-text-color); }
-      .minutes { min-width: 92px; text-align: center; }
-      button {
-        font: inherit; font-size: 13px; padding: 6px 16px; border-radius: 16px; cursor: pointer;
-        border: 1px solid var(--divider-color); background: var(--secondary-background-color, transparent);
-        color: var(--primary-text-color);
-      }
+      /* Tiles like the dashboard's Mushroom buttons */
+      .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 8px; }
+      .tile { display: flex; align-items: center; padding-right: 8px; }
+      .tile.wide { grid-column: 1 / -1; }
+      button { font: inherit; color: inherit; background: none; border: none; padding: 0; cursor: pointer; }
       button:disabled { opacity: 0.4; cursor: default; }
-      button.current { border-color: var(--primary-color); color: var(--primary-color); }
+      button:focus-visible { outline: 2px solid var(--primary-color); outline-offset: -2px; border-radius: 12px; }
+      .run { flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; padding: 10px 0 10px 10px; text-align: left; }
+      .icon { flex: none; width: 36px; height: 36px; border-radius: 50%; display: flex; align-items: center; justify-content: center;
+        --mdc-icon-size: 20px; color: var(--blue-color); background: color-mix(in srgb, var(--blue-color) 20%, transparent); }
+      .label { min-width: 0; font-size: 14px; font-weight: 500; line-height: 20px; color: var(--primary-text-color); white-space: nowrap; }
+      .label small { display: block; font-size: 12px; font-weight: 400; line-height: 16px; }
+      .step { flex: none; width: 32px; height: 36px; color: var(--primary-text-color); --mdc-icon-size: 20px; }
       [hidden] { display: none; }
-    </style><ha-card>
+    </style><ha-card class="card">
       <div class="head"><span class="name"></span><span class="state"></span></div>
       <svg viewBox="0 0 200 140" aria-hidden="true">
         <line x1="10" x2="190" y1="134" y2="134" class="floor" />
@@ -84,14 +91,15 @@ class FrogDeskCard extends HTMLElement {
           <rect x="70" y="47" width="60" height="21" rx="2" class="screen" />
         </g>
       </svg>
-      <div class="lease">
-        <button data-action="less" aria-label="10 minutes less">−</button>
-        <span class="minutes"></span>
-        <button data-action="more" aria-label="10 minutes more">+</button>
-        <button data-action="end" title="The desk stays up">End lease</button>
-      </div>
-      <div class="buttons">
-        <button data-action="up">▲ Up</button><button data-action="down">▼ Down</button><button data-action="service">Service</button>
+      <div class="tiles">
+        <ha-card class="tile">
+          ${this.runButton("up", "mdi:arrow-up-bold", 'Desk up<small class="minutes"></small>')}
+          <button class="step" data-action="less" aria-label="Lease 10 minutes shorter"><ha-icon icon="mdi:minus"></ha-icon></button>
+          <button class="step" data-action="more" aria-label="Lease 10 minutes longer"><ha-icon icon="mdi:plus"></ha-icon></button>
+        </ha-card>
+        <ha-card class="tile">${this.runButton("down", "mdi:arrow-down-bold", "Desk down")}</ha-card>
+        <ha-card class="tile service">${this.runButton("service", "mdi:wrench", "Service position")}</ha-card>
+        <ha-card class="tile end" hidden>${this.runButton("end", "mdi:timer-off-outline", "End lease<small>Stays up</small>")}</ha-card>
       </div>
     </ha-card>`;
     this.shadowRoot.querySelector(".name").textContent = this.config.name || "Desk";
@@ -131,20 +139,17 @@ class FrogDeskCard extends HTMLElement {
     const shift = `translateY(${-RAISED[position]}px)`;
     root.querySelector(".top").style.transform = shift;
     root.querySelector(".leg-upper").style.transform = shift;
-    root.querySelector("ha-card").classList.toggle("offline", offline);
+    root.querySelector(".card").classList.toggle("offline", offline);
 
     const parts = [LABELS[position]];
     if (leased) parts.push(`down at ${clock(new Date(timer.attributes.finishes_at))}`);
     if (offline) parts.push("offline");
     root.querySelector(".state").textContent = parts.join(" · ");
-    root.querySelector(".minutes").textContent = minutes ? `Up for ${minutes} min` : "No lease";
+    root.querySelector(".minutes").textContent = minutes ? `For ${minutes} min` : "No lease";
     root.querySelector('[data-action="less"]').disabled = minutes <= 0;
-    root.querySelector('[data-action="end"]').hidden = !leased;
-    for (const name of Object.keys(LABELS)) {
-      const button = root.querySelector(`[data-action="${name}"]`);
-      button.classList.toggle("current", name === position);
-      button.disabled = offline;
-    }
+    root.querySelector(".end").hidden = !leased;
+    root.querySelector(".service").classList.toggle("wide", !leased);
+    for (const name of Object.keys(LABELS)) root.querySelector(`[data-action="${name}"]`).disabled = offline;
   }
 }
 
