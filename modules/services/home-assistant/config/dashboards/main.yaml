@@ -1021,14 +1021,17 @@ views:
               perform_action: script.turn_on
               target:
                 entity_id: script.blinds_slats_close
-          # Stops the curtains on the way (packages/curtains_local.yaml), else toggles them
+          # Stops the curtains on the way (packages/curtains_local.yaml), else toggles them. A hold opens their card
           - type: custom:mushroom-template-card
             vertical: true
-            tap_action:
+            tap_action: &curtains_toggle_tap
               action: perform-action
               perform_action: script.curtains_toggle
-            hold_action:
-              action: more-info
+            hold_action: &curtains_popup_open
+              action: navigate
+              navigation_path: "#curtains"
+            icon_tap_action: *curtains_toggle_tap
+            icon_hold_action: *curtains_popup_open
             entity: cover.bedroom_curtains_local
             primary: "{{ 'Stop' if is_state('timer.curtains_moving', 'active') else 'Bedroom curtains' }}"
             secondary: >-
@@ -1064,6 +1067,19 @@ views:
             grid_options:
               columns: 6
               rows: 2
+          # Opened by a hold on the Bedroom curtains button
+          - type: custom:bubble-card
+            card_type: pop-up
+            hash: "#curtains"
+            name: Bedroom curtains
+            icon: mdi:curtains
+            cards:
+              # Drawn from the cover position, on the way from an estimate (packages/curtains_local.yaml)
+              - &curtains_card
+                type: custom:frog-curtains-card
+                cover: cover.bedroom_curtains_local
+                timer: timer.curtains_moving
+                target: input_number.curtains_target
           # The TV's remote, also opened by the TV remote button in the TV folds of the Light & media and Guest tabs
           - &tv_remote_popup
             type: custom:bubble-card
@@ -4027,11 +4043,7 @@ views:
             cards:
               - type: vertical-stack
                 cards:
-                  # Drawn from the cover position, on the way from an estimate (packages/curtains_local.yaml)
-                  - type: custom:frog-curtains-card
-                    cover: cover.bedroom_curtains_local
-                    timer: timer.curtains_moving
-                    target: input_number.curtains_target
+                  - *curtains_card
                   - type: custom:expander-card
                     storage-id: light_curtains_automations
                     expanded: false
