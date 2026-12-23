@@ -6097,22 +6097,35 @@ views:
                       rows: 1
                     tap_action:
                       action: toggle
-                  # The standing breaks, then the desk's other automations. The Schedules tab shows the same cards in one fold
+                  # All of the desk's automations, the Schedules tab shows the same cards
                   - type: custom:expander-card
-                    storage-id: appliances_desk_schedule
+                    storage-id: appliances_desk_automations
                     expanded: false
                     title-card-clickable: true
                     grid_options:
                       columns: full
                     title-card:
                       type: heading
-                      heading: Schedule
+                      heading: Automations
                       icon: mdi:calendar-clock
                     cards:
                       - type: vertical-stack
-                        cards:
-                          - &desk_breaks_card
-                            <<: *sched_toggle_base
+                        cards: &desk_automation_cards
+                          - <<: &desk_location_inner
+                              <<: *sched_toggle_base
+                              tap_action: *toggle_tap_action
+                              hold_action: *toggle_hold_action
+                              type: *toggle_type
+                              entity: input_boolean.desk_location_paused
+                              primary: Desk location rule
+                              secondary: "{{ 'Paused' if is_state(entity, 'on') else ('Running, away' if is_state('binary_sensor.desk_automations_allowed', 'off') else 'Running') }}"
+                              icon: "{{ 'mdi:map-marker-off' if is_state(entity, 'on') else 'mdi:map-marker-check' }}"
+                              color: "{{ 'amber' if is_state(entity, 'on') else 'green' }}"
+                            vertical: false
+                            grid_options:
+                              columns: 12
+                              rows: 1
+                          - <<: *sched_toggle_base
                             secondary: *toggle_secondary
                             color: *toggle_color
                             tap_action: *toggle_tap_action
@@ -6125,8 +6138,7 @@ views:
                             grid_options:
                               columns: 12
                               rows: 1
-                          - &desk_break_rows
-                            type: grid
+                          - type: grid
                             columns: 3
                             square: false
                             cards:
@@ -6215,36 +6227,7 @@ views:
                                 entity: input_datetime.desk_break_5_start
                               - <<: *desk_break_length_base
                                 entity: input_datetime.desk_break_5_length
-                  - type: custom:expander-card
-                    storage-id: appliances_desk_automations
-                    expanded: false
-                    title-card-clickable: true
-                    grid_options:
-                      columns: full
-                    title-card:
-                      type: heading
-                      heading: Automations
-                      icon: mdi:robot
-                    cards:
-                      - type: vertical-stack
-                        cards:
-                          - &desk_location_card
-                            <<: &desk_location_inner
-                              <<: *sched_toggle_base
-                              tap_action: *toggle_tap_action
-                              hold_action: *toggle_hold_action
-                              type: *toggle_type
-                              entity: input_boolean.desk_location_paused
-                              primary: Desk location rule
-                              secondary: "{{ 'Paused' if is_state(entity, 'on') else ('Running, away' if is_state('binary_sensor.desk_automations_allowed', 'off') else 'Running') }}"
-                              icon: "{{ 'mdi:map-marker-off' if is_state(entity, 'on') else 'mdi:map-marker-check' }}"
-                              color: "{{ 'amber' if is_state(entity, 'on') else 'green' }}"
-                            vertical: false
-                            grid_options:
-                              columns: 12
-                              rows: 1
-                          - &desk_meetings_card
-                            <<: *sched_toggle_base
+                          - <<: *sched_toggle_base
                             tap_action: *toggle_tap_action
                             hold_action: *toggle_hold_action
                             type: *toggle_type
@@ -7682,11 +7665,7 @@ views:
               icon: mdi:desk
             cards:
               - type: vertical-stack
-                cards:
-                  - *desk_location_card
-                  - *desk_breaks_card
-                  - *desk_break_rows
-                  - *desk_meetings_card
+                cards: *desk_automation_cards
           - type: custom:expander-card
             storage-id: schedules_bedtime
             expanded: false
