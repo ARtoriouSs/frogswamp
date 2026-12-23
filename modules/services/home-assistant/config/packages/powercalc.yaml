@@ -43,6 +43,21 @@ powercalc:
       fixed:
         power: 100
 
+    # Warm white 24 V strip, 6 m, behind the TV. No label figure: about 10 W/m is usual for such strips, so 60 W.
+    # The relay cuts the power supply, so nothing when off
+    - entity_id: switch.living_room_tv_led_relay
+      unique_id: repo_powercalc_tv_led
+      name: TV LED
+      fixed:
+        power: 60
+
+    # Vents Silenta 125 STL timer, rated 9.3 W. The relay cuts its power, so nothing when off
+    - entity_id: switch.master_bathroom_fan_relay
+      unique_id: repo_powercalc_master_bathroom_fan
+      name: Master bathroom fan
+      fixed:
+        power: 9.3
+
     # HP Tango X, always plugged in. HP gives 2.7 W ready and 1.5 W asleep, 15 W printing is from a third party.
     # It goes unavailable when asleep, so that counts as asleep
     - entity_id: sensor.office_printer

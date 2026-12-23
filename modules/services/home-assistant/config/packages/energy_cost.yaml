@@ -79,6 +79,8 @@ template:
           - sensor.washing_machine_energy
           - sensor.dryer_energy
           - sensor.balcony_plug_energy
+          - sensor.tv_led_energy
+          - sensor.master_bathroom_fan_energy
         not_to:
           - unavailable
           - unknown
@@ -191,6 +193,20 @@ template:
         state_class: total_increasing
         state: *cost_state
         attributes: *cost_attributes
+      - name: TV LED cost
+        unique_id: repo_energy_cost_tv_led
+        default_entity_id: sensor.tv_led_cost_total
+        unit_of_measurement: zł
+        state_class: total_increasing
+        state: *cost_state
+        attributes: *cost_attributes
+      - name: Master bathroom fan cost
+        unique_id: repo_energy_cost_master_bathroom_fan
+        default_entity_id: sensor.master_bathroom_fan_cost_total
+        unit_of_measurement: zł
+        state_class: total_increasing
+        state: *cost_state
+        attributes: *cost_attributes
       - name: PS5 cost
         unique_id: repo_energy_cost_ps5
         default_entity_id: sensor.ps5_cost_total
@@ -286,7 +302,7 @@ template:
                'sensor.server_cost_total', 'sensor.pc_cost_total', 'sensor.ps5_cost_total',
                'sensor.coffee_machine_cost_total', 'sensor.robot_vacuum_cost_total',
                'sensor.washing_machine_cost_total', 'sensor.dryer_cost_total',
-               'sensor.balcony_plug_cost_total'] %}
+               'sensor.balcony_plug_cost_total', 'sensor.tv_led_cost_total', 'sensor.master_bathroom_fan_cost_total'] %}
             {{ parts | map('states') | map('float', 0) | sum | round(6) }}
         availability: >-
             {% set parts = ['sensor.living_room_refrigerator_cost_total',
@@ -297,7 +313,7 @@ template:
                'sensor.server_cost_total', 'sensor.pc_cost_total', 'sensor.ps5_cost_total',
                'sensor.coffee_machine_cost_total', 'sensor.robot_vacuum_cost_total',
                'sensor.washing_machine_cost_total', 'sensor.dryer_cost_total',
-               'sensor.balcony_plug_cost_total'] %}
+               'sensor.balcony_plug_cost_total', 'sensor.tv_led_cost_total', 'sensor.master_bathroom_fan_cost_total'] %}
             {{ parts | reject('has_value') | list | count == 0 }}
       - name: Devices energy
         unique_id: repo_energy_devices
@@ -313,7 +329,7 @@ template:
                'sensor.curtains_energy', 'sensor.router_energy', 'sensor.server_energy',
                'sensor.pc_energy', 'sensor.ps5_energy', 'sensor.coffee_machine_energy',
                'sensor.robot_vacuum_energy', 'sensor.washing_machine_energy', 'sensor.dryer_energy',
-               'sensor.balcony_plug_energy'] %}
+               'sensor.balcony_plug_energy', 'sensor.tv_led_energy', 'sensor.master_bathroom_fan_energy'] %}
             {{ parts | map('states') | map('float', 0) | sum | round(6) }}
         availability: >-
             {% set parts = ['sensor.living_room_refrigerator_energy',
@@ -323,7 +339,7 @@ template:
                'sensor.curtains_energy', 'sensor.router_energy', 'sensor.server_energy',
                'sensor.pc_energy', 'sensor.ps5_energy', 'sensor.coffee_machine_energy',
                'sensor.robot_vacuum_energy', 'sensor.washing_machine_energy', 'sensor.dryer_energy',
-               'sensor.balcony_plug_energy'] %}
+               'sensor.balcony_plug_energy', 'sensor.tv_led_energy', 'sensor.master_bathroom_fan_energy'] %}
             {{ parts | reject('has_value') | list | count == 0 }}
 
 utility_meter:
@@ -386,6 +402,12 @@ utility_meter:
     cycle: monthly
   balcony_plug_cost_month:
     source: sensor.balcony_plug_cost_total
+    cycle: monthly
+  tv_led_cost_month:
+    source: sensor.tv_led_cost_total
+    cycle: monthly
+  master_bathroom_fan_cost_month:
+    source: sensor.master_bathroom_fan_cost_total
     cycle: monthly
   climate_cost_month:
     source: sensor.climate_cost_total

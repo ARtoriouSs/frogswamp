@@ -10105,9 +10105,17 @@ views:
                         stat: max
                         name: Guest towel
                         unit: W
+                      - entity: sensor.master_bathroom_fan_power
+                        stat: max
+                        name: Master bathroom fan
+                        unit: W
                       - entity: sensor.tv_power
                         stat: max
                         name: TV
+                        unit: W
+                      - entity: sensor.tv_led_power
+                        stat: max
+                        name: TV LED
                         unit: W
                       - entity: sensor.printer_power
                         stat: max
@@ -10313,6 +10321,18 @@ views:
                         name: Balcony plug
                         unit: zł
                         color: "#a3a3a3"
+                      - entity: sensor.tv_led_cost_total
+                        stat: change
+                        bar: true
+                        name: TV LED
+                        unit: zł
+                        color: "#fcd34d"
+                      - entity: sensor.master_bathroom_fan_cost_total
+                        stat: change
+                        bar: true
+                        name: Master bathroom fan
+                        unit: zł
+                        color: "#78716c"
                   - type: custom:frog-period-totals
                     range: input_select.energy_range
                     title: Cost by device
@@ -10380,6 +10400,12 @@ views:
                       - entity: sensor.balcony_plug_cost_total
                         name: Balcony plug
                         color: "#a3a3a3"
+                      - entity: sensor.tv_led_cost_total
+                        name: TV LED
+                        color: "#fcd34d"
+                      - entity: sensor.master_bathroom_fan_cost_total
+                        name: Master bathroom fan
+                        color: "#78716c"
                   - type: heading
                     heading: Totals this month
                     heading_style: subtitle
@@ -10433,6 +10459,10 @@ views:
                         entity: sensor.tv_cost_month
                         primary: TV
                         icon: mdi:television
+                      - <<: *device_cost_base
+                        entity: sensor.tv_led_cost_month
+                        primary: TV LED
+                        icon: mdi:led-strip-variant
                       - <<: *device_cost_base
                         entity: sensor.twinkly_tree_cost_month
                         primary: Twinkly tree
@@ -10498,6 +10528,10 @@ views:
                         entity: sensor.washing_machine_cost_month
                         primary: Washing machine
                         icon: mdi:washing-machine
+                      - <<: *device_cost_base
+                        entity: sensor.master_bathroom_fan_cost_month
+                        primary: Fan
+                        icon: mdi:fan
                       - <<: *device_cost_base
                         entity: sensor.dryer_cost_month
                         primary: Dryer
