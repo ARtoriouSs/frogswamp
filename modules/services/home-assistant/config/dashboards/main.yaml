@@ -6232,6 +6232,15 @@ views:
             cards:
               - type: vertical-stack
                 cards:
+                  - type: custom:frog-fridge-card
+                    freezer:
+                      door: binary_sensor.living_room_refrigerator_freezer_door
+                      temperature: sensor.living_room_refrigerator_freezer_temperature
+                      target: number.living_room_refrigerator_freezer_temperature
+                    fridge:
+                      door: binary_sensor.living_room_refrigerator_fridge_door
+                      temperature: sensor.living_room_refrigerator_fridge_temperature
+                      target: number.living_room_refrigerator_fridge_temperature
                   - type: heading
                     heading: Controls
                     heading_style: subtitle
