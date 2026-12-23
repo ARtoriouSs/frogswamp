@@ -1061,13 +1061,15 @@ views:
               color: "{{ 'amber' if is_state(entity, 'on') else 'indigo' }}"
               badge_icon: "{{ 'mdi:check' if is_state(entity, 'on') else '' }}"
               badge_color: green
-              tap_action:
+              tap_action: &in_bed_tap
                 action: perform-action
                 perform_action: input_boolean.toggle
                 target:
                   entity_id: input_boolean.in_bed
                 confirmation:
                   text: "Switch In bed?"
+              # Without it a tap on the icon toggles at once and skips the confirmation
+              icon_tap_action: *in_bed_tap
             vertical: *remote_vertical
             grid_options:
               columns: 6
