@@ -1123,31 +1123,10 @@ views:
                       perform_action: remote.toggle
                       target:
                         entity_id: remote.living_room_philips_tv
-              # Apps
               - type: grid
                 columns: 3
                 square: false
                 cards:
-                  - <<: *tv_key_base
-                    primary: YouTube
-                    icon: mdi:youtube
-                    tap_action:
-                      action: perform-action
-                      perform_action: remote.turn_on
-                      target:
-                        entity_id: remote.living_room_philips_tv
-                      data:
-                        activity: com.google.android.youtube.tv
-                  - <<: *tv_key_base
-                    primary: Kodi
-                    icon: mdi:kodi
-                    tap_action:
-                      action: perform-action
-                      perform_action: remote.turn_on
-                      target:
-                        entity_id: remote.living_room_philips_tv
-                      data:
-                        activity: org.xbmc.kodi
                   - <<: *tv_key_base
                     primary: Home
                     icon: mdi:home
@@ -1158,6 +1137,22 @@ views:
                         entity_id: remote.living_room_philips_tv
                       data:
                         command: HOME
+                  - <<: *tv_key_base
+                    primary: Apps
+                    icon: mdi:apps
+                    tap_action:
+                      action: navigate
+                      navigation_path: "#tv-apps"
+                  - <<: *tv_key_base
+                    primary: Input
+                    icon: mdi:import
+                    tap_action:
+                      action: perform-action
+                      perform_action: remote.send_command
+                      target:
+                        entity_id: remote.living_room_philips_tv
+                      data:
+                        command: TV_INPUT
               # The cross, with Back and Play / pause in its corners
               - type: grid
                 columns: 3
@@ -1272,6 +1267,89 @@ views:
                         entity_id: remote.living_room_philips_tv
                       data:
                         command: VOLUME_UP
+          # Opened by the Apps button of the TV remote
+          - &tv_apps_popup
+            type: custom:bubble-card
+            card_type: pop-up
+            hash: "#tv-apps"
+            name: Apps
+            icon: mdi:apps
+            show_previous_button: true
+            cards:
+              - type: heading
+                heading: On the TV
+                icon: mdi:television
+              - type: grid
+                columns: 2
+                square: false
+                cards:
+                  - <<: *tv_key_base
+                    primary: YouTube
+                    icon: mdi:youtube
+                    tap_action:
+                      action: perform-action
+                      perform_action: remote.turn_on
+                      target:
+                        entity_id: remote.living_room_philips_tv
+                      data:
+                        activity: com.google.android.youtube.tv
+                  - <<: *tv_key_base
+                    primary: Kodi
+                    icon: mdi:kodi
+                    tap_action:
+                      action: perform-action
+                      perform_action: remote.turn_on
+                      target:
+                        entity_id: remote.living_room_philips_tv
+                      data:
+                        activity: org.xbmc.kodi
+              # Web pages of the server, they open on the phone
+              - type: heading
+                heading: Links
+                icon: mdi:link-variant
+              - type: grid
+                columns: 3
+                square: false
+                cards:
+                  - <<: &tv_link_base
+                      type: custom:mushroom-template-card
+                      color: blue
+                      vertical: true
+                    primary: Jellyfin
+                    icon: mdi:jellyfish
+                    tap_action:
+                      action: url
+                      url_path: http://192.168.101.10:8096
+                  - <<: *tv_link_base
+                    primary: Seerr
+                    icon: mdi:movie-search
+                    tap_action:
+                      action: url
+                      url_path: http://192.168.101.10:5055
+                  - <<: *tv_link_base
+                    primary: Radarr
+                    icon: mdi:filmstrip
+                    tap_action:
+                      action: url
+                      url_path: http://192.168.101.10:7878
+                  - <<: *tv_link_base
+                    primary: Sonarr
+                    icon: mdi:television-classic
+                    tap_action:
+                      action: url
+                      url_path: http://192.168.101.10:8989
+                  - <<: *tv_link_base
+                    primary: qBittorrent
+                    icon: mdi:download
+                    tap_action:
+                      action: url
+                      url_path: http://192.168.101.10:8090
+                  - <<: *tv_link_base
+                    primary: Ace Stream
+                    icon: mdi:soccer
+                    tap_action:
+                      action: url
+                      url_path: http://192.168.101.10:8093
           - type: custom:bubble-card
             card_type: pop-up
             hash: "#coffee"
@@ -1988,6 +2066,7 @@ views:
                       columns: 12
                       rows: 1
           - *tv_remote_popup
+          - *tv_apps_popup
           - type: custom:expander-card
             storage-id: guest_ps5
             expanded: false
@@ -5542,6 +5621,7 @@ views:
                       action: more-info
                   - *movie_mode
           - *tv_remote_popup
+          - *tv_apps_popup
           - type: custom:expander-card
             storage-id: light_ps5
             expanded: false
