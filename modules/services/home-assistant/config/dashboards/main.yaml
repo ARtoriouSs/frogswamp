@@ -3959,68 +3959,141 @@ views:
                     grid_options:
                       columns: 12
                       rows: 1
-                  - type: heading
-                    heading: Automations
-                    heading_style: subtitle
-                  - type: grid
-                    columns: 2
-                    square: false
+                  - type: custom:expander-card
+                    storage-id: light_curtains_automations
+                    expanded: false
+                    title-card-clickable: true
+                    grid_options:
+                      columns: full
+                    title-card:
+                      type: heading
+                      heading: Automations
+                      icon: mdi:calendar-clock
                     cards:
-                      - <<: *sched_toggle_base
-                        secondary: *toggle_secondary
-                        color: *toggle_color
-                        tap_action: *toggle_tap_action
-                        hold_action: *toggle_hold_action
-                        type: *toggle_type
-                        vertical: false
-                        grid_options:
-                          columns: 6
-                          rows: 1
-                        entity: automation.curtains_close_at_sunset
-                        primary: At sunset
-                        icon: mdi:curtains-closed
-                      - <<: *sched_toggle_base
-                        secondary: *toggle_secondary
-                        color: *toggle_color
-                        tap_action: *toggle_tap_action
-                        hold_action: *toggle_hold_action
-                        type: *toggle_type
-                        vertical: false
-                        grid_options:
-                          columns: 6
-                          rows: 1
-                        entity: automation.curtains_open_at_15_00
-                        primary: Curtains open
-                        icon: mdi:curtains
-                      - type: custom:frog-hint-card
-                        hint: 'First phone alarm of the day, 06:00 to 14:00, only if the curtains are fully closed: 10 % open at the alarm, fully open 10 min later, unless they were closed again. Not on Vacation or while Alexander is away.'
-                        card:
-                          <<: *sched_toggle_base
-                          secondary: *toggle_secondary
-                          color: *toggle_color
-                          tap_action: *toggle_tap_action
-                          hold_action: *toggle_hold_action
-                          type: *toggle_type
-                          vertical: false
-                          grid_options:
-                            columns: 6
-                            rows: 1
-                          entity: input_boolean.curtains_open_at_alarm
-                          primary: Open at the alarm
-                          icon: mdi:alarm
-                      - <<: *sched_toggle_base
-                        secondary: *toggle_secondary
-                        color: *toggle_color
-                        tap_action: *toggle_tap_action
-                        hold_action: *toggle_hold_action
-                        type: *toggle_type
-                        vertical: false
-                        grid_options:
-                          columns: 6
-                          rows: 1
-                        entity: automation.curtains_open_while_the_robot_cleans_the_bedroom
-                        primary: Open for the robot
-                        icon: mdi:robot-vacuum
+                      - type: vertical-stack
+                        cards:
+                          - type: grid
+                            columns: 2
+                            square: false
+                            cards:
+                              - <<: *sched_toggle_base
+                                secondary: *toggle_secondary
+                                color: *toggle_color
+                                tap_action: *toggle_tap_action
+                                hold_action: *toggle_hold_action
+                                type: *toggle_type
+                                vertical: false
+                                grid_options:
+                                  columns: 6
+                                  rows: 1
+                                entity: automation.curtains_close_at_sunset
+                                primary: At sunset
+                                icon: mdi:curtains-closed
+                              - <<: *sched_toggle_base
+                                secondary: *toggle_secondary
+                                color: *toggle_color
+                                tap_action: *toggle_tap_action
+                                hold_action: *toggle_hold_action
+                                type: *toggle_type
+                                vertical: false
+                                grid_options:
+                                  columns: 6
+                                  rows: 1
+                                entity: automation.curtains_open_at_15_00
+                                primary: Curtains open
+                                icon: mdi:curtains
+                              - <<: *sched_toggle_base
+                                secondary: *toggle_secondary
+                                color: *toggle_color
+                                tap_action: *toggle_tap_action
+                                hold_action: *toggle_hold_action
+                                type: *toggle_type
+                                vertical: false
+                                grid_options:
+                                  columns: 6
+                                  rows: 1
+                                entity: automation.curtains_open_while_the_robot_cleans_the_bedroom
+                                primary: Open for the robot
+                                icon: mdi:robot-vacuum
+                          # The Schedules tab shows the same cards
+                          - &curtains_alarm_master
+                            type: custom:frog-hint-card
+                            hint: 'Around the first phone alarm of the day (06:00 to 14:00). The first level runs only if the curtains are fully closed, the next ones only open them further, and stop if they were closed again. Not on Vacation or while Alexander is away.'
+                            card:
+                              <<: *sched_toggle_base
+                              secondary: >-
+                                {% set alarm = as_datetime(states('sensor.first_alarm_today'), none) %}
+                                {{ 'On' if is_state(entity, 'on') else 'Off' }}{{ ' · first alarm today ' ~ as_local(alarm).strftime('%H:%M') if alarm }}
+                              color: *toggle_color
+                              tap_action: *toggle_tap_action
+                              hold_action: *toggle_hold_action
+                              type: *toggle_type
+                              vertical: false
+                              grid_options:
+                                columns: 12
+                                rows: 1
+                              entity: input_boolean.curtains_open_at_alarm
+                              primary: Curtains at the alarm
+                              icon: mdi:alarm
+                          - type: grid
+                            columns: 3
+                            square: false
+                            cards: &curtains_alarm_level_cards
+                              # Each level: on/off, minutes from the alarm, how far the curtains open. Tap a value to change it
+                              - <<: &curtains_level_toggle_base
+                                  <<: *sched_toggle_base
+                                  secondary: *toggle_secondary
+                                  color: *toggle_color
+                                  tap_action: *toggle_tap_action
+                                  hold_action: *toggle_hold_action
+                                  type: *toggle_type
+                                  icon: mdi:alarm
+                                  vertical: false
+                                  grid_options:
+                                    columns: 4
+                                    rows: 1
+                                entity: input_boolean.curtains_alarm_level_1
+                                primary: Level 1
+                              - <<: &curtains_level_minutes_base
+                                  type: custom:mushroom-template-card
+                                  primary: Time
+                                  secondary: >-
+                                    {% set minutes = states(entity) | int(0) %}
+                                    {{ 'At the alarm' if minutes == 0 else minutes | abs ~ ' min ' ~ ('before' if minutes < 0 else 'after') }}
+                                  icon: mdi:clock-start
+                                  color: "{{ 'green' if is_state(entity | replace('_minutes', '') | replace('input_number.', 'input_boolean.'), 'on') else 'disabled' }}"
+                                  grid_options:
+                                    columns: 4
+                                    rows: 1
+                                  tap_action:
+                                    action: more-info
+                                entity: input_number.curtains_alarm_level_1_minutes
+                              - <<: &curtains_level_position_base
+                                  type: custom:mushroom-template-card
+                                  primary: Open
+                                  secondary: "{{ states(entity) | int(0) }} %"
+                                  icon: mdi:curtains
+                                  color: "{{ 'green' if is_state(entity | replace('_position', '') | replace('input_number.', 'input_boolean.'), 'on') else 'disabled' }}"
+                                  grid_options:
+                                    columns: 4
+                                    rows: 1
+                                  tap_action:
+                                    action: more-info
+                                entity: input_number.curtains_alarm_level_1_position
+                              - <<: *curtains_level_toggle_base
+                                entity: input_boolean.curtains_alarm_level_2
+                                primary: Level 2
+                              - <<: *curtains_level_minutes_base
+                                entity: input_number.curtains_alarm_level_2_minutes
+                              - <<: *curtains_level_position_base
+                                entity: input_number.curtains_alarm_level_2_position
+                              - <<: *curtains_level_toggle_base
+                                entity: input_boolean.curtains_alarm_level_3
+                                primary: Level 3
+                              - <<: *curtains_level_minutes_base
+                                entity: input_number.curtains_alarm_level_3_minutes
+                              - <<: *curtains_level_position_base
+                                entity: input_number.curtains_alarm_level_3_position
 
       - type: grid
         cards:
@@ -5942,35 +6015,22 @@ views:
                       rows: 1
                     tap_action:
                       action: toggle
-                  # All of the desk's automations, the Schedules tab shows the same cards
+                  # The standing breaks, then the desk's other automations. The Schedules tab shows the same cards in one fold
                   - type: custom:expander-card
-                    storage-id: appliances_desk_automations
+                    storage-id: appliances_desk_schedule
                     expanded: false
                     title-card-clickable: true
                     grid_options:
                       columns: full
                     title-card:
                       type: heading
-                      heading: Automations
+                      heading: Schedule
                       icon: mdi:calendar-clock
                     cards:
                       - type: vertical-stack
-                        cards: &desk_automation_cards
-                          - <<: &desk_location_inner
-                              <<: *sched_toggle_base
-                              tap_action: *toggle_tap_action
-                              hold_action: *toggle_hold_action
-                              type: *toggle_type
-                              entity: input_boolean.desk_location_paused
-                              primary: Desk location rule
-                              secondary: "{{ 'Paused' if is_state(entity, 'on') else ('Running, away' if is_state('binary_sensor.desk_automations_allowed', 'off') else 'Running') }}"
-                              icon: "{{ 'mdi:map-marker-off' if is_state(entity, 'on') else 'mdi:map-marker-check' }}"
-                              color: "{{ 'amber' if is_state(entity, 'on') else 'green' }}"
-                            vertical: false
-                            grid_options:
-                              columns: 12
-                              rows: 1
-                          - <<: *sched_toggle_base
+                        cards:
+                          - &desk_breaks_card
+                            <<: *sched_toggle_base
                             secondary: *toggle_secondary
                             color: *toggle_color
                             tap_action: *toggle_tap_action
@@ -5983,7 +6043,8 @@ views:
                             grid_options:
                               columns: 12
                               rows: 1
-                          - type: grid
+                          - &desk_break_rows
+                            type: grid
                             columns: 3
                             square: false
                             cards:
@@ -6072,7 +6133,36 @@ views:
                                 entity: input_datetime.desk_break_5_start
                               - <<: *desk_break_length_base
                                 entity: input_datetime.desk_break_5_length
-                          - <<: *sched_toggle_base
+                  - type: custom:expander-card
+                    storage-id: appliances_desk_automations
+                    expanded: false
+                    title-card-clickable: true
+                    grid_options:
+                      columns: full
+                    title-card:
+                      type: heading
+                      heading: Automations
+                      icon: mdi:robot
+                    cards:
+                      - type: vertical-stack
+                        cards:
+                          - &desk_location_card
+                            <<: &desk_location_inner
+                              <<: *sched_toggle_base
+                              tap_action: *toggle_tap_action
+                              hold_action: *toggle_hold_action
+                              type: *toggle_type
+                              entity: input_boolean.desk_location_paused
+                              primary: Desk location rule
+                              secondary: "{{ 'Paused' if is_state(entity, 'on') else ('Running, away' if is_state('binary_sensor.desk_automations_allowed', 'off') else 'Running') }}"
+                              icon: "{{ 'mdi:map-marker-off' if is_state(entity, 'on') else 'mdi:map-marker-check' }}"
+                              color: "{{ 'amber' if is_state(entity, 'on') else 'green' }}"
+                            vertical: false
+                            grid_options:
+                              columns: 12
+                              rows: 1
+                          - &desk_meetings_card
+                            <<: *sched_toggle_base
                             tap_action: *toggle_tap_action
                             hold_action: *toggle_hold_action
                             type: *toggle_type
@@ -7510,7 +7600,11 @@ views:
               icon: mdi:desk
             cards:
               - type: vertical-stack
-                cards: *desk_automation_cards
+                cards:
+                  - *desk_location_card
+                  - *desk_breaks_card
+                  - *desk_break_rows
+                  - *desk_meetings_card
           - type: custom:expander-card
             storage-id: schedules_bedtime
             expanded: false
@@ -7690,20 +7784,6 @@ views:
                         entity: automation.curtains_open_at_15_00
                         primary: Curtains open
                         icon: mdi:curtains
-                      - type: custom:frog-hint-card
-                        hint: 'First phone alarm of the day, 06:00 to 14:00, only if the curtains are fully closed: 10 % open at the alarm, fully open 10 min later, unless they were closed again. Not on Vacation or while Alexander is away.'
-                        card:
-                          <<: *sched_toggle_base
-                          secondary: *toggle_secondary
-                          color: *toggle_color
-                          tap_action: *toggle_tap_action
-                          hold_action: *toggle_hold_action
-                          type: *toggle_type
-                          vertical: false
-                          grid_options: *sched_small_grid_options
-                          entity: input_boolean.curtains_open_at_alarm
-                          primary: Curtains at the alarm
-                          icon: mdi:alarm
                       - <<: *sched_toggle_base
                         secondary: *toggle_secondary
                         color: *toggle_color
@@ -7781,6 +7861,11 @@ views:
                           {% endif %}
                         icon: mdi:fire
                         color: "{{ 'disabled' if is_state(entity, 'on') else 'green' }}"
+                  - *curtains_alarm_master
+                  - type: grid
+                    columns: 3
+                    square: false
+                    cards: *curtains_alarm_level_cards
           - type: custom:expander-card
             storage-id: schedules_light
             expanded: false

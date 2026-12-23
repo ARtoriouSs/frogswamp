@@ -63,21 +63,26 @@
       else:
         - action: script.curtains_open
 
-# The day's first phone alarm between 06:00 and 14:00 with the curtains fully closed: 10 % open, fully open 10 min later.
-# The phone reports its next alarm when one rings, sometimes up to 1 s before it, and then the time trigger is lost:
-# a change in the last 5 s counts as the ring. An alarm dismissed earlier than that doesn't ring and doesn't count.
-# Later alarms of the day do nothing, also when the first one found the curtains open
+# Up to three levels before, at or after the day's first phone alarm, each opening the bedroom curtains to its position
+# (packages/curtains_alarm.yaml). The day's first level runs only with the curtains fully closed, else that day's other
+# levels do nothing either. The next ones only open further, and not when the curtains were closed again: someone wants
+# to sleep. While the robot cleans the bedroom the level becomes where the curtains go after it
 - id: repo_curtains_open_at_alarm
   alias: "Curtains: open at the alarm"
-  mode: single
-  max_exceeded: silent
+  # Two levels at the same time run one after the other
+  mode: queued
   triggers:
     - trigger: time
-      at: sensor.pixel_7_next_alarm
-    - trigger: state
-      entity_id: sensor.pixel_7_next_alarm
-      id: changed
+      at: sensor.curtains_alarm_level_1
+      id: "1"
+    - trigger: time
+      at: sensor.curtains_alarm_level_2
+      id: "2"
+    - trigger: time
+      at: sensor.curtains_alarm_level_3
+      id: "3"
   conditions:
+    - "{{ is_state('input_boolean.curtains_alarm_level_' ~ trigger.id, 'on') }}"
     - condition: state
       entity_id: input_boolean.curtains_open_at_alarm
       state: "on"
@@ -86,44 +91,80 @@
       state: "off"
     # The alarm rings on the phone, not at home
     - "{{ not is_state('binary_sensor.alexander_away', 'on') }}"
-    - >-
-      {% if trigger.id == 'changed' %}
-        {% set alarm = as_datetime(trigger.from_state.state, none) if trigger.from_state else none %}
-        {{ alarm is not none and 0 <= (alarm - now()).total_seconds() <= 5 }}
-      {% else %}true{% endif %}
-    # 5 s later, so an alarm reported just before 06:00 counts as the one at 06:00
-    - "{{ '06:00' <= (now() + timedelta(seconds=5)).strftime('%H:%M') <= '14:00' }}"
-    - >-
-      {% set last = this.attributes.last_triggered %}
-      {{ last is none or as_local(last).date() != now().date() }}
+    - "{{ has_value('cover.bedroom_curtains_local') }}"
   actions:
-    - condition: state
-      entity_id: cover.bedroom_curtains_local
-      state: closed
-    - action: cover.set_cover_position
-      target:
-        entity_id: cover.bedroom_curtains_local
-      data:
-        position: 10
-    - delay: "00:10:00"
-    # Closed again in the meantime: someone wants to sleep
-    - condition: not
-      conditions:
-        - condition: state
-          entity_id: cover.bedroom_curtains_local
-          state: closed
-    - if:
-        - condition: state
-          entity_id: input_boolean.robot_curtains_opened
-          state: "on"
+    - variables:
+        target: "{{ states('input_number.curtains_alarm_level_' ~ trigger.id ~ '_position') | int(100) }}"
+        closed: "{{ is_state('cover.bedroom_curtains_local', 'closed') }}"
+        robot: "{{ is_state('input_boolean.robot_curtains_opened', 'on') }}"
+        last_run: "{{ states('input_text.curtains_alarm_day') }}"
+        first_level: "{{ not last_run.startswith(now().date() | string) }}"
+    - if: "{{ first_level }}"
       then:
-        - action: input_number.set_value
+        - action: input_text.set_value
           target:
-            entity_id: input_number.robot_curtains_position
+            entity_id: input_text.curtains_alarm_day
           data:
-            value: 100
-      else:
-        - action: script.curtains_open
+            value: "{{ now().date() }} {{ 'opening' if closed else 'skipped' }}"
+    - condition: template
+      value_template: >-
+        {{ closed if first_level
+           else last_run.endswith('opening') and not closed
+                and (robot or state_attr('cover.bedroom_curtains_local', 'current_position') | int(0) < target) }}
+    - choose:
+        - conditions: "{{ robot }}"
+          sequence:
+            - action: input_number.set_value
+              target:
+                entity_id: input_number.robot_curtains_position
+              data:
+                value: "{{ [target, states('input_number.robot_curtains_position') | int(0)] | max }}"
+        - conditions: "{{ target == 100 }}"
+          sequence:
+            - action: script.curtains_open
+      default:
+        - action: cover.set_cover_position
+          target:
+            entity_id: cover.bedroom_curtains_local
+          data:
+            position: "{{ target }}"
+    # A level at the same time must not find them still closed
+    - wait_template: "{{ not is_state('cover.bedroom_curtains_local', 'closed') }}"
+      timeout: "00:00:30"
+
+# An input without initial starts at its minimum or off, so the first start sets the levels once
+- id: repo_curtains_alarm_first_values
+  alias: "Curtains: first levels at the alarm"
+  triggers:
+    - trigger: homeassistant
+      event: start
+  conditions:
+    - condition: state
+      entity_id: input_boolean.curtains_alarm_levels_ready
+      state: "off"
+  actions:
+    - repeat:
+        for_each:
+          - {level: 1, minutes: 0, position: 10, enabled: true}
+          - {level: 2, minutes: 10, position: 100, enabled: true}
+          - {level: 3, minutes: 20, position: 100, enabled: false}
+        sequence:
+          - action: input_number.set_value
+            target:
+              entity_id: "input_number.curtains_alarm_level_{{ repeat.item.level }}_minutes"
+            data:
+              value: "{{ repeat.item.minutes }}"
+          - action: input_number.set_value
+            target:
+              entity_id: "input_number.curtains_alarm_level_{{ repeat.item.level }}_position"
+            data:
+              value: "{{ repeat.item.position }}"
+          - action: "input_boolean.turn_{{ 'on' if repeat.item.enabled else 'off' }}"
+            target:
+              entity_id: "input_boolean.curtains_alarm_level_{{ repeat.item.level }}"
+    - action: input_boolean.turn_on
+      target:
+        entity_id: input_boolean.curtains_alarm_levels_ready
 
 - id: repo_blinds_close_evening
   alias: "Blinds: evening close"

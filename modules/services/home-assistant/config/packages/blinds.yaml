@@ -3,7 +3,7 @@
 # before the next close. The evening close, the morning open (automations/blinds.yaml), the robot vacuum's move
 # (automations/robot_blinds.yaml) and "жалюзи" by voice (script.blinds_by_time) all go by it
 input_boolean:
-  # Opens the bedroom curtains in two steps at the first phone alarm (automations/blinds.yaml). Off by default
+  # Opens the bedroom curtains in up to three levels around the first phone alarm (packages/curtains_alarm.yaml). Off by default
   curtains_open_at_alarm:
     name: Curtains open at the alarm
     icon: mdi:alarm

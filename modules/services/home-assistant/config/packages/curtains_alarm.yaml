@@ -1,0 +1,132 @@
+# "Curtains at the alarm" (automations/blinds.yaml, on or off with input_boolean.curtains_open_at_alarm): up to three
+# levels around the day's first phone alarm, each with an on/off, the minutes before (-) or after the alarm and how far
+# the bedroom curtains open. Set on the Schedule tab. No initial, so HA keeps what is set there. The first start sets
+# 10 % at the alarm, 100 % 10 min later, and a third level that is off
+input_boolean:
+  curtains_alarm_levels_ready:
+    name: Curtain alarm levels set up
+    icon: mdi:check
+  curtains_alarm_level_1:
+    name: Curtains at the alarm, level 1
+    icon: mdi:alarm
+  curtains_alarm_level_2:
+    name: Curtains at the alarm, level 2
+    icon: mdi:alarm
+  curtains_alarm_level_3:
+    name: Curtains at the alarm, level 3
+    icon: mdi:alarm
+
+input_number:
+  curtains_alarm_level_1_minutes:
+    name: Curtains level 1, minutes from the alarm
+    icon: mdi:clock-start
+    min: -120
+    max: 120
+    step: 5
+    unit_of_measurement: min
+  curtains_alarm_level_1_position:
+    name: Curtains level 1, open
+    icon: mdi:curtains
+    min: 5
+    max: 100
+    step: 5
+    unit_of_measurement: "%"
+  curtains_alarm_level_2_minutes:
+    name: Curtains level 2, minutes from the alarm
+    icon: mdi:clock-start
+    min: -120
+    max: 120
+    step: 5
+    unit_of_measurement: min
+  curtains_alarm_level_2_position:
+    name: Curtains level 2, open
+    icon: mdi:curtains
+    min: 5
+    max: 100
+    step: 5
+    unit_of_measurement: "%"
+  curtains_alarm_level_3_minutes:
+    name: Curtains level 3, minutes from the alarm
+    icon: mdi:clock-start
+    min: -120
+    max: 120
+    step: 5
+    unit_of_measurement: min
+  curtains_alarm_level_3_position:
+    name: Curtains level 3, open
+    icon: mdi:curtains
+    min: 5
+    max: 100
+    step: 5
+    unit_of_measurement: "%"
+
+input_text:
+  # The day of the last level that ran, with "opening" when it found the curtains closed, else "skipped"
+  curtains_alarm_day:
+    name: Curtains at the alarm, last day
+    icon: mdi:calendar-check
+
+template:
+  # Today's first phone alarm between 06:00 and 14:00. The phone reports only its next alarm and moves on as soon as one
+  # rings (up to 1 s early, so 5 s of margin), so an alarm that rang is kept until midnight and later ones don't count.
+  # The phone is "unavailable" both without an alarm and right after an HA start: only a change to it from a real alarm
+  # means that the alarm was turned off
+  - triggers:
+      - trigger: state
+        entity_id: sensor.pixel_7_next_alarm
+        id: phone
+      - trigger: time
+        at: "00:00:00"
+      - trigger: homeassistant
+        event: start
+      - trigger: event
+        event_type: event_template_reloaded
+    sensor:
+      - name: First alarm today
+        unique_id: repo_first_alarm_today
+        default_entity_id: sensor.first_alarm_today
+        icon: mdi:alarm
+        device_class: timestamp
+        state: >-
+          {% set phone = states('sensor.pixel_7_next_alarm') %}
+          {% set alarm = as_datetime(phone, none) %}
+          {% set alarm = as_local(alarm) if alarm else none %}
+          {% set current = as_datetime(this.state, none) %}
+          {% set current = as_local(current) if current else none %}
+          {% set current = current if current is not none and current.date() == now().date() else none %}
+          {% set turned_off = trigger.id == 'phone' and trigger.from_state is not none
+             and as_datetime(trigger.from_state.state, none) is not none %}
+          {% if current is not none and (current <= now() + timedelta(seconds=5) or (alarm is none and not turned_off)) %}
+            {{ current.isoformat() }}
+          {% elif alarm is not none and alarm.date() == now().date() and '06:00' <= alarm.strftime('%H:%M') <= '14:00' %}
+            {{ alarm.isoformat() }}
+          {% else %}
+            {{ none }}
+          {% endif %}
+
+  # When each level runs today, unknown without an alarm
+  - sensor:
+      - name: Curtains alarm level 1
+        unique_id: repo_curtains_alarm_level_1
+        default_entity_id: sensor.curtains_alarm_level_1
+        icon: mdi:clock-start
+        device_class: timestamp
+        state: >-
+          {% set alarm = as_datetime(states('sensor.first_alarm_today'), none) %}
+          {{ (alarm + timedelta(minutes=states('input_number.curtains_alarm_level_1_minutes') | int(0))).isoformat() if alarm else none }}
+      - name: Curtains alarm level 2
+        unique_id: repo_curtains_alarm_level_2
+        default_entity_id: sensor.curtains_alarm_level_2
+        icon: mdi:clock-start
+        device_class: timestamp
+        state: >-
+          {% set alarm = as_datetime(states('sensor.first_alarm_today'), none) %}
+          {{ (alarm + timedelta(minutes=states('input_number.curtains_alarm_level_2_minutes') | int(0))).isoformat() if alarm else none }}
+      - name: Curtains alarm level 3
+        unique_id: repo_curtains_alarm_level_3
+        default_entity_id: sensor.curtains_alarm_level_3
+        icon: mdi:clock-start
+        device_class: timestamp
+        state: >-
+          {% set alarm = as_datetime(states('sensor.first_alarm_today'), none) %}
+          {{ (alarm + timedelta(minutes=states('input_number.curtains_alarm_level_3_minutes') | int(0))).isoformat() if alarm else none }}
