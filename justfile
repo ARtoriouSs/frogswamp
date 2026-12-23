@@ -54,12 +54,15 @@ gen-host-key:
 
 # Build the system locally
 build:
-    nix build .#nixosConfigurations.frogswamp.config.system.build.toplevel -L
+    nix build .#nixosConfigurations.frogswamp.config.system.build.toplevel -L --no-link --print-out-paths
 
-# Show what would change on the server
-diff: build
-    nix copy --to ssh://root@{{host}} ./result
-    ssh root@{{host}} nix store diff-closures /run/current-system "$(readlink -f result)"
+# Show what would change on the server. No ./result link, so the server's system doesn't stay in this computer's store
+diff:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    out="$(nix build .#nixosConfigurations.frogswamp.config.system.build.toplevel -L --no-link --print-out-paths)"
+    nix copy --to ssh://root@{{host}} "$out"
+    ssh root@{{host}} nix store diff-closures /run/current-system "$out"
 
 # Apply the config to the server
 deploy: diff
