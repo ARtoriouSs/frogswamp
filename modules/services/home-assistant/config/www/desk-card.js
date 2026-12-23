@@ -7,15 +7,16 @@
 const STANDING = "binary_sensor.desk_standing";
 const TIMER = "timer.desk_lease";
 const MINUTES = "input_number.desk_up_minutes";
-const ONLINE = "switch.desk_child_lock";
+// Also tells whether the desk is online, it reports nothing else
+const LOCK = "switch.desk_child_lock";
 const SCENES = {
   up: "scene.office_desk_up",
   down: "scene.office_desk_down",
   service: "scene.desk_service_position",
 };
 const LABELS = { up: "Up", down: "Down", service: "Service position" };
-// How far the top is raised in the picture. The real height of the service position isn't known, it is drawn in between
-const RAISED = { down: 0, service: 16, up: 32 };
+// How far the top is raised in the picture. The service position is a bit higher than up
+const RAISED = { down: 0, up: 30, service: 40 };
 
 const clock = (date) => date.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", hour12: false });
 
@@ -53,6 +54,8 @@ class FrogDeskCard extends HTMLElement {
       .head { display: flex; justify-content: space-between; gap: 8px; font-size: 14px; }
       .name { font-weight: 500; color: var(--primary-text-color); }
       .state { color: var(--secondary-text-color); text-align: right; }
+      .lock { display: flex; align-items: center; gap: 4px; margin-top: 4px; font-size: 12px; color: var(--secondary-text-color); --mdc-icon-size: 16px; }
+      .lock.on ha-icon { color: var(--green-color); }
       svg { display: block; width: 100%; max-width: 300px; margin: 8px auto; }
       .top, .leg-upper { transition: transform 4s ease-in-out; }
       .board { fill: var(--primary-color); }
@@ -78,11 +81,12 @@ class FrogDeskCard extends HTMLElement {
       [hidden] { display: none; }
     </style><ha-card class="card">
       <div class="head"><span class="name"></span><span class="state"></span></div>
+      <div class="lock"><ha-icon></ha-icon><span></span></div>
       <svg viewBox="0 0 200 140" aria-hidden="true">
         <line x1="10" x2="190" y1="134" y2="134" class="floor" />
-        <g class="leg-upper"><rect x="47" y="84" width="6" height="46" /><rect x="147" y="84" width="6" height="46" /></g>
+        <g class="leg-upper"><rect x="47" y="84" width="6" height="50" /><rect x="147" y="84" width="6" height="50" /></g>
         <g class="leg-lower">
-          <rect x="44" y="94" width="12" height="36" rx="1" /><rect x="144" y="94" width="12" height="36" rx="1" />
+          <rect x="44" y="92" width="12" height="38" rx="1" /><rect x="144" y="92" width="12" height="38" rx="1" />
           <rect x="34" y="129" width="32" height="5" rx="2" /><rect x="134" y="129" width="32" height="5" rx="2" />
         </g>
         <g class="top">
@@ -133,13 +137,20 @@ class FrogDeskCard extends HTMLElement {
     const position = this.position();
     const timer = states[TIMER];
     const leased = timer?.state === "active";
-    const offline = !states[ONLINE] || states[ONLINE].state === "unavailable";
+    const offline = !states[LOCK] || states[LOCK].state === "unavailable";
     const minutes = Math.round(Number(states[MINUTES]?.state) || 0);
 
     const shift = `translateY(${-RAISED[position]}px)`;
     root.querySelector(".top").style.transform = shift;
     root.querySelector(".leg-upper").style.transform = shift;
     root.querySelector(".card").classList.toggle("offline", offline);
+
+    const locked = states[LOCK]?.state === "on";
+    const lock = root.querySelector(".lock");
+    lock.hidden = offline;
+    lock.classList.toggle("on", locked);
+    lock.querySelector("ha-icon").setAttribute("icon", locked ? "mdi:lock" : "mdi:lock-open-variant");
+    lock.querySelector("span").textContent = locked ? "Child lock on" : "Child lock off";
 
     const parts = [LABELS[position]];
     if (leased) parts.push(`down at ${clock(new Date(timer.attributes.finishes_at))}`);
