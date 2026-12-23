@@ -221,11 +221,22 @@ def test_profile_angle_grows_off_axis():
     assert sun(20, 315, "day")["profile"] == 36.1
 
 
-def test_tv_slats_cross_the_rays_without_shutting():
-    # across the rays: -56, nearest -58
-    assert sun(34, 255, "tv")["target"] == 1
-    # low sun: as far as it goes short of shut
-    assert sun(2, 255, "tv")["target"] == 1
+def test_high_sun_stops_4_steps_above_default_open():
+    for elevation in (45, 60, 80):
+        assert sun(elevation, 255, "day")["target"] == 13
+
+
+def test_tv_slats_stop_4_steps_below_default_open():
+    # across the rays would be nearly shut (1)
+    assert sun(34, 255, "tv")["target"] == 5
+    assert sun(2, 255, "tv")["target"] == 5
+
+
+def test_sun_target_stays_within_4_steps():
+    for mode in ("day", "tv"):
+        for elevation in range(1, 90):
+            for azimuth in range(170, 341, 10):
+                assert 5 <= sun(elevation, azimuth, mode)["target"] <= 13
 
 
 def test_slat_degrees():

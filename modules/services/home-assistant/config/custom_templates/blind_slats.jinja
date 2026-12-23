@@ -9,6 +9,8 @@
 {%- set FULL_STEP = 2 -%}
 {%- set SLACK_STEP = 1 -%}
 {%- set DEFAULT_OPEN = 9 -%}
+{#- How far from the default open the sun may turn the slats, in half-steps -#}
+{%- set SUN_REACH = 4 -%}
 {%- set SATURATE_PRESSES = 10 -%}
 {#- The motor's step setting (dp 109, 1–10) FULL_STEP and SLACK_STEP were measured at -#}
 {%- set STEP_SETTING = 4 -%}
@@ -259,10 +261,10 @@
 {%- endif -%}
 {%- endmacro -%}
 
-{#- The half-step whose tilt is nearest `degrees`, never shut at either end -#}
+{#- The half-step whose tilt is nearest `degrees`, at most SUN_REACH from the default open -#}
 {%- macro _nearest(degrees) -%}
 {%- set best = namespace(angle=DEFAULT_OPEN, miss=999) -%}
-{%- for angle in range(1, SLAT_RANGE) -%}
+{%- for angle in range(DEFAULT_OPEN - SUN_REACH, DEFAULT_OPEN + SUN_REACH + 1) -%}
   {%- set miss = (SLAT_DEGREES[angle] - degrees) | abs -%}
   {%- if miss < best.miss -%}
     {%- set best.angle = angle -%}
@@ -273,7 +275,7 @@
 {%- endmacro -%}
 
 {#- Slat target for the sun: `mode` day lets in as much sun as it can (slats along the rays), tv as little as it can
-    without shutting them (slats across the rays), night shuts them at 0 like Close. The sun only
+    (slats across the rays), both at most SUN_REACH from the default open, night shuts them at 0 like Close. The sun only
     shines in while it is up and less than 90° either side of where the window looks; then the slats follow its
     height in the window's own vertical plane (the profile angle). Without direct sun: the default open -#}
 {%- macro sun_slats(elevation, azimuth, mode, window_azimuth=WINDOW_AZIMUTH) -%}

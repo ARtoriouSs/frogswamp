@@ -210,8 +210,8 @@ template:
         attributes:
           cloud_coverage: "{{ state_attr('weather.forecast_home_assistant', 'cloud_coverage') }}"
 
-  # Where the sun wants the slats: as much sun as they let in by blinds day, as little as they let in without
-  # shutting in TV mode, shut at 0 at blinds night like Close (sun_slats in blind_slats.jinja)
+  # Where the sun wants the slats: as much sun as possible by blinds day, as little as possible in TV mode, both at
+  # most 4 from the default open (5 to 13), shut at 0 at blinds night like Close (sun_slats in blind_slats.jinja)
   - sensor:
       - name: Blinds sun slats
         unique_id: repo_blinds_sun_slats
