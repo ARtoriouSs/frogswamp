@@ -55,7 +55,7 @@ DHCP reservations (router → DHCP → static leases), so HA finds these devices
 |---|---|---|---|---|
 | Yeelight Cube Matrix (office) | `192.168.101.121` | `c0:4e:30:ee:72:54` | not Tuya | Needed: the integration reaches it by IP, and the lamp has no static IP setting |
 | Twinkly lights (living room) | `192.168.101.143` | `90:38:0c:65:4f:58` | not Tuya | Needed: the integration reaches it by IP, and the Twinkly app has no static IP setting |
-| Management PC (wired) | `192.168.101.127` | `9c:6b:00:b7:6a:6a` | not Tuya | Can move: a static IP on the PC (e.g. `.27`), then the ping in `packages/uptime.yaml` |
+| Management PC (wired) | `192.168.101.127` | `fc:9d:05:05:f4:1b` | not Tuya | Can move: a static IP on the PC (e.g. `.27`), then the ping in `packages/uptime.yaml` |
 | Laptop (Wi-Fi) | `192.168.101.118` | `ac:12:03:2d:5c:a3` | not Tuya | Can move: a static IP in NetworkManager for this Wi-Fi only (e.g. `.18`), then the ping in `packages/uptime.yaml` |
 | PS5 (cable; its Wi-Fi MAC is `c8:4a:a0:23:99:3c`, so on Wi-Fi update this row and the reservation) | `192.168.101.132` | `c8:4a:a0:e6:ad:83` | not Tuya | Can move: Settings → Network → Set Up Internet Connection → Advanced → IP Address Manual (e.g. `.32`), then `ps5-mqtt/default.nix` |
 | HP Tango X printer (office, Wi-Fi), CUPS prints to it for the Telegram bot | `192.168.101.103` | `3c:52:82:ff:84:8a` | not Tuya | Can move: a manual IPv4 in the printer's web page (e.g. `.30`), then `hosts/frogswamp/default.nix` and `homepage.nix` |
@@ -72,7 +72,7 @@ DHCP reservations (router → DHCP → static leases), so HA finds these devices
 
 The router takes only 16 reservations, all used now. 10 devices need one: they have no static IP setting, and an integration reaches them by IP. The desk and the guest towel heat don't need theirs while they are on the Tuya cloud integration, so their slots are the first to free. The other 4 can take a static IP on the device itself, like the plug above. The files in the Reservation column need the new IP
 
-A device that gets a new Wi-Fi module (repair) gets a new MAC: update its row and the reservation.
+A device that gets a new Wi-Fi module (repair), or a PC a new motherboard, gets a new MAC: update its row and the reservation.
 
 ### 1.2 Accounts
 
