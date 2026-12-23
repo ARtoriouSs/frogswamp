@@ -15,6 +15,9 @@ template:
           - scene.office_desk_down
           - scene.desk_service_position
         not_to: [unavailable, unknown]
+      # The scenes come back before this listens for them
+      - trigger: homeassistant
+        event: start
     binary_sensor:
       - name: Desk standing
         unique_id: repo_desk_standing
@@ -24,7 +27,7 @@ template:
           {% set up = as_timestamp(states('scene.office_desk_up'), 0) %}
           {% set down = [as_timestamp(states('scene.office_desk_down'), 0), as_timestamp(states('scene.desk_service_position'), 0)] | max %}
           {% if up <= down %}false
-          {% elif trigger.entity_id == 'scene.office_desk_up' and now().timestamp() - up < 60 %}{{ not is_state('switch.desk_child_lock', 'unavailable') }}
+          {% elif trigger.entity_id | default('') == 'scene.office_desk_up' and now().timestamp() - up < 60 %}{{ not is_state('switch.desk_child_lock', 'unavailable') }}
           {% else %}{{ this.state == 'on' }}{% endif %}
 
   # 8 h on a working day: a Workday day (Poland, Monday to Friday, no public holidays) that isn't a Day off or Vacation.
