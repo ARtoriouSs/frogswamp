@@ -507,6 +507,53 @@ curtains_close:
       target:
         entity_id: cover.bedroom_curtains_local
 
+# The Bedroom curtains button: stops them on the way, else closes them when open and opens them when closed
+curtains_toggle:
+  alias: "Curtains: toggle or stop"
+  icon: mdi:curtains
+  sequence:
+    - choose:
+        - conditions: "{{ is_state('timer.curtains_moving', 'active') }}"
+          sequence:
+            - action: cover.stop_cover
+              target:
+                entity_id: cover.bedroom_curtains_local
+        - conditions: "{{ is_state('cover.bedroom_curtains_local', 'closed') }}"
+          sequence:
+            - action: script.curtains_open
+      default:
+        - action: script.curtains_close
+
+# Called by cover.bedroom_curtains_local before each move (packages/curtains_local.yaml). A run takes about 3.3 s plus
+# 0.08 s per percent, measured from the history, and the timer gets 2 s on top. Nothing to do when they are there already
+curtains_run_started:
+  alias: "Curtains: run started"
+  icon: mdi:timer-outline
+  mode: queued
+  fields:
+    target:
+      description: How far open they go, percent
+      required: true
+      example: 100
+  variables:
+    moving: "{{ is_state('timer.curtains_moving', 'active') }}"
+    # On the way the last known position is old, so this counts a full run
+    distance: >-
+      {{ 100 if moving else (target | int - state_attr('cover.bedroom_curtains_local', 'current_position') | int(50)) | abs }}
+  sequence:
+    - if: "{{ distance > 2 }}"
+      then:
+        - action: input_number.set_value
+          target:
+            entity_id: input_number.curtains_target
+          data:
+            value: "{{ target | int }}"
+        - action: timer.start
+          target:
+            entity_id: timer.curtains_moving
+          data:
+            duration: "{{ (5.3 + distance * 0.08) | round(0, 'ceil') | int }}"
+
 # The hot plate taken in from the balcony after the coals (automations/blinds.yaml): the balcony window opened and
 # closed, Done on the reminder push or a "готово" reply to it in Telegram. The reminders stop and their push goes
 # off the phones, the balcony door lease ends and the door blind takes the middle blind's state. Only while the

@@ -37,6 +37,23 @@
       else:
         - action: script.curtains_close
 
+# The curtains report a new position only when they stop (packages/curtains_local.yaml)
+- id: repo_curtains_run_ended
+  alias: "Curtains: run ended"
+  triggers:
+    - trigger: state
+      entity_id: cover.curtains_local
+      attribute: current_position
+  conditions:
+    - condition: state
+      entity_id: timer.curtains_moving
+      state: active
+    - "{{ state_attr('cover.curtains_local', 'current_position') is number }}"
+  actions:
+    - action: timer.cancel
+      target:
+        entity_id: timer.curtains_moving
+
 # At the curtains open time (Times on the Schedules tab, 15:00 by default). Only on days the evening close comes
 # after it, so they don't open after it
 - id: repo_curtains_open_afternoon

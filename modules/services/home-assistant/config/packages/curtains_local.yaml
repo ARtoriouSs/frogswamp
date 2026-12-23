@@ -1,14 +1,35 @@
 # The bedroom curtains through Tuya Local. With the motor's "reverse" setting on, its config reads the
 # position upside down: cover.curtains_local shows 100 when the curtains are closed. Its open and close
 # commands are right. This cover turns the position round; automations and the dashboard use this one.
+# The motor reports its position only when it stops (a full run takes about 11 s) and never says that it moves, so
+# timer.curtains_moving stands in for that: every move through this cover starts it (script.curtains_run_started), the
+# new position or a stop ends it (automations/blinds.yaml). Moves from the Tuya app aren't seen
 # Part of the Tuya Local migration (docs/superpowers/plans/2026-10-31-tuya-local-migration.md)
+timer:
+  curtains_moving:
+    name: Curtains moving
+    icon: mdi:curtains
+    duration: "00:00:14"
+
+input_number:
+  # Where the run in progress goes, for the curtains card
+  curtains_target:
+    name: Curtains target
+    icon: mdi:curtains
+    min: 0
+    max: 100
+    step: 1
+    unit_of_measurement: "%"
+    mode: box
+
 template:
   - cover:
       - name: Bedroom curtains (local)
         unique_id: repo_bedroom_curtains_local
         default_entity_id: cover.bedroom_curtains_local
         device_class: curtain
-        availability: "{{ has_value('cover.curtains_local') }}"
+        # Not has_value: part-way the motor's own state is unknown, with a good position
+        availability: "{{ state_attr('cover.curtains_local', 'current_position') is number }}"
         # The motor stops at 99 or 1, not at the end. Without the snap a closed curtain reads 1 % and counts as open,
         # so the toggle shows Open and its tap sends a close that does nothing
         position: >-
@@ -18,18 +39,30 @@ template:
             {{ 0 if q <= 3 else 100 if q >= 97 else q }}
           {% else %}none{% endif %}
         open_cover:
+          - action: script.curtains_run_started
+            data:
+              target: 100
           - action: cover.open_cover
             target:
               entity_id: cover.curtains_local
         close_cover:
+          - action: script.curtains_run_started
+            data:
+              target: 0
           - action: cover.close_cover
             target:
               entity_id: cover.curtains_local
         stop_cover:
+          - action: timer.cancel
+            target:
+              entity_id: timer.curtains_moving
           - action: cover.stop_cover
             target:
               entity_id: cover.curtains_local
         set_cover_position:
+          - action: script.curtains_run_started
+            data:
+              target: "{{ position }}"
           - action: cover.set_cover_position
             target:
               entity_id: cover.curtains_local

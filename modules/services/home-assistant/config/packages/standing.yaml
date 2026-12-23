@@ -3,28 +3,29 @@
 # scene.desk_service_position):
 # - up starts standing, but only while the desk is online, else it didn't move
 # - down and the service position end it, online or not. The desk going offline in between changes nothing
+# - a reload of Tuya or an HA restart brings the scenes back with their old times. Those aren't new commands: standing
+#   stays as it was, but ends if up isn't the last of them
 # Moves with the desk's own buttons or the Tuya app are not seen
 template:
   - triggers:
-      # A scene's state is the time it was last run; leaving out unavailable skips HA restarts
-      - trigger: state
-        entity_id: scene.office_desk_up
-        not_from: [unavailable, unknown]
-        not_to: [unavailable, unknown]
-        id: up
+      # A scene's state is the time it was last run
       - trigger: state
         entity_id:
+          - scene.office_desk_up
           - scene.office_desk_down
           - scene.desk_service_position
-        not_from: [unavailable, unknown]
         not_to: [unavailable, unknown]
-        id: down
     binary_sensor:
       - name: Desk standing
         unique_id: repo_desk_standing
         default_entity_id: binary_sensor.desk_standing
         icon: mdi:human-handsup
-        state: "{{ trigger.id == 'up' and not is_state('switch.desk_child_lock', 'unavailable') }}"
+        state: >-
+          {% set up = as_timestamp(states('scene.office_desk_up'), 0) %}
+          {% set down = [as_timestamp(states('scene.office_desk_down'), 0), as_timestamp(states('scene.desk_service_position'), 0)] | max %}
+          {% if up <= down %}false
+          {% elif trigger.entity_id == 'scene.office_desk_up' and now().timestamp() - up < 60 %}{{ not is_state('switch.desk_child_lock', 'unavailable') }}
+          {% else %}{{ this.state == 'on' }}{% endif %}
 
   # 8 h on a working day: a Workday day (Poland, Monday to Friday, no public holidays) that isn't a Day off or Vacation.
   # The daily mean goes to the long-term statistics, so past goals stay after the 31-day history is gone

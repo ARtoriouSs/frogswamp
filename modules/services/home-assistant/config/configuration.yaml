@@ -101,6 +101,8 @@ frontend:
     - /local/frogswamp/car-log-card.js?v=2
     - /local/frogswamp/calendar-resize.js
     - /local/frogswamp/blinds-card.js?v=6
+    - /local/frogswamp/curtains-card.js?v=1
+    - /local/frogswamp/desk-card.js?v=1
     - /local/frogswamp/coffee-history.js?v=1
     - /local/frogswamp/slider-card.js?v=1
     - /local/frogswamp/daily-chart.js?v=48

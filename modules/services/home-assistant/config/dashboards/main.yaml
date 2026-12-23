@@ -843,19 +843,6 @@ card_templates:
       {% from 'room_temperature.jinja' import room_sensor_names %}
       {{- 'Unavailable' if states(entity) in ['unavailable', 'unknown'] else states(entity) ~ ' °C' }}
       {%- if entity.startswith('sensor.room_temperature_') %} · {{ room_sensor_names(entity[24:]) }}{% endif %}
-  # A blind or curtain with open and close buttons (Light & media tab)
-  - <<: &cover_base
-      type: custom:mushroom-template-card
-      # Tuya Local only knows open and closed at the end positions, in between it is unknown:
-      # shown as half-open and counted as open
-      secondary: >-
-        {{ 'Half-open' if is_state(entity, 'unknown') else states(entity) | capitalize }}{{ ' · ' ~ state_attr(entity, 'current_position') ~ ' %' if state_attr(entity, 'current_position') is not none }}
-      color: "{{ 'amber' if states(entity) in ['open', 'unknown'] else 'disabled' }}"
-      features_position: inline
-      features:
-        - type: cover-open-close
-      tap_action:
-        action: more-info
   # A pop-up opener without state, so it does not look like an on/off button
   - <<: &remote_popup_button_base
       type: custom:mushroom-template-card
@@ -1034,18 +1021,21 @@ views:
               perform_action: script.turn_on
               target:
                 entity_id: script.blinds_slats_close
-          - &remote_toggle
-            type: custom:mushroom-template-card
+          # Stops the curtains on the way (packages/curtains_local.yaml), else toggles them
+          - type: custom:mushroom-template-card
             vertical: true
             tap_action:
-              action: toggle
+              action: perform-action
+              perform_action: script.curtains_toggle
             hold_action:
               action: more-info
-            entity: switch.bedroom_curtains_toggle
-            primary: Bedroom curtains
-            secondary: "{{ 'Closed' if is_state(entity, 'on') else 'Open' }}"
-            icon: "{{ 'mdi:curtains-closed' if is_state(entity, 'on') else 'mdi:curtains' }}"
-            color: "{{ 'deep-purple' if is_state(entity, 'on') else 'amber' }}"
+            entity: cover.bedroom_curtains_local
+            primary: "{{ 'Stop' if is_state('timer.curtains_moving', 'active') else 'Bedroom curtains' }}"
+            secondary: >-
+              {% if is_state('timer.curtains_moving', 'active') %}{{ 'Closing' if states('input_number.curtains_target') | float(0) < state_attr(entity, 'current_position') | float(0) else 'Opening' }}
+              {% else %}{{ states(entity) | capitalize }}{% endif %}
+            icon: "{{ 'mdi:stop' if is_state('timer.curtains_moving', 'active') else 'mdi:curtains-closed' if is_state(entity, 'closed') else 'mdi:curtains' }}"
+            color: "{{ 'blue' if is_state('timer.curtains_moving', 'active') else 'deep-purple' if is_state(entity, 'closed') else 'amber' }}"
             grid_options:
               columns: 6
               rows: 2
@@ -4037,25 +4027,11 @@ views:
             cards:
               - type: vertical-stack
                 cards:
-                  - &curtains_cover
-                    <<: *cover_base
-                    entity: cover.bedroom_curtains_local
-                    primary: Curtains
-                    icon: mdi:curtains
-                  # The bedroom curtains' toggle: closes them when open, opens them when closed
-                  - type: custom:mushroom-template-card
-                    tap_action:
-                      action: toggle
-                    hold_action:
-                      action: more-info
-                    entity: switch.bedroom_curtains_toggle
-                    primary: Toggle curtains
-                    secondary: "{{ 'Closed' if is_state(entity, 'on') else 'Open' }}"
-                    icon: "{{ 'mdi:curtains-closed' if is_state(entity, 'on') else 'mdi:curtains' }}"
-                    color: "{{ 'deep-purple' if is_state(entity, 'on') else 'amber' }}"
-                    grid_options:
-                      columns: 12
-                      rows: 1
+                  # Drawn from the cover position, on the way from an estimate (packages/curtains_local.yaml)
+                  - type: custom:frog-curtains-card
+                    cover: cover.bedroom_curtains_local
+                    timer: timer.curtains_moving
+                    target: input_number.curtains_target
                   - type: custom:expander-card
                     storage-id: light_curtains_automations
                     expanded: false
@@ -6025,79 +6001,9 @@ views:
                   - type: heading
                     heading: Controls
                     heading_style: subtitle
-                  - type: grid
-                    columns: 2
-                    square: false
-                    cards:
-                      # Up, for the lease picked with the arrows (10 min steps, none by default; script.desk_up_for).
-                      # A hold ends a running lease, the desk stays up
-                      - &desk_up
-                        type: custom:bubble-card
-                        card_type: button
-                        button_type: state
-                        entity: sensor.desk_up_lease
-                        name: Desk up
-                        icon: mdi:arrow-up-bold
-                        show_state: true
-                        button_action:
-                          tap_action:
-                            action: perform-action
-                            perform_action: script.desk_up_for
-                          hold_action:
-                            action: perform-action
-                            perform_action: script.desk_lease_cancel
-                        tap_action:
-                          action: perform-action
-                          perform_action: script.desk_up_for
-                        sub_button:
-                          - icon: mdi:chevron-left
-                            tap_action:
-                              action: perform-action
-                              perform_action: input_number.decrement
-                              target:
-                                entity_id: input_number.desk_up_minutes
-                          - icon: mdi:chevron-right
-                            tap_action:
-                              action: perform-action
-                              perform_action: input_number.increment
-                              target:
-                                entity_id: input_number.desk_up_minutes
-                        styles: |
-                          .bubble-icon { color: var(--indigo-color) !important; }
-                        grid_options:
-                          columns: 6
-                          rows: 1
-                      - &desk_down
-                        <<: *run_base
-                        hold_action:
-                          action: more-info
-                        entity: script.desk_down
-                        primary: Desk down
-                        icon: mdi:arrow-down-bold
-                        color: blue
-                        tap_action:
-                          action: perform-action
-                          perform_action: script.turn_on
-                          target:
-                            entity_id: script.desk_down
-                        grid_options:
-                          columns: 6
-                          rows: 1
-                  - <<: *run_base
-                    hold_action:
-                      action: more-info
-                    entity: script.desk_service
-                    primary: Service position
-                    icon: mdi:wrench
-                    color: blue
-                    tap_action:
-                      action: perform-action
-                      perform_action: script.turn_on
-                      target:
-                        entity_id: script.desk_service
-                    grid_options:
-                      columns: 6
-                      rows: 1
+                  # Drawn from HA's own commands (packages/standing.yaml). Up runs for the lease picked with − and +
+                  # (10 min steps, none by default; script.desk_up_for), End lease leaves the desk up
+                  - type: custom:frog-desk-card
                   # The desk ignores its buttons while on
                   - <<: *toggle_base
                     hold_action: *toggle_hold_action
