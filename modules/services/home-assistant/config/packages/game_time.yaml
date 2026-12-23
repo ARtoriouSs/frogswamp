@@ -19,5 +19,9 @@ script:
           - action: input_boolean.turn_off
             target:
               entity_id: input_boolean.game_time
+        # First, as script.game_mode stops with an error when the PS5 is fully off
         else:
+          - action: input_boolean.turn_on
+            target:
+              entity_id: input_boolean.game_time
           - action: script.game_mode

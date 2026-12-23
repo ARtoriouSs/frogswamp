@@ -2032,11 +2032,13 @@ views:
                     grid_options:
                       columns: 12
                       rows: 1
-                    tap_action:
+                    tap_action: &game_time_tap
                       action: perform-action
                       perform_action: script.turn_on
                       target:
                         entity_id: script.game_time_toggle
+                    # Without it a tap on the icon only toggles the entity and skips the script
+                    icon_tap_action: *game_time_tap
 
       - type: grid
         cards:

@@ -38,7 +38,7 @@ HA reads the calendar through **Remote Calendar**, added in the UI with the cale
 
 **TV LED** (`switch.living_room_tv_led_relay`): the TV turning on in any way, TV mode or Game time turns it on (`automation.tv_led_on_with_tv_mode_or_game_time`, `automations/movie_mode.yaml`). Nothing turns it off: it stays on after the TV, until it is turned off by hand.
 
-**Game time** (`input_boolean.game_time`, `packages/game_time.yaml`, the Game time button on the Light & media tab). Turning it on runs `script.game_mode` (TV and PS5 on); a tap while it's on turns it off. It turns off by itself when the PS5 goes offline after it started (`binary_sensor.ps5_online`), or 36 h later if the PS5 never goes offline (`automations/game_time.yaml`).
+**Game time** (`input_boolean.game_time`, `packages/game_time.yaml`, the Game time button on the Light & media tab). Turning it on runs `script.game_mode` (TV and PS5 on), and it turns on even if the PS5 is fully off or not reachable; a tap while it's on turns it off. It turns off by itself when the PS5 goes offline after it started (`binary_sensor.ps5_online`), or 36 h later if the PS5 never goes offline (`automations/game_time.yaml`).
 
 
 ## Arm mode
