@@ -3071,15 +3071,21 @@ views:
                         grid_options:
                           columns: 6
                           rows: 1
+                      # A tap on the card sets the limit, a tap on the icon turns the automation on or off
                       - <<: *bubble_slider_base
                         entity: input_number.master_bathroom_fan_humidity
                         state_content: state
                         name: Fan over
                         icon: mdi:water-percent
+                        tap_to_slide: true
                         styles: |
                           .bubble-range-fill { background: var(--light-blue-color) !important; }
+                          .bubble-icon { color: ${hass.states['automation.master_bathroom_fan_on_when_humid']?.state === 'on' ? 'var(--green-color)' : 'var(--disabled-text-color)'} !important; }
                         tap_action:
-                          action: more-info
+                          action: perform-action
+                          perform_action: automation.toggle
+                          target:
+                            entity_id: automation.master_bathroom_fan_on_when_humid
                         grid_options:
                           columns: 6
                           rows: 1
