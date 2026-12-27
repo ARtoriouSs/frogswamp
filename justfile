@@ -155,10 +155,10 @@ ha-check:
     cp -r modules/services/home-assistant/config/. "$tmp/"
     cp tests/fixtures/ha-secrets.yaml "$tmp/secrets.yaml"
     cp modules/services/home-assistant/ui-snapshot/{automations,scripts,scenes}.yaml "$tmp/"
-    # The custom integrations set up in YAML: frogswamp_files from the repo (the server mounts it), stubs of the
+    # The custom integrations set up in YAML: frogswamp_files and frogswamp_tree from the repo (the server mounts them), stubs of the
     # Marketplace ones, they exist on the server only
     mkdir -p "$tmp/custom_components"
-    cp -r modules/services/nutrition/frogswamp_files "$tmp/custom_components/"
+    cp -r modules/services/nutrition/frogswamp_files modules/services/twinkly/frogswamp_tree "$tmp/custom_components/"
     cp -r tests/fixtures/ha-custom-components/. "$tmp/custom_components/"
     # homeassistant.media_dirs must exist, the server mounts /srv/media folders there
     media="$(mktemp -d)"; trap 'rm -rf "$tmp" "$media"' EXIT

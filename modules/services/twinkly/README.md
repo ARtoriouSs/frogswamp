@@ -5,9 +5,11 @@
 - **Address:** the string at `192.168.101.143` (`frogswamp.twinkly.host`, a DHCP reservation in the router). A new IP needs this option changed.
 - **API:** HTTP on `127.0.0.1:8133`, for HA's `rest_command` and rest sensor:
   - `GET /status`: what plays now, the lists of effects and events
+  - `GET /layout`: every LED's position, `GET /frames`: the colours on the string now, 12.5 times a second (a byte 1 and RGB per LED, or a single byte 0 while the string isn't streamed to)
   - `POST /effect {"effect": "fire", "speed": 1}`: `off` gives the string back to its own mode
   - `POST /event {"event": "pulse", "color": [255, 0, 0], "duration": 5}`: `"while"` plays until `/event/stop` (1 h at most)
   - `POST /event/stop {"event": "water_leak"}`: ends that event, or any event without a name
+- **Tree card:** `frogswamp_tree/` is a small HA integration that passes `/layout` and `/frames` on to logged-in browsers at `/api/frogswamp/tree/`, for `www/tree-card.js` on the Light & media tab.
 - **Protocol:** not documented by Twinkly, it follows the xled project: a login over HTTP (the token lasts 4 h, renewed before), the mode set to `rt`, then frames over UDP 7777.
 - **State:** `/var/lib/twinkly-stream`: the running effect, its speed and the string's own mode, so they come back after a restart.
 - **Tests:** `test_twinkly_stream.py`, run by `just check` (`tests/twinkly-stream.nix`).

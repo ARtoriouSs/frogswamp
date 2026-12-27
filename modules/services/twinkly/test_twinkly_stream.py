@@ -329,6 +329,42 @@ def test_http_api():
     server.shutdown()
 
 
+def test_the_tree_card_gets_positions_and_live_frames():
+    player = ts.Player(FakeDevice(count=60))
+    server = ThreadingHTTPServer(("127.0.0.1", 0), ts.handler_for(player))
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    base = f"http://127.0.0.1:{server.server_port}"
+    # The positions are read from the string even when nothing was streamed yet
+    leds = json.load(urllib.request.urlopen(base + "/layout"))["leds"]
+    assert len(leds) == 60 and all(len(point) == 3 for point in leds)
+    with urllib.request.urlopen(base + "/frames", timeout=5) as stream:
+        assert stream.read(1) == b"\x00"
+        player.set_effect("rainbow")
+        player.step()
+        message = stream.read(181)
+        while message[0] == 0:
+            message = message[1:] + stream.read(1)
+        assert message == b"\x01" + ts.frame_bytes(player.device.frames[-1])
+    player.set_effect("off")
+    player.step()
+    assert player.shown is None
+    server.shutdown()
+
+
+def test_no_live_frame_after_the_string_is_lost():
+    player = ts.Player(FakeDevice())
+    player.set_effect("fire")
+    player.step()
+    assert player.shown is not None
+
+    def lost(colors):
+        raise OSError("unreachable")
+
+    player.device.send = lost
+    player.step()
+    assert player.shown is None
+
+
 def test_new_year_fills_a_tenth_more_every_second_then_pulses_then_fireworks():
     layout = ts.Layout(ts.clean_layout(cone(200)))
     state = {"duration": 75}

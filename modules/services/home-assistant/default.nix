@@ -82,6 +82,7 @@ in
           "/var/lib/nutrition-sync/www:/nutrition:ro"
           "${../nutrition/frogswamp_files}:/config/custom_components/frogswamp_files:ro"
         ]
+        ++ lib.optional config.frogswamp.twinkly.enable "${../twinkly/frogswamp_tree}:/config/custom_components/frogswamp_tree:ro"
         # a static binary, so the file alone is enough
         ++ lib.optional cfg.speedtest "${pkgs.ookla-speedtest}/bin/speedtest:/usr/local/bin/speedtest:ro"
         ++ lib.optional cfg.cubematrix.enable "${./config/cubematrix}:/config/cubematrix:ro"

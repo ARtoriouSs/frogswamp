@@ -5204,24 +5204,31 @@ views:
                     columns: 2
                     square: false
                     cards:
-                      # Movie and Playlist play what was applied in the Twinkly app before
-                      - &twinkly_mode
-                        type: custom:mushroom-template-card
-                        entity: select.living_room_twinkly_654f59_mode
-                        primary: Mode
-                        secondary: "{{ states(entity) | capitalize }}"
-                        icon: mdi:animation-play
-                        color: yellow
-                        features_position: bottom
-                        features:
-                          - type: select-options
-                        grid_options:
-                          columns: 6
-                          rows: 2
-                        tap_action:
-                          action: more-info
-                      # Live effects from the twinkly-stream service (packages/twinkly.yaml), Off gives the string back to its Mode
-                      - *twinkly_effect
+                      # The tree's LEDs live, see www/tree-card.js. A drag turns it, a tap opens the effects
+                      - type: custom:frog-tree-card
+                        entity: light.living_room_twinkly_654f59
+                        effect: input_select.twinkly_effect
+                        mode: select.living_room_twinkly_654f59_mode
+                      - type: vertical-stack
+                        cards:
+                          # Movie and Playlist play what was applied in the Twinkly app before
+                          - &twinkly_mode
+                            type: custom:mushroom-template-card
+                            entity: select.living_room_twinkly_654f59_mode
+                            primary: Mode
+                            secondary: "{{ states(entity) | capitalize }}"
+                            icon: mdi:animation-play
+                            color: yellow
+                            features_position: bottom
+                            features:
+                              - type: select-options
+                            grid_options:
+                              columns: 6
+                              rows: 2
+                            tap_action:
+                              action: more-info
+                          # Live effects from the twinkly-stream service (packages/twinkly.yaml), Off gives the string back to its Mode
+                          - *twinkly_effect
                   # The light's brightness and the effect speed on the next line
                   - *twinkly
                   - *twinkly_speed

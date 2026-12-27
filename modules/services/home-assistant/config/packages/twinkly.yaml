@@ -111,6 +111,9 @@ input_number:
     <<: *twinkly_rotation_speed
     name: Twinkly rotation speed Scanner
 
+# The tree card's way to the service (modules/services/twinkly/frogswamp_tree, www/tree-card.js)
+frogswamp_tree:
+
 rest:
   - resource: http://127.0.0.1:8133/status
     scan_interval: 10

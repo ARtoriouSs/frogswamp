@@ -6,6 +6,8 @@ Two kinds: a continuous effect that loops until it is changed, and a short event
 
 HTTP API on localhost, for HA's rest_command and rest sensor:
   GET  /status                                   what plays now, the lists of effects and events
+  GET  /layout                                   every LED's position, for the tree card
+  GET  /frames                                   what the string shows, live, until the reader leaves (Handler.frames)
   POST /effect {"effect": "fire", "speed": 1}    "off" gives the string back to its own mode
   POST /event  {"event": "pulse", "color": [255, 0, 0], "duration": 5}   "while" plays until /event/stop (1 h at most)
   POST /event/stop {"event": "water_leak"}           ends that event now, or any event without a name
@@ -46,6 +48,9 @@ EVENT_LEAD = 2
 # in again on its 30 s poll, and our frames are dropped until we log in again, which this read does on its 401.
 # It also sees the Twinkly app or the Mode picker taking the string back
 MODE_CHECK = 1
+# The tree card's frames a second, and how often it hears that nothing is streamed
+WATCH_FPS = 12.5
+WATCH_IDLE = 1
 
 
 # ---------- layout ----------
@@ -703,6 +708,8 @@ class Player:
         self.saved_mode = None
         self.streaming = False
         self.error = None
+        # The frame on the string now, None while it plays its own mode
+        self.shown = None
         self.effect_state = {}
         self.clock = 0.0
         self.last_check = 0.0
@@ -782,15 +789,19 @@ class Player:
         now = time.monotonic() if now is None else now
         return self.effect != "off" or (self.event is not None and now >= self.event["start"] - EVENT_LEAD)
 
+    def load_layout(self):
+        if self.layout is None:
+            self.layout = Layout(clean_layout(self.device.layout()))
+            log.info("layout: %d LEDs", self.layout.count)
+        return self.layout
+
     def start_stream(self):
         mode = self.device.mode()
         if mode != "rt":
             self.saved_mode = mode
             with self.lock:
                 self.save()
-        if self.layout is None:
-            self.layout = Layout(clean_layout(self.device.layout()))
-            log.info("layout: %d LEDs", self.layout.count)
+        self.load_layout()
         self.device.set_mode("rt")
         self.streaming = True
         self.last_check = time.monotonic()
@@ -798,6 +809,7 @@ class Player:
 
     def stop_stream(self):
         self.streaming = False
+        self.shown = None
         mode = self.saved_mode or "movie"
         self.device.set_mode(mode)
         self.saved_mode = None
@@ -817,6 +829,7 @@ class Player:
             self.effect = "off"
             self.event = None
             self.streaming = False
+            self.shown = None
             self.saved_mode = None
             self.save()
         return False
@@ -856,12 +869,15 @@ class Player:
                 self.start_stream()
             if not self.check_mode():
                 return None
-            self.device.send(self.frame(time.monotonic()))
+            colors = self.frame(time.monotonic())
+            self.device.send(colors)
+            self.shown = colors
             self.error = None
             return 1 / FPS
         # streaming stays as it is: the next turn goes on, or gives the mode back if the effect was turned off
         except (OSError, urllib.error.URLError, KeyError, ValueError) as error:
             self.error = str(error)
+            self.shown = None
             log.warning("twinkly: %s", error)
             return 10
 
@@ -892,8 +908,36 @@ def handler_for(player):
         def do_GET(self):
             if self.path == "/status":
                 self.reply(200, player.status())
+            elif self.path == "/layout":
+                try:
+                    self.reply(200, {"leds": [[round(v, 3) for v in point] for point in player.load_layout().xyz]})
+                except (OSError, KeyError, ValueError) as error:
+                    self.reply(503, {"error": str(error)})
+            elif self.path == "/frames":
+                self.frames()
             else:
                 self.reply(404, {"error": "not found"})
+
+        def frames(self):
+            """One message per frame: a byte 1 and RGB for every LED, or a single byte 0 while the string plays its
+            own mode or is off"""
+            self.send_response(200)
+            self.send_header("Content-Type", "application/octet-stream")
+            self.end_headers()
+            self.connection.settimeout(10)
+            idle_sent = None
+            try:
+                while True:
+                    now, colors = time.monotonic(), player.shown
+                    if colors is not None:
+                        self.wfile.write(b"\x01" + frame_bytes(colors))
+                        idle_sent = None
+                    elif idle_sent is None or now - idle_sent >= WATCH_IDLE:
+                        self.wfile.write(b"\x00")
+                        idle_sent = now
+                    time.sleep(1 / WATCH_FPS)
+            except OSError:
+                self.close_connection = True
 
         def do_POST(self):
             try:
