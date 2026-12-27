@@ -11,8 +11,9 @@ from homeassistant.components.logbook.processor import EventProcessor
 from homeassistant.components.recorder import get_instance
 from homeassistant.components.recorder.history import get_significant_states
 from homeassistant.components.recorder.statistics import list_statistic_ids, statistics_during_period
+from homeassistant.config_entries import ConfigEntryState
 from homeassistant.core import HomeAssistant
-from homeassistant.helpers import entity_registry as er
+from homeassistant.helpers import device_registry as dr, entity_registry as er
 from homeassistant.util import dt as dt_util
 
 from . import report_digest as digest_lib
@@ -51,11 +52,26 @@ def _read_history(hass, start, end, entity_ids):
     return {entity_id: digest_lib.history_rows(rows) for entity_id, rows in states.items()}
 
 
-def _read_unavailable(hass, start, end, entity_ids):
-    found = []
-    for i in range(0, len(entity_ids), CHUNK):
-        found += digest_lib.unavailable(_read_history(hass, start, end, entity_ids[i : i + CHUNK]), end)
+def _read_unavailable(hass, start, end, groups, names):
+    found, chunk = [], {}
+    for i, (key, entity_ids) in enumerate(groups.items(), 1):
+        # a device's entities stay in one chunk, they are compared with each other
+        chunk[key] = entity_ids
+        if sum(map(len, chunk.values())) >= CHUNK or i == len(groups):
+            history = _read_history(hass, start, end, [entity_id for ids in chunk.values() for entity_id in ids])
+            found += digest_lib.unavailable(history, end, chunk, names)
+            chunk = {}
     return sorted(found, key=lambda row: row["hours"], reverse=True)
+
+
+def _is_leftover(hass, registry, state):
+    """Still in the registry, but nothing provides it anymore. An integration that failed to start leaves its
+    entities `restored` too, those are really offline"""
+    if not state.attributes.get("restored"):
+        return False
+    entry = registry.async_get(state.entity_id)
+    config_entry = hass.config_entries.async_get_entry(entry.config_entry_id) if entry and entry.config_entry_id else None
+    return config_entry is None or config_entry.state is ConfigEntryState.LOADED
 
 
 async def collect(hass: HomeAssistant, end: datetime) -> dict:
@@ -75,12 +91,22 @@ async def collect(hass: HomeAssistant, end: datetime) -> dict:
         if (entry := registry.async_get(entity_id)) and entry.platform == "mobile_app"
     }
     dates = [s.entity_id for s in states if digest_lib.is_maintenance(s.entity_id)]
-    watched = [s.entity_id for s in states if s.domain in AVAILABILITY_DOMAINS]
+    watched = [s.entity_id for s in states if s.domain in AVAILABILITY_DOMAINS and not _is_leftover(hass, registry, s)]
+    device_ids = {
+        entity_id: entry.device_id for entity_id in watched if (entry := registry.async_get(entity_id)) and entry.device_id
+    }
+    devices = dr.async_get(hass)
+    device_names = {
+        device_id: device.name_by_user or device.name or device_id
+        for device_id in set(device_ids.values())
+        if (device := devices.async_get(device_id))
+    }
+    groups = digest_lib.group_by_device(watched, device_ids)
 
     totals, means = await instance.async_add_executor_job(_read_statistics, hass, end)
     battery_history = await instance.async_add_executor_job(_read_history, hass, start, end, batteries)
     date_history = await instance.async_add_executor_job(_read_history, hass, start, end, dates)
-    offline = await instance.async_add_executor_job(_read_unavailable, hass, start, end, watched)
+    offline = await instance.async_add_executor_job(_read_unavailable, hass, start, end, groups, names | device_names)
 
     processor = EventProcessor(hass, async_determine_event_types(hass, None, None), timestamp=True)
     raw_entries = await instance.async_add_executor_job(processor.get_events, start, end)
@@ -106,7 +132,7 @@ async def collect(hass: HomeAssistant, end: datetime) -> dict:
         units=units,
         battery=digest_lib.battery_changes(battery_history, phones),
         maintenance=maintenance,
-        due=digest_lib.due_soon([(s.entity_id, s.state, units.get(s.entity_id, "")) for s in states]),
+        parts=digest_lib.parts_left([(s.entity_id, s.state, units.get(s.entity_id, "")) for s in states], names),
         unavailable=offline,
         runs=digest_lib.automation_runs(entries),
         manual=digest_lib.manual_actions(entries),

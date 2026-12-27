@@ -7,12 +7,14 @@ from report_digest import (
     build_digest,
     complete_days_end,
     due_soon,
+    group_by_device,
     history_rows,
     is_maintenance,
     is_total,
     logbook_entries,
     log_lines,
     manual_actions,
+    parts_left,
     trim_digest,
     unavailable,
     week_buckets,
@@ -82,21 +84,26 @@ def test_battery_changes_skips_mobile_app():
     assert battery_changes(history, {"sensor.pixel_7_battery_level"}) == []
 
 
+def offline(history, devices=None, names=None):
+    return unavailable(history, END, group_by_device(history, devices or {}), names or {})
+
+
 def test_unavailable_over_an_hour():
     history = {"switch.plug": [(END - 5 * H, "unavailable"), (END - 5 * H + timedelta(minutes=90), "on")]}
-    assert unavailable(history, END) == [{"entity_id": "switch.plug", "hours": 1.5, "times": 1}]
+    assert offline(history, names={"switch.plug": "Plug"}) == [
+        {"name": "Plug", "hours": 1.5, "times": 1, "entity_id": "switch.plug"}
+    ]
     short = {"switch.plug": [(END - 5 * H, "unavailable"), (END - 5 * H + timedelta(minutes=30), "on")]}
-    assert unavailable(short, END) == []
+    assert offline(short) == []
 
 
 def test_unavailable_until_end():
     history = {"sensor.t": [(END - 2 * H, "unavailable")]}
-    assert unavailable(history, END) == [{"entity_id": "sensor.t", "hours": 2.0, "times": 1}]
+    assert offline(history)[0]["hours"] == 2.0
 
 
 def test_unavailable_ignores_unknown():
-    history = {"sensor.template": [(END - 50 * H, "unknown")]}
-    assert unavailable(history, END) == []
+    assert offline({"sensor.template": [(END - 50 * H, "unknown")]}) == []
 
 
 def test_unavailable_longest_first():
@@ -104,7 +111,25 @@ def test_unavailable_longest_first():
         "sensor.a": [(END - 2 * H, "unavailable")],
         "sensor.b": [(END - 5 * H, "unavailable")],
     }
-    assert [row["entity_id"] for row in unavailable(history, END)] == ["sensor.b", "sensor.a"]
+    assert [row["entity_id"] for row in offline(history)] == ["sensor.b", "sensor.a"]
+
+
+def test_unavailable_one_dead_sensor_is_not_an_offline_device():
+    history = {
+        "sensor.iphone_active_energy": [(END - 7 * D, "unavailable")],
+        "sensor.iphone_battery_level": [(END - 7 * D, "70")],
+    }
+    assert offline(history, dict.fromkeys(history, "phone")) == []
+
+
+def test_unavailable_device_counts_only_shared_time():
+    history = {
+        "sensor.plug_power": [(END - 10 * H, "unavailable"), (END - 6 * H, "5"), (END - 3 * H, "unavailable")],
+        "switch.plug": [(END - 8 * H, "unavailable"), (END - 5 * H, "on"), (END - 2 * H, "unavailable")],
+    }
+    assert offline(history, dict.fromkeys(history, "dev1"), {"dev1": "NOUS plug"}) == [
+        {"name": "NOUS plug", "hours": 4.0, "times": 2}
+    ]
 
 
 def entry(entity_id, when, state="on", **context):
@@ -183,19 +208,26 @@ def test_log_lines_order_and_cut():
     assert lines[0]["source"] == "homeassistant.x"
 
 
-def test_due_soon():
+def test_parts_left_and_due_soon():
     states = [
-        ("sensor.car_oil", "12", "%"),
+        ("sensor.car_oil", "35.1", "%"),
         ("sensor.fridge_filter_capacity", "5", "%"),
-        ("sensor.car_air_filter", "40", "%"),
+        ("sensor.car_brake_fluid", "0.0", "%"),
         ("sensor.tv_power", "5", "%"),
         ("sensor.car_cabin_filter", "unknown", "%"),
         ("sensor.car_odometer", "3", "km"),
     ]
-    assert due_soon(states) == [
-        {"entity_id": "sensor.fridge_filter_capacity", "left": 5.0},
-        {"entity_id": "sensor.car_oil", "left": 12.0},
+    parts = parts_left(states, {"sensor.car_oil": "Car oil"})
+    assert [(part["entity_id"], part["left"]) for part in parts] == [
+        ("sensor.car_brake_fluid", 0.0), ("sensor.fridge_filter_capacity", 5.0), ("sensor.car_oil", 35.1),
     ]
+    assert parts[2]["name"] == "Car oil"
+    assert due_soon(parts) == parts[:2]
+
+
+def test_parts_left_skips_offline_percentages():
+    states = [("sensor.robot_vacuum_offline_day", "0.0", "%"), ("sensor.printer_offline_month", "14.2", "%")]
+    assert parts_left(states, {}) == []
 
 
 def test_is_total():
@@ -208,7 +240,7 @@ def test_is_total():
 
 def empty_digest(**changes):
     args = dict(
-        end=END, totals={}, means={}, names={}, units={}, battery=[], maintenance=[], due=[],
+        end=END, totals={}, means={}, names={}, units={}, battery=[], maintenance=[], parts=[],
         unavailable=[], runs={}, manual=[], log=[], restarts=0,
     )
     args.update(changes)
@@ -230,7 +262,7 @@ def test_build_digest_shape():
     }
     assert digest["means"]["sensor.room_temperature_hall"]["unit"] == "°C"
     assert digest["restarts"] == 2
-    for key in ("battery_changes", "maintenance", "due", "unavailable", "automation_runs", "manual_actions", "log"):
+    for key in ("battery_changes", "maintenance", "parts", "due", "unavailable", "automation_runs", "manual_actions", "log"):
         assert key in digest
 
 

@@ -6,6 +6,7 @@ report.py reads HA's recorder and hands the rows here; the digest goes to the br
 import json
 from collections import Counter
 from datetime import datetime, timedelta
+from functools import reduce
 
 # daily statistics summed per week
 TOTAL_PREFIXES = ("sensor.heating_total_", "sensor.window_open_total_")
@@ -23,7 +24,7 @@ MEAN_ENTITIES = (
 )
 MANUAL_DOMAINS = ("light", "switch", "cover", "climate", "fan", "media_player", "input_boolean", "scene", "script")
 # the maintenance capacity sensors (packages/maintenance.yaml, the robot's parts, the printer's ink)
-DUE_PREFIXES = ("sensor.car_", "sensor.fridge_filter", "sensor.robot_vacuum_", "sensor.printer_")
+PART_PREFIXES = ("sensor.car_", "sensor.fridge_filter", "sensor.robot_vacuum_", "sensor.printer_")
 MAX_DIGEST_CHARS = 100_000
 # maintenance dates: packages/maintenance.yaml, the robot's dust bag. Leases and alarm times are input_datetime too
 MAINTENANCE_SUFFIX = "_changed"
@@ -142,23 +143,47 @@ def battery_changes(history, skip):
     return changes
 
 
-def unavailable(history, end, min_hours=1.0):
+def _offline_periods(rows, end):
+    periods, since = [], None
+    for at, state in rows:
+        # only unavailable: some template sensors are unknown by design
+        if state == "unavailable":
+            since = since or at
+        elif since is not None:
+            periods.append((since, at))
+            since = None
+    if since is not None:
+        periods.append((since, end))
+    return periods
+
+
+def _overlap(first, second):
+    pairs = ((max(a[0], b[0]), min(a[1], b[1])) for a in first for b in second)
+    return [(start, end) for start, end in pairs if start < end]
+
+
+def group_by_device(entity_ids, device_ids):
+    """Entities of one device together, an entity without a device alone"""
+    groups = {}
+    for entity_id in entity_ids:
+        groups.setdefault(device_ids.get(entity_id) or entity_id, []).append(entity_id)
+    return groups
+
+
+def unavailable(history, end, groups, names, min_hours=1.0):
+    """A device is offline only while all its entities are: one sensor without data doesn't make a phone offline"""
     rows_out = []
-    for entity_id, rows in history.items():
-        seconds, times, since = 0.0, 0, None
-        for at, state in rows:
-            # only unavailable: some template sensors are unknown by design
-            if state == "unavailable":
-                if since is None:
-                    since, times = at, times + 1
-            elif since is not None:
-                seconds += (at - since).total_seconds()
-                since = None
-        if since is not None:
-            seconds += (end - since).total_seconds()
-        hours = round(seconds / 3600, 1)
+    for key, entity_ids in groups.items():
+        periods = [_offline_periods(history[entity_id], end) for entity_id in entity_ids if history.get(entity_id)]
+        if not periods:
+            continue
+        offline = reduce(_overlap, periods)
+        hours = round(sum((stop - start).total_seconds() for start, stop in offline) / 3600, 1)
         if hours >= min_hours:
-            rows_out.append({"entity_id": entity_id, "hours": hours, "times": times})
+            row = {"name": names.get(key, key), "hours": hours, "times": len(offline)}
+            if key in entity_ids:
+                row["entity_id"] = key
+            rows_out.append(row)
     return sorted(rows_out, key=lambda row: row["hours"], reverse=True)
 
 
@@ -213,13 +238,18 @@ def log_lines(records, limit=30):
     return sorted(lines, key=lambda line: line["count"], reverse=True)[:limit]
 
 
-def due_soon(states, limit=20):
+def parts_left(states, names):
     rows = []
     for entity_id, state, unit in states:
         left = _number(state)
-        if entity_id.startswith(DUE_PREFIXES) and unit == "%" and left is not None and left <= limit:
-            rows.append({"entity_id": entity_id, "left": left})
+        # sensor.printer_offline_week and the like are % of time offline, not capacity
+        if entity_id.startswith(PART_PREFIXES) and "_offline_" not in entity_id and unit == "%" and left is not None:
+            rows.append({"entity_id": entity_id, "name": names.get(entity_id, entity_id), "left": left})
     return sorted(rows, key=lambda row: row["left"])
+
+
+def due_soon(parts, limit=20):
+    return [part for part in parts if part["left"] <= limit]
 
 
 def trim_digest(digest, limit=MAX_DIGEST_CHARS):
@@ -232,7 +262,7 @@ def trim_digest(digest, limit=MAX_DIGEST_CHARS):
     return digest
 
 
-def build_digest(*, end, totals, means, names, units, battery, maintenance, due, unavailable, runs, manual, log, restarts):
+def build_digest(*, end, totals, means, names, units, battery, maintenance, parts, unavailable, runs, manual, log, restarts):
     buckets = week_buckets(end)
 
     def described(values):
@@ -248,7 +278,8 @@ def build_digest(*, end, totals, means, names, units, battery, maintenance, due,
         "means": described(means),
         "battery_changes": battery,
         "maintenance": maintenance,
-        "due": due,
+        "parts": parts,
+        "due": due_soon(parts),
         "unavailable": unavailable,
         "automation_runs": runs,
         "manual_actions": manual,
