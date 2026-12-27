@@ -104,6 +104,7 @@
           config.frogswamp.homeAssistant.enable
           || config.frogswamp.mediaProvision.enable
           || config.frogswamp.mediaJanitor.enable
+          || config.frogswamp.mediaNotify.enable
           || config.frogswamp.football.enable
           || config.frogswamp.backup.local.enable
           || config.frogswamp.backup.b2.enable
@@ -115,10 +116,16 @@
           "home_assistant/api_token" = { };
         }
       )
-      (lib.mkIf (config.frogswamp.seerr.enable && config.frogswamp.homepage.enable) {
-        # for the Homepage widget only, Seerr keeps its own key in its state
-        "arr/seer_api_key" = { };
-      })
+      (lib.mkIf
+        (
+          config.frogswamp.seerr.enable
+          && (config.frogswamp.homepage.enable || config.frogswamp.mediaNotify.enable)
+        )
+        {
+          # for the Homepage widget and media-notify, Seerr keeps its own key in its state
+          "arr/seer_api_key" = { };
+        }
+      )
       (lib.mkIf config.frogswamp.football.enable {
         "kodi/password" = { };
       })
@@ -246,6 +253,11 @@
       qbittorrentPasswordFile = lib.mkDefault config.sops.secrets."arr/ui_password".path;
       jellyfinApiKeyFile = lib.mkDefault config.sops.secrets."jellyfin/api_key".path;
       haTokenFile = lib.mkDefault config.sops.secrets."home_assistant/api_token".path;
+    };
+    mediaNotify = {
+      haTokenFile = lib.mkDefault config.sops.secrets."home_assistant/api_token".path;
+      seerrApiKeyFile = lib.mkDefault config.sops.secrets."arr/seer_api_key".path;
+      qbittorrentPasswordFile = lib.mkDefault config.sops.secrets."arr/ui_password".path;
     };
     voice = {
       claudeTokenFile = lib.mkDefault config.sops.secrets."voice/claude_oauth_token".path;

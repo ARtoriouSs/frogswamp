@@ -31,6 +31,7 @@ Each module does one thing and is switched on in `hosts/frogswamp/default.nix` (
 | `services/telegram-bot/` | Private Telegram bot: chat with the assistant, `/status`, files into the media inbox, guest approval, failure alerts and an HA watchdog ([README](services/telegram-bot/README.md)) | 8132 (localhost) |
 | `services/music-assistant/` | Music Assistant container (`just ma-bump` updates it), pinned by digest: music on the TV and other players, for HA's Music Assistant integration | 8095, 8097 |
 | `services/ambilight/` | Not used yet and not finished: a `just ambilight` tool that reads the TV's Ambilight colours for WLED, but our TV's API is closed ([README](services/ambilight/README.md)) | |
+| `services/media-notify/` | Notifications about requested, downloading, ready, stuck and missing titles and broken torrents, through HA (every 2 min) | |
 | `services/media-janitor/` | Removes finished torrents, deletes watched titles (every 5 min) | |
 
 How the media parts work together: [services/media/README.md](services/media/README.md).

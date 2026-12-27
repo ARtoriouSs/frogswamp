@@ -59,6 +59,7 @@ let
   # so the units the default list names are checked by the flags of the modules that make them
   unitExists = {
     media-janitor = fs.mediaJanitor.enable;
+    media-notify = fs.mediaNotify.enable;
     media-provision = fs.mediaProvision.enable;
     podman-home-assistant = fs.homeAssistant.enable;
     voice-bridge = fs.voice.enable;
@@ -79,6 +80,7 @@ let
     unit:
     lib.elem unit [
       "media-janitor"
+      "media-notify"
       "voice-agent-state"
     ]
     || lib.hasPrefix "restic-backups-" unit;
@@ -150,6 +152,7 @@ in
       type = lib.types.listOf lib.types.str;
       default = [
         "media-janitor"
+        "media-notify"
         "media-provision"
         "podman-home-assistant"
         "voice-bridge"

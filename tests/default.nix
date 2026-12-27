@@ -24,6 +24,7 @@ in
   test-seerr = call ./seerr.nix;
   test-media-provision = call ./media-provision.nix;
   test-media-janitor = call ./media-janitor.nix;
+  test-media-notify = call ./media-notify.nix;
   test-work-calendar = call ./work-calendar.nix;
   test-work-calendar-service = call ./work-calendar-service.nix;
   test-twinkly-stream = call ./twinkly-stream.nix;

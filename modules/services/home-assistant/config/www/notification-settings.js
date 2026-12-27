@@ -2,7 +2,7 @@
 // configuration.yaml. The rows come from sensor.notification_catalog (custom_templates/notifications.jinja), each
 // row writes its own input_text.notification_<id>, a child row (a device or an integration) its
 // input_text.notification_<id>_<key>. script.send_notification reads the same values. Test sends a [TEST] copy.
-// A battery row also has the % that triggers it, in input_number.notification_level_<id>[_<key>], 0 is not set
+// A battery row also has the % that triggers it (another row its own level_unit, like hours), in input_number.notification_level_<id>[_<key>], 0 is not set
 //   type: custom:frog-notification-settings
 //   catalog: sensor.notification_catalog
 const TOKENS = ["push_admin", "push_partner", "push_guest", "telegram_admin", "telegram_partner", "telegram_guest", "satellite", "satellite_guests"];
@@ -241,11 +241,12 @@ class FrogNotificationSettings extends HTMLElement {
   levelField(item, child) {
     if (!item.level) return "";
     const helper = this.levelHelper(item.id, child?.key);
+    const unit = item.level_unit || "%";
     const parent = child ? levelValue(this.value(this.levelHelper(item.id))) : 0;
-    const title = child ? "Empty: the level of the row above" : `Empty: the default, ${item.level} %`;
+    const title = child ? "Empty: the level of the row above" : `Empty: the default, ${item.level} ${unit}`;
     return `<label class="level">${escape(item.level_text)}<input type="number" min="1" max="100" step="1" inputmode="numeric" data-level="${escape(helper)}" value="${
       levelValue(this.value(helper)) || ""
-    }" placeholder="${parent || item.level}" title="${escape(title)}" aria-label="${escape((child || item).title)}: battery level">%</label>`;
+    }" placeholder="${parent || item.level}" title="${escape(title)}" aria-label="${escape((child || item).title)}: ${item.level_unit ? "level" : "battery level"}">${escape(unit)}</label>`;
   }
 
   // When a scheduled alert runs, an input_datetime that holds "16:00:00"

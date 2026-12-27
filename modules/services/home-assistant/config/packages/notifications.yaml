@@ -212,6 +212,39 @@ input_text:
   notification_download_replaced_sonarr:
     name: "Notify: Download replaced, Shows (Sonarr)"
     max: 255
+  notification_media_ready:
+    name: "Notify: Ready to watch"
+    max: 255
+  notification_media_ready_radarr:
+    name: "Notify: Ready to watch, Movies (Radarr)"
+    max: 255
+  notification_media_ready_sonarr:
+    name: "Notify: Ready to watch, Shows (Sonarr)"
+    max: 255
+  notification_new_episode:
+    name: "Notify: New episode downloading"
+    max: 255
+  notification_media_not_found:
+    name: "Notify: Nothing to download"
+    max: 255
+  notification_import_stuck:
+    name: "Notify: Downloaded, not in the library"
+    max: 255
+  notification_torrent_error:
+    name: "Notify: Torrent error"
+    max: 255
+  notification_download_started:
+    name: "Notify: Download started"
+    max: 255
+  notification_download_started_radarr:
+    name: "Notify: Download started, Movies (Radarr)"
+    max: 255
+  notification_download_started_sonarr:
+    name: "Notify: Download started, Shows (Sonarr)"
+    max: 255
+  notification_media_requested:
+    name: "Notify: New request"
+    max: 255
   notification_tv_library_failed:
     name: "Notify: Library title didn't play"
     max: 255
@@ -626,6 +659,27 @@ input_text:
   notification_balcony_download_replaced:
     name: "Notify balcony: Download replaced"
     max: 255
+  notification_balcony_media_ready:
+    name: "Notify balcony: Ready to watch"
+    max: 255
+  notification_balcony_new_episode:
+    name: "Notify balcony: New episode downloading"
+    max: 255
+  notification_balcony_media_not_found:
+    name: "Notify balcony: Nothing to download"
+    max: 255
+  notification_balcony_import_stuck:
+    name: "Notify balcony: Downloaded, not in the library"
+    max: 255
+  notification_balcony_torrent_error:
+    name: "Notify balcony: Torrent error"
+    max: 255
+  notification_balcony_download_started:
+    name: "Notify balcony: Download started"
+    max: 255
+  notification_balcony_media_requested:
+    name: "Notify balcony: New request"
+    max: 255
   notification_balcony_tv_library_failed:
     name: "Notify balcony: Library title didn't play"
     max: 255
@@ -837,6 +891,27 @@ input_text:
   notification_tree_download_replaced:
     name: "Notify tree: Download replaced"
     max: 255
+  notification_tree_media_ready:
+    name: "Notify tree: Ready to watch"
+    max: 255
+  notification_tree_new_episode:
+    name: "Notify tree: New episode downloading"
+    max: 255
+  notification_tree_media_not_found:
+    name: "Notify tree: Nothing to download"
+    max: 255
+  notification_tree_import_stuck:
+    name: "Notify tree: Downloaded, not in the library"
+    max: 255
+  notification_tree_torrent_error:
+    name: "Notify tree: Torrent error"
+    max: 255
+  notification_tree_download_started:
+    name: "Notify tree: Download started"
+    max: 255
+  notification_tree_media_requested:
+    name: "Notify tree: New request"
+    max: 255
   notification_tree_tv_library_failed:
     name: "Notify tree: Library title didn't play"
     max: 255
@@ -1047,6 +1122,27 @@ input_text:
     max: 255
   notification_cube_download_replaced:
     name: "Notify cube: Download replaced"
+    max: 255
+  notification_cube_media_ready:
+    name: "Notify cube: Ready to watch"
+    max: 255
+  notification_cube_new_episode:
+    name: "Notify cube: New episode downloading"
+    max: 255
+  notification_cube_media_not_found:
+    name: "Notify cube: Nothing to download"
+    max: 255
+  notification_cube_import_stuck:
+    name: "Notify cube: Downloaded, not in the library"
+    max: 255
+  notification_cube_torrent_error:
+    name: "Notify cube: Torrent error"
+    max: 255
+  notification_cube_download_started:
+    name: "Notify cube: Download started"
+    max: 255
+  notification_cube_media_requested:
+    name: "Notify cube: New request"
     max: 255
   notification_cube_tv_library_failed:
     name: "Notify cube: Library title didn't play"
@@ -1292,6 +1388,13 @@ input_number:
     step: 1
     mode: box
     unit_of_measurement: "%"
+  notification_level_media_not_found:
+    name: "Notify level: Nothing to download"
+    min: 0
+    max: 100
+    step: 1
+    mode: box
+    unit_of_measurement: h
 
 script:
   send_notification:

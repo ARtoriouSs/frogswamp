@@ -227,6 +227,8 @@ test("a battery row has a level field, a device without its own level shows the 
   card._hass.states["input_number.notification_level_battery_low_sensor_x_battery"] = { state: "45.0" };
   assert.match(child(), /value="45" placeholder="30"/);
   assert.doesNotMatch(card.row({ ...item, level: undefined }, null, ["push_admin"]), /data-level/);
+  assert.match(parent(), /battery level">%</);
+  assert.match(card.row({ ...item, level_unit: "h" }, null, ["push_admin"]), /: level">h</);
 });
 
 test("a scheduled alert row has a time field with its hours and minutes", () => {

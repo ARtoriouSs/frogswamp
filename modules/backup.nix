@@ -74,6 +74,8 @@ let
     "media-provision.service"
     "media-janitor.timer"
     "media-janitor.service"
+    "media-notify.timer"
+    "media-notify.service"
     "jellyfin-rescan.path"
     "jellyfin-rescan.service"
     "home-assistant-bluetooth-recover.service"
@@ -263,7 +265,7 @@ let
       for u in ${lib.escapeShellArgs units}; do
         if systemctl cat "$u.service" >/dev/null 2>&1; then systemctl restart "$u.service" || true; fi
       done
-      for u in media-provision.service media-janitor.timer jellyfin-rescan.path; do
+      for u in media-provision.service media-janitor.timer media-notify.timer jellyfin-rescan.path; do
         if systemctl cat "$u" >/dev/null 2>&1; then systemctl start "$u" || true; fi
       done
       echo "restore from $repo ($snapshot) complete"

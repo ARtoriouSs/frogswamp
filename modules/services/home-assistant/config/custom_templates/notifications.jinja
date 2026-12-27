@@ -3,7 +3,7 @@
    arm_mode_off, download_replaced, mode_on, mode_off, zigbee_bridge and calibration_restore. A setting is input_text.notification_<id>,
    a new notification also needs that helper in packages/notifications.yaml. default is who gets it while the
    setting is empty. level is the battery % that triggers it, until another one is set on the tab (notification_level
-   below), level_text is the word before the field. It also needs an input_number.notification_level_<id>, and one
+   below), level_text is the word before the field, level_unit what follows it (% without one). It also needs an input_number.notification_level_<id>, and one
    per child. cube is the default sign on the office cube, "preset:seconds" (notification_sign below), tree the same
    on the Twinkly tree (an event of script.twinkly_event), balcony on the balcony lights (a Govee scene as a slug,
    script.balcony_lights_sign); missing is off. seconds can be "while" (while event
@@ -194,6 +194,33 @@
    "children": [
      {"key": "radarr", "title": "Movies (Radarr)"},
      {"key": "sonarr", "title": "Shows (Sonarr)"}]},
+  {"id": "media_ready", "group": "Light & media", "title": "Ready to watch", "default": "push_admin", "child_hint": "source",
+   "text": "Можно смотреть\n<movie, or show: season and episodes>",
+   "hint": "Radarr or Sonarr put a finished download into the library. Episodes of one season that arrive together are one message",
+   "children": [
+     {"key": "radarr", "title": "Movies (Radarr)"},
+     {"key": "sonarr", "title": "Shows (Sonarr)"}]},
+  {"id": "new_episode", "group": "Light & media", "title": "New episode downloading", "default": "push_admin",
+   "text": "Качается новая серия\n<show: season and episode>",
+   "hint": "An episode that wasn't there when its season was requested starts to download: its first download, more than 1 h after the request"},
+  {"id": "media_not_found", "group": "Light & media", "title": "Nothing to download", "default": "push_admin", "level": 24, "level_text": "after", "level_unit": "h",
+   "text": "Не нашлось, что скачать\n<title>. За <hours> ч не появилось подходящей раздачи, поиск продолжается",
+   "hint": "A requested movie or episode is already released, but nothing was found to download for this many hours. Once per title, the search goes on"},
+  {"id": "import_stuck", "group": "Light & media", "title": "Downloaded, not in the library", "default": "push_admin",
+   "text": "Скачалось, но не попало в библиотеку\n<title>. <Radarr / Sonarr> пишет: <reason>",
+   "hint": "A download finished, but Radarr or Sonarr can't import it for 15 min, for example a full disk or an unclear episode number. Once per download"},
+  {"id": "torrent_error", "group": "Light & media", "title": "Torrent error", "default": "push_admin",
+   "text": "Торрент сломался\n<torrent>: <reason>",
+   "hint": "A torrent has an error or its files are missing in qBittorrent for 5 min. Once per torrent"},
+  {"id": "download_started", "group": "Light & media", "title": "Download started", "default": "none", "child_hint": "source",
+   "text": "Загрузка началась\n<movie, or show: season and episodes>",
+   "hint": "Radarr or Sonarr sent a title to qBittorrent. Not for a replacement of a dead download, and not for a new episode, those have their own rows",
+   "children": [
+     {"key": "radarr", "title": "Movies (Radarr)"},
+     {"key": "sonarr", "title": "Shows (Sonarr)"}]},
+  {"id": "media_requested", "group": "Light & media", "title": "New request", "default": "none",
+   "text": "Новый запрос\n<title>. Запрос от <who>",
+   "hint": "Someone requested a movie or a show in Seerr, or by voice"},
   {"id": "tv_library_failed", "group": "Light & media", "title": "Library title didn't play", "default": "push_admin",
    "text": "Не получилось включить\nKodi не открыт на телевизоре, и открыть его не вышло. Открой Kodi и попроси ещё раз\nor\nKodi не запустил его за 2 минуты. Если на телевизоре открыт вопрос, ответь на него там",
    "hint": "A movie or an episode asked for by voice didn't start in Kodi: Kodi couldn't be opened, or it didn't start playing within 2 minutes (a Resume question may be waiting on the TV)"},

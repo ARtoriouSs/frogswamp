@@ -44,6 +44,22 @@ The cleanup (`media-janitor`) runs every 5 minutes:
 - Nothing is removed while someone is watching it.
 - Check what it did: `just ssh journalctl -u media-janitor -n 20`. For a test mode that only logs, set `mediaJanitor.dryRun = true;` in `hosts/frogswamp/default.nix` and `just deploy`.
 
+## Notifications
+
+`media-notify` checks Radarr, Sonarr, Seerr and qBittorrent every 2 minutes and sends what's new through Home Assistant. Who gets each one is set on HA's Notifications tab, under Light & media:
+
+| Row | When | Default |
+|---|---|---|
+| Ready to watch (movies, shows) | A finished download is in the library. Episodes of a season that arrive together are one message | Admin push |
+| New episode downloading | An episode that wasn't there when its season was requested starts to download (its first download, more than 1 h after the request) | Admin push |
+| Nothing to download | A released title without a file or a download for 24 h; the hours are set in the row | Admin push |
+| Downloaded, not in the library | Radarr or Sonarr can't import a finished download for 15 min | Admin push |
+| Torrent error | A torrent is in error, or its files are missing, for 5 min | Admin push |
+| Download started (movies, shows) | A title is sent to qBittorrent, not a replacement and not a new episode | Nobody |
+| New request | A request in Seerr or by voice | Nobody |
+
+Its memory is `/var/lib/media-notify/state.json`. Without it the next run only remembers what is there and sends nothing about older events. While HA is down the events wait. What it sent: `just ssh journalctl -u media-notify -n 50`.
+
 ## Where settings live
 
 - **Repo (seeded once):** folders, qBittorrent behaviour (sequential download, no `.!qB`, stop seeding at completion), the `frogswamp` profile and language scores, Prowlarr↔Radarr/Sonarr links, Bazarr languages, the Jellyfin Movies/Shows libraries and their folders. The setup (`media-provision.service`) only **adds what's missing**. Anything you change in an app's UI stays, with one exception: **qBittorrent's settings come from the repo** and are written again at every restart, so change them in `modules/services/qbittorrent.nix` (speed limits: `qbittorrent.speedLimits` in `hosts/frogswamp/default.nix`). Torrents themselves are kept.

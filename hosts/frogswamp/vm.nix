@@ -23,6 +23,7 @@
     arr.enable = lib.mkForce false;
     mediaProvision.enable = lib.mkForce false;
     mediaJanitor.enable = lib.mkForce false;
+    mediaNotify.enable = lib.mkForce false;
     acestream.enable = lib.mkForce false; # needs the internet for its image
     matterServer.enable = lib.mkForce false; # same
     musicAssistant.enable = lib.mkForce false; # same

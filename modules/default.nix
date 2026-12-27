@@ -12,6 +12,7 @@
     ./services/seerr.nix
     ./services/media-provision
     ./services/media-janitor
+    ./services/media-notify
     ./services/samba.nix
     ./services/printing.nix
     ./services/homepage.nix

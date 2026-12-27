@@ -110,6 +110,7 @@
       enable = true;
       dryRun = false;
     };
+    mediaNotify.enable = true;
     acestream.enable = true;
     football = {
       enable = true;

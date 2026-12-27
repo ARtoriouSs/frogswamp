@@ -229,6 +229,8 @@ let
       cfg.services.networkd-dispatcher.enable
       && cfg.services.networkd-dispatcher.rules.qbittorrent-restart.onState == [ "routable" ];
     "janitor runs every 5 minutes" = cfg.systemd.timers.media-janitor.timerConfig.OnCalendar == "*:0/5";
+    "media-notify runs every 2 minutes" =
+      cfg.systemd.timers.media-notify.timerConfig.OnCalendar == "*:0/2";
     "janitor deletes for real" = !cfg.frogswamp.mediaJanitor.dryRun;
     "janitor waits 48h" = cfg.frogswamp.mediaJanitor.watchedAfterHours == 48;
     "backups off in vm" = !(cfg.virtualisation.vmVariant.services.restic.backups ? local);
