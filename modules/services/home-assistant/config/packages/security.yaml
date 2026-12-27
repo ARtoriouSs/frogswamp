@@ -3,3 +3,43 @@ input_boolean:
   arm_mode:
     name: Arm mode
     icon: mdi:shield-home
+
+# Lets the Arm mode alert (automations/security.yaml) tell automations from people. An automation, the scripts it runs and
+# the device changes they cause share one context id, so `runs` keeps the ids of the latest automation runs.
+# A device that answers late (the blinds) loses the id, so `commands` keeps when an automation last sent it a command.
+# A command by a person removes the device from `commands`: its next change alerts
+template:
+  - triggers:
+      - trigger: event
+        event_type: automation_triggered
+        id: run
+      - trigger: event
+        event_type: call_service
+        id: command
+    conditions:
+      - >-
+        {% from 'arm_mode.jinja' import arm_mode_devices %}
+        {% set called = (trigger.event.data.get('service_data') or {}).get('entity_id') or [] %}
+        {% set called = [called] if called is string else called | list %}
+        {{ trigger.id == 'run'
+           or called | select('in', arm_mode_devices() | from_json | map(attribute='entity') | list) | list | count > 0 }}
+    sensor:
+      - name: Arm mode automation activity
+        unique_id: repo_arm_mode_automation_activity
+        default_entity_id: sensor.arm_mode_automation_activity
+        icon: mdi:robot
+        device_class: timestamp
+        state: "{{ now() }}"
+        attributes:
+          runs: >-
+            {% set runs = this.attributes.get('runs') or [] %}
+            {{ (runs + [trigger.event.context.id])[-300:] if trigger.id == 'run' else runs }}
+          commands: >-
+            {% set commands = this.attributes.get('commands') or {} %}
+            {% if trigger.id == 'command' %}
+              {% set called = trigger.event.data.service_data.entity_id %}
+              {% set called = [called] if called is string else called | list %}
+              {% set by_automation = trigger.event.context.id in (this.attributes.get('runs') or []) %}
+              {% set others = dict(commands.items() | rejectattr('0', 'in', called)) %}
+              {{ dict(others, **dict.fromkeys(called, now().timestamp())) if by_automation else others }}
+            {% else %}{{ commands }}{% endif %}

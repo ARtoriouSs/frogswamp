@@ -19,6 +19,7 @@
       target:
         entity_id: input_boolean.arm_mode
 
+# Only changes by a person count, not by automations and schedules (by_automation below).
 # Only real changes count: "unavailable" is never a from or to state, and temperatures aren't listed.
 # Add new devices here and to custom_templates/arm_mode.jinja (the Security tab's list, `just ha-check` compares them). The 2 min wait skips what Vacation itself turns off, and devices coming back after an HA restart
 - id: repo_security_arm_alert
@@ -129,6 +130,22 @@
     - "{{ trigger.id != 'drink' or '_beverage_' in trigger.to_state.state }}"
     - "{{ trigger.id != 'office_switch' or trigger.payload not in ['', 'None'] }}"
   actions:
+    # A device can answer before the automation that moved it is stored
+    - delay: "00:00:01"
+    - variables:
+        # Changed by an automation, not by a person (packages/security.yaml). Doors, windows, drinks, washing cycles and the
+        # office switch always alert, and so does the fan turning on: humidity does it, so someone may be in the shower
+        by_automation: >-
+          {% if trigger.id not in ['device', 'desk', 'position']
+                or (trigger.entity_id == 'switch.master_bathroom_fan_relay' and trigger.to_state.state == 'on') %}
+            {{ false }}
+          {% else %}
+            {% set activity = 'sensor.arm_mode_automation_activity' %}
+            {% set commanded = (state_attr(activity, 'commands') or {}).get(trigger.entity_id, 0) %}
+            {{ trigger.to_state.context.id in (state_attr(activity, 'runs') or [])
+               or now().timestamp() - commanded < (180 if trigger.id == 'position' else 30) }}
+          {% endif %}
+    - condition: "{{ not by_automation }}"
     - variables:
         # An MQTT press has no entity
         entity: "{{ trigger.entity_id if trigger.platform == 'state' else 'office_switch' }}"

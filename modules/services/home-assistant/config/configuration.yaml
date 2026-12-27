@@ -35,6 +35,8 @@ recorder:
       - sensor.car_log
       - sensor.assistant_usage_data
       - sensor.notification_catalog
+      # Changes on every automation run, only the Arm mode alert reads it
+      - sensor.arm_mode_automation_activity
       # Its own log of the last 150, HA restores it after a restart
       - sensor.notification_history
 
