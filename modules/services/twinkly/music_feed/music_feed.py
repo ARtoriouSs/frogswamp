@@ -67,11 +67,12 @@ class Feed:
 
     def on_stream_over(self, _roles):
         self.timeline.clear()
+        self.playing.stream_over()
 
     def on_frames(self, frames):
-        self.playing.frame(self.client.now_us())
         for frame in frames:
             due = self.client.compute_play_time(frame.timestamp_us) + self.delay_us
+            self.playing.frame(due)
             if frame.spectrum is not None:
                 self.timeline.add(due, "levels", self.levels.update(frame.spectrum, due))
             elif frame.is_downbeat is not None:

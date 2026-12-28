@@ -50,23 +50,27 @@ class Timeline:
 
 
 class Playing:
-    """The group says it plays and data still comes. A closed browser tab can leave the first without the second"""
+    """The group says it plays and there is data for now. A closed browser tab can leave the first without the second.
+    The server sends up to 30 s ahead, so the time the data is heard counts, not the time it came"""
 
     def __init__(self):
         self.reset()
 
     def reset(self):
         self.group_playing = False
-        self.last_frame = None
+        self.stream_over()
+
+    def stream_over(self):
+        self.last_due = None
 
     def group(self, playing):
         self.group_playing = playing
 
-    def frame(self, now_us):
-        self.last_frame = now_us
+    def frame(self, due_us):
+        self.last_due = due_us if self.last_due is None else max(self.last_due, due_us)
 
     def value(self, now_us):
-        return self.group_playing and self.last_frame is not None and now_us - self.last_frame <= FRESH
+        return self.group_playing and self.last_due is not None and now_us - self.last_due <= FRESH
 
 
 def message(playing, due):

@@ -96,6 +96,25 @@ def test_frames_from_before_a_disconnect_do_not_count():
     assert not playing.value(0)
 
 
+def test_data_that_came_early_counts_until_it_is_heard():
+    playing = fc.Playing()
+    playing.group(True)
+    playing.frame(30 * SECOND)
+    playing.frame(29 * SECOND)
+    assert playing.value(34_900_000)
+    assert not playing.value(35_100_000)
+
+
+def test_a_seek_or_stop_forgets_the_data_ahead():
+    playing = fc.Playing()
+    playing.group(True)
+    playing.frame(30 * SECOND)
+    playing.stream_over()
+    assert not playing.value(SECOND)
+    playing.frame(2 * SECOND)
+    assert playing.value(SECOND)
+
+
 def test_message_format():
     assert json.loads(fc.message(True, {"levels": [0.12345] * 8, "downbeat": True})) == {
         "playing": True,

@@ -717,3 +717,14 @@ def test_music_over_http_and_udp():
         ts.time.sleep(0.01)
     assert player.status()["music_playing"] is True
     server.shutdown()
+
+
+def test_a_string_turned_off_during_music_stays_off():
+    device = FakeDevice("movie")
+    player = ts.Player(device)
+    player.set_music(True)
+    player.step()
+    device.current = "off"
+    player.set_music(False)
+    player.step()
+    assert device.current == "off" and not player.streaming

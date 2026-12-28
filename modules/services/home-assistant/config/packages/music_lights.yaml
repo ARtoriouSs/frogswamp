@@ -61,9 +61,10 @@ script:
     mode: single
     max_exceeded: silent
     sequence:
-      - condition: state
-        entity_id: input_boolean.tree_music
-        state: "off"
+      # Music time off and on again quickly: the tree may still be turning off
+      - wait_template: "{{ is_state('script.tree_music_end', 'off') and is_state('script.tree_off', 'off') }}"
+        timeout: "00:00:30"
+      - condition: "{{ is_state('input_boolean.tree_music', 'off') and is_state('input_boolean.music_time', 'on') }}"
       - condition: "{{ states('light.living_room_twinkly_654f59') in ['on', 'off'] }}"
       - variables:
           was_off: "{{ is_state('light.living_room_twinkly_654f59', 'off') }}"
@@ -128,9 +129,22 @@ script:
     mode: single
     max_exceeded: silent
     sequence:
-      - wait_template: "{{ is_state('script.balcony_music_end', 'off') and is_state('input_boolean.balcony_lights_sign', 'off') }}"
-        timeout: "00:03:00"
+      # The lights may be just turning on by their schedule, then they are on before the music
+      - wait_template: >-
+          {{ is_state('input_boolean.music_time', 'off')
+             or (is_state('input_boolean.balcony_lights_sign', 'off')
+                 and ['script.balcony_music_end', 'script.balcony_lights_on', 'script.balcony_lights_event']
+                     | reject('is_state', 'off') | list | count == 0) }}
+        timeout: "00:05:00"
         continue_on_timeout: false
+      # A state read fails now and then, unavailable with power isn't off
+      - if: "{{ is_state('light.balcony_string_lights', 'unavailable') and is_state('switch.balcony_plug_1', 'on') }}"
+        then:
+          - action: homeassistant.update_entity
+            target:
+              entity_id: sensor.balcony_lights_cloud_state
+          - wait_template: "{{ not is_state('light.balcony_string_lights', 'unavailable') }}"
+            timeout: "00:01:15"
       # A music style already on was picked by hand and stays
       - condition: "{{ is_state('input_boolean.balcony_music', 'off') and is_state('input_select.balcony_lights_music', 'Off') }}"
       - condition: "{{ is_state('input_boolean.music_time', 'on') }}"
@@ -305,7 +319,8 @@ automation:
         target:
           entity_id: script.balcony_music_start
 
-  # Apart from the two above, so it also works when their switch goes off in the middle of a song
+  # Apart from the two above, so it also works when their switch goes off in the middle of a song. At the start of HA it
+  # finishes an end that the restart cut off
   - id: repo_music_lights_end
     alias: "Music time: the lights go back"
     mode: queued
@@ -319,6 +334,8 @@ automation:
           - automation.balcony_lights_follow_the_music
         from: "on"
         to: "off"
+      - trigger: homeassistant
+        event: start
     actions:
       - variables:
           music: "{{ is_state('input_boolean.music_time', 'on') }}"

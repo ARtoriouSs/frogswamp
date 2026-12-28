@@ -955,7 +955,9 @@ class Player:
         self.streaming = False
         self.shown = None
         mode = self.saved_mode or "movie"
-        self.device.set_mode(mode)
+        # Turned off or taken by the app since the last check: it stays that way
+        if self.device.mode() == "rt":
+            self.device.set_mode(mode)
         self.saved_mode = None
         with self.lock:
             self.save()
