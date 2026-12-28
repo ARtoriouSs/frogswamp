@@ -28,6 +28,7 @@ in
   test-work-calendar = call ./work-calendar.nix;
   test-work-calendar-service = call ./work-calendar-service.nix;
   test-twinkly-stream = call ./twinkly-stream.nix;
+  test-music-feed = call ./music-feed.nix;
   test-nutrition = call ./nutrition.nix;
   test-nutrition-service = call ./nutrition-service.nix;
   test-car-log = call ./car-log.nix;
