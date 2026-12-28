@@ -81,27 +81,19 @@ robot_clean_selected:
       couch: [20267, 22168, 23405, 24287]
   sequence:
     - variables:
-        # The given areas, or the ones picked on the Hall and Remote tabs
+        # The given areas, or the ones picked on the Hall and Remote tabs, in the order they were picked
         picked: >-
-          {% set ns = namespace(keys=[]) %}
-          {% for key in ['living_room', 'bedroom', 'office', 'hall', 'master_bathroom', 'guest_bathroom']
-                        + zone_corners.keys() | list
-                if is_state('input_boolean.robot_area_' ~ key, 'on') %}
-            {% set ns.keys = ns.keys + [key] %}
-          {% endfor %}
-          {{ area_keys if area_keys | default([]) | count > 0 else ns.keys }}
+          {% set raw = states('input_text.robot_plan_start_areas') %}
+          {{ area_keys if area_keys | default([]) | count > 0
+             else [] if raw in ['', 'unknown', 'unavailable'] else raw.split(',') }}
         rooms: >-
-          {% set ns = namespace(names=[]) %}
-          {% for key, name in [('living_room', 'Living room'), ('bedroom', 'Bedroom'), ('office', 'Office'), ('hall', 'Hall'),
-                               ('master_bathroom', 'Master bathroom'), ('guest_bathroom', 'Guest bathroom')]
-                if key in picked %}
-            {% set ns.names = ns.names + [name] %}
-          {% endfor %}
-          {{ ns.names | join(', ') }}
+          {% set names = {'living_room': 'Living room', 'bedroom': 'Bedroom', 'office': 'Office', 'hall': 'Hall',
+                          'master_bathroom': 'Master bathroom', 'guest_bathroom': 'Guest bathroom'} %}
+          {% for key in picked if key in names %}{{ names[key] }}{{ ', ' if not loop.last }}{% endfor %}
         zones: >-
           {% set ns = namespace(zones=[]) %}
-          {% for key, corners in zone_corners.items() if key in picked %}
-            {% set ns.zones = ns.zones + [corners + [1]] %}
+          {% for key in picked if key in zone_corners %}
+            {% set ns.zones = ns.zones + [zone_corners[key] + [1]] %}
           {% endfor %}
           {{ ns.zones }}
     - if: "{{ 'whole_home' in picked or (rooms == '' and zones | count == 0) }}"
@@ -124,7 +116,7 @@ robot_clean_selected:
           target:
             entity_id: input_text.robot_job_zones
           data:
-            value: "{{ zone_corners.keys() | select('in', picked) | join(',') }}"
+            value: "{{ picked | select('in', zone_corners) | join(',') }}"
         - action: vacuum.send_command
           target:
             entity_id: vacuum.roborock_qrevo_5ae
@@ -245,14 +237,16 @@ robot_settings:
                 data:
                   option: "{{ repeat.item.option }}"
 
-# A tap on an area of a robot plan on the Schedule tab (packages/robot_vacuum.yaml). whole_home clears the areas,
-# because no areas means the whole home
+# A tap on an area of a robot plan on the Schedule tab or of the Start button's picks (packages/robot_vacuum.yaml).
+# The list keeps the order of the taps, with the zones before the rooms because they are cleaned first
+# (script.robot_clean_selected). whole_home clears the areas, because no areas means the whole home
 robot_plan_toggle_area:
   alias: "Robot vacuum: plan area on or off"
   icon: mdi:floor-plan
   mode: queued
   fields:
     plan:
+      description: night, out, vacation, or start for the Start button
       required: true
       example: night
       selector:
@@ -262,17 +256,18 @@ robot_plan_toggle_area:
       example: kitchen
       selector:
         text:
-  variables:
-    order: [living_room, bedroom, office, hall, master_bathroom, guest_bathroom, kitchen, around_the_table, couch]
-    entity: "input_text.robot_plan_{{ plan }}_areas"
-    before: >-
-      {% set raw = states(entity) %}
-      {{ [] if raw in ['', 'unknown', 'unavailable'] else raw.split(',') }}
-    after: >-
-      {% if key == 'whole_home' %}{{ [] }}
-      {% elif key in before %}{{ before | reject('eq', key) | list }}
-      {% else %}{{ order | select('in', before + [key]) | list }}{% endif %}
   sequence:
+    # Read here and not in the script's variables, which a queued tap would fill before the tap ahead of it is saved
+    - variables:
+        entity: "input_text.robot_plan_{{ plan }}_areas"
+        zones: [kitchen, around_the_table, couch]
+        before: >-
+          {% set raw = states(entity) %}
+          {{ [] if raw in ['', 'unknown', 'unavailable'] else raw.split(',') }}
+        after: >-
+          {% set keys = [] if key == 'whole_home'
+             else before | reject('eq', key) | list if key in before else before + [key] %}
+          {{ keys | select('in', zones) | list + keys | reject('in', zones) | list }}
     - action: input_text.set_value
       target:
         entity_id: "{{ entity }}"

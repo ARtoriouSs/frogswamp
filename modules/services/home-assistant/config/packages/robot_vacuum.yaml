@@ -115,36 +115,6 @@ input_boolean:
   robot_touches_blinds_zone:
     name: Robot vacuum touches the blinds zone
     icon: mdi:blinds
-  # What Start on the Hall and Remote tabs cleans (script.robot_clean_selected): the picked rooms and zones, or the
-  # whole home when nothing is picked. The room names are the ones in the Roborock app. Kitchen, Around the table and
-  # Couch are zones, not rooms in the app: their corners are in script.robot_clean_selected
-  robot_area_living_room:
-    name: Robot vacuum Living room
-    icon: mdi:sofa
-  robot_area_bedroom:
-    name: Robot vacuum Bedroom
-    icon: mdi:bed
-  robot_area_office:
-    name: Robot vacuum Office
-    icon: mdi:chair-rolling
-  robot_area_hall:
-    name: Robot vacuum Hall
-    icon: mdi:wardrobe-outline
-  robot_area_master_bathroom:
-    name: Robot vacuum Master bathroom
-    icon: mdi:shower-head
-  robot_area_guest_bathroom:
-    name: Robot vacuum Guest bathroom
-    icon: mdi:shower
-  robot_area_kitchen:
-    name: Robot vacuum Kitchen
-    icon: mdi:countertop
-  robot_area_around_the_table:
-    name: Robot vacuum Around the table
-    icon: mdi:table-chair
-  robot_area_couch:
-    name: Robot vacuum Couch
-    icon: mdi:sofa-outline
   # Off only before the first start, when the plans below get their first values (automations/robot_vacuum.yaml)
   robot_plans_ready:
     name: Robot vacuum plans set up
@@ -194,7 +164,13 @@ timer:
 # Each robot automation's plan, set under it on the Schedule tab and used on every run (script.robot_run_plan):
 # the areas, the 4 robot options, and the days that make an area count as cleaned recently, so it is skipped
 input_text:
-  # Area keys with commas, empty is the whole home (script.robot_plan_toggle_area)
+  # Area keys with commas in the cleaning order, empty is the whole home (script.robot_plan_toggle_area)
+  # What Start on the Hall and Remote tabs cleans (script.robot_clean_selected). Kitchen, Around the table and Couch
+  # are zones, not rooms in the Roborock app: their corners are in that script
+  robot_plan_start_areas:
+    name: Robot Start button areas
+    icon: mdi:floor-plan
+    max: 255
   robot_plan_night_areas:
     name: Robot Night clean areas
     icon: mdi:floor-plan

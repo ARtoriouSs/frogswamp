@@ -752,12 +752,22 @@ card_templates:
   - &robot_area
     <<: &robot_area_base
       type: custom:mushroom-template-card
-      color: "{{ 'blue' if is_state(entity, 'on') else 'disabled' }}"
-      tap_action:
-        action: toggle
-    entity: input_boolean.robot_area_living_room
+      entity: input_text.robot_plan_start_areas
+      color: "{{ 'blue' if config.tap_action.data.key in states(entity).split(',') else 'disabled' }}"
+      # The place in the cleaning order
+      badge_text: &robot_area_order >-
+        {% set keys = states(entity).split(',') %}
+        {% set key = config.tap_action.data.key %}
+        {{ keys.index(key) + 1 if key in keys else '' }}
+      badge_color: blue
     primary: Living room
     icon: mdi:sofa
+    tap_action:
+      action: perform-action
+      perform_action: script.robot_plan_toggle_area
+      data:
+        plan: start
+        key: living_room
     grid_options:
       columns: 4
       rows: 1
@@ -778,14 +788,12 @@ card_templates:
       entity: vacuum.roborock_qrevo_5ae
       primary: Start
       secondary: >-
-        {% set ns = namespace(names=[]) %}
-        {% for key, name in [('living_room', 'Living room'), ('bedroom', 'Bedroom'), ('office', 'Office'), ('hall', 'Hall'),
-                             ('master_bathroom', 'Master bath'), ('guest_bathroom', 'Guest bath'), ('kitchen', 'Kitchen'),
-                             ('around_the_table', 'Around the table'), ('couch', 'Couch')]
-              if is_state('input_boolean.robot_area_' ~ key, 'on') %}
-          {% set ns.names = ns.names + [name] %}
-        {% endfor %}
-        {{ ns.names | join(', ') if ns.names else 'Whole home' }}
+        {% set names = {'living_room': 'Living room', 'bedroom': 'Bedroom', 'office': 'Office', 'hall': 'Hall',
+                        'master_bathroom': 'Master bath', 'guest_bathroom': 'Guest bath', 'kitchen': 'Kitchen',
+                        'around_the_table': 'Around the table', 'couch': 'Couch'} %}
+        {% for key in states('input_text.robot_plan_start_areas').split(',') if key in names %}
+          {{- names[key] }}{{ ' → ' if not loop.last }}
+        {%- else %}Whole home{% endfor %}
       icon: mdi:play
       color: "{{ 'blue' if has_value(entity) else 'disabled' }}"
       tap_action:
@@ -1509,8 +1517,8 @@ views:
                 type: heading
                 heading: Clean
                 heading_style: subtitle
-              # Pick rooms and zones, then Start (script.robot_clean_selected), nothing picked is the whole home. Zones go
-              # first, then the rooms in this order
+              # Pick rooms and zones, then Start (script.robot_clean_selected), nothing picked is the whole home. The
+              # numbers are the cleaning order: zones first, then rooms, each in the order of the taps
               - &robot_areas
                 type: grid
                 columns: 3
@@ -1518,62 +1526,102 @@ views:
                 cards:
                   - *robot_area
                   - <<: *robot_area_base
-                    entity: input_boolean.robot_area_bedroom
                     primary: Bedroom
                     icon: mdi:bed
+                    tap_action:
+                      action: perform-action
+                      perform_action: script.robot_plan_toggle_area
+                      data:
+                        plan: start
+                        key: bedroom
                     grid_options:
                       columns: 4
                       rows: 1
                   - <<: *robot_area_base
-                    entity: input_boolean.robot_area_office
                     primary: Office
                     icon: mdi:chair-rolling
+                    tap_action:
+                      action: perform-action
+                      perform_action: script.robot_plan_toggle_area
+                      data:
+                        plan: start
+                        key: office
                     grid_options:
                       columns: 4
                       rows: 1
                   - <<: *robot_area_base
-                    entity: input_boolean.robot_area_hall
                     primary: Hall
                     icon: mdi:wardrobe-outline
+                    tap_action:
+                      action: perform-action
+                      perform_action: script.robot_plan_toggle_area
+                      data:
+                        plan: start
+                        key: hall
                     grid_options:
                       columns: 4
                       rows: 1
                   - <<: *robot_area_base
-                    entity: input_boolean.robot_area_master_bathroom
                     primary: Master bath
                     icon: mdi:shower-head
+                    tap_action:
+                      action: perform-action
+                      perform_action: script.robot_plan_toggle_area
+                      data:
+                        plan: start
+                        key: master_bathroom
                     grid_options:
                       columns: 4
                       rows: 1
                   - <<: *robot_area_base
-                    entity: input_boolean.robot_area_guest_bathroom
                     primary: Guest bath
                     icon: mdi:shower
+                    tap_action:
+                      action: perform-action
+                      perform_action: script.robot_plan_toggle_area
+                      data:
+                        plan: start
+                        key: guest_bathroom
                     grid_options:
                       columns: 4
                       rows: 1
                   # Zones in the living room, not rooms in the Roborock app (script.robot_clean_selected)
                   - <<: *robot_area_base
-                    entity: input_boolean.robot_area_kitchen
                     primary: Kitchen
                     secondary: Zone
                     icon: mdi:countertop
+                    tap_action:
+                      action: perform-action
+                      perform_action: script.robot_plan_toggle_area
+                      data:
+                        plan: start
+                        key: kitchen
                     grid_options:
                       columns: 4
                       rows: 1
                   - <<: *robot_area_base
-                    entity: input_boolean.robot_area_around_the_table
                     primary: Table
                     secondary: Zone
                     icon: mdi:table-chair
+                    tap_action:
+                      action: perform-action
+                      perform_action: script.robot_plan_toggle_area
+                      data:
+                        plan: start
+                        key: around_the_table
                     grid_options:
                       columns: 4
                       rows: 1
                   - <<: *robot_area_base
-                    entity: input_boolean.robot_area_couch
                     primary: Couch
                     secondary: Zone
                     icon: mdi:sofa-outline
+                    tap_action:
+                      action: perform-action
+                      perform_action: script.robot_plan_toggle_area
+                      data:
+                        plan: start
+                        key: couch
                     grid_options:
                       columns: 4
                       rows: 1
@@ -8133,11 +8181,14 @@ views:
                     heading: Night clean
                     heading_style: subtitle
                   # Each robot automation with its plan under it (packages/robot_vacuum.yaml, script.robot_run_plan): the areas,
-                  # the robot's options and the skip days. A tap on an area picks it or drops it, Whole home drops them all
+                  # the robot's options and the skip days. A tap on an area picks it or drops it, Whole home drops them all.
+                  # The numbers are the cleaning order, as in the Start picks
                   - *robot_night_hint
                   - &plan_area
                     <<: &plan_area_base
                       type: custom:mushroom-template-card
+                      badge_text: *robot_area_order
+                      badge_color: green
                     entity: input_text.robot_plan_night_areas
                     primary: Whole home
                     icon: mdi:home
