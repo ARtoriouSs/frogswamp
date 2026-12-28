@@ -143,3 +143,158 @@
             entity_id: automation.robot_vacuum_do_not_disturb_at_night
           data:
             skip_condition: false
+
+- id: repo_robot_vacuum_mop_washes_first_value
+  alias: "Robot vacuum: first mop washes limit"
+  triggers:
+    - trigger: homeassistant
+      event: start
+    - trigger: event
+      event_type: automation_reloaded
+  conditions:
+    - condition: state
+      entity_id: input_boolean.robot_mop_washes_ready
+      state: "off"
+  actions:
+    - action: input_number.set_value
+      target:
+        entity_id: input_number.robot_mop_washes_limit
+      data:
+        value: 12
+    - action: input_boolean.turn_on
+      target:
+        entity_id: input_boolean.robot_mop_washes_ready
+
+# The dock finds an empty clean tank or a full dirty one only while it washes the mop: the robot shows an error for 2 s
+# and the tank's flag goes on. Without an error the flag means the tank is out. The clean tank back in counts as a refill.
+# The flag can stay on with the tank back in, then a tap on the Water refill card ends it (script.robot_tanks_done)
+- id: repo_robot_vacuum_tanks
+  alias: "Robot vacuum: water tanks and mop washes"
+  initial_state: true
+  mode: queued
+  triggers:
+    - trigger: state
+      id: wash
+      entity_id: sensor.roborock_qrevo_5ae_status
+      to: washing_the_mop
+    - trigger: state
+      id: clean_error
+      entity_id:
+        - sensor.roborock_qrevo_5ae_vacuum_error
+        - sensor.roborock_qrevo_5ae_dock_dock_error
+      to:
+        - clear_water_box_hoare
+        - clear_water_box_exception
+        - water_empty
+    - trigger: state
+      id: dirty_error
+      entity_id:
+        - sensor.roborock_qrevo_5ae_vacuum_error
+        - sensor.roborock_qrevo_5ae_dock_dock_error
+      to:
+        - dirty_water_box_hoare
+        - waste_water_tank_full
+    - trigger: state
+      id: clean
+      entity_id: binary_sensor.roborock_qrevo_5ae_dock_clean_water_box
+      to:
+        - "on"
+        - "off"
+    - trigger: state
+      id: dirty
+      entity_id: binary_sensor.roborock_qrevo_5ae_dock_dirty_water_box
+      to:
+        - "on"
+        - "off"
+  conditions:
+    # Not when HA only reads the state again after a restart
+    - "{{ trigger.from_state is not none and trigger.from_state.state not in ['unavailable', 'unknown'] }}"
+  actions:
+    - choose:
+        - conditions: "{{ trigger.id == 'wash' }}"
+          sequence:
+            - action: counter.increment
+              target:
+                entity_id: counter.robot_mop_washes
+        - conditions: "{{ trigger.id == 'clean_error' }}"
+          sequence:
+            - action: input_select.select_option
+              target:
+                entity_id: input_select.robot_clean_tank
+              data:
+                option: Empty
+        - conditions: "{{ trigger.id == 'dirty_error' }}"
+          sequence:
+            - action: input_select.select_option
+              target:
+                entity_id: input_select.robot_dirty_tank
+              data:
+                option: Full
+        - conditions: "{{ trigger.to_state.state == 'on' }}"
+          sequence:
+            - condition: "{{ is_state('input_select.robot_' ~ trigger.id ~ '_tank', 'OK') }}"
+            - action: input_select.select_option
+              target:
+                entity_id: "input_select.robot_{{ trigger.id }}_tank"
+              data:
+                option: Out
+      default:
+        # The flag can also clear by itself half a minute after an error, nobody refills that fast
+        - condition: >-
+            {{ states('input_select.robot_' ~ trigger.id ~ '_tank') not in ['Empty', 'Full']
+               or now() - states.sensor.roborock_qrevo_5ae_vacuum_error.last_changed > timedelta(minutes=2) }}
+        - action: input_select.select_option
+          target:
+            entity_id: "input_select.robot_{{ trigger.id }}_tank"
+          data:
+            option: OK
+        - if: "{{ trigger.id == 'clean' }}"
+          then:
+            - action: counter.reset
+              target:
+                entity_id: counter.robot_mop_washes
+
+# A tank that needs something: when someone comes home, at the before bedtime reminders time (22:00) and when it stays
+# out of the dock for 15 min. In the evening also when the clean water should run out soon
+- id: repo_robot_vacuum_tank_reminders
+  alias: "Robot vacuum: tank reminders"
+  mode: queued
+  triggers:
+    - trigger: time
+      id: evening
+      at: input_datetime.bedtime_reminders
+    - trigger: state
+      id: home
+      entity_id:
+        - binary_sensor.alexander_home
+        - binary_sensor.natallia_home
+      from: "off"
+      to: "on"
+      for: "00:02:00"
+    - trigger: state
+      id: out
+      entity_id:
+        - input_select.robot_clean_tank
+        - input_select.robot_dirty_tank
+      to: Out
+      for: "00:15:00"
+  variables:
+    problem: "{% from 'robot_tanks.jinja' import tank_problem %}{{ tank_problem() }}"
+    washes: "{{ states('counter.robot_mop_washes') | int(0) }}"
+    times: "{{ 'раза' if washes % 10 in [2, 3, 4] and washes % 100 not in [12, 13, 14] else 'раз' }}"
+    soon: "{{ trigger.id == 'evening' and washes >= states('input_number.robot_mop_washes_limit') | int(12) }}"
+  conditions:
+    - "{{ problem != '' or soon }}"
+    # In the evening only while someone is home to do it
+    - "{{ trigger.id != 'evening' or is_state('binary_sensor.alexander_home', 'on') or is_state('binary_sensor.natallia_home', 'on') }}"
+  actions:
+    - action: script.send_notification
+      data:
+        id: robot_tanks
+        title: "{{ 'Пылесос: проверь баки' if problem != '' else 'Пылесос: пора долить воду' }}"
+        message: >-
+          {% if problem != '' %}{{ problem[0] | upper ~ problem[1:] }}. Если всё уже в порядке, нажми Water refill во вкладке Maintenance
+          {%- else %}После последней доливки швабра мылась {{ washes }} {{ times }}, чистая вода скоро закончится{% endif %}
+        home_only: true
+        data:
+          tag: robot-tanks

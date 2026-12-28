@@ -6532,6 +6532,51 @@ views:
                                   - light
                                   - balanced
                                   - max
+                          # The mop washes since the clean water refill, the dock has no water level. A tap and a Yes
+                          # after a refill: it resets itself when the clean tank goes back in, but the dock can miss that
+                          - &robot_water_refill
+                            type: custom:mushroom-template-card
+                            entity: counter.robot_mop_washes
+                            primary: Water refill
+                            secondary: >-
+                              {% set limit = states('input_number.robot_mop_washes_limit') | int(12) %}
+                              {% set tanks = [states('input_select.robot_clean_tank'), states('input_select.robot_dirty_tank')] %}
+                              {{ states(entity) }} mop washes since · reminder from {{ limit }}
+                              {{- ' · clean water ' ~ ('empty' if tanks[0] == 'Empty' else 'tank is out') if tanks[0] in ['Empty', 'Out'] }}
+                              {{- ' · dirty water ' ~ ('full' if tanks[1] == 'Full' else 'tank is out') if tanks[1] in ['Full', 'Out'] }}
+                            multiline_secondary: true
+                            icon: mdi:water-sync
+                            color: >-
+                              {% set fine = is_state('input_select.robot_clean_tank', 'OK') and is_state('input_select.robot_dirty_tank', 'OK') %}
+                              {{ 'disabled' if not has_value(entity) else 'red' if not fine
+                                 else 'amber' if states(entity) | int(0) >= states('input_number.robot_mop_washes_limit') | int(12) else 'green' }}
+                            grid_options:
+                              columns: 12
+                              rows: 1
+                            tap_action:
+                              action: perform-action
+                              perform_action: script.turn_on
+                              target:
+                                entity_id: script.robot_tanks_done
+                              confirmation:
+                                text: Clean water refilled and both tanks back in the dock? This starts the count from 0.
+                            hold_action:
+                              action: more-info
+                          - type: custom:mushroom-template-card
+                            entity: input_number.robot_mop_washes_limit
+                            primary: Refill reminder
+                            secondary: "At 22:00 from {{ states(entity) | int(0) }} mop washes"
+                            icon: mdi:bell-cog
+                            color: blue
+                            features_position: bottom
+                            features:
+                              - type: numeric-input
+                                style: buttons
+                            grid_options:
+                              columns: 12
+                              rows: 2
+                            tap_action:
+                              action: more-info
                           - <<: *child_lock_base
                             entity: switch.roborock_qrevo_5ae_dock_child_lock
                             primary: Station child lock
@@ -8047,6 +8092,13 @@ views:
                 cards:
                   - *robot_smart_hint
                   - *robot_dnd_hint
+                  - <<: *sched_toggle_base
+                    entity: automation.robot_vacuum_tank_reminders
+                    primary: Tank reminders
+                    icon: mdi:water-alert
+                    grid_options:
+                      columns: 12
+                      rows: 1
                   - type: heading
                     heading: Night clean
                     heading_style: subtitle
@@ -8983,6 +9035,7 @@ views:
                         entity_id: script.robot_dust_bag_reset
                       confirmation:
                         text: Dust bag replaced? This sets it back to 100% and starts the emptying count again.
+                  - *robot_water_refill
                   # To learn how many emptyings fill a bag. Counted from the status, so check it goes up after a cleaning
                   - type: custom:mushroom-template-card
                     entity: counter.robot_dust_bag_emptyings
@@ -9030,14 +9083,16 @@ views:
                         <<: &robot_problem_base
                           <<: *robot_state_base
                           color: "{{ 'disabled' if not has_value(entity) else ('red' if is_state(entity, 'on') else 'green') }}"
-                        entity: binary_sensor.roborock_qrevo_5ae_dock_clean_water_box
+                        entity: input_select.robot_clean_tank
                         primary: Clean water
-                        secondary: "{{ 'Unavailable' if not has_value(entity) else ('Refill' if is_state(entity, 'on') else 'OK') }}"
+                        secondary: "{{ {'OK': 'OK', 'Empty': 'Refill', 'Out': 'Not in the dock'}.get(states(entity), 'Unavailable') }}"
+                        color: &robot_tank_color "{{ {'OK': 'green', 'Empty': 'red', 'Full': 'red', 'Out': 'amber'}.get(states(entity), 'disabled') }}"
                         icon: mdi:cup-water
                       - <<: *robot_problem_base
-                        entity: binary_sensor.roborock_qrevo_5ae_dock_dirty_water_box
+                        entity: input_select.robot_dirty_tank
                         primary: Dirty water
-                        secondary: "{{ 'Unavailable' if not has_value(entity) else ('Empty it' if is_state(entity, 'on') else 'OK') }}"
+                        secondary: "{{ {'OK': 'OK', 'Full': 'Empty it', 'Out': 'Not in the dock'}.get(states(entity), 'Unavailable') }}"
+                        color: *robot_tank_color
                         icon: mdi:water-off
                       - <<: *robot_problem_base
                         entity: binary_sensor.roborock_qrevo_5ae_water_shortage

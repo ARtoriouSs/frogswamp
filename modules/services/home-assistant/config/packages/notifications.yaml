@@ -80,6 +80,9 @@ input_text:
   notification_robot_vacuum_error:
     name: "Notify: Robot vacuum error"
     max: 255
+  notification_robot_tanks:
+    name: "Notify: Robot vacuum water tanks"
+    max: 255
   notification_robot_vacuum_part:
     name: "Notify: Robot vacuum part to change"
     max: 255
@@ -593,6 +596,9 @@ input_text:
   notification_balcony_robot_vacuum_error:
     name: "Notify balcony: Robot vacuum error"
     max: 255
+  notification_balcony_robot_tanks:
+    name: "Notify balcony: Robot vacuum water tanks"
+    max: 255
   notification_balcony_robot_vacuum_part:
     name: "Notify balcony: Robot vacuum part to change"
     max: 255
@@ -825,6 +831,9 @@ input_text:
   notification_tree_robot_vacuum_error:
     name: "Notify tree: Robot vacuum error"
     max: 255
+  notification_tree_robot_tanks:
+    name: "Notify tree: Robot vacuum water tanks"
+    max: 255
   notification_tree_robot_vacuum_part:
     name: "Notify tree: Robot vacuum part to change"
     max: 255
@@ -1056,6 +1065,9 @@ input_text:
     max: 255
   notification_cube_robot_vacuum_error:
     name: "Notify cube: Robot vacuum error"
+    max: 255
+  notification_cube_robot_tanks:
+    name: "Notify cube: Robot vacuum water tanks"
     max: 255
   notification_cube_robot_vacuum_part:
     name: "Notify cube: Robot vacuum part to change"

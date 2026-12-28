@@ -270,7 +270,8 @@ robot_plan_toggle_area:
 
 # Runs a robot automation's plan from the Schedule tab: its 4 options, then its areas without the ones cleaned
 # within its skip days. No areas is the whole home: then it is the six rooms, and only if none is skipped it runs as
-# a whole home job. Gives back the area keys and their names, no keys when everything was cleaned recently
+# a whole home job. Gives back the area keys and their names, no keys when everything was cleaned recently.
+# With a water tank empty, full or out of the dock it only vacuums, and a plan that only mops is skipped
 robot_run_plan:
   alias: "Robot vacuum: run a plan"
   icon: mdi:robot-vacuum
@@ -301,6 +302,8 @@ robot_run_plan:
       {% endfor %}
       {{ ns.keys }}
     areas: "{{ ['whole_home'] if not picked and fresh | count == rooms | count else fresh }}"
+    cleaning: "{{ value.get(states('input_select.robot_plan_' ~ plan ~ '_cleaning'), '') }}"
+    problem: "{% from 'robot_tanks.jinja' import tank_problem %}{{ tank_problem() if cleaning != 'vacuum' else '' }}"
   sequence:
     - if: "{{ areas | count == 0 }}"
       then:
@@ -308,10 +311,27 @@ robot_run_plan:
             result: {areas: []}
         - stop: Everything was cleaned recently
           response_variable: result
+    # The other plans tell about a dry run in their own push
+    - if: "{{ problem != '' and (cleaning == 'mop' or plan == 'night') }}"
+      then:
+        - action: script.send_notification
+          data:
+            id: robot_tanks
+            title: "{{ 'Пылесос пропустил уборку' if cleaning == 'mop' else 'Пылесос только пылесосит' }}"
+            message: "{{ problem[0] | upper ~ problem[1:] }}, мыть пол нечем"
+            data:
+              tag: robot-tanks
+              importance: "{{ 'low' if plan == 'night' else 'default' }}"
+    - if: "{{ problem != '' and cleaning == 'mop' }}"
+      then:
+        - variables:
+            result: {areas: []}
+        - stop: A water tank needs attention
+          response_variable: result
     - action: script.robot_settings
       data:
         suction: "{{ states('input_select.robot_plan_' ~ plan ~ '_suction') }}"
-        cleaning_mode: "{{ value.get(states('input_select.robot_plan_' ~ plan ~ '_cleaning'), '') }}"
+        cleaning_mode: "{{ 'vacuum' if problem != '' else cleaning }}"
         mop_water: "{{ value.get(states('input_select.robot_plan_' ~ plan ~ '_mop_water'), '') }}"
         mop_route: "{{ value.get(states('input_select.robot_plan_' ~ plan ~ '_mop_route'), '') }}"
     # Not waited for: a zone job with rooms after it runs for a long time
@@ -335,6 +355,6 @@ robot_run_plan:
           couch: Диван
         result:
           areas: "{{ areas }}"
-          text: "{% for key in areas %}{{ names[key] }}{{ ', ' if not loop.last }}{% endfor %}"
+          text: "{% for key in areas %}{{ names[key] }}{{ ', ' if not loop.last }}{% endfor %}{{ '. Без мытья: ' ~ problem if problem != '' }}"
     - stop: Started
       response_variable: result

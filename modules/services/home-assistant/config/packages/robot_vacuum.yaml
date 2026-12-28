@@ -135,6 +135,10 @@ input_boolean:
   robot_plans_ready:
     name: Robot vacuum plans set up
     icon: mdi:check
+  # Off only before the first start, when the limit of mop washes gets its first value (automations/robot_vacuum.yaml)
+  robot_mop_washes_ready:
+    name: Robot vacuum mop washes limit set up
+    icon: mdi:check
 # Edit it with Edit dates in the Robot vacuum fold of the Maintenance tab
 input_datetime:
   robot_dust_bag_changed:
@@ -149,7 +153,29 @@ counter:
     name: Robot vacuum emptyings into this dust bag
     icon: mdi:delete-empty
     restore: true
+  # The dock has no water level, so the mop washes since the last refill stand in for it: the clean tank ran out after
+  # 13 to 18 of them in December 2026
+  robot_mop_washes:
+    name: Robot vacuum mop washes since the refill
+    icon: mdi:water-sync
+    restore: true
 script:
+  # The water refill card: also when the dock still reports a tank that is back in
+  robot_tanks_done:
+    alias: Robot vacuum water tanks are fine
+    icon: mdi:cup-water
+    mode: queued
+    sequence:
+      - action: input_select.select_option
+        target:
+          entity_id:
+            - input_select.robot_clean_tank
+            - input_select.robot_dirty_tank
+        data:
+          option: OK
+      - action: counter.reset
+        target:
+          entity_id: counter.robot_mop_washes
   robot_dust_bag_reset:
     alias: Robot vacuum dust bag changed
     icon: mdi:delete-variant
@@ -200,6 +226,22 @@ input_text:
     icon: mdi:floor-plan
     max: 255
 input_select:
+  # The dock's tanks, kept by automations/robot_vacuum.yaml. The dock reports a tank that is taken out and one that is
+  # empty or full the same way, but only the second comes with an error
+  robot_clean_tank:
+    name: Robot vacuum clean water tank
+    icon: mdi:cup-water
+    options:
+      - "OK"
+      - "Empty"
+      - "Out"
+  robot_dirty_tank:
+    name: Robot vacuum dirty water tank
+    icon: mdi:water-off
+    options:
+      - "OK"
+      - "Full"
+      - "Out"
   # The labels are turned into the robot's values in script.robot_run_plan
   robot_plan_night_suction:
     name: Robot Night clean suction
@@ -310,6 +352,14 @@ input_select:
       - "Deep+"
       - "Smart"
 input_number:
+  # From this many mop washes since the refill the evening reminder says to refill (12 at the first start)
+  robot_mop_washes_limit:
+    name: Robot vacuum mop washes before the refill reminder
+    icon: mdi:water-sync
+    min: 3
+    max: 30
+    step: 1
+    mode: box
   # Where the bedroom curtains were before the robot opened them (automations/robot_blinds.yaml), 0 is closed
   robot_curtains_position:
     name: Curtains position before the robot vacuum

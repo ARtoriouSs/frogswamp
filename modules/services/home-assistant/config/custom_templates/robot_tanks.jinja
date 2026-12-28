@@ -1,0 +1,7 @@
+{# What is wrong with the dock's water tanks, for the notifications: "бак чистой воды пуст и бак грязной воды не на базе",
+   empty when both are fine. The states are kept by repo_robot_vacuum_tanks (automations/robot_vacuum.yaml) #}
+{% macro tank_problem() -%}
+{%- set clean = {'Empty': 'бак чистой воды пуст', 'Out': 'бак чистой воды не на базе'}.get(states('input_select.robot_clean_tank')) -%}
+{%- set dirty = {'Full': 'бак грязной воды полон', 'Out': 'бак грязной воды не на базе'}.get(states('input_select.robot_dirty_tank')) -%}
+{{- [clean, dirty] | select | join(' и ') -}}
+{%- endmacro %}
