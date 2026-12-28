@@ -1534,6 +1534,22 @@ views:
               - *robot_start
               - *robot_pause
               - *robot_resume
+              - &robot_errors_button
+                type: custom:mushroom-template-card
+                entity: sensor.robot_vacuum_errors
+                primary: Errors
+                secondary: >-
+                  {% set items = state_attr(entity, 'items') or [] %}
+                  {% set last = items | first | default(none) %}
+                  {{ 'Last ' ~ as_timestamp(last.time) | timestamp_custom('%d.%m %H:%M') ~ (' · ' ~ last.room if last.room) if last else 'None yet' }}
+                icon: mdi:map-marker-alert
+                color: blue
+                grid_options:
+                  columns: 12
+                  rows: 1
+                tap_action:
+                  action: navigate
+                  navigation_path: "#robot-errors"
               - &robot_charts_fold
                 type: custom:expander-card
                 storage-id: robot_charts
@@ -1580,6 +1596,20 @@ views:
                               color: "#f97316"
                               states: binary_sensor.robot_cleaning_zones
                         range: input_select.robot_chart_range
+          # Where the robot had its errors and the log of them (www/robot-errors-card.js)
+          - &robot_errors_popup
+            type: custom:bubble-card
+            card_type: pop-up
+            hash: "#robot-errors"
+            name: Robot errors
+            icon: mdi:map-marker-alert
+            cards:
+              - type: custom:frog-robot-errors
+                entity: image.roborock_qrevo_5ae_map
+                vacuum: vacuum.roborock_qrevo_5ae
+                log: sensor.robot_vacuum_errors
+                error: sensor.roborock_qrevo_5ae_vacuum_error
+                map: select.roborock_qrevo_5ae_selected_map
 
       - type: grid
         cards:
@@ -6327,6 +6357,7 @@ views:
             icon: mdi:wardrobe-outline
             grid_options:
               columns: full
+          - *robot_errors_popup
           - type: custom:expander-card
             storage-id: appliances_robot
             expanded: false
@@ -6352,6 +6383,7 @@ views:
                   - *robot_start
                   - *robot_pause
                   - *robot_resume
+                  - *robot_errors_button
                   - type: heading
                     heading: Automations
                     heading_style: subtitle
@@ -6533,7 +6565,7 @@ views:
                                   - balanced
                                   - max
                           # The mop washes since the clean water refill, the dock has no water level. A tap and a Yes
-                          # after a refill: it resets itself when the clean tank goes back in, but the dock can miss that
+                          # after a refill that the dock didn't notice: it resets itself when the clean tank goes back in
                           - &robot_water_refill
                             type: custom:mushroom-template-card
                             entity: counter.robot_mop_washes

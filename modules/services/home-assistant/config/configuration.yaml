@@ -39,6 +39,8 @@ recorder:
       - sensor.arm_mode_automation_activity
       # Its own log of the last 150, HA restores it after a restart
       - sensor.notification_history
+      # The last 300 errors of the robot, HA restores it too
+      - sensor.robot_vacuum_errors
 
 # States for the Home dashboard in Grafana (modules/services/monitoring), read by Prometheus every minute.
 # Charts use these entity ids, so a rename needs the dashboard updated too. No phone, health or car data
@@ -108,7 +110,8 @@ frontend:
     - /local/frogswamp/fridge-card.js?v=1
     - /local/frogswamp/coffee-history.js?v=1
     - /local/frogswamp/slider-card.js?v=1
-    - /local/frogswamp/robot-map-card.js?v=3
+    - /local/frogswamp/robot-map-card.js?v=4
+    - /local/frogswamp/robot-errors-card.js?v=1
     - /local/frogswamp/tree-card.js?v=4
     - /local/frogswamp/cube-card.js?v=1
     - /local/frogswamp/daily-chart.js?v=48

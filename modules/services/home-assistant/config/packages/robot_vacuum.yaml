@@ -116,6 +116,41 @@ template:
           {{ is_state('vacuum.roborock_qrevo_5ae', 'cleaning')
              and is_state('sensor.roborock_qrevo_5ae_current_room', 'Bedroom') }}
 
+  # The robot's errors, newest first, for the Errors pop-up (www/robot-errors-card.js). automations/robot_vacuum.yaml
+  # fires the event: add with the time, error, room and seconds, place with the same time and x, y (the robot's mm) and
+  # map, end with the error that is over. The recorder skips it, HA restores it after a restart
+  - triggers:
+      - trigger: event
+        event_type: frogswamp_robot_error
+    sensor:
+      - name: Robot vacuum errors
+        unique_id: repo_robot_vacuum_errors
+        default_entity_id: sensor.robot_vacuum_errors
+        icon: mdi:robot-vacuum-alert
+        state: "{{ (this.attributes.get('items', []) | count) if trigger.event.data.kind != 'add' else [this.attributes.get('items', []) | count + 1, 300] | min }}"
+        attributes:
+          items: >-
+            {% set data = trigger.event.data %}
+            {% set old = this.attributes.get('items', []) %}
+            {% set ns = namespace(items=[], done=false) %}
+            {% if data.kind == 'add' %}
+              {% set entry = dict(data.items() | rejectattr('0', 'eq', 'kind')) %}
+              {{ (([entry] + old | rejectattr('time', 'eq', data.time) | list) | sort(attribute='time', reverse=true))[:300] }}
+            {% else %}
+              {% for item in old %}
+                {% if not ns.done and data.kind == 'place' and item.time == data.time %}
+                  {% set ns.items = ns.items + [dict(item, x=data.x, y=data.y, map=data.map)] %}
+                  {% set ns.done = true %}
+                {% elif not ns.done and data.kind == 'end' and item.error == data.error and item.seconds is not defined %}
+                  {% set ns.items = ns.items + [dict(item, seconds=(as_timestamp(data.time) - as_timestamp(item.time)) | round(0) | int)] %}
+                  {% set ns.done = true %}
+                {% else %}
+                  {% set ns.items = ns.items + [item] %}
+                {% endif %}
+              {% endfor %}
+              {{ ns.items }}
+            {% endif %}
+
 # For automations/robot_blinds.yaml
 input_boolean:
   # On from the curtains' opening for the robot to their return (automations/robot_blinds.yaml)
@@ -160,7 +195,7 @@ counter:
     icon: mdi:water-sync
     restore: true
 script:
-  # The water refill card: also when the dock still reports a tank that is back in
+  # The water refill card, for a refill the dock didn't notice
   robot_tanks_done:
     alias: Robot vacuum water tanks are fine
     icon: mdi:cup-water

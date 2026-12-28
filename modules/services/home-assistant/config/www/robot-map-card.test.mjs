@@ -1,19 +1,10 @@
-// Tests for robot-map-card.js: node --test robot-map-card.test.mjs. The browser file runs in a vm with small stubs
+// Tests for robot-map-card.js and robot-map.js: node --test robot-map-card.test.mjs
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
-import vm from "node:vm";
+import "./browser-stubs.test-helper.mjs";
 
-const source = readFileSync(new URL("./robot-map-card.js", import.meta.url), "utf8");
-const context = {
-  HTMLElement: class { dispatchEvent(event) { (this.events ||= []).push(event); } },
-  CustomEvent: class { constructor(name, options) { Object.assign(this, { name, ...options }); } },
-  Promise, setTimeout: () => 1, customElements: { whenDefined: () => new Promise(() => {}) },
-};
-context.window = context;
-vm.createContext(context);
-vm.runInContext(`${source}\nglobalThis.t = { roomColors, roomPixels, roomAt, roomMiddles, pickedAreas, colorKey, dockedRobot, originOf, zoneBoxes, zoneAt, outsideZones, FrogRobotMap };`, context);
-const { t } = context;
+globalThis.HTMLElement = class { dispatchEvent(event) { (this.events ||= []).push(event); } };
+const t = { ...(await import("./robot-map.js")), ...(await import("./robot-map-card.js")) };
 
 const ROOMS = { 1: "Living room", 2: "Office", 5: "Master Bathroom" };
 const KEYS = ["living_room", "office", "master_bathroom"];

@@ -167,7 +167,7 @@
 
 # The dock finds an empty clean tank or a full dirty one only while it washes the mop: the robot shows an error for 2 s
 # and the tank's flag goes on. Without an error the flag means the tank is out. The clean tank back in counts as a refill.
-# The flag can stay on with the tank back in, then a tap on the Water refill card ends it (script.robot_tanks_done)
+# A tap on the Water refill card sets both to OK too (script.robot_tanks_done)
 - id: repo_robot_vacuum_tanks
   alias: "Robot vacuum: water tanks and mop washes"
   initial_state: true
@@ -298,3 +298,59 @@
         home_only: true
         data:
           tag: robot-tanks
+
+# Every error of the robot goes to sensor.robot_vacuum_errors with the room and, away from the dock, the place. The robot
+# stands still in an error, so a place read a few seconds later is still right, unless someone has moved it
+- id: repo_robot_vacuum_error_log
+  alias: "Robot vacuum: error log"
+  initial_state: true
+  mode: parallel
+  triggers:
+    - trigger: state
+      entity_id: sensor.roborock_qrevo_5ae_vacuum_error
+  conditions:
+    - "{{ trigger.from_state is not none and trigger.to_state is not none and trigger.from_state.state != trigger.to_state.state }}"
+    - "{{ trigger.from_state.state not in ['unavailable', 'unknown'] and trigger.to_state.state not in ['unavailable', 'unknown'] }}"
+  actions:
+    - variables:
+        time: "{{ trigger.to_state.last_changed.isoformat() }}"
+        error: "{{ trigger.to_state.state }}"
+        place: {}
+        away: >-
+          {{ states('sensor.roborock_qrevo_5ae_status') not in ['washing_the_mop', 'emptying_the_bin', 'charging', 'charging_complete',
+             'docking', 'unknown', 'unavailable'] }}
+    - if: "{{ trigger.from_state.state != 'none' }}"
+      then:
+        - event: frogswamp_robot_error
+          event_data:
+            kind: end
+            error: "{{ trigger.from_state.state }}"
+            time: "{{ time }}"
+    - condition: "{{ error != 'none' }}"
+    - event: frogswamp_robot_error
+      event_data:
+        kind: add
+        time: "{{ time }}"
+        error: "{{ error }}"
+        room: "{{ states('sensor.roborock_qrevo_5ae_current_room') if has_value('sensor.roborock_qrevo_5ae_current_room') else '' }}"
+    - condition: "{{ away }}"
+    # The map can be out of reach for a moment
+    - repeat:
+        sequence:
+          - action: roborock.get_vacuum_current_position
+            continue_on_error: true
+            target:
+              entity_id: vacuum.roborock_qrevo_5ae
+            response_variable: place
+          - if: "{{ 'vacuum.roborock_qrevo_5ae' not in place }}"
+            then:
+              - delay: "00:00:05"
+        until: "{{ 'vacuum.roborock_qrevo_5ae' in place or repeat.index >= 3 }}"
+    - condition: "{{ 'vacuum.roborock_qrevo_5ae' in place }}"
+    - event: frogswamp_robot_error
+      event_data:
+        kind: place
+        time: "{{ time }}"
+        x: "{{ place['vacuum.roborock_qrevo_5ae'].x | int }}"
+        y: "{{ place['vacuum.roborock_qrevo_5ae'].y | int }}"
+        map: "{{ states('select.roborock_qrevo_5ae_selected_map') }}"
