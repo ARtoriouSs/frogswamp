@@ -1,12 +1,13 @@
-// The robot vacuum's map: a tap on a room or a zone adds it to the areas of the Start button or drops it, like the area
-// buttons (script.robot_plan_toggle_area). The picked ones keep their colour and show their place in the cleaning order.
+// The robot vacuum's map: a tap on a room or a zone adds it to the areas of the Start button or of a scheduled plan, or
+// drops it (script.robot_plan_toggle_area). The picked ones keep their colour and show their place in the cleaning order.
 // A tap away from the rooms opens the map's details. Loaded by frontend.extra_module_url in configuration.yaml
 //   type: custom:frog-robot-map
 //   entity: image.roborock_qrevo_5ae_map
 //   vacuum: vacuum.roborock_qrevo_5ae
 //   areas: input_text.robot_plan_start_areas
 //   zones: sensor.robot_vacuum_zones      (its corners attribute: {kitchen: [x1, y1, x2, y2]} in the robot's mm)
-//   plan: start
+//   plan: start                           (or night, out, vacation)
+//   color: green                          (optional, a theme colour name for the picked, blue by default)
 //   rooms: [living_room, bedroom]         (the area keys the script knows, a key is the room's name in the Roborock app)
 // The integration gives no room outlines, but it paints each room in the flat colour of its number, so the colour under
 // the tap tells the room. This also works after the map grows or is cropped.
@@ -145,15 +146,16 @@ class FrogRobotMap extends HTMLElement {
     for (const name of ["entity", "vacuum", "areas", "zones", "plan", "rooms"]) if (!config[name]) throw new Error(`${name} is required`);
     this.config = config;
     if (!this.shadowRoot) this.attachShadow({ mode: "open" });
+    const color = `var(--${config.color || "blue"}-color)`;
     this.shadowRoot.innerHTML = `<style>
       ha-card { overflow: hidden; }
       .map { position: relative; cursor: pointer; -webkit-tap-highlight-color: transparent; }
       canvas { display: block; width: 100%; }
       .number { position: absolute; transform: translate(-50%, -50%); width: 26px; height: 26px; border-radius: 50%; display: flex; align-items: center;
-        justify-content: center; font-size: 14px; font-weight: 700; color: #fff; background: var(--blue-color, #2196f3); border: 2px solid #fff; box-sizing: border-box;
+        justify-content: center; font-size: 14px; font-weight: 700; color: #fff; background: ${color}; border: 2px solid #fff; box-sizing: border-box;
         pointer-events: none; }
       .zone { position: absolute; box-sizing: border-box; border: 2px dashed rgba(0, 0, 0, 0.6); border-radius: 6px; pointer-events: none; }
-      .zone.picked { border: 2px solid var(--blue-color, #2196f3); background: color-mix(in srgb, var(--blue-color, #2196f3) 25%, transparent); }
+      .zone.picked { border: 2px solid ${color}; background: color-mix(in srgb, ${color} 25%, transparent); }
     </style><ha-card><div class="map"><canvas role="img" aria-label="Robot vacuum map, tap a room or a zone to pick it"></canvas><div class="marks"></div></div></ha-card>`;
     this.canvas = this.shadowRoot.querySelector("canvas");
     this.canvas.addEventListener("click", (event) => this.tap(event));

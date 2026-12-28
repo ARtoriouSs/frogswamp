@@ -1,0 +1,10 @@
+{#- The areas of a robot plan (night, out, vacation, or start for the Start button) in their cleaning order, for the
+    dashboard. No areas is the whole home (script.robot_plan_toggle_area) -#}
+{%- macro area_order(plan) -%}
+  {%- set names = {'living_room': 'Living room', 'bedroom': 'Bedroom', 'office': 'Office', 'hall': 'Hall',
+                   'master_bathroom': 'Master bath', 'guest_bathroom': 'Guest bath', 'kitchen': 'Kitchen',
+                   'around_the_table': 'Around the table', 'couch': 'Couch'} -%}
+  {%- for key in states('input_text.robot_plan_' ~ plan ~ '_areas').split(',') if key in names -%}
+    {{ names[key] }}{{ ' → ' if not loop.last }}
+  {%- else -%}Whole home{%- endfor -%}
+{%- endmacro -%}

@@ -181,7 +181,7 @@ timer:
 # the areas, the 4 robot options, and the days that make an area count as cleaned recently, so it is skipped
 input_text:
   # Area keys with commas in the cleaning order, empty is the whole home (script.robot_plan_toggle_area)
-  # What Start on the Hall and Remote tabs cleans (script.robot_clean_selected). Kitchen, Around the table and Couch
+  # What Start on the Remote and Appliances tabs cleans (script.robot_clean_selected). Kitchen, Around the table and Couch
   # are zones, not rooms in the Roborock app: their corners are in sensor.robot_vacuum_zones
   robot_plan_start_areas:
     name: Robot Start button areas

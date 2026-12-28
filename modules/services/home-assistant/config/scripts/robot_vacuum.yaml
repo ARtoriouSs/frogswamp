@@ -75,7 +75,7 @@ robot_clean_selected:
     zone_corners: "{{ state_attr('sensor.robot_vacuum_zones', 'corners') }}"
   sequence:
     - variables:
-        # The given areas, or the ones picked on the Hall and Remote tabs, in the order they were picked
+        # The given areas, or the ones picked on the map, in the order they were picked
         picked: >-
           {% set raw = states('input_text.robot_plan_start_areas') %}
           {{ area_keys if area_keys | default([]) | count > 0
