@@ -27,6 +27,7 @@ const COLORS = {
 };
 // Between two sends of a drawing
 const SEND_EVERY = 100;
+const MOST_STEPS = 100;
 
 // Messages of the frame stream: a byte 1 and RGB for each LED, or a single byte 0 for "not streamed". Only the newest
 // message counts, `rest` is the start of the next one
@@ -146,6 +147,29 @@ function touched(leds, turn, width, height, from, to, radius) {
   return found;
 }
 
+// Steps of a drawing, back and forth. A new step after going back drops the ones ahead
+class Steps {
+  constructor(now) {
+    this.now = now;
+    this.past = [];
+    this.ahead = [];
+  }
+
+  add(step) {
+    this.past = [...this.past, this.now].slice(-MOST_STEPS);
+    this.now = step;
+    this.ahead = [];
+  }
+
+  move(back) {
+    const [from, to] = back ? [this.past, this.ahead] : [this.ahead, this.past];
+    if (!from.length) return false;
+    to.push(this.now);
+    this.now = from.pop();
+    return true;
+  }
+}
+
 const toHex = (bytes) => Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join("");
 const fromHex = (text) => new Uint8Array((text.match(/../g) || []).map((byte) => parseInt(byte, 16)));
 const minutesLeft = (until, now) => (until && until * 1000 > now ? Math.ceil((until * 1000 - now) / 60000) : 0);
@@ -184,7 +208,9 @@ class FrogTreeCard extends HTMLElement {
       canvas:active { cursor: grabbing; }
       canvas:focus-visible { outline: 2px solid var(--primary-color); outline-offset: -2px; border-radius: 12px; }
       .state { position: absolute; left: 0; right: 0; bottom: 6px; text-align: center; font-size: 12px; color: #aeb8b2; pointer-events: none; }
-      button { font: inherit; color: #e6ece8; background: #1d2824; border: 1px solid #3a4a43; border-radius: 10px; min-height: 40px; padding: 0 12px; cursor: pointer; }
+      button { font: inherit; color: #e6ece8; background: #1d2824; border: 1px solid #3a4a43; border-radius: 10px; min-height: 40px; padding: 0 10px; cursor: pointer; }
+      button[aria-disabled="true"] { color: #6b7570; cursor: default; }
+      .step { width: 40px; padding: 0; display: grid; place-items: center; }
       button:focus-visible, input:focus-visible { outline: 2px solid var(--primary-color); outline-offset: 2px; }
       button[aria-pressed="true"] { border-color: #ffc107; color: #ffc107; }
       .brush { position: absolute; top: 6px; right: 6px; width: 40px; padding: 0; display: grid; place-items: center; color: #ffc107; }
@@ -204,8 +230,8 @@ class FrogTreeCard extends HTMLElement {
     </style><ha-card><canvas tabindex="0" role="img"></canvas><div class="state"></div>
       <button class="brush" aria-label="Draw on the tree" title="Draw on the tree"><ha-icon icon="mdi:brush"></ha-icon></button></ha-card>
     <dialog aria-label="Draw on the tree">
-      <div class="row"><button data-tool="paint">Paint</button><button data-tool="turn">Turn</button><button data-do="clear">Clear</button><button data-do="done">Done</button></div>
-      <div class="paper"><canvas></canvas></div>
+      <div class="row"><button data-tool="paint">Paint</button><button data-tool="turn">Turn</button><button class="step" data-do="back" aria-label="Undo" title="Undo"><ha-icon icon="mdi:undo"></ha-icon></button><button class="step" data-do="forth" aria-label="Redo" title="Redo"><ha-icon icon="mdi:redo"></ha-icon></button><button data-do="clear">Clear</button><button data-do="done">Done</button></div>
+      <div class="paper"><canvas tabindex="0" aria-label="Christmas tree to draw on"></canvas></div>
       <div class="note" role="status"></div>
       <div class="row colors">${Object.entries(COLORS).map(([name, ink]) => `<button class="color" data-ink="${ink}" style="--ink:${ink}" aria-label="${name}" title="${name}"></button>`).join("")}<input type="color" value="#ff9a3c" aria-label="Other color" title="Other color"></div>
       <div class="row">${Object.keys(BRUSHES).map((name) => `<button data-brush="${name}">${name}</button>`).join("")}<button data-ink="#000000">Eraser</button></div>
@@ -278,16 +304,23 @@ class FrogTreeCard extends HTMLElement {
       if (tool) this.pick({ hand: tool });
       if (ink) this.pick({ ink, hand: "paint" });
       if (brush) this.pick({ brush, hand: "paint" });
+      if (action === "back" || action === "forth") this.step(action === "back");
       if (action === "clear") this.wipe();
       if (action === "done") this.dialog.close();
     });
     this.dialog.querySelector("input").addEventListener("input", (event) => this.pick({ ink: event.target.value, hand: "paint" }));
     this.dialog.addEventListener("close", () => {
-      this.stroke = null;
+      this.endStroke();
       this.redraw();
     });
     // The arrows turn the tree here too, a held brush goes on from its last point
     this.dialog.addEventListener("keydown", (event) => {
+      const key = event.key.toLowerCase();
+      if ((event.ctrlKey || event.metaKey) && (key === "z" || key === "y")) {
+        this.step(key === "z" && !event.shiftKey);
+        event.preventDefault();
+        return;
+      }
       const step = { ArrowLeft: -0.2, ArrowRight: 0.2 }[event.key];
       if (!step || event.target.matches("input")) return;
       this.rotate(this.turn + step);
@@ -307,10 +340,38 @@ class FrogTreeCard extends HTMLElement {
     });
     for (const end of ["pointerup", "pointercancel"]) {
       this.paper.addEventListener(end, (event) => {
-        if (event.isPrimary) this.stroke = null;
+        if (event.isPrimary) this.endStroke();
       });
     }
     this.pick({});
+    this.showSteps();
+  }
+
+  // What is drawn now as one step. shown: it is on the tree, else the tree plays its effect
+  endStroke() {
+    if (this.stroke?.changed) this.steps.add({ leds: this.drawing.slice(), shown: true });
+    this.stroke = null;
+    this.showSteps();
+  }
+
+  step(back) {
+    if (!this.drawing) return;
+    this.endStroke();
+    if (!this.steps.move(back)) return;
+    this.drawing = this.steps.now.leds.slice();
+    this.showSteps();
+    this.redrawPaper();
+    this.sendDrawing(this.steps.now.shown);
+  }
+
+  showSteps() {
+    const steps = this.drawing && this.steps;
+    this.dialog.querySelector('[data-do="back"]').setAttribute("aria-disabled", String(!steps?.past.length));
+    this.dialog.querySelector('[data-do="forth"]').setAttribute("aria-disabled", String(!steps?.ahead.length));
+  }
+
+  sendDrawing(shown) {
+    this.send(shown ? { method: "POST", body: JSON.stringify({ leds: toHex(this.drawing) }) } : { method: "DELETE" });
   }
 
   pick(change) {
@@ -327,6 +388,7 @@ class FrogTreeCard extends HTMLElement {
   async edit() {
     if (!this.leds) return;
     this.drawing = null;
+    this.showSteps();
     this.dialog.showModal();
     this.note.textContent = "Loading…";
     this.redrawPaper();
@@ -335,7 +397,12 @@ class FrogTreeCard extends HTMLElement {
       if (!response.ok) throw new Error(response.status);
       const { leds } = await response.json();
       const size = this.leds.length * 3;
-      this.drawing = leds?.length === size * 2 ? fromHex(leds) : new Uint8Array(size);
+      const shown = leds?.length === size * 2;
+      this.drawing = shown ? fromHex(leds) : new Uint8Array(size);
+      // The steps stay after Done, unless the tree shows something else by now
+      const last = this.steps?.now;
+      if (!last || last.shown !== shown || toHex(last.leds) !== toHex(this.drawing)) this.steps = new Steps({ leds: this.drawing.slice(), shown });
+      this.showSteps();
       this.note.textContent = "Stays 20 min after the last stroke";
     } catch (error) {
       console.debug("tree card:", error);
@@ -352,15 +419,19 @@ class FrogTreeCard extends HTMLElement {
     const changed = found.filter((led) => color.some((value, part) => this.drawing[led * 3 + part] !== value));
     if (!changed.length) return;
     for (const led of changed) this.drawing.set(color, led * 3);
+    this.stroke.changed = true;
     this.redrawPaper();
-    this.send({ method: "POST", body: JSON.stringify({ leds: toHex(this.drawing) }) });
+    this.sendDrawing(true);
   }
 
   wipe() {
     if (!this.drawing) return;
+    this.endStroke();
     this.drawing.fill(0);
+    if (this.steps.now.shown) this.steps.add({ leds: this.drawing.slice(), shown: false });
+    this.showSteps();
     this.redrawPaper();
-    this.send({ method: "DELETE" });
+    this.sendDrawing(false);
   }
 
   // One request at a time and only the newest, so an old one can't arrive last

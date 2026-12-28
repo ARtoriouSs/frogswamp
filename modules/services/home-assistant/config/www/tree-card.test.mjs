@@ -8,7 +8,7 @@ const source = readFileSync(new URL("./tree-card.js", import.meta.url), "utf8");
 const context = { HTMLElement: class {}, Promise, Uint8Array, setTimeout: () => 1, customElements: { whenDefined: () => new Promise(() => {}) } };
 context.window = context;
 vm.createContext(context);
-vm.runInContext(`${source}\nglobalThis.t = { readFrames, shape, project, modeOf, shine, HEIGHT, place, touched, toHex, fromHex, minutesLeft };`, context);
+vm.runInContext(`${source}\nglobalThis.t = { readFrames, shape, project, modeOf, shine, HEIGHT, place, touched, toHex, fromHex, minutesLeft, Steps };`, context);
 const { t } = context;
 
 test("the newest whole frame counts, a cut one waits for its rest", () => {
@@ -77,4 +77,20 @@ test("the minutes a drawing has left", () => {
   assert.equal(t.minutesLeft(1200, 1_200_000), 0);
   assert.equal(t.minutesLeft(null, 0), 0);
   assert.equal(t.minutesLeft(undefined, 0), 0);
+});
+
+test("steps go back and forth, a new one drops those ahead", () => {
+  const steps = new t.Steps("start");
+  assert.equal(steps.move(true), false);
+  steps.add("a");
+  steps.add("b");
+  assert.ok(steps.move(true) && steps.now === "a");
+  assert.ok(steps.move(true) && steps.now === "start");
+  assert.equal(steps.move(true), false);
+  assert.ok(steps.move(false) && steps.now === "a");
+  steps.add("c");
+  assert.equal(steps.move(false), false);
+  assert.ok(steps.move(true) && steps.now === "a");
+  for (let i = 0; i < 300; i++) steps.add(i);
+  assert.equal(steps.past.length, 100);
 });
