@@ -5204,11 +5204,12 @@ views:
                     columns: 2
                     square: false
                     cards:
-                      # The tree's LEDs live, see www/tree-card.js. A drag turns it, a tap opens the effects
+                      # The tree's LEDs live, see www/tree-card.js. A drag turns it, a tap opens the effects, the brush draws on it
                       - type: custom:frog-tree-card
                         entity: light.living_room_twinkly_654f59
                         effect: input_select.twinkly_effect
                         mode: select.living_room_twinkly_654f59_mode
+                        stream: sensor.twinkly_stream
                       - type: vertical-stack
                         cards:
                           # Movie and Playlist play what was applied in the Twinkly app before

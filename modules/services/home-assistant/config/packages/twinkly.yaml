@@ -124,6 +124,7 @@ rest:
         value_template: "{{ value_json.effect }}"
         json_attributes:
           - event
+          - drawing_until
           - streaming
           - connected
           - error
@@ -135,6 +136,12 @@ rest_command:
     method: post
     content_type: application/json
     payload: '{"effect": "{{ effect }}", "speed": {{ speed | float(1) }}}'
+  # A drawing from the tree card (www/tree-card.js) ends, what plays under it shows again
+  twinkly_drawing_clear:
+    url: http://127.0.0.1:8133/drawing/clear
+    method: post
+    content_type: application/json
+    payload: "{}"
   twinkly_event:
     url: http://127.0.0.1:8133/event
     method: post
@@ -147,13 +154,15 @@ rest_command:
     payload: '{"event": "{{ event | default() }}"}'
 
 script:
-  # The tree off (Vacation, nobody home, its schedule): the effect stops first, so the string gets its own mode
-  # back, then the light goes off. The effect is kept for tree_on
+  # The tree off (Vacation, nobody home, its schedule): a drawing and the effect stop first, so the string gets
+  # its own mode back, then the light goes off. The effect is kept for tree_on
   tree_off:
     alias: "Tree: off"
     icon: mdi:pine-tree-variant-outline
     mode: queued
     sequence:
+      - action: rest_command.twinkly_drawing_clear
+        continue_on_error: true
       - if: "{{ not is_state('input_select.twinkly_effect', 'Off') }}"
         then:
           - action: input_text.set_value
@@ -166,10 +175,10 @@ script:
             data:
               effect: "off"
               speed: "{{ states('input_number.twinkly_effect_speed') | float(1) }}"
-          - delay: "00:00:02"
-          - action: homeassistant.update_entity
-            target:
-              entity_id: sensor.twinkly_stream
+      - delay: "00:00:02"
+      - action: homeassistant.update_entity
+        target:
+          entity_id: sensor.twinkly_stream
       - action: light.turn_off
         continue_on_error: true
         target:
@@ -307,6 +316,13 @@ automation:
           - unavailable
           - unknown
     actions:
+      # An effect picked by a person ends a drawing, the hourly rotation goes on under it
+      - if: >-
+          {{ trigger.entity_id == 'input_select.twinkly_effect' and trigger.to_state.context.user_id is not none
+             and trigger.from_state.state != trigger.to_state.state }}
+        then:
+          - action: rest_command.twinkly_drawing_clear
+            continue_on_error: true
       # When the effect and the speed change together (the rotation, the automation below), one push with both
       - delay: "00:00:00.5"
       - variables:

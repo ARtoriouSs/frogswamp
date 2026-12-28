@@ -8,7 +8,7 @@ const source = readFileSync(new URL("./tree-card.js", import.meta.url), "utf8");
 const context = { HTMLElement: class {}, Promise, Uint8Array, setTimeout: () => 1, customElements: { whenDefined: () => new Promise(() => {}) } };
 context.window = context;
 vm.createContext(context);
-vm.runInContext(`${source}\nglobalThis.t = { readFrames, shape, project, modeOf, shine, HEIGHT };`, context);
+vm.runInContext(`${source}\nglobalThis.t = { readFrames, shape, project, modeOf, shine, HEIGHT, place, touched, toHex, fromHex, minutesLeft };`, context);
 const { t } = context;
 
 test("the newest whole frame counts, a cut one waits for its rest", () => {
@@ -55,4 +55,26 @@ test("a dimmed tree is still visible", () => {
   assert.equal(t.shine({ attributes: { brightness: 255 } }), 1);
   assert.ok(t.shine({ attributes: { brightness: 3 } }) > 0.7);
   assert.equal(t.shine({ attributes: {} }), 1);
+});
+
+test("a brush paints only the near side, along the whole way between two points", () => {
+  const leds = [[0, 0, 0.5], [0, 0, -0.5], [0.5, 0, 0.3], [-0.5, 0, 0.3], [0, 1, 0]];
+  const { left, middle } = t.place(400, 600);
+  const at = (x) => ({ x: left + x, y: middle });
+  assert.deepEqual([...t.touched(leds, 0, 400, 600, at(0), at(0), 0.13)], [0]);
+  assert.deepEqual([...t.touched(leds, Math.PI, 400, 600, at(0), at(0), 0.13)], [1]);
+  assert.deepEqual([...t.touched(leds, 0, 400, 600, at(-150), at(150), 0.13)], [0, 2, 3]);
+});
+
+test("a drawing goes out as hex and comes back the same", () => {
+  assert.equal(t.toHex(new Uint8Array([0, 10, 255])), "000aff");
+  assert.deepEqual([...t.fromHex("000aff")], [0, 10, 255]);
+});
+
+test("the minutes a drawing has left", () => {
+  assert.equal(t.minutesLeft(1200, 0), 20);
+  assert.equal(t.minutesLeft(1200, 1_199_000), 1);
+  assert.equal(t.minutesLeft(1200, 1_200_000), 0);
+  assert.equal(t.minutesLeft(null, 0), 0);
+  assert.equal(t.minutesLeft(undefined, 0), 0);
 });

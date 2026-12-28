@@ -51,6 +51,9 @@ MODE_CHECK = 1
 # The tree card's frames a second, and how often it hears that nothing is streamed
 WATCH_FPS = 12.5
 WATCH_IDLE = 1
+# A drawing stays this long after its last stroke
+DRAWING_TIME = 20 * 60
+DRAWING_SAVE = 3
 
 
 # ---------- layout ----------
@@ -693,8 +696,17 @@ class Twinkly:
 # ---------- player ----------
 
 
+def parse_drawing(text, count):
+    """A drawing is sent and saved as hex, RGB per LED in the wire's order"""
+    data = bytes.fromhex(text)
+    if len(data) != count * 3:
+        raise ValueError(f"a drawing needs {count} LEDs")
+    return [tuple(data[i : i + 3]) for i in range(0, len(data), 3)]
+
+
 class Player:
-    """One render thread. effect is the continuous one, event plays over it and ends by itself"""
+    """One render thread. effect is the continuous one, event plays over it and ends by itself.
+    A drawing hides the effect for DRAWING_TIME after its last stroke, events play over it too"""
 
     def __init__(self, device, state_file=None):
         self.device = device
@@ -705,6 +717,10 @@ class Player:
         self.effect = "off"
         self.speed = 1.0
         self.event = None
+        # leds: hex, colors: the same parsed, until: wall clock, so it survives a restart
+        self.drawing = None
+        self.drawing_saved = 0.0
+        self.drawing_dirty = False
         self.saved_mode = None
         self.streaming = False
         self.error = None
@@ -726,15 +742,22 @@ class Player:
             self.speed = float(saved.get("speed", 1.0))
             # The string's own mode, when the service stopped while it was streaming
             self.saved_mode = saved.get("saved_mode")
-        except (OSError, ValueError):
+            drawing = saved.get("drawing")
+            if drawing and time.time() < drawing["until"] <= time.time() + DRAWING_TIME:
+                leds = drawing["leds"]
+                self.drawing = {"leds": leds, "colors": parse_drawing(leds, len(leds) // 6), "until": drawing["until"]}
+        except (OSError, ValueError, KeyError, TypeError):
             log.warning("state file unreadable, starting with no effect")
 
     def save(self):
         if not self.state_file:
             return
+        self.drawing_dirty = False
+        self.drawing_saved = time.monotonic()
+        drawing = self.drawing and {"leds": self.drawing["leds"], "until": self.drawing["until"]}
         tmp = self.state_file + ".tmp"
         with open(tmp, "w") as file:
-            json.dump({"effect": self.effect, "speed": self.speed, "saved_mode": self.saved_mode}, file)
+            json.dump({"effect": self.effect, "speed": self.speed, "saved_mode": self.saved_mode, "drawing": drawing}, file)
         os.replace(tmp, self.state_file)
 
     def status(self):
@@ -743,6 +766,7 @@ class Player:
                 "effect": self.effect,
                 "speed": self.speed,
                 "event": self.event["name"] if self.event else None,
+                "drawing_until": round(self.drawing["until"]) if self.drawing else None,
                 "streaming": self.streaming,
                 "connected": self.error is None,
                 "error": self.error,
@@ -762,6 +786,31 @@ class Player:
                 self.speed = max(0.1, min(5.0, float(speed)))
             self.save()
         self.wake.set()
+
+    def draw(self, leds):
+        if not isinstance(leds, str):
+            raise ValueError("leds must be hex")
+        colors = parse_drawing(leds, self.load_layout().count)
+        with self.lock:
+            self.drawing = {"leds": leds, "colors": colors, "until": time.time() + DRAWING_TIME}
+            self.drawing_dirty = True
+        self.wake.set()
+
+    def clear_drawing(self):
+        with self.lock:
+            if self.drawing:
+                self.drawing = None
+                self.save()
+        self.wake.set()
+
+    # Strokes come many times a second, the disk gets them every few seconds
+    def keep_drawing(self):
+        with self.lock:
+            if self.drawing and time.time() >= self.drawing["until"]:
+                self.drawing = None
+                self.save()
+            elif self.drawing_dirty and time.monotonic() - self.drawing_saved >= DRAWING_SAVE:
+                self.save()
 
     def play_event(self, name, color=None, duration=5.0, at=None):
         if name not in EVENTS:
@@ -787,7 +836,7 @@ class Player:
     # An event that starts later needs the stream only from shortly before it
     def wanted(self, now=None):
         now = time.monotonic() if now is None else now
-        return self.effect != "off" or (self.event is not None and now >= self.event["start"] - EVENT_LEAD)
+        return self.effect != "off" or self.drawing is not None or (self.event is not None and now >= self.event["start"] - EVENT_LEAD)
 
     def load_layout(self):
         if self.layout is None:
@@ -828,6 +877,7 @@ class Player:
         with self.lock:
             self.effect = "off"
             self.event = None
+            self.drawing = None
             self.streaming = False
             self.shown = None
             self.saved_mode = None
@@ -836,13 +886,16 @@ class Player:
 
     def frame(self, now):
         with self.lock:
-            effect, event = self.effect, self.event
+            effect, event, drawing = self.effect, self.event, self.drawing
         count = self.layout.count
         if effect in EFFECTS:
             self.clock += self.speed / FPS
             colors = EFFECTS[effect](self.layout, self.clock, self.effect_state)
         else:
             colors = [(0, 0, 0)] * count
+        # The effect goes on unseen, and the size differs only when a saved drawing is older than a new scan
+        if drawing and len(drawing["colors"]) == count:
+            colors = drawing["colors"]
         if event and now >= event["start"]:
             progress = (now - event["start"]) / event["duration"]
             if progress >= 1:
@@ -857,6 +910,7 @@ class Player:
         """One loop turn. Returns the seconds to wait before the next one"""
         try:
             now = time.monotonic()
+            self.keep_drawing()
             if not self.wanted(now):
                 if self.streaming:
                     self.stop_stream()
@@ -913,6 +967,9 @@ def handler_for(player):
                     self.reply(200, {"leds": [[round(v, 3) for v in point] for point in player.load_layout().xyz]})
                 except (OSError, KeyError, ValueError) as error:
                     self.reply(503, {"error": str(error)})
+            elif self.path == "/drawing":
+                drawing = player.drawing
+                self.reply(200, {"leds": drawing["leds"] if drawing else None})
             elif self.path == "/frames":
                 self.frames()
             else:
@@ -949,11 +1006,18 @@ def handler_for(player):
                     player.play_event(str(body.get("event", "")).lower(), body.get("color"), body.get("duration", 5), body.get("at"))
                 elif self.path == "/event/stop":
                     player.stop_event(str(body.get("event") or "").lower() or None)
+                elif self.path == "/drawing":
+                    player.draw(body.get("leds"))
+                elif self.path == "/drawing/clear":
+                    player.clear_drawing()
                 else:
                     return self.reply(404, {"error": "not found"})
                 self.reply(200, player.status())
             except (ValueError, TypeError) as error:
                 self.reply(400, {"error": str(error)})
+            # The first drawing reads the positions from the string
+            except (OSError, KeyError) as error:
+                self.reply(503, {"error": str(error)})
 
         def log_message(self, *args):
             pass

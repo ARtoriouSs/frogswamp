@@ -191,7 +191,7 @@ def test_an_effect_starts_rt_and_off_gives_the_saved_mode_back(tmp_path):
     player.set_effect("off")
     player.step()
     assert device.current == "color"
-    assert json.loads((tmp_path / "state.json").read_text()) == {"effect": "off", "speed": 2.0, "saved_mode": None}
+    assert json.loads((tmp_path / "state.json").read_text()) == {"effect": "off", "speed": 2.0, "saved_mode": None, "drawing": None}
 
 
 def test_an_event_with_no_effect_plays_then_restores_the_mode():
@@ -422,3 +422,92 @@ def test_an_event_too_far_ahead_is_refused():
     player = ts.Player(FakeDevice())
     with pytest.raises(ValueError):
         player.play_event("flash", None, 5, at=ts.time.time() + ts.EVENT_AHEAD_LIMIT + 60)
+
+
+def hex_drawing(color, count=60):
+    return bytes(color * count).hex()
+
+
+def test_a_drawing_hides_the_effect_and_an_event_plays_over_it():
+    player = ts.Player(FakeDevice())
+    player.set_effect("fire")
+    player.draw(hex_drawing([0, 0, 200]))
+    player.step()
+    assert player.device.frames[-1] == [(0, 0, 200)] * 60
+    # The rotation changes the effect under the drawing
+    player.set_effect("snow")
+    player.step()
+    assert player.device.frames[-1] == [(0, 0, 200)] * 60
+    player.play_event("flash", None, 5)
+    player.step()
+    assert player.device.frames[-1] != [(0, 0, 200)] * 60
+    player.stop_event()
+    player.clear_drawing()
+    player.step()
+    assert player.device.frames[-1] != [(0, 0, 200)] * 60
+    assert player.streaming and player.status()["drawing_until"] is None
+
+
+def test_a_drawing_ends_20_minutes_after_the_last_stroke(monkeypatch):
+    now = [1_000_000.0]
+    monkeypatch.setattr(ts.time, "time", lambda: now[0])
+    player = ts.Player(FakeDevice(mode="movie"))
+    player.draw(hex_drawing([9, 9, 9]))
+    player.step()
+    now[0] += 19 * 60
+    player.draw(hex_drawing([8, 8, 8]))
+    now[0] += 19 * 60
+    player.step()
+    assert player.device.frames[-1] == [(8, 8, 8)] * 60
+    now[0] += 61
+    # No effect under it: the string gets its own mode back
+    player.step()
+    assert player.drawing is None and not player.streaming
+    assert player.device.current == "movie"
+
+
+def test_a_drawing_and_its_time_survive_a_restart(tmp_path):
+    state_file = str(tmp_path / "state.json")
+    player = ts.Player(FakeDevice(), state_file)
+    player.draw(hex_drawing([1, 2, 3]))
+    player.drawing_saved = -100.0
+    player.step()
+    again = ts.Player(FakeDevice(mode="rt"), state_file)
+    assert again.wanted() and again.drawing == player.drawing
+    again.clear_drawing()
+    assert ts.Player(FakeDevice(), state_file).drawing is None
+
+
+def test_a_drawing_is_dropped_when_the_string_is_turned_off():
+    player = ts.Player(FakeDevice())
+    player.draw(hex_drawing([1, 2, 3]))
+    player.step()
+    player.device.current = "off"
+    player.last_check = -100.0
+    player.step()
+    assert player.drawing is None and player.device.current == "off"
+
+
+def test_drawing_over_http():
+    player = ts.Player(FakeDevice())
+    server = ThreadingHTTPServer(("127.0.0.1", 0), ts.handler_for(player))
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    base = f"http://127.0.0.1:{server.server_port}"
+
+    def post(path, body):
+        return json.load(urllib.request.urlopen(urllib.request.Request(base + path, data=json.dumps(body).encode())))
+
+    def drawing():
+        return json.load(urllib.request.urlopen(base + "/drawing"))["leds"]
+
+    assert drawing() is None
+    leds = hex_drawing([255, 0, 10])
+    assert post("/drawing", {"leds": leds})["drawing_until"] > ts.time.time() + 1100
+    assert drawing() == leds
+    for wrong in ("ff", "zz" * 180, None, 5):
+        with pytest.raises(urllib.error.HTTPError) as error:
+            post("/drawing", {"leds": wrong})
+        assert error.value.code == 400
+    assert post("/drawing/clear", {})["drawing_until"] is None
+    assert drawing() is None
+    server.shutdown()
