@@ -1,0 +1,62 @@
+# Opens an app on the living room TV, for the Apps pop-up of the TV remote.
+# Over ADB: the TV refuses the link that remote.turn_on sends for an app (market://launch) and drops the connection
+tv_open_app:
+  alias: Open an app on the TV
+  description: Wakes the living room TV if needed and opens YouTube or Kodi on it
+  icon: mdi:apps
+  mode: restart
+  fields:
+    app:
+      description: youtube or kodi
+      required: true
+      selector:
+        select:
+          options: [youtube, kodi]
+  variables:
+    tv_remote: remote.living_room_philips_tv
+    tv_player: media_player.living_room_philips_tv
+    tv_adb: media_player.living_room_philips_tv_adb
+    apps:
+      youtube:
+        package: com.google.android.youtube.tv
+        command: monkey -p com.google.android.youtube.tv -c android.intent.category.LEANBACK_LAUNCHER --pct-syskeys 0 1
+      # The same command as "Play on TV" (packages/voice_tv_library.yaml)
+      kodi:
+        package: org.xbmc.kodi
+        command: am start -a android.intent.action.MAIN -c android.intent.category.LAUNCHER -n org.xbmc.kodi/.Splash
+  sequence:
+    - if: "{{ app not in apps }}"
+      then:
+        - stop: Unknown app
+          error: true
+    # A sleeping TV drops off the network now and then, and a command sent at that moment is lost
+    - wait_template: "{{ states(tv_remote) in ['on', 'off'] }}"
+      timeout: 20
+    - if: "{{ not is_state(tv_remote, 'on') }}"
+      then:
+        - action: remote.turn_on
+          target:
+            entity_id: "{{ tv_remote }}"
+          continue_on_error: true
+        - wait_template: "{{ is_state(tv_remote, 'on') }}"
+          timeout: 15
+        - delay: 4
+    # ADB reconnects a moment after the TV wakes
+    - wait_template: "{{ states(tv_adb) not in ['unavailable', 'unknown'] }}"
+      timeout: 20
+    # Once more after 10 s, for a command lost right after the TV woke
+    - repeat:
+        sequence:
+          - action: androidtv.adb_command
+            target:
+              entity_id: "{{ tv_adb }}"
+            data:
+              command: "{{ apps[app].command }}"
+            continue_on_error: true
+          - wait_template: "{{ state_attr(tv_player, 'app_id') == apps[app].package }}"
+            timeout: 10
+        until: "{{ wait.completed or repeat.index >= 2 }}"
+    - if: "{{ not wait.completed }}"
+      then:
+        - stop: The app did not open on the TV
+          error: true

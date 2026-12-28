@@ -1281,21 +1281,17 @@ views:
                     icon: mdi:youtube
                     tap_action:
                       action: perform-action
-                      perform_action: remote.turn_on
-                      target:
-                        entity_id: remote.living_room_philips_tv
+                      perform_action: script.tv_open_app
                       data:
-                        activity: com.google.android.youtube.tv
+                        app: youtube
                   - <<: *tv_key_base
                     primary: Kodi
                     icon: mdi:kodi
                     tap_action:
                       action: perform-action
-                      perform_action: remote.turn_on
-                      target:
-                        entity_id: remote.living_room_philips_tv
+                      perform_action: script.tv_open_app
                       data:
-                        activity: org.xbmc.kodi
+                        app: kodi
               # Web pages of the server, they open on the phone
               - type: heading
                 heading: Links
