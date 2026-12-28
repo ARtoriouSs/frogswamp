@@ -48,6 +48,8 @@ EVENT_LEAD = 2
 # in again on its 30 s poll, and our frames are dropped until we log in again, which this read does on its 401.
 # It also sees the Twinkly app or the Mode picker taking the string back
 MODE_CHECK = 1
+# Seconds without a word from the music feed that mean it's gone
+MUSIC_SILENT = 3
 # The tree card's frames a second, and how often it hears that nothing is streamed
 WATCH_FPS = 12.5
 WATCH_IDLE = 1
@@ -275,19 +277,32 @@ def elapsed(state, t):
 
 
 EQ_BANDS = 8
+# How much a beat lifts the bars, and the seconds until it is gone
+BEAT_LIFT = 0.2
+DOWNBEAT_LIFT = 0.35
+BEAT_FADE = 0.25
 
 
 # A music equalizer: bars around the tree, each jumps with its own beat and a white peak falls back slowly on top
-# of it. The bars turn slowly, so each side of the tree gets all of them. No sound yet, the levels are made up
+# of it. The bars turn slowly, so each side of the tree gets all of them. state["music"] has the real levels and beats
+# (Music.take), without it they are made up
 def equalizer(layout, t, state):
     dt = elapsed(state, t)
     levels = state.setdefault("levels", [0.0] * EQ_BANDS)
     peaks = state.setdefault("peaks", [0.0] * EQ_BANDS)
+    music = state.get("music")
     kick = max(0.0, math.cos(t * math.pi * 4)) ** 6
+    lift = max(0.0, state.get("lift", 0.0) - dt * DOWNBEAT_LIFT / BEAT_FADE)
+    if music:
+        lift = max(lift, DOWNBEAT_LIFT if music["downbeat"] else BEAT_LIFT if music["beat"] else 0.0)
+    state["lift"] = lift
     for band in range(EQ_BANDS):
-        bass = 1 - band / EQ_BANDS
-        target = 0.35 + 0.2 * math.sin(t * (1.1 + band * 0.6) + band * 2.3) + 0.12 * math.sin(t * (2.9 + band * 1.3) + band)
-        target = max(0.05, min(1.0, target + kick * bass * 0.45 + random.uniform(-0.08, 0.08)))
+        if music:
+            target = min(1.0, music["levels"][band] + lift)
+        else:
+            bass = 1 - band / EQ_BANDS
+            target = 0.35 + 0.2 * math.sin(t * (1.1 + band * 0.6) + band * 2.3) + 0.12 * math.sin(t * (2.9 + band * 1.3) + band)
+            target = max(0.05, min(1.0, target + kick * bass * 0.45 + random.uniform(-0.08, 0.08)))
         # Up fast, down slower, like a real meter
         levels[band] += (target - levels[band]) * (0.7 if target > levels[band] else 0.2)
         peaks[band] = max(levels[band], peaks[band] - dt * 0.4)
@@ -705,8 +720,64 @@ def parse_drawing(text, count):
     return [tuple(data[i : i + 3]) for i in range(0, len(data), 3)]
 
 
+class Music:
+    """The newest levels and beats from the music feed (music_feed/), one JSON object per datagram"""
+
+    def __init__(self):
+        self.lock = threading.Lock()
+        self.on = False
+        self.last = None
+        self.levels = [0.0] * EQ_BANDS
+        self.beat = self.downbeat = False
+
+    def receive(self, data, now):
+        try:
+            body = json.loads(data)
+            playing, levels = body["playing"], body.get("levels")
+            if type(playing) is not bool:
+                return
+            if levels is not None:
+                if len(levels) != EQ_BANDS or not all(math.isfinite(level) for level in levels):
+                    return
+                levels = [max(0.0, min(1.0, level)) for level in levels]
+        except (ValueError, TypeError, KeyError, AttributeError):
+            return
+        with self.lock:
+            self.on, self.last = playing, now
+            if not playing:
+                self.levels = [0.0] * EQ_BANDS
+                self.beat = self.downbeat = False
+                return
+            self.levels = levels or self.levels
+            self.beat = self.beat or body.get("beat") is True
+            self.downbeat = self.downbeat or body.get("downbeat") is True
+
+    def playing(self, now):
+        return self.on and now - self.last <= MUSIC_SILENT
+
+    def take(self, now):
+        with self.lock:
+            if not self.playing(now):
+                return None
+            taken = {"levels": self.levels, "beat": self.beat, "downbeat": self.downbeat}
+            self.beat = self.downbeat = False
+            return taken
+
+
+def music_socket(port):
+    listener = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+    listener.bind(("127.0.0.1", port))
+    return listener
+
+
+def listen_music(listener, music):
+    while True:
+        music.receive(listener.recv(4096), time.monotonic())
+
+
 class Player:
     """One render thread. effect is the continuous one, event plays over it and ends by itself.
+    Music time hides the effect with the equalizer, a drawing hides both.
     A drawing hides the effect for DRAWING_TIME after its last stroke or for the time it was saved with, events play over it too"""
 
     def __init__(self, device, state_file=None):
@@ -729,6 +800,11 @@ class Player:
         self.shown = None
         self.effect_state = {}
         self.clock = 0.0
+        self.music = Music()
+        # Music time, turned on and off by HA. Not saved, so a restart ends it
+        self.music_on = False
+        self.music_state = {}
+        self.music_clock = 0.0
         self.last_check = 0.0
         self.load()
 
@@ -768,6 +844,8 @@ class Player:
                 "speed": self.speed,
                 "event": self.event["name"] if self.event else None,
                 "drawing_until": round(self.drawing["until"]) if self.drawing else None,
+                "music": self.music_on,
+                "music_playing": self.music.playing(time.monotonic()),
                 "streaming": self.streaming,
                 "connected": self.error is None,
                 "error": self.error,
@@ -786,6 +864,15 @@ class Player:
             if speed is not None:
                 self.speed = max(0.1, min(5.0, float(speed)))
             self.save()
+        self.wake.set()
+
+    def set_music(self, on):
+        if type(on) is not bool:
+            raise ValueError("on must be true or false")
+        with self.lock:
+            if on and not self.music_on:
+                self.music_state = {}
+            self.music_on = on
         self.wake.set()
 
     # minutes: from now, given when a drawing is saved. A stroke gives none and never makes the time shorter
@@ -844,7 +931,7 @@ class Player:
     # An event that starts later needs the stream only from shortly before it
     def wanted(self, now=None):
         now = time.monotonic() if now is None else now
-        return self.effect != "off" or self.drawing is not None or (self.event is not None and now >= self.event["start"] - EVENT_LEAD)
+        return self.effect != "off" or self.music_on or self.drawing is not None or (self.event is not None and now >= self.event["start"] - EVENT_LEAD)
 
     def load_layout(self):
         if self.layout is None:
@@ -884,6 +971,7 @@ class Player:
         log.info("the string left rt, the effect is off")
         with self.lock:
             self.effect = "off"
+            self.music_on = False
             self.event = None
             self.drawing = None
             self.streaming = False
@@ -894,13 +982,17 @@ class Player:
 
     def frame(self, now):
         with self.lock:
-            effect, event, drawing = self.effect, self.event, self.drawing
+            effect, event, drawing, music_on = self.effect, self.event, self.drawing, self.music_on
         count = self.layout.count
         if effect in EFFECTS:
             self.clock += self.speed / FPS
             colors = EFFECTS[effect](self.layout, self.clock, self.effect_state)
         else:
             colors = [(0, 0, 0)] * count
+        if music_on:
+            self.music_clock += 1 / FPS
+            self.music_state["music"] = self.music.take(now)
+            colors = equalizer(self.layout, self.music_clock, self.music_state)
         # The effect goes on unseen, and the size differs only when a saved drawing is older than a new scan
         if drawing and len(drawing["colors"]) == count:
             colors = drawing["colors"]
@@ -1010,6 +1102,8 @@ def handler_for(player):
                 body = json.loads(self.rfile.read(length) or b"{}")
                 if self.path == "/effect":
                     player.set_effect(str(body.get("effect", "off")).lower(), body.get("speed"))
+                elif self.path == "/music":
+                    player.set_music(body.get("on"))
                 elif self.path == "/event":
                     player.play_event(str(body.get("event", "")).lower(), body.get("color"), body.get("duration", 5), body.get("at"))
                 elif self.path == "/event/stop":
@@ -1037,12 +1131,14 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--host", required=True, help="the Twinkly's IP")
     parser.add_argument("--port", type=int, default=8133)
+    parser.add_argument("--music-port", type=int, default=8135, help="UDP on localhost, from the music feed")
     parser.add_argument("--state-dir", help="keeps the effect over a restart")
     args = parser.parse_args()
     logging.basicConfig(level=logging.INFO, format="%(levelname)s %(message)s")
     state_file = os.path.join(args.state_dir, "state.json") if args.state_dir else None
     player = Player(Twinkly(args.host), state_file)
     threading.Thread(target=player.run, daemon=True).start()
+    threading.Thread(target=listen_music, args=(music_socket(args.music_port), player.music), daemon=True).start()
     if player.wanted():
         player.wake.set()
     ThreadingHTTPServer(("127.0.0.1", args.port), handler_for(player)).serve_forever()

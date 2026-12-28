@@ -530,3 +530,190 @@ def test_drawing_over_http():
     assert post("/drawing/clear", {})["drawing_until"] is None
     assert drawing() is None
     server.shutdown()
+
+
+# ---------- Music ----------
+
+
+def feed(levels=None, playing=True, beat=False, downbeat=False):
+    body = {"playing": playing, "beat": beat, "downbeat": downbeat}
+    if levels is not None:
+        body["levels"] = levels
+    return json.dumps(body).encode()
+
+
+def band_heights(layout, colors, t):
+    """How high each bar is lit"""
+    heights = [0.0] * ts.EQ_BANDS
+    for a, h, color in zip(layout.angle, layout.height, colors):
+        position = ((a + t * 0.02) % 1) * ts.EQ_BANDS
+        if position % 1 >= 0.08 and color not in ((0, 0, 0), (255, 255, 255)):
+            band = int(position) % ts.EQ_BANDS
+            heights[band] = max(heights[band], h)
+    return heights
+
+
+def test_real_levels_move_the_bars():
+    layout = ts.Layout(ts.clean_layout(cone(4000)))
+    state = {"music": {"levels": [1.0] + [0.0] * 7, "beat": False, "downbeat": False}}
+    for frame in range(25):
+        colors = ts.equalizer(layout, frame / 25, state)
+    heights = band_heights(layout, colors, 24 / 25)
+    assert heights[0] > 0.9
+    assert max(heights[1:]) < 0.1
+
+
+def test_a_beat_lifts_the_bars_and_fades():
+    layout = ts.Layout(ts.clean_layout(cone(4000)))
+    state = {}
+
+    def lit(t, beat=False, downbeat=False):
+        state["music"] = {"levels": [0.3] * 8, "beat": beat, "downbeat": downbeat}
+        return max(band_heights(layout, ts.equalizer(layout, t, state), t))
+
+    for frame in range(25):
+        rest = lit(frame / 25)
+    beat = lit(1.0, beat=True)
+    assert beat > rest + 0.08
+    for frame in range(1, 40):
+        after = lit(1 + frame / 25)
+    assert abs(after - rest) < 0.03
+    assert lit(3.0, downbeat=True) > beat
+
+
+def test_music_hides_the_effect_and_gives_it_back(monkeypatch):
+    device = FakeDevice()
+    player = ts.Player(device)
+    for name, color in (("fire", (1, 1, 1)), ("snow", (2, 2, 2))):
+        monkeypatch.setitem(ts.EFFECTS, name, lambda layout, t, state, color=color: [color] * layout.count)
+    monkeypatch.setattr(ts, "equalizer", lambda layout, t, state: [(9, 9, 9)] * layout.count)
+    player.set_effect("fire")
+    player.set_music(True)
+    player.step()
+    assert device.frames[-1][0] == (9, 9, 9)
+    player.set_effect("snow")
+    player.step()
+    assert device.frames[-1][0] == (9, 9, 9)
+    assert player.status()["effect"] == "snow"
+    player.set_music(False)
+    player.step()
+    assert device.frames[-1][0] == (2, 2, 2)
+
+
+def test_music_with_no_effect_gives_the_mode_back():
+    device = FakeDevice("movie")
+    player = ts.Player(device)
+    player.set_music(True)
+    player.step()
+    assert device.current == "rt"
+    player.set_music(False)
+    player.step()
+    assert device.current == "movie"
+
+
+def test_an_event_and_a_drawing_play_over_music():
+    device = FakeDevice()
+    player = ts.Player(device)
+    player.set_music(True)
+    player.draw("0a0b0c" * 60)
+    player.step()
+    assert device.frames[-1] == [(10, 11, 12)] * 60
+    player.play_event("error", duration=5)
+    player.step()
+    assert device.frames[-1] != [(10, 11, 12)] * 60
+
+
+def test_a_silent_feed_stops_counting_as_playing():
+    music = ts.Music()
+    music.receive(feed([0.5] * 8, beat=True), 10.0)
+    assert music.playing(12.9) and not music.playing(13.1)
+    assert music.take(13.1) is None
+
+
+def test_music_beats_are_given_once_and_levels_stay():
+    music = ts.Music()
+    music.receive(feed([0.5] * 8, beat=True), 10.0)
+    music.receive(feed(), 10.01)
+    assert music.take(10.02) == {"levels": [0.5] * 8, "beat": True, "downbeat": False}
+    assert music.take(10.03) == {"levels": [0.5] * 8, "beat": False, "downbeat": False}
+
+
+def test_old_levels_are_gone_after_a_stop():
+    music = ts.Music()
+    music.receive(feed([0.5] * 8), 10.0)
+    music.receive(feed(playing=False), 10.1)
+    assert not music.playing(10.1) and music.take(10.1) is None
+    music.receive(feed(), 10.2)
+    assert music.take(10.2)["levels"] == [0.0] * 8
+
+
+@pytest.mark.parametrize(
+    "data",
+    [
+        b"\xff",
+        b"[]",
+        b"{}",
+        b'{"playing": "yes"}',
+        feed([0.5] * 7),
+        b'{"playing": true, "levels": [NaN, 0, 0, 0, 0, 0, 0, 0]}',
+        b'{"playing": true, "levels": ["a", 0, 0, 0, 0, 0, 0, 0]}',
+    ],
+)
+def test_junk_on_the_music_port_is_ignored(data):
+    music = ts.Music()
+    music.receive(data, 10.0)
+    assert not music.playing(10.0)
+
+
+def test_null_levels_and_levels_out_of_range():
+    music = ts.Music()
+    music.receive(b'{"playing": true, "levels": null}', 10.0)
+    assert music.take(10.0)["levels"] == [0.0] * 8
+    music.receive(feed([7, -7] + [0] * 6), 10.0)
+    assert music.take(10.0)["levels"][:2] == [1.0, 0.0]
+
+
+def test_the_string_taken_back_ends_music(monkeypatch):
+    device = FakeDevice()
+    player = ts.Player(device)
+    player.set_music(True)
+    player.step()
+    device.current = "movie"
+    player.last_check -= ts.MODE_CHECK + 1
+    player.step()
+    assert not player.music_on and device.current == "movie"
+
+
+def test_music_is_not_kept_over_a_restart(tmp_path):
+    state = str(tmp_path / "state.json")
+    player = ts.Player(FakeDevice(), state)
+    player.set_music(True)
+    player.step()
+    assert not ts.Player(FakeDevice("rt"), state).music_on
+
+
+def test_music_over_http_and_udp():
+    player = ts.Player(FakeDevice())
+    listener = ts.music_socket(0)
+    threading.Thread(target=ts.listen_music, args=(listener, player.music), daemon=True).start()
+    server = ThreadingHTTPServer(("127.0.0.1", 0), ts.handler_for(player))
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    base = f"http://127.0.0.1:{server.server_port}"
+
+    def post(body):
+        request = urllib.request.Request(base + "/music", json.dumps(body).encode(), {"Content-Type": "application/json"})
+        return json.load(urllib.request.urlopen(request))
+
+    assert post({"on": True})["music"] is True
+    with pytest.raises(urllib.error.HTTPError) as refused:
+        post({"on": "yes"})
+    assert refused.value.code == 400
+    assert post({"on": False})["music"] is False
+    sender = ts.socket.socket(ts.socket.AF_INET, ts.socket.SOCK_DGRAM)
+    sender.sendto(feed([0.5] * 8), listener.getsockname())
+    for _ in range(100):
+        if player.status()["music_playing"]:
+            break
+        ts.time.sleep(0.01)
+    assert player.status()["music_playing"] is True
+    server.shutdown()
