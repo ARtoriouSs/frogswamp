@@ -718,7 +718,8 @@ script:
 
   # The event scene (custom_templates/balcony_lights.jinja) when the lights turn on, and when an event starts or
   # ends while they are on, if the scene running is the one the events picked. The automations call it together,
-  # so it waits 3 s and runs once. After the schedule's start, which brings the kept colour first
+  # so it waits 3 s and runs once. After the schedule's start, which brings the kept colour first. Not during Music
+  # time, a scene would end it (packages/music_lights.yaml)
   balcony_lights_event:
     alias: "Balcony lights: event scene"
     icon: mdi:party-popper
@@ -730,7 +731,9 @@ script:
       - delay: "00:00:03"
       - wait_template: "{{ is_state('script.balcony_lights_on', 'off') }}"
         timeout: "00:03:00"
-      - condition: "{{ is_state('light.balcony_string_lights', 'on') and is_state('input_boolean.balcony_lights_sign', 'off') }}"
+      - condition: >-
+          {{ is_state('light.balcony_string_lights', 'on') and is_state('input_boolean.balcony_lights_sign', 'off')
+             and is_state('input_boolean.balcony_music', 'off') }}
       - variables:
           winner: "{% from 'balcony_lights.jinja' import balcony_lights_event_scene %}{{ balcony_lights_event_scene() | trim }}"
           applied: "{{ states('input_text.balcony_lights_event_scene') }}"

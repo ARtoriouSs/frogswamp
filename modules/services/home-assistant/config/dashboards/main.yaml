@@ -5613,6 +5613,19 @@ views:
             cards:
               - type: vertical-stack
                 cards:
+                  # Music time (packages/music_lights.yaml): the tree and the balcony lights follow the music. On and off
+                  # with Music Assistant, or by hand
+                  - <<: *run_base
+                    entity: input_boolean.music_time
+                    primary: Music time
+                    secondary: "{{ 'On · lights follow the music' if is_state(entity, 'on') else 'Off' }}"
+                    icon: mdi:music-circle
+                    color: "{{ 'purple' if is_state(entity, 'on') else 'disabled' }}"
+                    grid_options:
+                      columns: 12
+                      rows: 1
+                    tap_action:
+                      action: toggle
                   # Music Assistant player on the TV, voice commands play here too
                   - <<: *player_base
                     entity: media_player.tv_music
@@ -7950,6 +7963,36 @@ views:
                       - *balcony_auto_10_on_vacation
                       - *balcony_auto_match_the_tree
                       - *balcony_auto_new_year
+                  # Each light's own switch for Music time (the button on the Light & media tab)
+                  - type: heading
+                    heading: Music lights
+                    heading_style: subtitle
+                  - type: grid
+                    columns: 2
+                    square: false
+                    cards:
+                      - <<: *sched_toggle_base
+                        tap_action: *toggle_tap_action
+                        vertical: false
+                        grid_options: *sched_small_grid_options
+                        hold_action: *toggle_hold_action
+                        type: *toggle_type
+                        entity: automation.tree_follow_the_music
+                        primary: Twinkly with music
+                        secondary: "{{ 'Tree · ' ~ ('On' if is_state(entity, 'on') else 'Off') }}"
+                        color: *toggle_color
+                        icon: mdi:pine-tree
+                      - <<: *sched_toggle_base
+                        tap_action: *toggle_tap_action
+                        vertical: false
+                        grid_options: *sched_small_grid_options
+                        hold_action: *toggle_hold_action
+                        type: *toggle_type
+                        entity: automation.balcony_lights_follow_the_music
+                        primary: Govee with music
+                        secondary: "{{ 'Balcony · ' ~ ('On' if is_state(entity, 'on') else 'Off') }}"
+                        color: *toggle_color
+                        icon: mdi:string-lights
                   - type: heading
                     heading: Balcony lights events
                     heading_style: subtitle

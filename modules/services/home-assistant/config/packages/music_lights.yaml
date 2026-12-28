@@ -1,0 +1,372 @@
+# Music time: the Twinkly tree shows an equalizer that follows the music, and the balcony lights turn on their own music
+# mode. Music Assistant playing turns it on and off, the Music time button on the Light & media tab does the same by hand.
+# Each light has its switch on the Schedules tab (automation.tree_follow_the_music and
+# automation.balcony_lights_follow_the_music), a light whose switch is off ignores Music time.
+# The tree's levels come from the music feed (modules/services/twinkly). A change of a light by hand ends its music until
+# Music time turns on again
+input_boolean:
+  music_time:
+    name: Music time
+    icon: mdi:music-circle
+  # On while the light is in its music mode
+  tree_music:
+    name: Tree in Music time
+    icon: mdi:pine-tree
+  balcony_music:
+    name: Balcony lights in Music time
+    icon: mdi:string-lights
+  # The light goes off after the music: it was off before, or its schedule's off came during the music
+  tree_music_off_after:
+    name: Tree off after Music time
+    icon: mdi:pine-tree-variant-outline
+  balcony_music_off_after:
+    name: Balcony lights off after Music time
+    icon: mdi:string-lights-off
+
+input_text:
+  # Empty when the lights were off
+  balcony_music_scene_before:
+    name: Balcony lights scene before Music time
+    icon: mdi:palette-swatch-variant
+    max: 64
+
+rest_command:
+  twinkly_music:
+    url: http://127.0.0.1:8133/music
+    method: post
+    content_type: application/json
+    payload: '{"on": {{ on | bool | to_json }}}'
+
+template:
+  - binary_sensor:
+      # The feed knows the players of Music Assistant's own protocol, like its web player, which isn't in HA. The others
+      # by their entity: the TV's player also plays YouTube and films, then app_id is another one.
+      # The 30 s cover a track change and a short pause
+      - name: Music Assistant playing
+        unique_id: repo_music_assistant_playing
+        default_entity_id: binary_sensor.music_assistant_playing
+        icon: mdi:music
+        delay_on: "00:00:02"
+        delay_off: "00:00:30"
+        state: >-
+          {{ state_attr('sensor.twinkly_stream', 'music_playing') is true
+             or expand(integration_entities('music_assistant')) | selectattr('state', 'eq', 'playing')
+                | selectattr('attributes.app_id', 'defined') | selectattr('attributes.app_id', 'eq', 'music_assistant')
+                | list | count > 0 }}
+
+script:
+  tree_music_start:
+    alias: "Tree: Music time starts"
+    icon: mdi:pine-tree
+    mode: single
+    max_exceeded: silent
+    sequence:
+      - condition: state
+        entity_id: input_boolean.tree_music
+        state: "off"
+      - condition: "{{ states('light.living_room_twinkly_654f59') in ['on', 'off'] }}"
+      - variables:
+          was_off: "{{ is_state('light.living_room_twinkly_654f59', 'off') }}"
+      - action: "input_boolean.turn_{{ 'on' if was_off else 'off' }}"
+        target:
+          entity_id: input_boolean.tree_music_off_after
+      - action: input_boolean.turn_on
+        target:
+          entity_id: input_boolean.tree_music
+      - if: "{{ was_off }}"
+        then:
+          - action: light.turn_on
+            continue_on_error: true
+            target:
+              entity_id: light.living_room_twinkly_654f59
+          - delay: "00:00:02"
+      # Ended in these 2 s
+      - condition: state
+        entity_id: input_boolean.tree_music
+        state: "on"
+      - action: rest_command.twinkly_music
+        continue_on_error: true
+        data:
+          "on": true
+
+  tree_music_end:
+    alias: "Tree: Music time ends"
+    icon: mdi:pine-tree-variant-outline
+    mode: queued
+    sequence:
+      - condition: state
+        entity_id: input_boolean.tree_music
+        state: "on"
+      - variables:
+          off_after: "{{ is_state('input_boolean.tree_music_off_after', 'on') }}"
+      - action: script.tree_music_forget
+      # The effect or the string's own mode shows again
+      - if: "{{ off_after }}"
+        then:
+          - action: script.tree_off
+
+  # Music mode off, the tree itself stays as it is
+  tree_music_forget:
+    alias: "Tree: out of Music time"
+    icon: mdi:music-off
+    mode: queued
+    sequence:
+      - action: input_boolean.turn_off
+        target:
+          entity_id:
+            - input_boolean.tree_music
+            - input_boolean.tree_music_off_after
+      - action: rest_command.twinkly_music
+        continue_on_error: true
+        data:
+          "on": false
+
+  # The lights may need 3 min to show up in Govee's cloud, so Music time can be over before they are on
+  balcony_music_start:
+    alias: "Balcony lights: Music time starts"
+    icon: mdi:string-lights
+    mode: single
+    max_exceeded: silent
+    sequence:
+      - wait_template: "{{ is_state('script.balcony_music_end', 'off') and is_state('input_boolean.balcony_lights_sign', 'off') }}"
+        timeout: "00:03:00"
+        continue_on_timeout: false
+      # A music style already on was picked by hand and stays
+      - condition: "{{ is_state('input_boolean.balcony_music', 'off') and is_state('input_select.balcony_lights_music', 'Off') }}"
+      - condition: "{{ is_state('input_boolean.music_time', 'on') }}"
+      - variables:
+          was_on: "{{ is_state('light.balcony_string_lights', 'on') }}"
+      # First, it holds back the event scene, which would end the music mode
+      - action: input_boolean.turn_on
+        target:
+          entity_id: input_boolean.balcony_music
+      - action: input_text.set_value
+        target:
+          entity_id: input_text.balcony_music_scene_before
+        data:
+          value: "{{ states('input_select.balcony_lights_scene') if was_on else '' }}"
+      - action: "input_boolean.turn_{{ 'off' if was_on else 'on' }}"
+        target:
+          entity_id: input_boolean.balcony_music_off_after
+      - if: "{{ not was_on }}"
+        then:
+          - action: script.balcony_lights_on
+      # Over meanwhile: script.balcony_music_end waits for this one and puts the lights back
+      - condition: "{{ is_state('input_boolean.balcony_music', 'on') and is_state('input_boolean.music_time', 'on') }}"
+      - if: "{{ is_state('light.balcony_string_lights', 'on') }}"
+        then:
+          - action: input_select.select_option
+            target:
+              entity_id: input_select.balcony_lights_music
+            data:
+              option: Rhythm
+        # script.balcony_lights_on has already told about it
+        else:
+          - action: script.balcony_music_forget
+
+  balcony_music_end:
+    alias: "Balcony lights: Music time ends"
+    icon: mdi:string-lights-off
+    mode: single
+    max_exceeded: silent
+    sequence:
+      - wait_template: >-
+          {{ (is_state('script.balcony_music_start', 'off') and is_state('input_boolean.balcony_lights_sign', 'off'))
+             or (is_state('input_boolean.music_time', 'on') and is_state('automation.balcony_lights_follow_the_music', 'on')) }}
+        timeout: "00:10:00"
+      # Music again meanwhile: the lights just go on
+      - condition: >-
+          {{ is_state('input_boolean.balcony_music', 'on') and (is_state('input_boolean.music_time', 'off')
+             or is_state('automation.balcony_lights_follow_the_music', 'off')) }}
+      - variables:
+          off_after: "{{ is_state('input_boolean.balcony_music_off_after', 'on') }}"
+          before: "{{ states('input_text.balcony_music_scene_before') }}"
+          picked_by_events: "{{ before in ['', states('input_text.balcony_lights_event_scene')] }}"
+      - action: script.balcony_music_forget
+      - if: "{{ off_after }}"
+        then:
+          - action: script.balcony_lights_off
+        else:
+          # Brings the kept colour and brightness back (automation Balcony lights: music mode)
+          - action: input_select.select_option
+            target:
+              entity_id: input_select.balcony_lights_music
+            data:
+              option: "Off"
+          - choose:
+              - conditions: "{{ picked_by_events }}"
+                sequence:
+                  - action: script.balcony_lights_event
+                    data:
+                      reason: "on"
+              - conditions: "{{ before in state_attr('input_select.balcony_lights_scene', 'options') and before != 'Off' }}"
+                sequence:
+                  - delay: "00:00:03"
+                  - wait_template: "{{ is_state('script.balcony_lights_on', 'off') }}"
+                    timeout: "00:03:00"
+                  - action: input_select.select_option
+                    target:
+                      entity_id: input_select.balcony_lights_scene
+                    data:
+                      option: "{{ before }}"
+
+  balcony_music_forget:
+    alias: "Balcony lights: out of Music time"
+    icon: mdi:music-off
+    mode: queued
+    sequence:
+      - action: input_boolean.turn_off
+        target:
+          entity_id:
+            - input_boolean.balcony_music
+            - input_boolean.balcony_music_off_after
+
+automation:
+  # Not by itself on Vacation or while nobody is home. After a restart of HA it goes off unless the music still plays
+  - id: repo_music_time
+    alias: "Music time with Music Assistant"
+    mode: restart
+    triggers:
+      - trigger: state
+        entity_id: binary_sensor.music_assistant_playing
+        from: "off"
+        to: "on"
+        id: "on"
+      - trigger: state
+        entity_id: binary_sensor.music_assistant_playing
+        from: "on"
+        to: "off"
+        id: "off"
+      - trigger: homeassistant
+        event: start
+        id: start
+    actions:
+      - choose:
+          - conditions: >-
+              {{ trigger.id == 'on' and is_state('input_boolean.vacation', 'off') and is_state('input_boolean.nobody_home', 'off') }}
+            sequence:
+              - action: input_boolean.turn_on
+                target:
+                  entity_id: input_boolean.music_time
+          - conditions: "{{ trigger.id == 'off' }}"
+            sequence:
+              - action: input_boolean.turn_off
+                target:
+                  entity_id: input_boolean.music_time
+          - conditions: "{{ trigger.id == 'start' }}"
+            sequence:
+              - delay: "00:01:00"
+              - condition: "{{ not is_state('binary_sensor.music_assistant_playing', 'on') }}"
+              - action: input_boolean.turn_off
+                target:
+                  entity_id: input_boolean.music_time
+
+  # After In bed only when Music time was turned on by hand
+  - id: repo_tree_follow_music
+    alias: "Tree: follow the music"
+    mode: queued
+    triggers:
+      - trigger: state
+        entity_id: input_boolean.music_time
+        from: "off"
+        to: "on"
+      - trigger: state
+        entity_id: automation.tree_follow_the_music
+        from: "off"
+        to: "on"
+    conditions:
+      - condition: state
+        entity_id: input_boolean.music_time
+        state: "on"
+      - >-
+        {{ trigger.to_state.context.user_id is not none
+           or (is_state('input_boolean.in_bed', 'off') and is_state('input_boolean.cube_night', 'off')) }}
+    actions:
+      - action: script.tree_music_start
+
+  - id: repo_balcony_lights_follow_music
+    alias: "Balcony lights: follow the music"
+    mode: queued
+    triggers:
+      - trigger: state
+        entity_id: input_boolean.music_time
+        from: "off"
+        to: "on"
+      - trigger: state
+        entity_id: automation.balcony_lights_follow_the_music
+        from: "off"
+        to: "on"
+    conditions:
+      - condition: state
+        entity_id: input_boolean.music_time
+        state: "on"
+    actions:
+      - action: script.turn_on
+        target:
+          entity_id: script.balcony_music_start
+
+  # Apart from the two above, so it also works when their switch goes off in the middle of a song
+  - id: repo_music_lights_end
+    alias: "Music time: the lights go back"
+    mode: queued
+    triggers:
+      - trigger: state
+        entity_id: input_boolean.music_time
+        to: "off"
+      - trigger: state
+        entity_id:
+          - automation.tree_follow_the_music
+          - automation.balcony_lights_follow_the_music
+        from: "on"
+        to: "off"
+    actions:
+      - variables:
+          music: "{{ is_state('input_boolean.music_time', 'on') }}"
+      - if: "{{ not music or is_state('automation.tree_follow_the_music', 'off') }}"
+        then:
+          - action: script.tree_music_end
+      - if: "{{ not music or is_state('automation.balcony_lights_follow_the_music', 'off') }}"
+        then:
+          - action: script.turn_on
+            target:
+              entity_id: script.balcony_music_end
+
+  # An effect picked by a person, the tree turned off, or the string taken by the Twinkly app (the service drops the music)
+  - id: repo_tree_music_by_hand
+    alias: "Tree: a change by hand ends its music"
+    mode: queued
+    triggers:
+      - trigger: state
+        entity_id: input_select.twinkly_effect
+        id: effect
+      - trigger: state
+        entity_id: light.living_room_twinkly_654f59
+        from: "on"
+        to: "off"
+      - trigger: state
+        entity_id: sensor.twinkly_stream
+        attribute: music
+        from: true
+        to: false
+    conditions:
+      - condition: state
+        entity_id: input_boolean.tree_music
+        state: "on"
+      - "{{ trigger.id != 'effect' or trigger.to_state.context.user_id is not none }}"
+    actions:
+      - action: script.tree_music_forget
+
+  # Another music style, a scene, a colour or the lights turned off (they all change the style)
+  - id: repo_balcony_music_by_hand
+    alias: "Balcony lights: a change by hand ends their music"
+    mode: queued
+    triggers:
+      - trigger: state
+        entity_id: input_select.balcony_lights_music
+        from: Rhythm
+    conditions:
+      - condition: state
+        entity_id: input_boolean.balcony_music
+        state: "on"
+    actions:
+      - action: script.balcony_music_forget

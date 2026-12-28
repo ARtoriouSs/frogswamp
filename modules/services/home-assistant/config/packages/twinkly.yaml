@@ -116,7 +116,8 @@ frogswamp_tree:
 
 rest:
   - resource: http://127.0.0.1:8133/status
-    scan_interval: 10
+    # Often, Music time starts from music_playing
+    scan_interval: 2
     sensor:
       - name: Twinkly stream
         unique_id: repo_twinkly_stream
@@ -129,6 +130,8 @@ rest:
           - connected
           - error
           - speed
+          - music
+          - music_playing
 
 rest_command:
   twinkly_effect:
@@ -154,13 +157,14 @@ rest_command:
     payload: '{"event": "{{ event | default() }}"}'
 
 script:
-  # The tree off (Vacation, nobody home, its schedule): a drawing and the effect stop first, so the string gets
-  # its own mode back, then the light goes off. The effect is kept for tree_on
+  # The tree off (Vacation, nobody home, its schedule): Music time, a drawing and the effect stop first, so the string
+  # gets its own mode back, then the light goes off. The effect is kept for tree_on
   tree_off:
     alias: "Tree: off"
     icon: mdi:pine-tree-variant-outline
     mode: queued
     sequence:
+      - action: script.tree_music_forget
       - action: rest_command.twinkly_drawing_clear
         continue_on_error: true
       - if: "{{ not is_state('input_select.twinkly_effect', 'Off') }}"
@@ -190,6 +194,10 @@ script:
     icon: mdi:pine-tree
     mode: queued
     sequence:
+      # On during Music time: it stays on after it
+      - action: input_boolean.turn_off
+        target:
+          entity_id: input_boolean.tree_music_off_after
       - action: light.turn_on
         continue_on_error: true
         target:

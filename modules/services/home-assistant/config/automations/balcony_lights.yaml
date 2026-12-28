@@ -3,7 +3,8 @@
 
 # On at sunset + 2 h, off at sunrise - 2 h by default. The times are on the Schedule tab (Times). From the night dim
 # time (00:00 by default) to 06:00 the lights are at 25 % (binary_sensor.balcony_lights_night_dim,
-# custom_templates/balcony_lights.jinja), at 06:00 the kept brightness comes back
+# custom_templates/balcony_lights.jinja), at 06:00 the kept brightness comes back. During Music time the lights are on,
+# so on and off only decide what comes after it
 - id: repo_balcony_lights_schedule
   alias: "Balcony lights: on in the evening, off before sunrise"
   mode: queued
@@ -20,11 +21,17 @@
       to: ["on", "off"]
       id: night
   actions:
-    - if: "{{ trigger.id in ['on', 'off'] }}"
-      then:
+    - choose:
+        - conditions: "{{ trigger.id == 'night' }}"
+          sequence:
+            - action: script.balcony_lights_brightness_now
+        - conditions: "{{ is_state('input_boolean.balcony_music', 'on') }}"
+          sequence:
+            - action: "input_boolean.turn_{{ 'on' if trigger.id == 'off' else 'off' }}"
+              target:
+                entity_id: input_boolean.balcony_music_off_after
+      default:
         - action: "script.balcony_lights_{{ trigger.id }}"
-      else:
-        - action: script.balcony_lights_brightness_now
 
 # Keeps the brightness and colour the lights have while on, for the next start of the schedule. A slider sends
 # many changes, so only the last one after 3 s is kept

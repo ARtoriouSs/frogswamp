@@ -2,7 +2,7 @@
 # switch on the Light & media and Schedules tabs
 
 # On at the wakeup, off at bedtime + 2 h or when In bed turns on. The times are on the Schedule tab (Times).
-# It doesn't turn on on Vacation or while nobody is home
+# It doesn't turn on on Vacation or while nobody is home. The off time during Music time waits for its end
 - id: repo_tree_schedule
   alias: "Tree: on at wakeup, off at night"
   mode: queued
@@ -23,7 +23,13 @@
       {{ trigger.id == 'off'
          or (is_state('input_boolean.vacation', 'off') and is_state('input_boolean.nobody_home', 'off')) }}
   actions:
-    - action: "script.tree_{{ trigger.id }}"
+    - if: "{{ trigger.id == 'off' and trigger.platform == 'time' and is_state('input_boolean.tree_music', 'on') }}"
+      then:
+        - action: input_boolean.turn_on
+          target:
+            entity_id: input_boolean.tree_music_off_after
+      else:
+        - action: "script.tree_{{ trigger.id }}"
 
 # Off when the last person leaves, on again when someone is back. Only between the schedule's on and off (the next
 # off comes before the next on), not on Vacation and not after In bed (cube night)
