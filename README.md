@@ -57,7 +57,8 @@ DHCP reservations (router → DHCP → static leases), so HA finds these devices
 | Twinkly lights (living room) | `192.168.101.143` | `90:38:0c:65:4f:58` | not Tuya | Needed: the integration reaches it by IP, and the Twinkly app has no static IP setting |
 | Management PC (wired) | `192.168.101.127` | `fc:9d:05:05:f4:1b` | not Tuya | Can move: a static IP on the PC (e.g. `.27`), then the ping in `packages/uptime.yaml` |
 | Laptop (Wi-Fi) | `192.168.101.118` | `ac:12:03:2d:5c:a3` | not Tuya | Can move: a static IP in NetworkManager for this Wi-Fi only (e.g. `.18`), then the ping in `packages/uptime.yaml` |
-| PS5 (cable; its Wi-Fi MAC is `c8:4a:a0:23:99:3c`, so on Wi-Fi update this row and the reservation) | `192.168.101.132` | `c8:4a:a0:e6:ad:83` | not Tuya | Can move: Settings → Network → Set Up Internet Connection → Advanced → IP Address Manual (e.g. `.32`), then `ps5-mqtt/default.nix` |
+| PS5 (Wi-Fi, in use now) | `192.168.101.133` | `c8:4a:a0:23:99:3c` | not Tuya | Can move: Settings → Network → Set Up Internet Connection → Advanced → IP Address Manual (e.g. `.32`), then `ps5-mqtt/default.nix` |
+| PS5 (cable, not connected yet) | `192.168.101.132` | `c8:4a:a0:e6:ad:83` | not Tuya | **Not reserved now**, no free slot. Reserve it when the PS5 gets a cable or the router is replaced; `ps5-mqtt` already asks this address too |
 | HP Tango X printer (office, Wi-Fi), CUPS prints to it for the Telegram bot | `192.168.101.103` | `3c:52:82:ff:84:8a` | not Tuya | Can move: a manual IPv4 in the printer's web page (e.g. `.30`), then `hosts/frogswamp/default.nix` and `homepage.nix` |
 | Siemens EQ coffee machine (Home Connect Local reaches it by IP) | `192.168.101.137` | `48:26:4c:cd:5a:4e` | not Tuya | Needed: no static IP setting on the machine |
 | Samsung fridge RS70F64KEFEO (living room, Wi-Fi) | `192.168.101.114` | `34:55:e5:da:dd:89` | not Tuya | Needed: LocalThings reaches it by IP, and the fridge has no static IP setting |
@@ -70,7 +71,7 @@ DHCP reservations (router → DHCP → static leases), so HA finds these devices
 | Desk | `192.168.101.117` | `38:2c:e5:80:ba:33` | 3.4 | Not needed now: HA uses the Tuya cloud integration for it, not Tuya Local. Needed again if it moves to Tuya Local |
 | Towel heat - guest | `192.168.101.108` | `80:64:7c:46:81:20` | 3.5 | Not needed now: on the Tuya cloud integration, like the desk |
 
-The router takes only 16 reservations, all used now. 10 devices need one: they have no static IP setting, and an integration reaches them by IP. The desk and the guest towel heat don't need theirs while they are on the Tuya cloud integration, so their slots are the first to free. The other 4 can take a static IP on the device itself, like the plug above. The files in the Reservation column need the new IP
+The router takes only 16 reservations, all used now (the PS5's cable address waits for a free one). 10 devices need one: they have no static IP setting, and an integration reaches them by IP. The desk and the guest towel heat don't need theirs while they are on the Tuya cloud integration, so their slots are the first to free. The other 4 can take a static IP on the device itself, like the plug above. The files in the Reservation column need the new IP
 
 A device that gets a new Wi-Fi module (repair), or a PC a new motherboard, gets a new MAC: update its row and the reservation.
 

@@ -41,8 +41,8 @@ in
           CREDENTIAL_STORAGE_PATH = "/config/credentials.json";
           INCLUDE_PS4_DEVICES = "false";
           # The firewall drops replies to a broadcast, but lets through a reply to a direct request.
-          # The address is a DHCP reservation, see README
-          DEVICE_DISCOVERY_BROADCAST_ADDRESS = "192.168.101.132";
+          # Wi-Fi and cable addresses (DHCP reservations, see README): it follows the console to the one that answers
+          DEVICE_DISCOVERY_BROADCAST_ADDRESS = "192.168.101.133,192.168.101.132";
           # The pairing page has no login, and the firewall keeps it off the LAN
           FRONTEND_PORT = "8645";
           # These namespaces print the MQTT password and the pairing keys, keep them out of the journal
