@@ -1632,6 +1632,7 @@ views:
                 type: heading
                 heading: Map
                 heading_style: subtitle
+              # A tap on a room picks it for Start or drops it (www/robot-map-card.js), the zones are only on the buttons.
               # A new or renamed map in the Roborock app makes a new image entity:
               # rename it to image.roborock_qrevo_5ae_map so this card finds it
               - &robot_map
@@ -1643,10 +1644,12 @@ views:
                       - unknown
                       - unavailable
                 card:
-                  type: picture-entity
+                  type: custom:frog-robot-map
                   entity: image.roborock_qrevo_5ae_map
-                  show_name: false
-                  show_state: false
+                  vacuum: vacuum.roborock_qrevo_5ae
+                  areas: input_text.robot_plan_start_areas
+                  plan: start
+                  rooms: [living_room, bedroom, office, hall, master_bathroom, guest_bathroom]
                 grid_options:
                   columns: full
               - &robot_no_map

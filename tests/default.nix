@@ -36,6 +36,7 @@ in
   test-car-log-card = call ./car-log-card.nix;
   test-coffee-history = call ./coffee-history.nix;
   test-slider-card = call ./slider-card.nix;
+  test-robot-map-card = call ./robot-map-card.nix;
   test-tree-card = call ./tree-card.nix;
   test-notification-settings = call ./notification-settings.nix;
   test-notification-history = call ./notification-history.nix;
