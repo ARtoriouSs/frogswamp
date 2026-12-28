@@ -179,6 +179,9 @@ input_text:
   notification_suggest_vacation:
     name: "Notify: Suggest Vacation"
     max: 255
+  notification_in_bed_computer:
+    name: "Notify: Computer still on at In bed"
+    max: 255
   notification_desk_up:
     name: "Notify: Desk went up"
     max: 255
@@ -635,6 +638,9 @@ input_text:
   notification_balcony_suggest_vacation:
     name: "Notify balcony: Suggest Vacation"
     max: 255
+  notification_balcony_in_bed_computer:
+    name: "Notify balcony: Computer still on at In bed"
+    max: 255
   notification_balcony_desk_up:
     name: "Notify balcony: Desk went up"
     max: 255
@@ -870,6 +876,9 @@ input_text:
   notification_tree_suggest_vacation:
     name: "Notify tree: Suggest Vacation"
     max: 255
+  notification_tree_in_bed_computer:
+    name: "Notify tree: Computer still on at In bed"
+    max: 255
   notification_tree_desk_up:
     name: "Notify tree: Desk went up"
     max: 255
@@ -1104,6 +1113,9 @@ input_text:
     max: 255
   notification_cube_suggest_vacation:
     name: "Notify cube: Suggest Vacation"
+    max: 255
+  notification_cube_in_bed_computer:
+    name: "Notify cube: Computer still on at In bed"
     max: 255
   notification_cube_desk_up:
     name: "Notify cube: Desk went up"

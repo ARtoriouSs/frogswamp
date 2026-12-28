@@ -66,6 +66,29 @@
         - action: script.curtains_close
           continue_on_error: true
 
+# On its own, so a slow push doesn't hold up the night actions
+- id: repo_in_bed_computer_on
+  alias: "In bed: computer still on"
+  mode: single
+  triggers:
+    - trigger: state
+      entity_id: input_boolean.in_bed
+      from: "off"
+      to: "on"
+  variables:
+    pc: "{{ is_state('binary_sensor.pc_online', 'on') }}"
+    laptop: "{{ is_state('binary_sensor.laptop_online', 'on') }}"
+  conditions:
+    - "{{ pc or laptop }}"
+  actions:
+    - action: script.send_notification
+      data:
+        id: in_bed_computer
+        title: "{{ 'Компьютеры не выключены' if pc and laptop else 'Компьютер не выключен' }}"
+        message: "{{ 'ПК и ноутбук ещё работают' if pc and laptop else 'ПК ещё работает' if pc else 'Ноутбук ещё работает' }}"
+        data:
+          tag: in-bed-computer
+
 # Off at the wakeup, or at 14:00 when the wakeup was missed while HA was down (the morning changes at 14:00)
 - id: repo_in_bed_off
   alias: "In bed: off at wakeup"
