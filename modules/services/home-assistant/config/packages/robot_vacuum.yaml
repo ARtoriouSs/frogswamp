@@ -57,6 +57,22 @@ template:
           days_left: >-
             {% set changed = states('input_datetime.robot_dust_bag_changed') | as_datetime(none) %}
             {{ [0, 49 - (now() - changed | as_local).days] | max if changed is not none else 0 }}
+      # The zones' corners, for script.robot_clean_selected and the map card (www/robot-map-card.js). A zone is
+      # [x1, y1, x2, y2] in the robot's map (mm), read at two opposite corners with roborock.get_vacuum_current_position:
+      # the robot's center, so the real edge is about 17 cm further out. A map made from scratch needs new corners
+      # - kitchen: the measured corners [22936, 18580, 24223, 22008], 20 cm wider on each side so it reaches the walls
+      # - around_the_table: the Kitchen's second measured corner and the opposite one by the table
+      # - couch: the measured corners [20367, 22268, 23305, 24187], 10 cm wider on each side
+      - name: Robot vacuum zones
+        unique_id: repo_robot_vacuum_zones
+        default_entity_id: sensor.robot_vacuum_zones
+        icon: mdi:select-group
+        state: defined
+        attributes:
+          corners: >-
+            {{ {'kitchen': [22736, 18380, 24423, 22208],
+                'around_the_table': [21249, 20374, 22936, 22008],
+                'couch': [20267, 22168, 23405, 24287]} }}
   # The suction as a select, for the robot controls: the vacuum entity has it only as fan_speed
   - select:
       - name: Robot vacuum suction
@@ -166,7 +182,7 @@ timer:
 input_text:
   # Area keys with commas in the cleaning order, empty is the whole home (script.robot_plan_toggle_area)
   # What Start on the Hall and Remote tabs cleans (script.robot_clean_selected). Kitchen, Around the table and Couch
-  # are zones, not rooms in the Roborock app: their corners are in that script
+  # are zones, not rooms in the Roborock app: their corners are in sensor.robot_vacuum_zones
   robot_plan_start_areas:
     name: Robot Start button areas
     icon: mdi:floor-plan

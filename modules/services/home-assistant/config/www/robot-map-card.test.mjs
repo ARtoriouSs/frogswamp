@@ -12,7 +12,7 @@ const context = {
 };
 context.window = context;
 vm.createContext(context);
-vm.runInContext(`${source}\nglobalThis.t = { roomColors, roomPixels, roomAt, roomMiddles, pickedAreas, colorKey, FrogRobotMap };`, context);
+vm.runInContext(`${source}\nglobalThis.t = { roomColors, roomPixels, roomAt, roomMiddles, pickedAreas, colorKey, dockedRobot, originOf, zoneBoxes, zoneAt, outsideZones, FrogRobotMap };`, context);
 const { t } = context;
 
 const ROOMS = { 1: "Living room", 2: "Office", 5: "Master Bathroom" };
@@ -58,13 +58,52 @@ test("a tap calls the script, a tap outside opens the details", () => {
   const card = new t.FrogRobotMap();
   card.config = { plan: "start", entity: "image.map" };
   card.map = mapOf(["LLLL#OOOO..........."]);
+  card.zones = [{ key: "kitchen", left: 0, right: 20, top: 0, bottom: 10 }];
   card.canvas = { width: 200, getBoundingClientRect: () => ({ left: 10, top: 20, width: 100 }) };
   card._hass = { callService: (...args) => (calls.push(args), Promise.resolve()) };
   card.tap({ clientX: 45, clientY: 22 });
   assert.deepEqual(JSON.parse(JSON.stringify(calls)), [["script", "robot_plan_toggle_area", { plan: "start", key: "office" }]]);
   card.tap({ clientX: 109, clientY: 22 });
   assert.equal(calls.length, 1);
+  card.tap({ clientX: 15, clientY: 22 });
+  assert.equal(calls[1][2].key, "kitchen");
   assert.equal(card.events[0].detail.entityId, "image.map");
+});
+
+const circles = (robot, dock) => {
+  const image = { data: new Uint8ClampedArray(300 * 200 * 4), width: 300, height: 200 };
+  for (let y = 0; y < 200; y++) for (let x = 0; x < 300; x++) {
+    if (Math.hypot(x - dock[0], y - dock[1]) <= 24) image.data.set([102, 254, 218, 127], (y * 300 + x) * 4);
+    const distance = Math.hypot(x - robot[0], y - robot[1]);
+    if (distance <= 24) image.data.set(distance > 22 ? [0, 0, 0, 255] : [255, 255, 255, 255], (y * 300 + x) * 4);
+  }
+  return image;
+};
+
+test("the docked robot is found on the picture, one away from the dock isn't used", () => {
+  assert.deepEqual({ ...t.dockedRobot(circles([100, 80], [86, 80])) }, { x: 100, y: 80 });
+  assert.equal(t.dockedRobot(circles([130, 80], [86, 80])), null);
+  assert.equal(t.dockedRobot(picture(["LLLL"])), null);
+});
+
+test("the zones land where they are on the real map", () => {
+  const origin = t.originOf({ x: 734, y: 116 }, { x: 25133, y: 25591 });
+  const [kitchen] = t.zoneBoxes({ kitchen: [22736, 18380, 24423, 22208] }, origin);
+  assert.deepEqual([kitchen.left, kitchen.top, kitchen.right, kitchen.bottom].map(Math.round), [542, 387, 677, 693]);
+});
+
+test("in the overlap of two zones the closer middle wins", () => {
+  const zones = [{ key: "kitchen", left: 90, right: 200, top: 0, bottom: 100 }, { key: "table", left: 0, right: 100, top: 0, bottom: 100 }];
+  assert.equal(t.zoneAt(zones, 95, 50), "table");
+  assert.equal(t.zoneAt(zones, 150, 50), "kitchen");
+  assert.equal(t.zoneAt(zones, 250, 50), undefined);
+});
+
+test("a room's number stays out of the zones, unless they cover the whole room", () => {
+  const map = mapOf(["LLLLLLLLLLLLLLLL#OO"]);
+  const middles = t.roomMiddles(t.outsideZones(map, [{ key: "kitchen", left: 0, right: 50, top: 0, bottom: 10 }, { key: "x", left: 170, right: 190, top: 0, bottom: 10 }]));
+  assert.ok(middles.living_room.x > 80);
+  assert.ok(middles.office);
 });
 
 test("no picks are an empty list", () => {
