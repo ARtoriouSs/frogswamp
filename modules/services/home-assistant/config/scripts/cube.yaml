@@ -1,5 +1,6 @@
 # An event animation on the cube. In the quiet mode (night, Vacation or nobody home) it plays at 100%,
 # then the brightness goes down to 0% again, only if the cube is still in the quiet mode at the end.
+# A drawing (script.cube_drawing) comes back after it.
 # A new event stops the one in progress
 cube_event:
   alias: "Cube: event animation"
@@ -26,6 +27,7 @@ cube_event:
     - variables:
         cube: light.cube_matrix_192_168_101_121
         quiet: "{% from 'cube.jinja' import cube_quiet %}{{ cube_quiet() }}"
+        held: "{{ quiet or is_state('timer.cube_drawing', 'active') }}"
     - if: "{{ quiet }}"
       then:
         - action: script.cube_brightness_on
@@ -38,18 +40,24 @@ cube_event:
         duration: "{{ duration }}"
         wake: true
         wait: true
-        # Hold keeps the last event frame until the brightness is down, so the dot doesn't flash bright
-        then: "{{ 'hold' if quiet else 'restore' }}"
-    - if: "{% from 'cube.jinja' import cube_quiet %}{{ cube_quiet() }}"
+        # Hold keeps the last event frame until the brightness is down, so the dot doesn't flash bright, or until
+        # the drawing is back, so a frog doesn't flash
+        then: "{{ 'hold' if held else 'restore' }}"
+    - if: "{{ is_state('timer.cube_drawing', 'active') }}"
       then:
-        - action: script.cube_brightness_off
-    - if: "{{ quiet }}"
-      then:
-        - action: cubematrix.stop
-          target:
-            entity_id: "{{ cube }}"
+        - action: script.cube_drawing_show
+      else:
+        - if: "{% from 'cube.jinja' import cube_quiet %}{{ cube_quiet() }}"
+          then:
+            - action: script.cube_brightness_off
+        - if: "{{ held }}"
+          then:
+            - action: cubematrix.stop
+              target:
+                entity_id: "{{ cube }}"
 
-# Ends the event animation now (one played "while event runs"): back to the background, and to 0% in the quiet mode
+# Ends the event animation now (one played "while event runs"): back to the drawing or the background, and to 0% in
+# the quiet mode
 cube_event_stop:
   alias: "Cube: stop the event animation"
   icon: mdi:stop
@@ -58,12 +66,126 @@ cube_event_stop:
     - action: script.turn_off
       target:
         entity_id: script.cube_event
-    - action: cubematrix.stop
+    - if: "{{ is_state('timer.cube_drawing', 'active') }}"
+      then:
+        - action: script.cube_drawing_show
+      else:
+        - action: cubematrix.stop
+          target:
+            entity_id: light.cube_matrix_192_168_101_121
+        - if: "{% from 'cube.jinja' import cube_quiet %}{{ cube_quiet() }}"
+          then:
+            - action: script.cube_brightness_off
+
+# A drawing from the cube card (www/cube-card.js): the integration's show over the background, so the hourly frogs go
+# on under it. timer.cube_drawing runs while it is on the cube, automation repo_cube_drawing ends it and brings it back.
+# In the quiet mode it is at 100% like the events. While an event plays the drawing comes after it
+cube_drawing:
+  alias: "Cube: draw"
+  icon: mdi:brush
+  mode: queued
+  fields:
+    size:
+      required: true
+      example: 5x5
+      selector:
+        text:
+    pixels:
+      description: RGB in hex, row by row from the top left
+      required: true
+      selector:
+        text:
+    minutes:
+      description: How long it stays from now. Without it 20 min, or as long as it already has
+      selector:
+        number:
+          min: 1
+          max: 1440
+          unit_of_measurement: min
+  sequence:
+    - variables:
+        side: "{{ size.split('x') | map('int', 0) | list }}"
+        left: >-
+          {{ (as_timestamp(state_attr('timer.cube_drawing', 'finishes_at'), 0) - as_timestamp(now())) | round(0, 'ceil')
+             if is_state('timer.cube_drawing', 'active') else 0 }}
+        seconds: >-
+          {{ [[(minutes | float(20) * 60) | int, 60] | max, 86400] | min if minutes is defined else [left, 1200] | max }}
+    - condition: state
+      entity_id: light.cube_matrix_192_168_101_121
+      state: "on"
+    # A helper holds 255 characters, so up to one module and a half
+    - condition: template
+      value_template: >-
+        {{ side | count == 2 and pixels is match('^[0-9a-f]+$') and pixels | length == side[0] * side[1] * 6
+           and pixels | length <= 240 }}
+    - action: input_text.set_value
+      target:
+        entity_id: input_text.cube_drawing
+      data:
+        value: "{{ size }}:{{ pixels }}"
+    - action: timer.start
+      target:
+        entity_id: timer.cube_drawing
+      data:
+        duration: "{{ seconds }}"
+    - condition: state
+      entity_id: script.cube_event
+      state: "off"
+    - if: "{% from 'cube.jinja' import cube_quiet %}{{ cube_quiet() }}"
+      then:
+        - action: script.cube_brightness_on
+    - action: script.cube_drawing_show
+
+# The kept drawing on the cube for the time it has left
+cube_drawing_show:
+  alias: "Cube: show the drawing"
+  icon: mdi:brush
+  mode: queued
+  sequence:
+    - condition: state
+      entity_id: timer.cube_drawing
+      state: active
+    - action: cubematrix.show
       target:
         entity_id: light.cube_matrix_192_168_101_121
+      data:
+        definition: >-
+          {% set size, pixels = states('input_text.cube_drawing').split(':') %}
+          {% set width, height = size.split('x') | map('int') %}
+          {% set ns = namespace(rows=[]) %}
+          {% for y in range(height) %}
+            {% set row = namespace(colors=[]) %}
+            {% for x in range(width) %}
+              {% set at = (y * width + x) * 6 %}
+              {% set row.colors = row.colors + ['#' ~ pixels[at:at + 6]] %}
+            {% endfor %}
+            {% set ns.rows = ns.rows + [row.colors] %}
+          {% endfor %}
+          {{ {'name': 'drawing', 'size': size, 'frames': [ns.rows]} }}
+        # The end of the timer stops it, a bit earlier: in the quiet mode the brightness goes down first
+        duration: "{{ [as_timestamp(state_attr('timer.cube_drawing', 'finishes_at')) - as_timestamp(now()), 0] | max + 5 }}"
+
+# The drawing ends: back to the background, and to 0% in the quiet mode. An event in progress plays to its end
+cube_drawing_clear:
+  alias: "Cube: end the drawing"
+  icon: mdi:eraser
+  mode: queued
+  sequence:
+    - action: timer.cancel
+      target:
+        entity_id: timer.cube_drawing
+    - condition: state
+      entity_id: light.cube_matrix_192_168_101_121
+      state: "on"
+    - condition: state
+      entity_id: script.cube_event
+      state: "off"
     - if: "{% from 'cube.jinja' import cube_quiet %}{{ cube_quiet() }}"
       then:
         - action: script.cube_brightness_off
+    - action: cubematrix.stop
+      target:
+        entity_id: light.cube_matrix_192_168_101_121
 
 # 0% in HA. The raw value is 1 of 255: 0 would turn the light off, and the lamp can't stay off,
 # so this is its "off"
@@ -108,6 +230,10 @@ cube_wake:
   icon: mdi:frog
   mode: queued
   sequence:
+    # The Frogs button. The end of the quiet mode runs this too and keeps a drawing
+    - if: "{{ context.user_id is not none and is_state('timer.cube_drawing', 'active') }}"
+      then:
+        - action: script.cube_drawing_clear
     - action: cubematrix.set_background
       target:
         entity_id: light.cube_matrix_192_168_101_121

@@ -5,6 +5,20 @@ input_boolean:
     name: Cube night
     icon: mdi:weather-night
 
+# A drawing on the cube (scripts/cube.yaml, www/cube-card.js)
+input_text:
+  # The size and RGB in hex, e.g. 5x5:ff0000...
+  cube_drawing:
+    name: Cube drawing
+    icon: mdi:brush
+    max: 255
+
+timer:
+  cube_drawing:
+    name: Cube drawing time
+    icon: mdi:brush
+    restore: true
+
 template:
   # The Overview toggle: on at 100%, off at 0% (brightness 1, see scripts/cube.yaml)
   - switch:

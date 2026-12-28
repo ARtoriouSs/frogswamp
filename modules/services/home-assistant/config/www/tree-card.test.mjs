@@ -1,15 +1,9 @@
-// Tests for tree-card.js: node --test tree-card.test.mjs. The browser file runs in a vm with small stubs
+// Tests for tree-card.js: node --test tree-card.test.mjs. The browser files are loaded with small stubs
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
-import vm from "node:vm";
+import "./browser-stubs.test-helper.mjs";
 
-const source = readFileSync(new URL("./tree-card.js", import.meta.url), "utf8");
-const context = { HTMLElement: class {}, Promise, Uint8Array, setTimeout: () => 1, customElements: { whenDefined: () => new Promise(() => {}) } };
-context.window = context;
-vm.createContext(context);
-vm.runInContext(`${source}\nglobalThis.t = { readFrames, shape, project, modeOf, shine, HEIGHT, place, touched, toHex, fromHex, minutesLeft, Steps };`, context);
-const { t } = context;
+const t = await import("./tree-card.js");
 
 test("the newest whole frame counts, a cut one waits for its rest", () => {
   const first = [1, 10, 20, 30, 40, 50, 60];
@@ -61,36 +55,7 @@ test("a brush paints only the near side, along the whole way between two points"
   const leds = [[0, 0, 0.5], [0, 0, -0.5], [0.5, 0, 0.3], [-0.5, 0, 0.3], [0, 1, 0]];
   const { left, middle } = t.place(400, 600);
   const at = (x) => ({ x: left + x, y: middle });
-  assert.deepEqual([...t.touched(leds, 0, 400, 600, at(0), at(0), 0.13)], [0]);
-  assert.deepEqual([...t.touched(leds, Math.PI, 400, 600, at(0), at(0), 0.13)], [1]);
-  assert.deepEqual([...t.touched(leds, 0, 400, 600, at(-150), at(150), 0.13)], [0, 2, 3]);
-});
-
-test("a drawing goes out as hex and comes back the same", () => {
-  assert.equal(t.toHex(new Uint8Array([0, 10, 255])), "000aff");
-  assert.deepEqual([...t.fromHex("000aff")], [0, 10, 255]);
-});
-
-test("the minutes a drawing has left", () => {
-  assert.equal(t.minutesLeft(1200, 0), 20);
-  assert.equal(t.minutesLeft(1200, 1_199_000), 1);
-  assert.equal(t.minutesLeft(1200, 1_200_000), 0);
-  assert.equal(t.minutesLeft(null, 0), 0);
-  assert.equal(t.minutesLeft(undefined, 0), 0);
-});
-
-test("steps go back and forth, a new one drops those ahead", () => {
-  const steps = new t.Steps("start");
-  assert.equal(steps.move(true), false);
-  steps.add("a");
-  steps.add("b");
-  assert.ok(steps.move(true) && steps.now === "a");
-  assert.ok(steps.move(true) && steps.now === "start");
-  assert.equal(steps.move(true), false);
-  assert.ok(steps.move(false) && steps.now === "a");
-  steps.add("c");
-  assert.equal(steps.move(false), false);
-  assert.ok(steps.move(true) && steps.now === "a");
-  for (let i = 0; i < 300; i++) steps.add(i);
-  assert.equal(steps.past.length, 100);
+  assert.deepEqual(t.touched(leds, 0, 400, 600, at(0), at(0), 0.13), [0]);
+  assert.deepEqual(t.touched(leds, Math.PI, 400, 600, at(0), at(0), 0.13), [1]);
+  assert.deepEqual(t.touched(leds, 0, 400, 600, at(-150), at(150), 0.13), [0, 2, 3]);
 });

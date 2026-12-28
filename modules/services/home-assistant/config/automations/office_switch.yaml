@@ -51,6 +51,9 @@
             - "{{ trigger.id in ['previous_frog', 'next_frog'] }}"
             - "{% from 'cube.jinja' import cube_quiet %}{{ not cube_quiet() | bool }}"
           sequence:
+            - if: "{{ is_state('timer.cube_drawing', 'active') }}"
+              then:
+                - action: script.cube_drawing_clear
             - action: cubematrix.set_background
               target:
                 entity_id: "{{ cube }}"

@@ -51,8 +51,9 @@ MODE_CHECK = 1
 # The tree card's frames a second, and how often it hears that nothing is streamed
 WATCH_FPS = 12.5
 WATCH_IDLE = 1
-# A drawing stays this long after its last stroke
+# A drawing stays this long after its last stroke, unless it was saved with its own time
 DRAWING_TIME = 20 * 60
+DRAWING_LIMIT = 24 * 60
 DRAWING_SAVE = 3
 
 
@@ -706,7 +707,7 @@ def parse_drawing(text, count):
 
 class Player:
     """One render thread. effect is the continuous one, event plays over it and ends by itself.
-    A drawing hides the effect for DRAWING_TIME after its last stroke, events play over it too"""
+    A drawing hides the effect for DRAWING_TIME after its last stroke or for the time it was saved with, events play over it too"""
 
     def __init__(self, device, state_file=None):
         self.device = device
@@ -743,7 +744,7 @@ class Player:
             # The string's own mode, when the service stopped while it was streaming
             self.saved_mode = saved.get("saved_mode")
             drawing = saved.get("drawing")
-            if drawing and time.time() < drawing["until"] <= time.time() + DRAWING_TIME:
+            if drawing and time.time() < drawing["until"] <= time.time() + DRAWING_LIMIT * 60:
                 leds = drawing["leds"]
                 self.drawing = {"leds": leds, "colors": parse_drawing(leds, len(leds) // 6), "until": drawing["until"]}
         except (OSError, ValueError, KeyError, TypeError):
@@ -787,12 +788,19 @@ class Player:
             self.save()
         self.wake.set()
 
-    def draw(self, leds):
+    # minutes: from now, given when a drawing is saved. A stroke gives none and never makes the time shorter
+    def draw(self, leds, minutes=None):
         if not isinstance(leds, str):
             raise ValueError("leds must be hex")
+        if minutes is not None and not (type(minutes) in (int, float) and 1 <= minutes <= DRAWING_LIMIT):
+            raise ValueError(f"minutes must be 1 to {DRAWING_LIMIT}")
         colors = parse_drawing(leds, self.load_layout().count)
         with self.lock:
-            self.drawing = {"leds": leds, "colors": colors, "until": time.time() + DRAWING_TIME}
+            if minutes is None:
+                until = max(time.time() + DRAWING_TIME, self.drawing["until"] if self.drawing else 0)
+            else:
+                until = time.time() + minutes * 60
+            self.drawing = {"leds": leds, "colors": colors, "until": until}
             self.drawing_dirty = True
         self.wake.set()
 
@@ -1007,7 +1015,7 @@ def handler_for(player):
                 elif self.path == "/event/stop":
                     player.stop_event(str(body.get("event") or "").lower() or None)
                 elif self.path == "/drawing":
-                    player.draw(body.get("leds"))
+                    player.draw(body.get("leds"), body.get("minutes"))
                 elif self.path == "/drawing/clear":
                     player.clear_drawing()
                 else:

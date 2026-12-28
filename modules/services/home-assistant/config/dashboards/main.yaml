@@ -5065,9 +5065,11 @@ views:
                     columns: 2
                     square: false
                     cards:
-                      # Live pixels from the integration's own card (v0.2.0+), it loads by itself
-                      - type: custom:cubematrix-card
+                      # Live pixels from the integration's own card (v0.2.0+) and a brush to draw on the cube, see www/cube-card.js
+                      - type: custom:frog-cube-card
                         entity: light.cube_matrix_192_168_101_121
+                        drawing: input_text.cube_drawing
+                        timer: timer.cube_drawing
                         grid_options:
                           columns: 6
                           rows: 3

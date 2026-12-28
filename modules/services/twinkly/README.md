@@ -9,7 +9,7 @@
   - `POST /effect {"effect": "fire", "speed": 1}`: `off` gives the string back to its own mode
   - `POST /event {"event": "pulse", "color": [255, 0, 0], "duration": 5}`: `"while"` plays until `/event/stop` (1 h at most)
   - `POST /event/stop {"event": "water_leak"}`: ends that event, or any event without a name
-  - `POST /drawing {"leds": "ff0000…"}`: a drawing in hex, RGB for every LED in the wire's order. It hides the effect until 20 min after the last one sent, events play over it. `GET /drawing` gives it back, `POST /drawing/clear` ends it
+  - `POST /drawing {"leds": "ff0000…"}`: a drawing in hex, RGB for every LED in the wire's order. It hides the effect until 20 min after the last one sent, or for `"minutes"` (1 to 1440) when given, events play over it. `GET /drawing` gives it back, `POST /drawing/clear` ends it
 - **Tree card:** `frogswamp_tree/` is a small HA integration that passes `/layout`, `/frames` and `/drawing` on to logged-in browsers at `/api/frogswamp/tree/`, for `www/tree-card.js` on the Light & media tab.
 - **Protocol:** not documented by Twinkly, it follows the xled project: a login over HTTP (the token lasts 4 h, renewed before), the mode set to `rt`, then frames over UDP 7777.
 - **State:** `/var/lib/twinkly-stream`: the running effect, its speed, a drawing with its end time and the string's own mode, so they come back after a restart.

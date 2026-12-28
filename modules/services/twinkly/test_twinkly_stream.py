@@ -466,10 +466,28 @@ def test_a_drawing_ends_20_minutes_after_the_last_stroke(monkeypatch):
     assert player.device.current == "movie"
 
 
+def test_a_saved_drawing_stays_as_long_as_asked(monkeypatch):
+    now = [1_000_000.0]
+    monkeypatch.setattr(ts.time, "time", lambda: now[0])
+    player = ts.Player(FakeDevice())
+    leds = hex_drawing([9, 9, 9])
+    player.draw(leds, 180)
+    # Another stroke doesn't make it shorter, a new time does
+    player.draw(leds)
+    assert player.drawing["until"] == now[0] + 180 * 60
+    player.draw(leds, 5)
+    assert player.drawing["until"] == now[0] + 5 * 60
+    player.draw(leds)
+    assert player.drawing["until"] == now[0] + 20 * 60
+    for wrong in (0, -1, 1441, "5", True, float("nan")):
+        with pytest.raises(ValueError):
+            player.draw(leds, wrong)
+
+
 def test_a_drawing_and_its_time_survive_a_restart(tmp_path):
     state_file = str(tmp_path / "state.json")
     player = ts.Player(FakeDevice(), state_file)
-    player.draw(hex_drawing([1, 2, 3]))
+    player.draw(hex_drawing([1, 2, 3]), 600)
     player.drawing_saved = -100.0
     player.step()
     again = ts.Player(FakeDevice(mode="rt"), state_file)
@@ -508,6 +526,7 @@ def test_drawing_over_http():
         with pytest.raises(urllib.error.HTTPError) as error:
             post("/drawing", {"leds": wrong})
         assert error.value.code == 400
+    assert post("/drawing", {"leds": leds, "minutes": 60})["drawing_until"] > ts.time.time() + 3500
     assert post("/drawing/clear", {})["drawing_until"] is None
     assert drawing() is None
     server.shutdown()

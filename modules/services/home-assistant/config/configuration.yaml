@@ -108,7 +108,8 @@ frontend:
     - /local/frogswamp/fridge-card.js?v=1
     - /local/frogswamp/coffee-history.js?v=1
     - /local/frogswamp/slider-card.js?v=1
-    - /local/frogswamp/tree-card.js?v=3
+    - /local/frogswamp/tree-card.js?v=4
+    - /local/frogswamp/cube-card.js?v=1
     - /local/frogswamp/daily-chart.js?v=48
     - /local/frogswamp/notification-settings.js?v=26
     - /local/frogswamp/notification-history.js?v=1

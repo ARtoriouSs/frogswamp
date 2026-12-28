@@ -60,6 +60,9 @@
     - variables:
         quiet: "{% from 'cube.jinja' import cube_quiet %}{{ cube_quiet() }}"
         dimmed: "{{ is_state('select.cube_matrix_192_168_101_121_background', 'dot') }}"
+    - if: "{{ quiet and is_state('timer.cube_drawing', 'active') }}"
+      then:
+        - action: script.cube_drawing_clear
     - choose:
         - conditions: "{{ quiet and not dimmed }}"
           sequence:
@@ -115,6 +118,9 @@
     frogs: *frogs
     current: "{{ states('select.cube_matrix_192_168_101_121_background') }}"
   actions:
+    - if: "{{ is_state('timer.cube_drawing', 'active') }}"
+      then:
+        - action: script.cube_drawing_clear
     - action: cubematrix.set_background
       target:
         entity_id: light.cube_matrix_192_168_101_121
@@ -123,6 +129,58 @@
         preset: >-
           {% set i = frogs.index(current) if current in frogs else -1 %}
           {{ frogs[(i + 1) % frogs | length] }}
+
+# A drawing (script.cube_drawing) ends when its time is up, when a background is picked on the dashboard or when the cube
+# is turned off. It comes back after a restart of HA or a lamp error, then something else plays while its timer runs
+- id: repo_cube_drawing
+  alias: "Cube: drawing"
+  initial_state: true
+  mode: queued
+  triggers:
+    - trigger: event
+      id: end
+      event_type: timer.finished
+      event_data:
+        entity_id: timer.cube_drawing
+    - trigger: state
+      id: end
+      entity_id: light.cube_matrix_192_168_101_121
+      to: "off"
+    - trigger: state
+      id: picked
+      entity_id: select.cube_matrix_192_168_101_121_background
+      not_to:
+        - unavailable
+        - unknown
+    - trigger: state
+      id: back
+      entity_id: sensor.cube_matrix_192_168_101_121_playing
+      not_to: drawing
+      for: "00:00:02"
+    - trigger: state
+      id: back
+      entity_id: light.cube_matrix_192_168_101_121
+      to: "on"
+    - trigger: homeassistant
+      id: back
+      event: start
+  conditions:
+    - "{{ trigger.id == 'end' or is_state('timer.cube_drawing', 'active') }}"
+  actions:
+    - choose:
+        - conditions: "{{ trigger.id == 'end' or (trigger.id == 'picked' and trigger.to_state.context.user_id is not none) }}"
+          sequence:
+            - action: script.cube_drawing_clear
+        - conditions:
+            - "{{ trigger.id == 'back' and not is_state('sensor.cube_matrix_192_168_101_121_playing', 'drawing') }}"
+            - condition: state
+              entity_id: light.cube_matrix_192_168_101_121
+              state: "on"
+            - condition: state
+              entity_id: script.cube_event
+              state: "off"
+          sequence:
+            - action: script.cube_drawing_show
 
 # The desk: a scene's state is the time it was last run from HA, so a new value means it just ran.
 # The modes: only a tap by a person, so the calendar doesn't flash the cube at midnight.
