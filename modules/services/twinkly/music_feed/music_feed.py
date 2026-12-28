@@ -8,7 +8,9 @@ import asyncio
 import contextlib
 import logging
 import os
+import signal
 import socket
+import sys
 from pathlib import Path
 
 from aiosendspin.client import SendspinClient
@@ -158,6 +160,8 @@ def main():
     parser.add_argument("--state-dir", required=True)
     args = parser.parse_args()
     logging.basicConfig(level=logging.INFO, format="%(levelname)s %(message)s")
+    # The first process of a container ignores SIGTERM unless it has a handler
+    signal.signal(signal.SIGTERM, lambda *_: sys.exit(0))
     asyncio.run(run(args))
 
 
