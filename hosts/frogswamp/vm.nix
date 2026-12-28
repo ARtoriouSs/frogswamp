@@ -27,6 +27,7 @@
     acestream.enable = lib.mkForce false; # needs the internet for its image
     matterServer.enable = lib.mkForce false; # same
     musicAssistant.enable = lib.mkForce false; # same
+    twinkly.music.enable = lib.mkForce false; # same
     ps5Mqtt.enable = lib.mkForce false; # same
     workCalendar.enable = lib.mkForce false; # same
     nutrition.enable = lib.mkForce false; # same

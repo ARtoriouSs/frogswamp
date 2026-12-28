@@ -14,7 +14,7 @@ Each module does one thing and is switched on in `hosts/frogswamp/default.nix` (
 | `services/samba.nix` | `media` network share | 445 |
 | `services/printing.nix` | CUPS on localhost with an IPP Everywhere queue for the HP Tango X, used by the Telegram bot's `/print`. The queue is made at deploy by asking the printer, so a sleeping printer makes `ensure-printers` fail and retry every 10 min | 631 (localhost) |
 | `services/work-calendar/` | Accepted work meetings from a secret calendar link, for HA ([README](services/work-calendar/README.md)) | 8129 (localhost) |
-| `services/twinkly/` | Live effects and event animations on the Twinkly string, for HA ([README](services/twinkly/README.md)) | 8133 (localhost) |
+| `services/twinkly/` | Live effects and event animations on the Twinkly string, for HA, and the music feed for its equalizer ([README](services/twinkly/README.md)) | 8133, 8135/udp (localhost) |
 | `services/nutrition/` | Meals from the Notion log (written by Claude) for the Wellness charts and Google Health ([README](services/nutrition/README.md)) | 8131 (localhost) |
 | `services/car-log/` | The car Maintenance log in Notion for the Maintenance tab: read every 15 min, add and delete from HA ([README](services/car-log/README.md)) | 8134 (localhost) |
 | `services/notion-api/` | Notion API calls shared by nutrition-sync and car-log-sync | |

@@ -188,6 +188,24 @@ let
     # the Spotify login and player settings
     "music assistant state is backed up" =
       lib.hasInfix "/var/lib/music-assistant" cfg.services.restic.backups.local.dynamicFilesFrom;
+    # the client library must match the server
+    "music feed runs from Music Assistant's image" =
+      cfg.virtualisation.oci-containers.containers.music-feed.image
+      == cfg.virtualisation.oci-containers.containers.music-assistant.image;
+    "music feed is unprivileged on the host network" =
+      let
+        options = cfg.virtualisation.oci-containers.containers.music-feed.extraOptions;
+      in
+      lib.all (o: lib.elem o options) [
+        "--network=host"
+        "--cap-drop=ALL"
+        "--user=8096:8096"
+      ];
+    "music feed ports not open on the LAN" =
+      !(lib.elem 8927 cfg.networking.firewall.allowedTCPPorts)
+      && !(lib.elem 8135 cfg.networking.firewall.allowedUDPPorts);
+    "music feed off in the vm" =
+      !(cfg.virtualisation.vmVariant.virtualisation.oci-containers.containers ? music-feed);
     "play_music script in the repo" =
       builtins.pathExists ../modules/services/home-assistant/config/scripts/play_music.yaml;
     "backup disk mounts when plugged in later" =

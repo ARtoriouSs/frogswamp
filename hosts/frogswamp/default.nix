@@ -78,6 +78,8 @@
     workCalendar.enable = true;
     # Live effects and short event animations on the Twinkly string, from HA (packages/twinkly.yaml)
     twinkly.enable = true;
+    # The tree's equalizer follows the music Music Assistant plays
+    twinkly.music.enable = true;
     # Meals from Notion for the Wellness charts and Google Health, see modules/services/nutrition
     nutrition.enable = true;
     # Car service records from the Notion Maintenance log for HA, see modules/services/car-log
