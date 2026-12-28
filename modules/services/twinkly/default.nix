@@ -50,14 +50,6 @@ in
       groups.music-feed.gid = uid;
     };
 
-    systemd.tmpfiles.settings = lib.mkIf cfg.music.enable {
-      "10-music-feed".${musicState}.d = {
-        mode = "0700";
-        user = "music-feed";
-        group = "music-feed";
-      };
-    };
-
     # Music Assistant's own image, so its client library always matches the server (music_feed/music_feed.py)
     virtualisation.oci-containers = lib.mkIf cfg.music.enable {
       backend = "podman";
@@ -87,42 +79,52 @@ in
       };
     };
 
-    systemd.services.podman-music-feed = lib.mkIf cfg.music.enable {
-      after = [ "podman-music-assistant.service" ];
-    };
+    systemd = {
+      tmpfiles.settings = lib.mkIf cfg.music.enable {
+        "10-music-feed".${musicState}.d = {
+          mode = "0700";
+          user = "music-feed";
+          group = "music-feed";
+        };
+      };
 
-    systemd.services.twinkly-stream = {
-      description = "Live effects on the Twinkly string";
-      wantedBy = [ "multi-user.target" ];
-      wants = [ "network-online.target" ];
-      after = [ "network-online.target" ];
-      serviceConfig = {
-        ExecStart = lib.escapeShellArgs [
-          "${pkgs.python3}/bin/python3"
-          "${./twinkly_stream.py}"
-          "--host"
-          cfg.host
-          "--port"
-          (toString cfg.port)
-          "--music-port"
-          (toString musicPort)
-          "--state-dir"
-          "%S/twinkly-stream"
-        ];
-        Restart = "always";
-        RestartSec = 10;
-        DynamicUser = true;
-        StateDirectory = "twinkly-stream";
-        CapabilityBoundingSet = "";
-        NoNewPrivileges = true;
-        PrivateDevices = true;
-        ProtectHome = true;
-        ProtectKernelTunables = true;
-        ProtectControlGroups = true;
-        RestrictAddressFamilies = [
-          "AF_INET"
-          "AF_INET6"
-        ];
+      services.podman-music-feed = lib.mkIf cfg.music.enable {
+        after = [ "podman-music-assistant.service" ];
+      };
+
+      services.twinkly-stream = {
+        description = "Live effects on the Twinkly string";
+        wantedBy = [ "multi-user.target" ];
+        wants = [ "network-online.target" ];
+        after = [ "network-online.target" ];
+        serviceConfig = {
+          ExecStart = lib.escapeShellArgs [
+            "${pkgs.python3}/bin/python3"
+            "${./twinkly_stream.py}"
+            "--host"
+            cfg.host
+            "--port"
+            (toString cfg.port)
+            "--music-port"
+            (toString musicPort)
+            "--state-dir"
+            "%S/twinkly-stream"
+          ];
+          Restart = "always";
+          RestartSec = 10;
+          DynamicUser = true;
+          StateDirectory = "twinkly-stream";
+          CapabilityBoundingSet = "";
+          NoNewPrivileges = true;
+          PrivateDevices = true;
+          ProtectHome = true;
+          ProtectKernelTunables = true;
+          ProtectControlGroups = true;
+          RestrictAddressFamilies = [
+            "AF_INET"
+            "AF_INET6"
+          ];
+        };
       };
     };
   };
