@@ -5,7 +5,7 @@
 # Power comes from the left socket of the balcony plug, which also measures them, so they have no Powercalc estimate.
 # The schedule (automations/balcony_lights.yaml) turns them on with the brightness and colour they had the last
 # time they were on, so a change on the dashboard or in the Govee app is used at the next start. From the night dim
-# time (Times on the Schedules tab, 00:00 by default) to 06:00 they are at 25 %, on Vacation at 10 %
+# time (Times on the Schedules tab, 00:00 by default) to 06:00 they are at 25 %
 # (custom_templates/balcony_lights.jinja)
 input_number:
   balcony_lights_brightness:
@@ -682,7 +682,7 @@ script:
               error: the cloud doesn't see the lights 3 min after the start
           - stop: The lights don't show up in the cloud
       - variables:
-          # 10 % on Vacation, 25 % at night, otherwise the kept one
+          # 25 % at night, otherwise the kept one
           brightness: "{% from 'balcony_lights.jinja' import balcony_lights_brightness %}{{ balcony_lights_brightness() | int(0) }}"
           color: "{{ states('input_text.balcony_lights_color') }}"
           kind: "{{ color.split(':')[0] if ':' in color else '' }}"
@@ -729,7 +729,7 @@ script:
         description: "on: the lights just turned on, change: an event started or ended"
     sequence:
       - delay: "00:00:03"
-      - wait_template: "{{ is_state('script.balcony_lights_on', 'off') }}"
+      - wait_template: "{{ is_state('script.balcony_lights_on', 'off') and is_state('script.balcony_lights_new_year', 'off') }}"
         timeout: "00:03:00"
       - condition: >-
           {{ is_state('light.balcony_string_lights', 'on') and is_state('input_boolean.balcony_lights_sign', 'off')
@@ -768,7 +768,7 @@ script:
                   option: "{{ winner if winner != '' else 'Off' }}"
         default:
           - stop: No change
-      # A scene can bring its own brightness, the night and Vacation ones stay
+      # A scene can bring its own brightness, the night one stays
       - delay: "00:00:10"
       - action: script.balcony_lights_brightness_now
 
@@ -830,7 +830,8 @@ script:
 
   # A notification sign (the Balcony column on the Notifications tab): the scene for some seconds, or while the
   # event runs, then the lights go back to what they had (off, the scene, music mode or the colour). Not while
-  # the socket is off. A sign during another one waits for it
+  # the socket is off. A sign during another one waits for it. New Year goes first: a sign ends early for it, and
+  # one that comes meanwhile or whose event still runs plays after it
   balcony_lights_sign:
     alias: "Balcony lights: notification sign"
     icon: mdi:alarm-light
@@ -844,6 +845,17 @@ script:
       ongoing:
         description: "For while: {entities: [...], state: on} or {entities: [...], states: [...]}, an hour at most"
     sequence:
+      - variables:
+          entities: "{{ ongoing.entities | default([]) if ongoing is defined and ongoing is mapping else [] }}"
+          wanted: >-
+            {{ ((ongoing.states if ongoing.states is defined else [ongoing.state | default('on')])
+                if ongoing is defined and ongoing is mapping else []) | map('string') | list }}
+          is_while: "{{ duration | string == 'while' and ongoing is defined and ongoing is mapping }}"
+      - if: "{{ is_state('script.balcony_lights_new_year', 'on') }}"
+        then:
+          - wait_template: "{{ is_state('script.balcony_lights_new_year', 'off') }}"
+            timeout: "00:03:00"
+          - condition: "{{ not is_while or entities | select('is_state', wanted) | list | count > 0 }}"
       - condition: "{{ not is_state('light.balcony_string_lights', 'unavailable') }}"
       - variables:
           scene: >-
@@ -868,15 +880,14 @@ script:
       - action: script.balcony_lights_scene_send
         data:
           scene: "{{ scene | trim }}"
-      - if: "{{ duration | string == 'while' and ongoing is defined and ongoing is mapping }}"
+      - if: "{{ is_while }}"
         then:
-          - variables:
-              entities: "{{ ongoing.entities | default([]) }}"
-              wanted: "{{ (ongoing.states if ongoing.states is defined else [ongoing.state | default('on')]) | map('string') | list }}"
-          - wait_template: "{{ entities | select('is_state', wanted) | list | count == 0 }}"
+          - wait_template: >-
+              {{ entities | select('is_state', wanted) | list | count == 0 or is_state('script.balcony_lights_new_year', 'on') }}
             timeout: "01:00:00"
         else:
-          - delay:
+          - wait_template: "{{ is_state('script.balcony_lights_new_year', 'on') }}"
+            timeout:
               seconds: "{{ 10 if duration | string == 'while' else duration | float(10) }}"
       - action: script.balcony_lights_restore
         data:
@@ -884,6 +895,17 @@ script:
       - action: input_boolean.turn_off
         target:
           entity_id: input_boolean.balcony_lights_sign
+      - if: "{{ is_while and is_state('script.balcony_lights_new_year', 'on') and entities | select('is_state', wanted) | list | count > 0 }}"
+        then:
+          - action: script.turn_on
+            target:
+              entity_id: script.balcony_lights_sign
+            data:
+              variables:
+                preset: "{{ preset }}"
+                duration: while
+                ongoing: "{{ ongoing }}"
+
   # The lights back to what they had before a sign or New Year: off, the scene, music mode or the colour, and the
   # brightness
   balcony_lights_restore:
@@ -933,7 +955,9 @@ script:
 
   # New Year on the balcony lights, with the tree's countdown: the New Year DIY scene from 10 s before midnight to
   # 5 s after it, then Fireworks for 30 s, then back to what they had. A Govee command takes a few seconds through
-  # the cloud (0.3-4 s measured), so each one goes out lead seconds early. No kept colour or event scene meanwhile
+  # the cloud (0.3-4 s measured), so each one goes out lead seconds early. No kept colour meanwhile.
+  # It goes first: signs, event scenes, the night brightness and Music time wait while this script runs, a sign that
+  # is on ends when it starts
   balcony_lights_new_year:
     alias: "Balcony lights: New Year"
     icon: mdi:party-popper
@@ -944,9 +968,21 @@ script:
       lead:
         description: How many seconds early each command goes out, 3 by default
     sequence:
-      - condition: "{{ not is_state('light.balcony_string_lights', 'unavailable') }}"
       - variables:
           early: "{{ lead | default(3) | float(3) }}"
+      # The sign puts the lights back first, about 10 s
+      - wait_template: "{{ is_state('input_boolean.balcony_lights_sign', 'off') }}"
+        timeout:
+          seconds: "{{ [1, midnight | float - 12 - early - now().timestamp()] | max }}"
+      - if: "{{ is_state('input_boolean.balcony_lights_sign', 'on') }}"
+        then:
+          - action: script.turn_off
+            target:
+              entity_id: script.balcony_lights_sign
+      - delay:
+          seconds: "{{ [0, midnight | float - 10 - early - now().timestamp()] | max }}"
+      - condition: "{{ not is_state('light.balcony_string_lights', 'unavailable') }}"
+      - variables:
           before:
             state: "{{ states('light.balcony_string_lights') }}"
             scene: "{{ states('input_select.balcony_lights_scene') }}"
@@ -955,8 +991,6 @@ script:
             color_mode: "{{ state_attr('light.balcony_string_lights', 'color_mode') }}"
             rgb: "{{ state_attr('light.balcony_string_lights', 'rgb_color') or [255, 255, 255] }}"
             kelvin: "{{ state_attr('light.balcony_string_lights', 'color_temp_kelvin') }}"
-      - delay:
-          seconds: "{{ [0, midnight | float - 10 - early - now().timestamp()] | max }}"
       - action: input_boolean.turn_on
         target:
           entity_id: input_boolean.balcony_lights_sign
@@ -978,12 +1012,14 @@ script:
         target:
           entity_id: input_boolean.balcony_lights_sign
 
-  # The brightness the lights should have now (Vacation, night or the kept one), only while they are on
+  # The brightness the lights should have now (night or the kept one), only while they are on. New Year goes first
   balcony_lights_brightness_now:
     alias: "Balcony lights: brightness for now"
     icon: mdi:brightness-6
     mode: queued
     sequence:
+      - wait_template: "{{ is_state('script.balcony_lights_new_year', 'off') }}"
+        timeout: "00:03:00"
       - condition: "{{ is_state('light.balcony_string_lights', 'on') }}"
       - variables:
           brightness: "{% from 'balcony_lights.jinja' import balcony_lights_brightness %}{{ balcony_lights_brightness() | int(0) }}"

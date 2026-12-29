@@ -141,7 +141,8 @@ script:
       - wait_template: >-
           {{ is_state('input_boolean.music_time', 'off')
              or (is_state('input_boolean.balcony_lights_sign', 'off')
-                 and ['script.balcony_music_end', 'script.balcony_lights_on', 'script.balcony_lights_event']
+                 and ['script.balcony_music_end', 'script.balcony_lights_on', 'script.balcony_lights_event',
+                      'script.balcony_lights_new_year']
                      | reject('is_state', 'off') | list | count == 0) }}
         timeout: "00:05:00"
         continue_on_timeout: false
@@ -198,7 +199,8 @@ script:
     max_exceeded: silent
     sequence:
       - wait_template: >-
-          {{ (is_state('script.balcony_music_start', 'off') and is_state('input_boolean.balcony_lights_sign', 'off'))
+          {{ (is_state('script.balcony_music_start', 'off') and is_state('input_boolean.balcony_lights_sign', 'off')
+              and is_state('script.balcony_lights_new_year', 'off'))
              or (is_state('input_boolean.music_time', 'on') and is_state('automation.balcony_lights_follow_the_music', 'on')) }}
         timeout: "00:10:00"
       # Music again meanwhile: the lights just go on

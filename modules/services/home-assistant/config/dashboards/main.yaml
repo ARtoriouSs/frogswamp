@@ -4465,7 +4465,7 @@ views:
                     heading: Automations
                     heading_style: subtitle
                   - type: grid
-                    columns: 2
+                    columns: 1
                     square: false
                     cards:
                       - &balcony_auto_on_in_the_evening_off_before_sunrise
@@ -4480,20 +4480,6 @@ views:
                              ~ '–' ~ as_timestamp(states('sensor.time_balcony_lights_off'), 0) | timestamp_custom('%H:%M')) }}
                         color: *toggle_color
                         icon: mdi:string-lights
-                        vertical: false
-                        grid_options:
-                          columns: 6
-                          rows: 1
-                      - &balcony_auto_10_on_vacation
-                        <<: *sched_toggle_base
-                        tap_action: *toggle_tap_action
-                        hold_action: *toggle_hold_action
-                        type: *toggle_type
-                        entity: automation.balcony_lights_10_on_vacation
-                        primary: Balcony lights 10 % on Vacation
-                        secondary: "{{ 'Balcony · ' ~ ('On' if is_state(entity, 'on') else 'Off') }}"
-                        color: *toggle_color
-                        icon: mdi:airplane
                         vertical: false
                         grid_options:
                           columns: 6
@@ -4534,6 +4520,7 @@ views:
                         hint: |-
                           With the tree's New Year countdown on 31.12: the New Year DIY scene from 23:59:50 to 00:00:05, Fireworks for 30 s, then the scene from before.
                           Govee commands go out 3 s early, as the cloud takes a few seconds
+                          Notification signs wait until it's over. Not on Vacation
                         entity: automation.balcony_lights_new_year
                         primary: New Year
                         secondary: "{{ 'Balcony · ' ~ ('On' if is_state(entity, 'on') else 'Off') }}"
@@ -7960,7 +7947,6 @@ views:
                     square: false
                     cards:
                       - *balcony_auto_on_in_the_evening_off_before_sunrise
-                      - *balcony_auto_10_on_vacation
                       - *balcony_auto_match_the_tree
                       - *balcony_auto_new_year
                   # Each light's own switch for Music time (the button on the Light & media tab)
