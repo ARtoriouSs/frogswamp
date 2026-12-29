@@ -1,0 +1,102 @@
+# Our Satellite1 firmware: the official one plus the changes below, see README.md
+substitutions:
+  stock_version: v0.3.0
+
+  esp32_fw_version: ${stock_version}
+
+packages:
+  # First, so it runs before the official on_client_connected (same as in the official release build)
+  wait_for_network_and_flasher:
+    voice_assistant:
+      on_client_connected:
+        - wait_until:
+            lambda: return id(network_controller).ready();
+        - wait_until:
+            not: memory_flasher.in_progress
+        - delay: 2s
+  official:
+    url: https://github.com/FutureProofHomes/Satellite1-ESPHome
+    ref: ${stock_version}
+    refresh: always
+    files:
+      - config/satellite1.base.yaml
+      - path: config/common/components.external.yaml
+        vars:
+          ext_comp_repo_url: https://github.com/FutureProofHomes/Satellite1-ESPHome
+          ext_comp_repo_ref: ${stock_version}
+
+logger:
+  deassert_rts_dtr: true
+  hardware_uart: USB_SERIAL_JTAG
+  level: debug
+  logs:
+    ltr_als_ps: WARN
+
+micro_wake_word:
+  # The official one only stops when the assistant is busy. Here the wake word also starts to listen again,
+  # the word "stop" still only stops
+  # `then:` matters: a plain list would be added to the official actions, this replaces them
+  on_wake_word_detected:
+    then:
+      - if:
+          condition:
+            lambda: return !id(satellite1_id).microphone_mute().effectively_muted(millis());
+          then:
+            - if:
+                condition:
+                  switch.is_on: timer_ringing
+                then:
+                  - switch.turn_off: timer_ringing
+                else:
+                  - script.execute:
+                      id: wake_word_heard
+                      phrase: !lambda return wake_word;
+
+script:
+  - id: wake_word_heard
+    mode: restart
+    parameters:
+      phrase: string
+    then:
+      - if:
+          condition:
+            voice_assistant.is_running:
+          then:
+            - voice_assistant.stop:
+      - if:
+          condition:
+            media_player.is_announcing:
+              id: external_media_player
+          then:
+            - media_player.stop:
+                announcement: true
+                id: external_media_player
+      - if:
+          condition:
+            lambda: return phrase != id(stop).get_wake_word();
+          then:
+            - wait_until:
+                condition:
+                  and:
+                    - not: voice_assistant.is_running
+                    - not:
+                        media_player.is_announcing:
+                          id: external_media_player
+                timeout: 3s
+            - if:
+                condition:
+                  switch.is_on: wake_sound
+                then:
+                  - script.execute:
+                      id: play_sound
+                      priority: true
+                      sound_file: "wake_word_triggered_sound"
+                  - delay: 300ms
+            - if:
+                condition:
+                  and:
+                    - not: voice_assistant.is_running
+                    - lambda: return !id(satellite1_id).microphone_mute().effectively_muted(millis());
+                then:
+                  - voice_assistant.start:
+                      wake_word: !lambda return phrase;

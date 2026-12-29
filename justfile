@@ -273,6 +273,14 @@ voice-ask $text $lang="ru":
     ssh root@{{host}} "curl -s --unix-socket /run/voice-agent/bridge.sock http://localhost/converse -d $(printf '%q' "$body")"
     echo
 
+# Compile our Satellite1 firmware (firmware/satellite1)
+satellite-build:
+    firmware/satellite1/esphome.sh compile satellite1.yaml
+
+# Send the last built firmware to the Satellite1 over Wi-Fi
+satellite-flash address="192.168.101.155":
+    firmware/satellite1/esphome.sh upload satellite1.yaml --device {{address}}
+
 # Pin the Music Assistant image (default: current stable) by version + digest
 ma-bump version="stable":
     #!/usr/bin/env bash
