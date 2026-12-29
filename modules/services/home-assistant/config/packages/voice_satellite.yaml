@@ -16,3 +16,17 @@ template:
         default_entity_id: binary_sensor.satellite1_night
         icon: mdi:weather-night
         state: "{{ is_state('input_boolean.in_bed', 'on') or is_state('binary_sensor.sleep_time', 'on') }}"
+
+# Our own firmware build has no update entity, so HA reads the official releases itself
+sensor:
+  - platform: rest
+    resource: https://api.github.com/repos/FutureProofHomes/Satellite1-ESPHome/releases/latest
+    scan_interval: 43200
+    timeout: 20
+    name: Satellite1 official firmware
+    unique_id: repo_satellite_official_firmware
+    icon: mdi:package-up
+    value_template: "{{ value_json.tag_name | default('unknown') }}"
+    json_attributes:
+      - html_url
+      - published_at

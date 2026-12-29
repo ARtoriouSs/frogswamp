@@ -13,7 +13,7 @@ The living room voice satellite ([Satellite1](https://docs.futureproofhomes.net/
 
 ## Updates
 
-There is no update button in HA with our build. For a new official version change `stock_version`, check the [release notes](https://github.com/FutureProofHomes/Satellite1-ESPHome/releases) and whether `on_wake_word_detected` in their `config/common/voice_assistant.yaml` changed, then build and flash. A newer `min_version` there needs a newer image in `esphome.sh`.
+There is no update button in HA with our build. HA checks the official releases twice a day and shows a notice (the bell in the sidebar) when a newer one is out. For a new official version change `stock_version`, check the [release notes](https://github.com/FutureProofHomes/Satellite1-ESPHome/releases) and whether `on_wake_word_detected` in their `config/common/voice_assistant.yaml` changed, then build and flash. A newer `min_version` there needs a newer image in `esphome.sh`.
 
 ## Back to the official firmware
 

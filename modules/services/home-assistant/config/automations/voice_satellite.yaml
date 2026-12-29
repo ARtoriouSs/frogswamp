@@ -69,3 +69,41 @@
                 entity_id: input_number.satellite_day_volume
               data:
                 value: 0
+
+# A notice in HA only (the bell). HA forgets notices on a restart, so it is made again at start
+- id: repo_voice_satellite_new_firmware
+  alias: "Voice: Satellite1 new official firmware"
+  mode: queued
+  triggers:
+    - trigger: state
+      entity_id: sensor.satellite1_official_firmware
+      to:
+    - trigger: homeassistant
+      event: start
+    # back after a flash: only removes the notice, so a closed one doesn't return with every reconnect
+    - trigger: state
+      entity_id: assist_satellite.living_room_satellite1
+      from: unavailable
+      id: back
+  variables:
+    latest: "{{ states('sensor.satellite1_official_firmware') }}"
+    # "v0.3.0 (ESPHome 2026.10.2)"
+    installed: "{{ (device_attr(device_id('assist_satellite.living_room_satellite1'), 'sw_version') or '').split(' ')[0] }}"
+  conditions:
+    - "{{ latest.startswith('v') and installed.startswith('v') }}"
+  actions:
+    - if: "{{ version(latest) > version(installed) }}"
+      then:
+        - if: "{{ trigger.id != 'back' }}"
+          then:
+            - action: persistent_notification.create
+              data:
+                notification_id: satellite1_firmware
+                title: "Satellite1: new official firmware {{ latest }}"
+                message: >-
+                  Installed: {{ installed }}, our own build. [What's new]({{ state_attr('sensor.satellite1_official_firmware', 'html_url') }}).
+                  To update, change `stock_version` in `firmware/satellite1/satellite1.yaml`, then build and flash.
+      else:
+        - action: persistent_notification.dismiss
+          data:
+            notification_id: satellite1_firmware
