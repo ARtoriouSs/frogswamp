@@ -7,6 +7,7 @@ from homeassistant.components import conversation
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import CONF_URL, MATCH_ALL
 from homeassistant.core import HomeAssistant
+from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
@@ -81,11 +82,22 @@ class ClaudeBridgeEntity(conversation.ConversationEntity, conversation.AbstractC
 
     def _speaker(self, user_input: conversation.ConversationInput) -> dict | None:
         persons = [(state.entity_id, state.attributes.get("user_id")) for state in self.hass.states.async_all("person")]
-        return speaker_for(user_input.context.user_id, persons, self.always_guest)
+        # anything but a clear "off" keeps the guest limits
+        household = self._satellite(user_input) is not None and self.hass.states.is_state("input_boolean.guests", "off")
+        return speaker_for(user_input.context.user_id, persons, self.always_guest, household)
+
+    def _satellite(self, user_input: conversation.ConversationInput) -> str | None:
+        # older HA versions have no satellite_id on the input
+        if satellite_id := getattr(user_input, "satellite_id", None):
+            return satellite_id
+        # a delayed command ("выключи телевизор через час") comes back with only the device
+        if not user_input.device_id:
+            return None
+        entries = er.async_entries_for_device(er.async_get(self.hass), user_input.device_id)
+        return next((entry.entity_id for entry in entries if entry.domain == "assist_satellite"), None)
 
     def _channel(self, user_input: conversation.ConversationInput) -> str:
-        # older HA versions have no satellite_id on the input
-        return channel_for(getattr(user_input, "satellite_id", None))
+        return channel_for(self._satellite(user_input))
 
     async def _ask(self, payload: dict) -> str:
         socket_path, base_url = endpoint(self.entry.data[CONF_URL])

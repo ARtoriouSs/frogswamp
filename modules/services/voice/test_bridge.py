@@ -95,10 +95,11 @@ PARTNER = {"role": "partner", "id": "2", "name": "y"}
 UNKNOWN = {"role": "guest", "name": "", "key": "guest:voice"}
 P = "mcp__homeassistant__"
 SCOPES = {
-    "role_scopes": {"owner": "admin", "partner": "partner", "guest": "guest"},
+    "role_scopes": {"owner": "admin", "partner": "partner", "home": "home", "guest": "guest"},
     "scopes": {
         "admin": {"rules": [], "deny": []},
         "partner": {"rules": ["No food data"], "deny": [P + "script__food_log", P + "script__wellness_data"]},
+        "home": {"rules": ["No food data"], "deny": [P + "script__food_log"]},
         "guest": {"rules": ["Guest things only", "Timers up to 24 hours"], "deny": [P + "script__food_log", P + "vag_connect__*"]},
     },
 }
@@ -775,6 +776,14 @@ def test_owner_on_satellite_is_admin():
     backend = FakeBackend()
     converse(backend, dict(request(), speaker=OWNER, channel="satellite1"), scopes=SCOPES)
     assert backend.denied == [[]]
+
+
+def test_household_on_satellite():
+    backend = FakeBackend()
+    converse(backend, dict(request(), speaker={"role": "home"}, channel="satellite1"), scopes=SCOPES)
+    assert backend.denied == [SCOPES["scopes"]["home"]["deny"]]
+    assert backend.system_prompts[0].endswith("\n\nSpeaking: household member (home), via satellite1")
+    assert bridge.resolve_speaker({"role": "home"}, PEOPLE)["key"] == "home:voice"
 
 
 def test_scope_applies_on_resume():

@@ -11,11 +11,12 @@ SERIES = [
     {"group": "source", "key": "report", "slug": "report", "label": "Weekly report"},
     {"group": "person", "key": "owner", "slug": "owner", "label": "Owner"},
     {"group": "person", "key": "partner", "slug": "partner", "label": "Partner"},
+    {"group": "person", "key": "home", "slug": "home", "label": "Household"},
     {"group": "person", "key": "guest", "slug": "guest", "label": "Guest"},
 ] + [
     # each person with each source, for the Assistant chart's person and source pickers (e.g. owner_voice)
     {"group": "cell", "key": f"{person}_{source}", "slug": f"{person}_{source}", "label": f"{plabel} {slabel}"}
-    for person, plabel in (("owner", "Owner"), ("partner", "Partner"), ("guest", "Guest"))
+    for person, plabel in (("owner", "Owner"), ("partner", "Partner"), ("home", "Household"), ("guest", "Guest"))
     for source, slabel in (("voice", "Voice"), ("assist", "Assist"), ("telegram", "Telegram"))
 ]
 

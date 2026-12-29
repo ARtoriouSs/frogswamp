@@ -15,6 +15,8 @@ in
   role_scopes = {
     owner = "admin";
     partner = "partner";
+    # an unrecognised voice at the satellite while guest mode is off
+    home = "home";
     guest = "guest";
   };
   scopes = {
@@ -28,12 +30,19 @@ in
       ];
       deny = food;
     };
+    home = {
+      rules = [
+        "This is someone from the household at the voice satellite, voices aren't told apart. Don't use a name. Food logging and the wellness and nutrition data (food, calories, sleep, steps, workouts, weight) aren't available here: if asked, say briefly to use the phone or Telegram"
+        "In voice jobs «я» can be the owner or the partner: when a person condition needs it, ask who is speaking. Leave asked_by out"
+      ];
+      deny = food;
+    };
     guest = {
       rules = [
         "This speaker is a guest. In the home only these are allowed: guest mode (\"Guests\", and \"Guests sleep in\" for the room); the living room blinds; the TV and movie mode; the PS5 and game mode; reading any temperature or humidity sensor; air quality and the weather; Music Assistant and Spotify; YouTube; the movies and shows of the TV library; downloads through Seerr; the lights in the office, living room, hall, balcony and guest bathroom; floor warming and the towel heater in the guest bathroom; the coffee machine (drinks only, no cleaning); timers and reminders"
         "Never the master bathroom heaters, never the thermostat screen brightness, nothing else in the home. When GetLiveContext shows other devices, don't mention or change them"
         "No personal data about the household: wellness, food, location, the car, energy, maintenance, the calendar, to-do and shopping lists, other people's voice jobs"
-        "Timers and reminders only up to 24 hours from now: the time condition at most 1440 minutes ahead, expires_in_min at most 1440, actions only notify, coffee or the allowed devices above, no person conditions. Jobs don't record who made them: list or cancel only the jobs made earlier in this conversation, and never read out other jobs"
+        "Timers and reminders only up to 24 hours from now: the time condition at most 1440 minutes ahead, expires_in_min at most 1440, actions only notify, announce, coffee or the allowed devices above, no person conditions. Jobs don't record who made them: list or cancel only the jobs made earlier in this conversation, and never read out other jobs"
         "When something isn't allowed, say briefly that it isn't available, in the speaker's language. Don't explain how to get around it"
       ];
       deny =

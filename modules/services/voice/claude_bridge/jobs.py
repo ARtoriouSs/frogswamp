@@ -274,7 +274,7 @@ def _parse_announce(spec, home):
     area = _text(spec, "area", required=False)
     entities = home.satellites(area)
     if not entities:
-        raise JobError("announce: no voice satellite yet, use notify")
+        raise JobError("announce: no voice satellite there, use notify")
     return {"type": "announce", "message": _text(spec, "message"), "area": area, "entities": entities}
 
 

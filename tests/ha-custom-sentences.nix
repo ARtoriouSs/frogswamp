@@ -130,6 +130,12 @@ let
         got = {name: e.value for name, e in result.entities.items()}
         assert (result.intent.name, got) == (intent, slots), (text, result.intent.name, got)
 
+    # at the Satellite1 HA's own timers take over
+    here = {"area": {"value": "Living room", "text": "Living room"}}
+    assert recognize("поставь таймер на две минуты", phrases["ru"], intent_context=here) is None
+    assert recognize("set a timer for 5 minutes", phrases["en"], intent_context=here) is None
+    assert recognize("открой жалюзи", phrases["ru"], intent_context=here).intent.name == "FrogBlindsOpen"
+
     # single devices stay with HA's built-in phrases
     for text in ("открой левые жалюзи", "закрой правые жалюзи", "включи тёплый пол", "включи тёплый пол в большой ванной на 25 минут", "начать уборку", "давай начать", "стиралка", "включи стиралку"):
         assert recognize(text, phrases["ru"]) is None, f"should not match: {text}"

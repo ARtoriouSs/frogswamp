@@ -52,6 +52,8 @@ MARKDOWN_RE = re.compile(r"[*_#`>]")
 REPLY_KINDS = ("speech", "text")
 # an unknown voice or HA user is a guest until voice ID can tell people apart
 UNKNOWN_SPEAKER = {"role": "guest", "name": "", "key": "guest:voice"}
+# someone at the voice satellite while guest mode is off; HA decides that (claude_bridge/identity.py)
+HOUSEHOLD_SPEAKER = {"role": "home", "name": "household member", "key": "home:voice"}
 # don't start Claude with less time than this, HA would give up before the answer
 MIN_RUN_SECONDS = 3
 SESSION_LOST = "No conversation found"
@@ -96,6 +98,8 @@ def resolve_speaker(raw, people):
         role = next((r for r, p in people.items() if p.get("person") == raw["person"]), None)
     if role == "guest" and raw.get("id"):
         return {"role": "guest", "name": clean_label(str(raw.get("name") or ""), 40), "key": f"guest:{clean_label(str(raw['id']), 40)}"}
+    if role == "home":
+        return dict(HOUSEHOLD_SPEAKER)
     if role in people:
         return {"role": role, "name": people[role]["name"], "key": f"person:{role}"}
     return dict(UNKNOWN_SPEAKER)

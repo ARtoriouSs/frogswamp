@@ -1,0 +1,22 @@
+# With guest mode on the Satellite1 uses the Assistant pipeline: Claude with the guest limits and no local phrases, which
+# know no limits. With it off the preferred (Russian) one. Its restart or HA's runs this again
+- id: repo_voice_satellite_guest_mode
+  alias: "Voice: Satellite1 follows guest mode"
+  mode: restart
+  triggers:
+    - trigger: state
+      entity_id: input_boolean.guests
+      to: ["on", "off"]
+    - trigger: state
+      entity_id: select.living_room_satellite1_assistant
+      from: [unavailable, unknown]
+    - trigger: homeassistant
+      event: start
+  conditions:
+    - "{{ states('input_boolean.guests') in ['on', 'off'] and has_value('select.living_room_satellite1_assistant') }}"
+  actions:
+    - action: select.select_option
+      target:
+        entity_id: select.living_room_satellite1_assistant
+      data:
+        option: "{{ 'Assistant' if is_state('input_boolean.guests', 'on') else 'preferred' }}"

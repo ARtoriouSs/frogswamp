@@ -100,7 +100,8 @@ One-shot "do X when Y" by voice: "когда я вернусь, включи т�
 - The engine (`claude_bridge/scheduler.py`) keeps jobs and leases in HA's `.storage/claude_bridge.jobs`. After a restart, leases that ended meanwhile are turned off at once and old jobs expire. A job is marked done before its actions run, so it never runs twice
 - Heater runs go through `script.heat_lease` with `force` (like the button), so their end, retries and pushes are the timed-heat ones. 2 h if no time is said; `minutes: 0` is a run without an end (`script.heat_no_end`), only when the speaker asks for it
 - Every run sends a notification with the details; an expired job and a lease that won't turn off do too. Timers and reminders are only that notification. It goes through `script.send_notification`, row *Voice job* on the Notifications tab, or *Voice job (partner)* when the partner asked (Claude sets `asked_by: partner` from the Speaking line)
-- `announce` and `room_presence` are refused until a voice satellite and a presence sensor exist
+- `announce` is said by the Satellite1 (without an area, by every satellite). `room_presence` works in the living room, with the Satellite1's radar
+- "Поставь таймер на 10 минут" said to the Satellite1 is not a job but HA's own timer: it rings there until "stop" or a button, and is lost when HA restarts. The same goes for "выключи телевизор через 30 минут". Other timers and reminders said there are jobs that push and are said aloud. On the phone and the dashboard timers are still jobs
 - Claude uses three scripts in `home-assistant/config/packages/voice_jobs.yaml`: *Add voice job*, *Voice jobs* (read only), *Cancel voice job*. They have to be exposed to Assist once, with aliases (Добавить задание, Задания, Отменить задание)
 - `sensor.voice_jobs`: active job count; attributes `jobs`, `recent`, `leases`. The Schedule tab shows them, with a tap to cancel
 
@@ -169,15 +170,16 @@ The bridge knows who sent a request. The request (`POST /converse`) can carry:
 
 - Memory is per person, not per HA conversation: `person:owner`, `person:partner`, `guest:<id>`, and `guest:voice` for an unknown speaker (a guest). Each speaker keeps one session for the day: HA starts new ones every morning at the *Assistant new session* time (Wakeup − 2 h by default, Times table), through `claude_bridge.new_session` and the bridge's `POST /sessions/reset`. One that isn't reset ends after 30 hours of silence.
 - The last line of the system prompt is like `Speaking: <name> (<role>), via <channel>`. The role and the name are cleaned to one line.
-- HA sends the person who is speaking. Voice satellites send `channel` = the satellite's name and no known speaker, so they are a guest in the `guest:voice` session.
+- HA sends the person who is speaking. The Satellite1 can't tell voices apart: with guest mode off it sends the role `home` (session `home:voice`), with guest mode on it is a guest.
 - The `Speaking:` line is in the system prompt, built for each request, so a user's own text can't fake it. The user prompt has only `[language: …]`, `[reply: text]` and the text.
 
 ## Scopes
 
-Each request gets the scope of its speaker: owner → admin, partner → partner, a Telegram guest or an unknown speaker → guest. The data is in `scopes.nix`.
+Each request gets the scope of its speaker: owner → admin, partner → partner, the Satellite1 with guest mode off → home, a Telegram guest or an unknown speaker → guest. The data is in `scopes.nix`.
 
 - Admin: everything, no limits.
 - Partner: everything except food logging and the wellness and nutrition data.
+- Home: like Partner, for whoever speaks to the Satellite1. A visitor gets it too when guest mode was forgotten.
 - Guest: guest mode, the living room blinds, the TV and movie mode, the PS5, temperature and humidity sensors, air quality and weather, music, YouTube, the lights in the office, living room, hall, balcony and guest bathroom, the guest bathroom heaters, web search, and timers and reminders up to 24 hours ahead.
 
 How: the scope's rules go into the system prompt as `Rules for this speaker:`, just above the `Speaking:` line, and Claude Code starts with `--disallowedTools` for the scope's blocked tools. Both are set for every request, so a resumed session gets them too.
@@ -185,8 +187,7 @@ How: the scope's rules go into the system prompt as `Rules for this speaker:`, j
 - This is soft. Named tools (scripts, the repo's phrases, the car) are blocked for real. HA's generic tools (turn on, set position, GetLiveContext) take a device name, so for those only the prompt rules guard.
 - A script newly exposed in HA is open to guests until it is added to `guest.deny` in `scopes.nix`.
 - The car tools are blocked with the pattern `mcp__homeassistant__vag_connect__*`. Check in a guest's session log that Claude Code honours it.
-- HA's own pipeline tries its local phrases before it calls Claude, and those know no scopes. For a voice satellite (an unknown speaker, so a guest) turn off *Prefer handling commands locally* on its pipeline if guests shouldn't run them.
-- A voice satellite has no HA user, so whoever speaks to it is a guest (`guest:voice`), the owner too, until voice ID exists. Use the phone app or Telegram for admin things.
+- HA's own pipeline tries its local phrases before it calls Claude, and those know no scopes. So with guest mode on `automations/voice_satellite.yaml` moves the Satellite1 to the *Assistant* pipeline, which has no local phrases, and back to the preferred one after it.
 - The *Assistant* button on the Guest tab opens the *Assistant* pipeline with the agent `conversation.claude_guest`. It sends `speaker: {role: guest, id: dashboard}` for everyone, the owner too, so the guest scope always applies. Its memory is `guest:dashboard`. The pipeline has *Prefer handling commands locally* off, so no local phrase runs past the scope.
 - Voice ID later: a recognised voice makes HA send the person, and the person picks the scope.
 - Guests get the home's address and town in the prompt like everyone else, on purpose.
@@ -272,7 +273,7 @@ Once a week, at the day and time of *Weekly report* on the Schedule tab's Times 
 
 ## Not done yet
 
-- Voice PE in the living room: wake word "Железяка" needs a custom microWakeWord model and ESPHome firmware; until then "Okay Nabu".
+- Satellite1 in the living room: the wake word "Клод Саныч" needs a custom microWakeWord model and ESPHome firmware; until then "Hey Jarvis". If it stops hearing the wake word, press its Restart button in HA.
 - Not tested: local phrases with the server's internet cut.
 
 ## English

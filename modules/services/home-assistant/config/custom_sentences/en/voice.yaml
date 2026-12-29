@@ -131,6 +131,9 @@ intents:
     data:
       - sentences:
           - "(set|start) [a] timer {timer_text}"
+        # at the Satellite1 HA's own timers take it, they ring there until stopped
+        excludes_context:
+          area: Living room
         slots:
           lang: en
   # "I cleaned the bedroom": marks it as cleaned (script.cleaning_done). Without a place, the whole home

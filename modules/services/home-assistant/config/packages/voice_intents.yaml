@@ -97,10 +97,24 @@ intent_script:
   # guest towel heat is a Tuya climate, master one a Zigbee relay; homeassistant.turn_off works for both
   FrogTvVolumeBig:
     action:
-      - action: script.tv_volume_steps
-        data:
-          direction: "{{ volume_direction }}"
-          steps: "{{ steps | default(7) }}"
+      # The TV, or the Satellite1 while it plays music and the TV is off
+      - if: >-
+          {{ is_state('media_player.living_room_satellite1_music', 'playing')
+             and is_state('media_player.living_room_philips_tv', ['off', 'standby', 'unavailable', 'unknown']) }}
+        then:
+          - action: media_player.volume_set
+            target:
+              entity_id: media_player.living_room_satellite1_music
+            data:
+              volume_level: >-
+                {% set now_at = state_attr('media_player.living_room_satellite1_music', 'volume_level') | float(0.4) %}
+                {% set change = 0.2 if steps | default(7) | int > 7 else 0.1 %}
+                {{ [[now_at + (change if volume_direction == 'up' else -change), 0.05] | max, 1] | min }}
+        else:
+          - action: script.tv_volume_steps
+            data:
+              direction: "{{ volume_direction }}"
+              steps: "{{ steps | default(7) }}"
     speech:
       text: >-
         {% if lang == 'en' %}{{ 'Quieter' if volume_direction == 'down' else 'Louder' }}
@@ -164,8 +178,8 @@ intent_script:
   FrogStart:
     speech:
       text: "кончить"
-  # Timers go to Claude, which makes a voice job with a phone push (packages/voice_jobs.yaml). Remove this
-  # once a voice satellite rings HA's own timers
+  # Timers go to Claude, which makes a voice job with a phone push (packages/voice_jobs.yaml). Not from
+  # the Satellite1: HA's own timers ring there
   FrogTimer:
     action:
       - action: conversation.process

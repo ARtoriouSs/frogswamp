@@ -22,6 +22,12 @@ def test_speaker_for_always_guest():
         assert speaker_for(user_id, PERSONS, always_guest=True) == {"role": "guest", "id": "dashboard"}
 
 
+def test_speaker_for_satellite():
+    assert speaker_for(None, PERSONS, household=True) == {"role": "home"}
+    assert speaker_for("user-a", PERSONS, household=True) == {"person": "person.a"}
+    assert speaker_for(None, PERSONS, always_guest=True, household=True)["role"] == "guest"
+
+
 def test_channel_for_app():
     assert channel_for(None) == "assist"
     assert channel_for("") == "assist"
