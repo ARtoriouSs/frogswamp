@@ -21,6 +21,7 @@ A label says something about how an entity behaves or what it depends on, so a f
 | `govee` | Talks to the Govee cloud API | Everything of the balcony string lights |
 | `localthings` | Samsung appliances over the LAN with LocalThings | The fridge, its entities and automations |
 | `tasmota` | A Tasmota plug over MQTT | The balcony plug's entities |
+| `esphome` | ESPHome device over the LAN | The Satellite1 and its entities |
 | `home_connect_alt` | From Home Connect Alt, next to the official integration | Coffee machine extras |
 | `trv` | Sonoff TRV-ZBT radiator valve over Zigbee2MQTT | The four valves |
 | `media` | Media servers and players | TV, players, media scripts |

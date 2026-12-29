@@ -48,6 +48,7 @@
      {"key": "climate.office_trv", "title": "Radiator valve office"},
      {"key": "light.cube_matrix_192_168_101_121", "title": "Cube"},
      {"key": "light.living_room_twinkly_654f59", "title": "Twinkly"},
+     {"key": "assist_satellite.living_room_satellite1", "title": "Satellite1"},
      {"key": "light.balcony_string_lights", "title": "Balcony string lights"},
      {"key": "sensor.living_room_refrigerator_fridge_temperature", "title": "Fridge"},
      {"key": "binary_sensor.living_room_coffee_machine_connectivity", "title": "Coffee machine"},
@@ -357,8 +358,7 @@
 ] | to_json -}}
 {%- endmacro %}
 
-{# satellite (announce on the Satellite1) and satellite_guests (also with guests at home) are only stored for now,
-   script.send_notification ignores them #}
+{# satellite is said aloud on the Satellite1, satellite_guests also while guest mode is on (script.send_notification) #}
 {# The picked tokens of a setting, in the fixed order. none means nobody. A value with no known token (empty,
    unavailable, a typo) means the default, so a broken setting never silences a notification #}
 {% macro notification_parse(value, default) -%}

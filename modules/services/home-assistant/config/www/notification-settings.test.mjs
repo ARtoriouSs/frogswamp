@@ -29,12 +29,13 @@ test("tokens are the six cells in order", () => {
   assert.deepEqual(plain(t.TOKENS), ["push_admin", "push_partner", "push_guest", "telegram_admin", "telegram_partner", "telegram_guest", "satellite", "satellite_guests"]);
 });
 
-test("satellite guests is kept only with satellite, and a test goes only to push and Telegram", () => {
+test("satellite guests is kept only with satellite, and a test needs someone picked", () => {
   assert.equal(t.writeValue(["satellite_guests", "push_admin"]), "push_admin");
   assert.equal(t.writeValue(["satellite_guests"]), "none");
   assert.equal(t.writeValue(["satellite_guests", "satellite"]), "satellite, satellite_guests");
   assert.deepEqual(plain(t.parseTokens("satellite", "push_admin")), ["satellite"]);
-  assert.equal(t.testCall({ id: "x", title: "X", hint: "h" }, null, ["satellite", "satellite_guests"]), null);
+  assert.equal(t.testCall({ id: "x", title: "X", hint: "h" }, null, []), null);
+  assert.equal(t.testCall({ id: "x", title: "X", hint: "h" }, null, ["satellite"]).id, "x");
 });
 
 test("every box has a tooltip (8 channels, the cube, the tree and the balcony), guests is disabled until Say is on, one first box per row", () => {

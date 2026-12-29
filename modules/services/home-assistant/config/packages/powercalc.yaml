@@ -170,6 +170,18 @@ powercalc:
           charging: 25
           emptying_the_bin: 1000
 
+    # Nobody has published a measurement of it. Smart speakers of its size measure 1.7-3 W idle and 2-4 W playing; this
+    # one also has a radar, an XMOS chip and a 25 W amplifier, so guesses: 3 W waiting, 6 W playing at a normal volume
+    - entity_id: media_player.living_room_satellite1_media_player
+      unique_id: repo_powercalc_satellite1
+      name: Satellite1
+      standby_power: 3
+      unavailable_power: 0
+      fixed:
+        power: 3
+        states_power:
+          playing: 6
+
     # Always on. Router: Huawei FG630, 12 W at most. Server: N100 mini PC, 6-10 W idle, 25 W at full load
     - name: Router
       unique_id: repo_powercalc_router

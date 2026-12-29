@@ -3480,6 +3480,11 @@ views:
                     color: "#f59e0b"
                     width: 1
                     group: Sensors
+                  - entity: sensor.living_room_satellite1_temperature
+                    name: Satellite1
+                    color: "#4d7c0f"
+                    width: 1
+                    group: Sensors
                   - entity: sensor.living_room_balcony_trv_local_temperature
                     name: Living room balcony valve
                     color: "#b45309"
@@ -3611,6 +3616,9 @@ views:
                   - entity: sensor.living_room_temperature_screen_humidity
                     name: Living room
                     color: "#f59e0b"
+                  - entity: sensor.living_room_satellite1_humidity
+                    name: Satellite1
+                    color: "#4d7c0f"
                   - entity: sensor.master_bathroom_temperature_sensor_humidity
                     name: Master bath
                     color: "#3b82f6"
@@ -3751,6 +3759,11 @@ views:
                     name: Living room
                     color: "#f59e0b"
                     width: 3
+                    group: Rooms
+                  - entity: sensor.living_room_satellite1_humidity
+                    name: Satellite1
+                    color: "#4d7c0f"
+                    width: 1
                     group: Rooms
                   - entity: sensor.master_bathroom_temperature_sensor_humidity
                     name: Master bathroom
@@ -5914,6 +5927,7 @@ views:
                         options:
                           - {key: owner, label: Alexander}
                           - {key: partner, label: Partner}
+                          - {key: home, label: Satellite}
                           - {key: guest, label: Guests}
                       - name: source
                         options:
@@ -9776,6 +9790,10 @@ views:
                         stat: max
                         name: Coffee machine
                         unit: W
+                      - entity: sensor.satellite1_power
+                        stat: max
+                        name: Satellite1
+                        unit: W
                       - entity: sensor.robot_vacuum_power
                         stat: max
                         name: Robot vacuum
@@ -9856,6 +9874,12 @@ views:
                         name: Coffee machine
                         unit: zł
                         color: "#ec4899"
+                      - entity: sensor.satellite1_cost_total
+                        stat: change
+                        bar: true
+                        name: Satellite1
+                        unit: zł
+                        color: "#4d7c0f"
                       - entity: sensor.curtains_cost_total
                         stat: change
                         bar: true
@@ -9977,6 +10001,9 @@ views:
                       - entity: sensor.coffee_machine_cost_total
                         name: Coffee machine
                         color: "#ec4899"
+                      - entity: sensor.satellite1_cost_total
+                        name: Satellite1
+                        color: "#4d7c0f"
                       - entity: sensor.curtains_cost_total
                         name: Curtains
                         color: "#14b8a6"
@@ -10098,6 +10125,10 @@ views:
                         entity: sensor.coffee_machine_cost_month
                         primary: Coffee machine
                         icon: mdi:coffee-maker
+                      - <<: *device_cost_base
+                        entity: sensor.satellite1_cost_month
+                        primary: Satellite1
+                        icon: mdi:speaker-message
                   - type: heading
                     heading: Bedroom
                     heading_style: subtitle
@@ -10384,6 +10415,8 @@ views:
                 states: binary_sensor.coffee_machine_online
               - name: Twinkly
                 states: binary_sensor.twinkly_online
+              - name: Satellite1
+                states: binary_sensor.satellite1_online
               - name: Leak sensor
                 states: binary_sensor.leak_sensor_kitchen_online
               - name: Temp. screen

@@ -1,4 +1,4 @@
-// The Notifications tab: who gets each notification, by push, Telegram and (stored for later) the Satellite1. Loaded by frontend.extra_module_url in
+// The Notifications tab: who gets each notification, by push, Telegram and aloud on the Satellite1. Loaded by frontend.extra_module_url in
 // configuration.yaml. The rows come from sensor.notification_catalog (custom_templates/notifications.jinja), each
 // row writes its own input_text.notification_<id>, a child row (a device or an integration) its
 // input_text.notification_<id>_<key>. script.send_notification reads the same values. Test sends a [TEST] copy.
@@ -7,7 +7,6 @@
 //   catalog: sensor.notification_catalog
 const TOKENS = ["push_admin", "push_partner", "push_guest", "telegram_admin", "telegram_partner", "telegram_guest", "satellite", "satellite_guests"];
 // The columns: channel, its icon, and per token the long name, the letter of a narrow card and the tooltip.
-// The Satellite1 ones are only stored for now, nothing reads them
 const CHANNELS = [
   ["Push", "mdi:bell", [
     ["push_admin", "Admin", "A", "Push · Admin\nThe owner's phone (Pixel)"],
@@ -20,8 +19,8 @@ const CHANNELS = [
     ["telegram_guest", "Guest", "G", "Telegram · Guest\nGuests with active access to the bot"],
   ]],
   ["Satellite1", "mdi:speaker-message", [
-    ["satellite", "Say", "S", "Satellite1 · Say\nSay it aloud on the voice satellite.\nFor the future: no effect yet"],
-    ["satellite_guests", "Guests", "+G", "Satellite1 · Guests\nSay it aloud also while guests are at home. Needs Say.\nFor the future: no effect yet"],
+    ["satellite", "Say", "S", "Satellite1 · Say\nSay it aloud in the living room, only while someone is home"],
+    ["satellite_guests", "Guests", "+G", "Satellite1 · Guests\nSay it aloud also while guest mode is on. Needs Say"],
   ]],
 ];
 const HINTS = Object.fromEntries(CHANNELS.flatMap(([, , columns]) => columns.map(([token, , , hint]) => [token, hint])));
@@ -129,7 +128,7 @@ const signValue = (on, preset, duration) => (on ? `${preset}:${duration}` : "non
 
 // The service data of a Test tap, or null when nobody would get it. sign: a Cube or Tree check is on
 const testCall = (item, child, tokens, sign = false) => {
-  if (!sign && !tokens.some((token) => !token.startsWith("satellite"))) return null;
+  if (!sign && !tokens.length) return null;
   const title = child ? `${item.title}: ${child.title}` : item.title;
   return { id: item.id, ...(child ? { key: child.key } : {}), title: `[TEST] ${title}`, message: `[TEST] ${item.hint}` };
 };

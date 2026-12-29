@@ -124,6 +124,11 @@ template:
         device_class: connectivity
         state: "{{ not is_state('light.living_room_twinkly_654f59', 'unavailable') }}"
         attributes: *uptime_attributes
+      - name: Satellite1 online
+        unique_id: repo_uptime_satellite1
+        device_class: connectivity
+        state: "{{ not is_state('assist_satellite.living_room_satellite1', 'unavailable') }}"
+        attributes: *uptime_attributes
       - name: PC online
         unique_id: repo_uptime_pc
         device_class: running
@@ -543,6 +548,32 @@ sensor:
     state: unavailable
     type: ratio
     start: "{{ max(now() - timedelta(hours=744), '2026-12-09T19:17:36+01:00' | as_datetime) }}"
+    end: *uptime_end
+  - platform: history_stats
+    name: Satellite1 offline day
+    unique_id: repo_uptime_satellite1_offline_day
+    entity_id: assist_satellite.living_room_satellite1
+    state: unavailable
+    type: ratio
+    end: *uptime_end
+    duration:
+      hours: 24
+  - platform: history_stats
+    name: Satellite1 offline week
+    unique_id: repo_uptime_satellite1_offline_week
+    entity_id: assist_satellite.living_room_satellite1
+    state: unavailable
+    type: ratio
+    end: *uptime_end
+    duration:
+      hours: 168
+  - platform: history_stats
+    name: Satellite1 offline month
+    unique_id: repo_uptime_satellite1_offline_month
+    entity_id: assist_satellite.living_room_satellite1
+    state: unavailable
+    type: ratio
+    start: "{{ max(now() - timedelta(hours=744), '2026-12-29T13:12:00+01:00' | as_datetime) }}"
     end: *uptime_end
   - platform: history_stats
     name: PC offline day

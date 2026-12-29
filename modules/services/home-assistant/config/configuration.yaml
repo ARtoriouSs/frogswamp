@@ -75,6 +75,7 @@ prometheus:
       - sensor.home_temperature
       - sensor.home_humidity
       - sensor.living_room_temperature_screen_humidity
+      - sensor.living_room_satellite1_humidity
       - sensor.living_room_temperature_screen_battery
       - sensor.office_switch_battery
       - sensor.roborock_qrevo_5ae_battery
@@ -115,8 +116,8 @@ frontend:
     - /local/frogswamp/tree-card.js?v=4
     - /local/frogswamp/cube-card.js?v=1
     - /local/frogswamp/daily-chart.js?v=48
-    - /local/frogswamp/notification-settings.js?v=26
-    - /local/frogswamp/notification-history.js?v=1
+    - /local/frogswamp/notification-settings.js?v=27
+    - /local/frogswamp/notification-history.js?v=2
     # Installed through the Marketplace, its config is custom-sidebar-config.yaml. The -public file reads that file,
     # the folder's custom-sidebar.js only waits for it
     - /local/community/custom-sidebar/custom-sidebar-plugin-public.js

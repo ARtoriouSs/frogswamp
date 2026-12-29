@@ -18,6 +18,7 @@ Update this table when a device is added, removed, moved or changes integration.
 | Kitchen light relay (Novato ZRM01, `switch.living_room_kitchen_light_relay`). Its state in HA is wrong, a toggle works, so its card shows no state | Living room | Zigbee2MQTT | Local (Zigbee) | | |
 | TV LED relay (SONOFF ZBMINIL2, `switch.living_room_tv_led_relay`). The master light switch cuts the power of both light relays, so they have no offline alert | Living room | Zigbee2MQTT | Local (Zigbee) | | |
 | Kitchen leak sensor (SONOFF) | Living room | Zigbee2MQTT | Local (Zigbee) | | Battery |
+| Satellite1 (FutureProofHomes voice satellite, `assist_satellite.living_room_satellite1`). Its own heat makes its temperature read 10 °C too warm, so don't pick it as a room sensor | Living room | ESPHome, Music Assistant | Local | none, found over mDNS | |
 | Curtains | Bedroom | Tuya Local | Local | `.101`, reservation | |
 | Bedroom radiator valve, window | Bedroom | Zigbee2MQTT | Local (Zigbee) | | Battery |
 | Cube Matrix (Yeelight) | Office | Yeelight Cube Matrix (Marketplace) | Local | `.121`, reservation | |

@@ -32,7 +32,7 @@ template:
             {{ ([entry] + (state_attr('sensor.notification_history', 'items') or []))[:150] }}
 
 # A comma-separated list of push_admin, push_partner, push_guest, telegram_admin, telegram_partner, telegram_guest,
-# satellite, satellite_guests (the last two have no effect yet). The mute switches below override them all.
+# satellite (said aloud), satellite_guests (also while guest mode is on). The mute switches below override them all.
 # Empty is the default from the catalogue, none is nobody. No initial, so HA restores them after a restart
 input_text:
   notification_water_leak:
@@ -384,6 +384,9 @@ input_text:
     max: 255
   notification_device_offline_switch_master_bathroom_dryer_smart_plug:
     name: "Notify: Device offline: Dryer plug"
+    max: 255
+  notification_device_offline_assist_satellite_living_room_satellite1:
+    name: "Notify: Device offline: Satellite1"
     max: 255
   notification_device_offline_switch_balcony_plug_1:
     name: "Notify: Device offline: Balcony plug"
@@ -1477,6 +1480,12 @@ script:
             {% if is_state('input_boolean.notifications_muted', 'on') %}[]
             {% elif is_state('input_boolean.notifications_satellite_muted', 'on') %}{{ present | reject('match', 'satellite') | list }}
             {% else %}{{ present }}{% endif %}
+          # Said aloud on the Satellite1: only while someone is home, with guest mode on only the rows with Guests
+          say: >-
+            {{ 'satellite' in tokens
+               and (is_state('input_boolean.guests', 'off') or 'satellite_guests' in tokens)
+               and (is_state('input_boolean.guests', 'on') or is_state('binary_sensor.alexander_home', 'on')
+                    or is_state('binary_sensor.natallia_home', 'on')) }}
           # A home event (gate events) follows the cube's and the tree's Events switches, the tree's other signs its
           # Alerts switch (Light & media tab)
           event_row: >-
@@ -1537,9 +1546,9 @@ script:
       - if: "{{ tokens | count == 0 and cube | count == 0 and tree | count == 0 and balcony | count == 0 }}"
         then:
           - stop: Nobody picked, or muted
-      # For the log (sensor.notification_history). The satellite has no effect yet, so it isn't a recipient
+      # For the log (sensor.notification_history). The satellite is a recipient only when it speaks
       - variables:
-          recipients: "{{ tokens | reject('match', 'satellite') | list }}"
+          recipients: "{{ tokens | reject('match', 'satellite') | list + (['satellite'] if say else []) }}"
       - if: "{{ recipients | count > 0 or cube | count > 0 or tree | count > 0 or balcony | count > 0 }}"
         then:
           - event: frogswamp_notification_sent
@@ -1583,6 +1592,16 @@ script:
                   title: "{{ title }}"
                   message: "{{ message }}"
                   data: "{{ repeat.item.data }}"
+      # On its own too: it takes as long as the speech
+      - if: "{{ say }}"
+        then:
+          - action: script.turn_on
+            target:
+              entity_id: script.notification_say
+            data:
+              variables:
+                title: "{{ title }}"
+                message: "{{ message }}"
       - if: "{{ roles | count > 0 }}"
         then:
           - action: script.telegram_alert
@@ -1631,6 +1650,30 @@ script:
               preset: "{{ cube_now.preset }}"
               repeat: forever
               duration: "{{ cube_now.duration }}"
+
+  # One after the other, so two notifications don't talk over each other
+  notification_say:
+    alias: Say a notification on the Satellite1
+    icon: mdi:speaker-message
+    mode: queued
+    max: 10
+    fields:
+      title:
+        required: true
+        selector:
+          text:
+      message:
+        required: true
+        selector:
+          text:
+    sequence:
+      - condition: template
+        value_template: "{{ not is_state('assist_satellite.living_room_satellite1', ['unavailable', 'unknown']) }}"
+      - action: assist_satellite.announce
+        target:
+          entity_id: assist_satellite.living_room_satellite1
+        data:
+          message: "{{ (title ~ '. ' ~ message) | replace('\n', '. ') | truncate(300, false, '') }}"
 
   # A cube or tree sign set to "while event runs": it plays until none of the ongoing entities is in its state,
   # an hour at most. The cube's show starts again every minute, so another event on the cube doesn't end it
