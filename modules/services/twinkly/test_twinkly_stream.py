@@ -401,7 +401,42 @@ def test_new_year_fills_a_tenth_more_every_second_then_pulses_then_fireworks():
 def test_new_year_always_plays_75_seconds():
     player = ts.Player(FakeDevice())
     player.play_event("new_year", None, 5)
-    assert player.event["duration"] == 75
+    assert player.countdown["duration"] == 75
+
+
+def test_another_event_does_not_replace_the_new_year_countdown():
+    player = ts.Player(FakeDevice())
+    player.layout = ts.Layout(ts.clean_layout(cone()))
+    now = ts.time.monotonic()
+    player.play_event("new_year", None, 75, at=ts.time.time() + 30)
+    player.play_event("error", None, "while")
+    red = [(255, 0, 0)] * player.layout.count
+    # The sign plays before the countdown and after it, never during it
+    player.event["start"] = now
+    assert player.frame(now + 10) == red
+    # The sign blinks, at these times it's red
+    for t in (31, 35, 39, 41, 60, 104):
+        assert player.frame(now + t) != red
+    player.frame(now + 105.5)
+    assert player.countdown is None and player.event["name"] == "error"
+    assert player.frame(now + 110) == red
+
+
+def test_stopping_a_sign_leaves_the_new_year_countdown():
+    player = ts.Player(FakeDevice())
+    player.play_event("new_year", None, 75, at=ts.time.time() + 30)
+    player.play_event("error", None, "while")
+    player.stop_event("error")
+    assert player.event is None and player.countdown is not None
+    player.stop_event()
+    assert player.countdown is None
+
+
+def test_the_new_year_countdown_wakes_the_loop_before_a_later_event():
+    player = ts.Player(FakeDevice())
+    player.play_event("new_year", None, 75, at=ts.time.time() + 30)
+    player.play_event("flash", None, 5, at=ts.time.time() + 60)
+    assert 26 < player.step() <= 28.1
 
 
 def test_an_event_can_start_later_on_the_clock():

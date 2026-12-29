@@ -789,6 +789,8 @@ class Player:
         self.effect = "off"
         self.speed = 1.0
         self.event = None
+        # New Year has its own place: another event can't replace it, and plays only before and after it
+        self.countdown = None
         # leds: hex, colors: the same parsed, until: wall clock, so it survives a restart
         self.drawing = None
         self.drawing_saved = 0.0
@@ -839,13 +841,15 @@ class Player:
 
     def status(self):
         with self.lock:
+            now = time.monotonic()
+            event = self.countdown if self.countdown and (now >= self.countdown["start"] or not self.event) else self.event
             return {
                 "effect": self.effect,
                 "speed": self.speed,
-                "event": self.event["name"] if self.event else None,
+                "event": event["name"] if event else None,
                 "drawing_until": round(self.drawing["until"]) if self.drawing else None,
                 "music": self.music_on,
-                "music_playing": self.music.playing(time.monotonic()),
+                "music_playing": self.music.playing(now),
                 "streaming": self.streaming,
                 "connected": self.error is None,
                 "error": self.error,
@@ -919,19 +923,28 @@ class Player:
             raise ValueError(f"at is more than {EVENT_AHEAD_LIMIT} s ahead")
         start = time.monotonic() + max(0.0, ahead)
         with self.lock:
-            self.event = {"name": name, "color": parse_color(color), "duration": duration, "start": start, "state": {"duration": duration}}
+            event = {"name": name, "color": parse_color(color), "duration": duration, "start": start, "state": {"duration": duration}}
+            if name == "new_year":
+                self.countdown = event
+            else:
+                self.event = event
         self.wake.set()
 
     def stop_event(self, name=None):
         with self.lock:
             if self.event and (not name or self.event["name"] == name):
                 self.event = None
+            if not name or name == "new_year":
+                self.countdown = None
         self.wake.set()
 
     # An event that starts later needs the stream only from shortly before it
     def wanted(self, now=None):
         now = time.monotonic() if now is None else now
-        return self.effect != "off" or self.music_on or self.drawing is not None or (self.event is not None and now >= self.event["start"] - EVENT_LEAD)
+        return self.effect != "off" or self.music_on or self.drawing is not None or any(now >= event["start"] - EVENT_LEAD for event in self.events())
+
+    def events(self):
+        return [event for event in (self.countdown, self.event) if event is not None]
 
     def load_layout(self):
         if self.layout is None:
@@ -975,6 +988,7 @@ class Player:
             self.effect = "off"
             self.music_on = False
             self.event = None
+            self.countdown = None
             self.drawing = None
             self.streaming = False
             self.shown = None
@@ -984,7 +998,12 @@ class Player:
 
     def frame(self, now):
         with self.lock:
-            effect, event, drawing, music_on = self.effect, self.event, self.drawing, self.music_on
+            effect, drawing, music_on = self.effect, self.drawing, self.music_on
+            if self.countdown and now >= self.countdown["start"] + self.countdown["duration"]:
+                self.countdown = None
+            if self.event and now >= self.event["start"] + self.event["duration"]:
+                self.event = None
+            event = next((event for event in self.events() if now >= event["start"]), None)
         count = self.layout.count
         if effect in EFFECTS:
             self.clock += self.speed / FPS
@@ -998,14 +1017,9 @@ class Player:
         # The effect goes on unseen, and the size differs only when a saved drawing is older than a new scan
         if drawing and len(drawing["colors"]) == count:
             colors = drawing["colors"]
-        if event and now >= event["start"]:
+        if event:
             progress = (now - event["start"]) / event["duration"]
-            if progress >= 1:
-                with self.lock:
-                    if self.event is event:
-                        self.event = None
-            else:
-                colors = overlay(colors, EVENTS[event["name"]](self.layout, progress, event["color"], event["state"]))
+            colors = overlay(colors, EVENTS[event["name"]](self.layout, progress, event["color"], event["state"]))
         return colors
 
     def step(self):
@@ -1019,8 +1033,8 @@ class Player:
                 self.error = None
                 # An event that starts later wakes the loop shortly before it
                 with self.lock:
-                    event = self.event
-                return max(0.05, event["start"] - EVENT_LEAD - now) if event else None
+                    starts = [event["start"] for event in self.events()]
+                return max(0.05, min(starts) - EVENT_LEAD - now) if starts else None
             if not self.streaming:
                 self.start_stream()
             if not self.check_mode():

@@ -9,6 +9,7 @@
   - `POST /effect {"effect": "fire", "speed": 1}`: `off` gives the string back to its own mode
   - `POST /event {"event": "pulse", "color": [255, 0, 0], "duration": 5}`: `"while"` plays until `/event/stop` (1 h at most)
   - `POST /event/stop {"event": "water_leak"}`: ends that event, or any event without a name
+    - `new_year` comes first: another event can't replace or stop it, one that still runs shows before and after it
   - `POST /drawing {"leds": "ff0000…"}`: a drawing in hex, RGB for every LED in the wire's order. It hides the effect until 20 min after the last one sent, or for `"minutes"` (1 to 1440) when given, events play over it. `GET /drawing` gives it back, `POST /drawing/clear` ends it
   - `POST /music {"on": true}`: Music time, the equalizer over the effect. The effect goes on under it, drawings and events play over it. A restart ends it
 - **Music:** `music-feed` (`music_feed/`, option `frogswamp.twinkly.music.enable`) is a Sendspin client without sound, named *Twinkly tree* in Music Assistant. It joins the group that plays, gets the spectrum and the beats ahead of time and sends each one when it is heard, over UDP to `127.0.0.1:8135`. No microphone, no token. It runs from Music Assistant's own image, so its library always matches the server after `just ma-bump`. Without its data (a player that isn't Sendspin, like the TV) the levels are made up. Tree ahead of or behind the sound: `frogswamp.twinkly.music.delayMs`, higher makes it later. When Music time starts and ends is up to HA ([Lights](../home-assistant/docs/lights.md))
