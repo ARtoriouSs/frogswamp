@@ -97,6 +97,13 @@ One named blind ("открой левые жалюзи", "open the left blind") 
 - When Claude fails after the first sentence, the speaker hears «Ответ оборвался, что-то сломалось». When HA hangs up (the speaker was interrupted), the bridge stops Claude.
 - The bridge logs the times from the start of `claude`: `spawn` (first event), `first_text`, then the whole answer.
 
+## Listening after an answer
+
+- After every answer a satellite listens again without the wake word: 5 seconds, or 10 when the answer ends with a question. Who starts to speak in time can finish. After 10 such rounds in a row the wake word is needed, so a TV can't talk to Claude forever.
+- HA has no setting for this. `claude_bridge/listening_ha.py` wraps its voice pipeline; `just ha-check` tests it against the pinned HA image, so run it after `just ha-bump`.
+- «Через час напомни …» goes to Claude's voice jobs. HA's own phrase would run «напомни …» as a command an hour later, with nobody to hear the answer.
+- Each listening leaves one line of numbers in HA's log (`listened=… speech=… peak=… clipped=…`), no sound and no words. Gain doesn't help recognition: speech 44 dB quieter was recognised as well (tested 2026-12-29).
+
 ## Jobs, timers and reminders
 
 One-shot "do X when Y" by voice: "когда я вернусь, включи тёплые полы на 2 часа", "включи полотенцесушитель на час", "поставь таймер на 10 минут", "напомни через час…". Design: `docs/superpowers/specs/2026-11-19-voice-jobs-design.md`.

@@ -8,6 +8,7 @@ from homeassistant.const import CONF_URL, Platform
 from homeassistant.core import HomeAssistant, ServiceCall, ServiceResponse, SupportsResponse
 from homeassistant.helpers import config_validation as cv
 
+from . import listening_ha
 from .const import DEFAULT_URL, DOMAIN, OLD_DEFAULT_URL
 from .lookup_ha import entity_history
 from .report import reset_sessions, weekly_report
@@ -17,6 +18,7 @@ PLATFORMS = [Platform.CONVERSATION, Platform.SENSOR]
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
+    listening_ha.install()
     scheduler = JobScheduler(hass)
     await scheduler.async_load()
     hass.data.setdefault(DOMAIN, {})["scheduler"] = scheduler

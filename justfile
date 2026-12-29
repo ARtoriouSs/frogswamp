@@ -170,6 +170,7 @@ ha-check:
     echo "ha-check: configuration valid"
     "$runtime" run --rm -v "$tmp:/config:ro" -v "$PWD/modules/services/home-assistant/check_arm_mode.py:/check_arm_mode.py:ro" --entrypoint python3 "$image" /check_arm_mode.py /config
     "$runtime" run --rm -v "$tmp:/config:ro" -v "$PWD/modules/services/home-assistant/check_tree_map.py:/check_tree_map.py:ro" --entrypoint python3 "$image" /check_tree_map.py /config
+    "$runtime" run --rm -e PYTHONDONTWRITEBYTECODE=1 -v "$PWD/modules/services/voice:/check:ro" --entrypoint python3 "$image" /check/check_listening.py
 
 # One-time Google Health login for nutrition-sync, prints the refresh token for `just secrets`
 nutrition-google-auth *args:
