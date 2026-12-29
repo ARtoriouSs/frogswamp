@@ -30,6 +30,14 @@ input_text:
     icon: mdi:palette-swatch-variant
     max: 64
 
+timer:
+  # Runs while Music time is on by hand, a restart of HA doesn't stop it
+  music_time_lease:
+    name: Music time by hand
+    icon: mdi:timer-music
+    duration: "03:00:00"
+    restore: true
+
 rest_command:
   twinkly_music:
     url: http://127.0.0.1:8133/music
@@ -241,7 +249,8 @@ script:
             - input_boolean.balcony_music_off_after
 
 automation:
-  # Not by itself on Vacation or while nobody is home. After a restart of HA it goes off unless the music still plays
+  # Not by itself on Vacation or while nobody is home. After a restart of HA it goes off unless the music
+  # still plays or its 3 h by hand still run
   - id: repo_music_time
     alias: "Music time with Music Assistant"
     mode: restart
@@ -275,36 +284,54 @@ automation:
           - conditions: "{{ trigger.id == 'start' }}"
             sequence:
               - delay: "00:01:00"
-              - condition: "{{ not is_state('binary_sensor.music_assistant_playing', 'on') }}"
+              - condition: >-
+                  {{ not is_state('binary_sensor.music_assistant_playing', 'on') and not is_state('timer.music_time_lease', 'active') }}
               - action: input_boolean.turn_off
                 target:
                   entity_id: input_boolean.music_time
 
-  # Turned on by hand and forgotten: Music time, or a music style of the balcony lights picked without it. Not while
-  # Music Assistant plays, its end turns Music time off
-  - id: repo_music_time_reset
-    alias: "Music time: off at 04:00"
-    mode: single
+  # Turned on by hand it lasts 3 h. Music Assistant takes over when it plays, then its end turns Music time off
+  - id: repo_music_time_lease
+    alias: "Music time: 3 h when turned on by hand"
+    mode: queued
     triggers:
-      - trigger: time
-        at: "04:00:00"
-    conditions:
-      - "{{ not is_state('binary_sensor.music_assistant_playing', 'on') }}"
+      - trigger: state
+        entity_id: input_boolean.music_time
+        from: "off"
+        to: "on"
+        id: "on"
+      - trigger: state
+        entity_id: input_boolean.music_time
+        to: "off"
+        id: cancel
+      - trigger: state
+        entity_id: binary_sensor.music_assistant_playing
+        to: "on"
+        id: cancel
+      - trigger: event
+        event_type: timer.finished
+        event_data:
+          entity_id: timer.music_time_lease
+        id: over
     actions:
-      - variables:
-          style_by_hand: >-
-            {{ is_state('input_boolean.balcony_music', 'off')
-               and states('input_select.balcony_lights_music') not in ['Off', 'unknown', 'unavailable'] }}
-      - action: input_boolean.turn_off
-        target:
-          entity_id: input_boolean.music_time
-      - if: "{{ style_by_hand }}"
-        then:
-          - action: input_select.select_option
-            target:
-              entity_id: input_select.balcony_lights_music
-            data:
-              option: "Off"
+      - choose:
+          - conditions: "{{ trigger.id == 'cancel' }}"
+            sequence:
+              - action: timer.cancel
+                target:
+                  entity_id: timer.music_time_lease
+          - conditions: "{{ is_state('binary_sensor.music_assistant_playing', 'on') }}"
+            sequence: []
+          - conditions: "{{ trigger.id == 'on' }}"
+            sequence:
+              - action: timer.start
+                target:
+                  entity_id: timer.music_time_lease
+          - conditions: "{{ trigger.id == 'over' }}"
+            sequence:
+              - action: input_boolean.turn_off
+                target:
+                  entity_id: input_boolean.music_time
 
   # After In bed only when Music time was turned on by hand
   - id: repo_tree_follow_music
