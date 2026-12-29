@@ -7993,6 +7993,17 @@ views:
                         secondary: "{{ 'Balcony · ' ~ ('On' if is_state(entity, 'on') else 'Off') }}"
                         color: *toggle_color
                         icon: mdi:string-lights
+                      - <<: *sched_toggle_base
+                        tap_action: *toggle_tap_action
+                        vertical: false
+                        grid_options: *sched_small_grid_options
+                        hold_action: *toggle_hold_action
+                        type: *toggle_type
+                        entity: automation.music_time_off_at_04_00
+                        primary: Music off at 04:00
+                        secondary: "{{ 'Turned on by hand · ' ~ ('On' if is_state(entity, 'on') else 'Off') }}"
+                        color: *toggle_color
+                        icon: mdi:music-off
                   - type: heading
                     heading: Balcony lights events
                     heading_style: subtitle

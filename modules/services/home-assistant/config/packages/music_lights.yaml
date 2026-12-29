@@ -169,11 +169,16 @@ script:
       - condition: "{{ is_state('input_boolean.balcony_music', 'on') and is_state('input_boolean.music_time', 'on') }}"
       - if: "{{ is_state('light.balcony_string_lights', 'on') }}"
         then:
+          - action: input_number.set_value
+            target:
+              entity_id: input_number.balcony_lights_music_sensitivity
+            data:
+              value: 100
           - action: input_select.select_option
             target:
               entity_id: input_select.balcony_lights_music
             data:
-              option: Rhythm
+              option: Sway
         # script.balcony_lights_on has already told about it
         else:
           - action: script.balcony_music_forget
@@ -274,6 +279,32 @@ automation:
               - action: input_boolean.turn_off
                 target:
                   entity_id: input_boolean.music_time
+
+  # Turned on by hand and forgotten: Music time, or a music style of the balcony lights picked without it. Not while
+  # Music Assistant plays, its end turns Music time off
+  - id: repo_music_time_reset
+    alias: "Music time: off at 04:00"
+    mode: single
+    triggers:
+      - trigger: time
+        at: "04:00:00"
+    conditions:
+      - "{{ not is_state('binary_sensor.music_assistant_playing', 'on') }}"
+    actions:
+      - variables:
+          style_by_hand: >-
+            {{ is_state('input_boolean.balcony_music', 'off')
+               and states('input_select.balcony_lights_music') not in ['Off', 'unknown', 'unavailable'] }}
+      - action: input_boolean.turn_off
+        target:
+          entity_id: input_boolean.music_time
+      - if: "{{ style_by_hand }}"
+        then:
+          - action: input_select.select_option
+            target:
+              entity_id: input_select.balcony_lights_music
+            data:
+              option: "Off"
 
   # After In bed only when Music time was turned on by hand
   - id: repo_tree_follow_music
@@ -380,7 +411,7 @@ automation:
     triggers:
       - trigger: state
         entity_id: input_select.balcony_lights_music
-        from: Rhythm
+        from: Sway
     conditions:
       - condition: state
         entity_id: input_boolean.balcony_music
