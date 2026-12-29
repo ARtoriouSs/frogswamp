@@ -19,7 +19,7 @@ const CHANNELS = [
     ["telegram_guest", "Guest", "G", "Telegram · Guest\nGuests with active access to the bot"],
   ]],
   ["Satellite1", "mdi:speaker-message", [
-    ["satellite", "Say", "S", "Satellite1 · Say\nSay it aloud in the living room, only while someone is home"],
+    ["satellite", "Say", "S", "Satellite1 · Say\nSay it aloud in the living room, only while someone is home.\nFrom bedtime or In bed to the wakeup only a water leak"],
     ["satellite_guests", "Guests", "+G", "Satellite1 · Guests\nSay it aloud also while guest mode is on. Needs Say"],
   ]],
 ];

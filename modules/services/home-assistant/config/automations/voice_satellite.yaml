@@ -20,3 +20,52 @@
         entity_id: select.living_room_satellite1_assistant
       data:
         option: "{{ 'Assistant' if is_state('input_boolean.guests', 'on') else 'preferred' }}"
+
+# 25 % at night, then back to the volume it had. A volume set by hand at night stays: only 25 % is raised in the morning.
+# satellite_day_volume (packages/voice_satellite.yaml) remembers it, so a restart at bedtime or wakeup only delays this
+- id: repo_voice_satellite_night_volume
+  alias: "Voice: Satellite1 quieter at night"
+  mode: queued
+  triggers:
+    - trigger: state
+      entity_id: binary_sensor.satellite1_night
+      to: ["on", "off"]
+    - trigger: state
+      entity_id: media_player.living_room_satellite1_media_player
+      from: [unavailable, unknown]
+  conditions:
+    - >-
+      {{ states('binary_sensor.satellite1_night') in ['on', 'off'] and has_value('input_number.satellite_day_volume')
+         and state_attr('media_player.living_room_satellite1_media_player', 'volume_level') is number }}
+  actions:
+    - variables:
+        night: "{{ is_state('binary_sensor.satellite1_night', 'on') }}"
+        volume: "{{ state_attr('media_player.living_room_satellite1_media_player', 'volume_level') | float }}"
+        day_volume: "{{ states('input_number.satellite_day_volume') | float }}"
+    - choose:
+        - conditions: "{{ night and day_volume == 0 and volume > 0.25 }}"
+          sequence:
+            - action: input_number.set_value
+              target:
+                entity_id: input_number.satellite_day_volume
+              data:
+                value: "{{ volume | round(2) }}"
+            - action: media_player.volume_set
+              target:
+                entity_id: media_player.living_room_satellite1_media_player
+              data:
+                volume_level: 0.25
+        - conditions: "{{ not night and day_volume > 0 }}"
+          sequence:
+            - if: "{{ (volume - 0.25) | abs < 0.02 }}"
+              then:
+                - action: media_player.volume_set
+                  target:
+                    entity_id: media_player.living_room_satellite1_media_player
+                  data:
+                    volume_level: "{{ day_volume }}"
+            - action: input_number.set_value
+              target:
+                entity_id: input_number.satellite_day_volume
+              data:
+                value: 0

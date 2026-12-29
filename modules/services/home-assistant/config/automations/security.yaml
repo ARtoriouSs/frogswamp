@@ -108,6 +108,13 @@
       to:
         - "on"
         - "off"
+    # The Satellite1's radar. 3 s, so a short false echo doesn't count
+    - trigger: state
+      id: motion
+      entity_id: binary_sensor.living_room_satellite1_room_presence
+      from: "off"
+      to: "on"
+      for: "00:00:03"
     # The position reports several values on the way, so wait until it stays the same
     - trigger: state
       id: position
@@ -129,11 +136,18 @@
              and trigger.to_state.attributes.current_position is number) }}
     - "{{ trigger.id != 'drink' or '_beverage_' in trigger.to_state.state }}"
     - "{{ trigger.id != 'office_switch' or trigger.payload not in ['', 'None'] }}"
+    # The radar also sees the robot and the living room blinds move
+    - >-
+      {{ trigger.id != 'motion'
+         or (states('vacuum.roborock_qrevo_5ae') not in ['cleaning', 'returning']
+             and now() - states.vacuum.roborock_qrevo_5ae.last_changed > timedelta(minutes=1)
+             and [states.cover.blinds_left_door_local, states.cover.blinds_middle_local, states.cover.blinds_right_local]
+                 | selectattr('last_updated', 'gt', now() - timedelta(minutes=2)) | list | count == 0) }}
   actions:
     # A device can answer before the automation that moved it is stored
     - delay: "00:00:01"
     - variables:
-        # Changed by an automation, not by a person (packages/security.yaml). Doors, windows, drinks, washing cycles and the
+        # Changed by an automation, not by a person (packages/security.yaml). Doors, windows, the radar, drinks, washing cycles and the
         # office switch always alert, and so does the fan turning on: humidity does it, so someone may be in the shower
         by_automation: >-
           {% if trigger.id not in ['device', 'desk', 'position']
@@ -155,6 +169,7 @@
           {%- elif trigger.id == 'office_switch' %}Office wall switch
           {%- elif trigger.id == 'drink' %}Coffee machine
           {%- elif trigger.id == 'desk' %}Desk
+          {%- elif trigger.id == 'motion' %}Living room radar
           {%- elif entity == 'switch.living_room_tv_led_relay' %}TV LED
           {%- elif entity == 'switch.master_bathroom_fan_relay' %}Master bathroom fan
           {%- else %}{{ trigger.to_state.name }}{% endif %}
@@ -163,6 +178,8 @@
             moved to {{ trigger.to_state.attributes.current_position }}%
           {% elif trigger.id == 'door' %}
             open
+          {% elif trigger.id == 'motion' %}
+            someone is there
           {% elif trigger.id == 'running' %}
             {{ 'started' if trigger.to_state.state == 'on' else 'finished' }}
           {% elif trigger.id == 'desk' %}

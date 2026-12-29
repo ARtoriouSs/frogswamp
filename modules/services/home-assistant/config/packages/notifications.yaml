@@ -1480,9 +1480,11 @@ script:
             {% if is_state('input_boolean.notifications_muted', 'on') %}[]
             {% elif is_state('input_boolean.notifications_satellite_muted', 'on') %}{{ present | reject('match', 'satellite') | list }}
             {% else %}{{ present }}{% endif %}
-          # Said aloud on the Satellite1: only while someone is home, with guest mode on only the rows with Guests
+          # Said aloud on the Satellite1: only while someone is home, with guest mode on only the rows with Guests, and at
+          # night only a water leak. Timers and reminders don't come through here, claude_bridge says them
           say: >-
             {{ 'satellite' in tokens
+               and (id == 'water_leak' or not is_state('binary_sensor.satellite1_night', 'on'))
                and (is_state('input_boolean.guests', 'off') or 'satellite_guests' in tokens)
                and (is_state('input_boolean.guests', 'on') or is_state('binary_sensor.alexander_home', 'on')
                     or is_state('binary_sensor.natallia_home', 'on')) }}

@@ -1,0 +1,18 @@
+# The Satellite1 at night (automations/voice_satellite.yaml). Night is from the actual bedtime, or In bed, to the wakeup
+input_number:
+  # Its volume before the night, 0 while it isn't lowered. No initial, so HA restores it
+  satellite_day_volume:
+    name: Satellite1 volume before the night
+    icon: mdi:volume-medium
+    min: 0
+    max: 1
+    step: 0.01
+    mode: box
+
+template:
+  - binary_sensor:
+      - name: Satellite1 night
+        unique_id: repo_satellite_night
+        default_entity_id: binary_sensor.satellite1_night
+        icon: mdi:weather-night
+        state: "{{ is_state('input_boolean.in_bed', 'on') or is_state('binary_sensor.sleep_time', 'on') }}"

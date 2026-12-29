@@ -7017,7 +7017,7 @@ views:
           # The days like the modes (automations/modes.yaml), 0 = armed until turned off
           - type: custom:frog-hint-card
             hint: |-
-              Alerts when the fridge or freezer door opens or a listed device changes (the list is below), from 2 min after it starts.
+              Alerts when the fridge or freezer door opens, the living room radar sees someone or a listed device changes (the list is below), from 2 min after it starts.
 
               Follows a Vacation event in the calendar: on when the event starts, off when it ends. Turned off by hand during the vacation, it stays off. The Vacation card asks whether to turn it on too, for the same days.
 
@@ -7098,6 +7098,26 @@ views:
           - <<: *arm_window_base
             entity: binary_sensor.office_window_sensor_contact
             primary: Office
+          # The Satellite1's radar, Arm mode alerts when someone appears
+          - type: heading
+            heading: Motion
+            icon: mdi:motion-sensor
+          - type: custom:mushroom-template-card
+            entity: binary_sensor.living_room_satellite1_room_presence
+            primary: Living room · radar
+            secondary: >-
+              {%- set people = states('sensor.living_room_satellite1_radar_targets_total') | int(0) %}
+              {%- set moving = states('sensor.living_room_satellite1_radar_targets_moving') | int(0) %}
+              {%- if is_state(entity, 'on') %}Someone is there{{ ' · ' ~ people ~ ' seen, ' ~ moving ~ ' moving' if people > 0 }}
+              {%- elif is_state(entity, 'off') %}Nobody since {{ as_local(states[entity].last_changed).strftime('%H:%M') }}
+              {%- else %}Unavailable{% endif %}
+            icon: "{{ 'mdi:motion-sensor' if is_state(entity, 'on') else 'mdi:motion-sensor-off' }}"
+            color: "{{ 'amber' if is_state(entity, 'on') else ('green' if is_state(entity, 'off') else 'disabled') }}"
+            grid_options:
+              columns: 12
+              rows: 1
+            tap_action:
+              action: more-info
           # The same switches as in the rooms' and devices' folds. HA locks the radiators again with every new target
           # (automations/room_targets.yaml)
           - type: heading
@@ -7653,6 +7673,17 @@ views:
                         primary: In bed off
                         secondary: "{{ 'On · at wakeup' if is_state(entity, 'on') else 'Off' }}"
                         icon: mdi:bed-clock
+                      - <<: *sched_toggle_base
+                        color: *toggle_color
+                        tap_action: *toggle_tap_action
+                        vertical: false
+                        grid_options: *sched_small_grid_options
+                        hold_action: *toggle_hold_action
+                        type: *toggle_type
+                        entity: automation.voice_satellite1_quieter_at_night
+                        primary: Satellite1 25 %
+                        secondary: "{{ 'On · bedtime to wakeup' if is_state(entity, 'on') else 'Off' }}"
+                        icon: mdi:speaker
           - type: custom:expander-card
             storage-id: schedules_heating
             expanded: false
