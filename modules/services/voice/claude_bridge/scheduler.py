@@ -136,13 +136,16 @@ class JobScheduler:
             return {"error": "Home Assistant is still starting, try again in a minute"}
         active = sum(1 for job in self.jobs if J.is_active(job))
         try:
-            job = J.parse_job(raw, dt_util.now(), self.home, uuid.uuid4().hex[:8], active)
+            now = dt_util.now()
+            job = J.parse_job(raw, now, self.home, uuid.uuid4().hex[:8], active)
         except J.JobError as err:
             return {"error": str(err)}
         self.jobs.append(job)
         await self._save()
         await self._evaluate(job.id)
         summary = f"{job.title}: {J.step_label(job)}"
+        if J.is_active(job) and (wait := J.wait_text(job, now)):
+            summary += f" ({wait})"
         if J.is_active(job):
             summary += f", истекает {dt_util.as_local(job.expires).strftime('%d.%m %H:%M')}"
         return {"id": job.id, "summary": summary}

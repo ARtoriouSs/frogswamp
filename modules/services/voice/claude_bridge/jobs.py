@@ -190,7 +190,9 @@ def _parse_time(spec, now, home):
             if due < now - timedelta(minutes=1):
                 raise JobError("time: at is in the past")
         return {"type": "time", "due": due.isoformat()}
-    minutes = _number(spec, "in_min", 0, MAX_EXPIRY_MIN)
+    seconds = _number(spec, "in_sec", 0, 3600, required=False)
+    minutes = _number(spec, "in_min", 0, MAX_EXPIRY_MIN, required=seconds is None) or 0
+    minutes += (seconds or 0) / 60
     start = spec.get("from", "created")
     if start not in ("created", "armed"):
         raise JobError("time: from must be created or armed")
@@ -662,6 +664,18 @@ def step_label(job: Job) -> str:
         if cond["type"] == "time" and "due" in cond:
             return f"сработает в {datetime.fromisoformat(cond['due']).strftime('%H:%M')}"
     return "ждёт условий"
+
+
+def wait_text(job: Job, now: datetime) -> str | None:
+    """How long until a timed job runs, so Claude sees when it mixed up seconds and minutes"""
+    if job.status != "armed":
+        return None
+    due = next((datetime.fromisoformat(cond["due"]) for cond in job.run_when if "due" in cond), None)
+    left = round((due - now).total_seconds()) if due else 0
+    if left <= 0:
+        return None
+    parts = ((left // 3600, "ч"), (left // 60 % 60, "мин"), (left % 60, "сек"))
+    return "через " + " ".join(f"{count} {unit}" for count, unit in parts if count)
 
 
 def describe_action(action: dict, name: str | None = None) -> str:

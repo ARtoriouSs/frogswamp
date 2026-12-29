@@ -4,7 +4,7 @@ from zoneinfo import ZoneInfo
 
 import pytest
 
-from jobs import JobError, describe_action, parse_job
+from jobs import JobError, describe_action, parse_job, wait_text
 
 TZ = ZoneInfo("Europe/Warsaw")
 NOW = datetime(2026, 11, 19, 8, 0, tzinfo=TZ)
@@ -166,6 +166,21 @@ def test_room_presence_without_sensor_refused():
     home = FakeHome(presence={"kitchen": ["binary_sensor.kitchen_presence"]})
     parsed = parse(job(run_when=[{"type": "room_presence", "area": "kitchen"}]), home=home)
     assert parsed.run_when[0]["entities"] == ["binary_sensor.kitchen_presence"]
+
+
+def test_time_in_sec():
+    parsed = parse(job(run_when=[{"type": "time", "in_sec": 30}]))
+    assert parsed.run_when[0]["due"] == (NOW + timedelta(seconds=30)).isoformat()
+    assert wait_text(parsed, NOW) == "через 30 сек"
+    both = parse(job(run_when=[{"type": "time", "in_min": 1, "in_sec": 30}]))
+    assert wait_text(both, NOW) == "через 1 мин 30 сек"
+    assert wait_text(parse(job(run_when=[{"type": "time", "in_min": 30}])), NOW) == "через 30 мин"
+    assert wait_text(parse(job(run_when=[{"type": "time", "in_min": 90}])), NOW) == "через 1 ч 30 мин"
+    assert wait_text(parse(job()), NOW) is None and wait_text(parse(BACK_HOME), NOW) is None
+    armed = parse(dict(BACK_HOME, run_when=[{"type": "time", "in_sec": 30, "from": "armed"}]))
+    assert armed.run_when[0]["in_min"] == 0.5
+    with pytest.raises(JobError):
+        parse(job(run_when=[{"type": "time"}]))
 
 
 def test_time_in_min_resolved():
