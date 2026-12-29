@@ -99,8 +99,9 @@ One named blind ("открой левые жалюзи", "open the left blind") 
 
 ## Listening after an answer
 
-- After every answer a satellite listens again without the wake word: 5 seconds, or 10 when the answer ends with a question. Who starts to speak in time can finish. After 10 such rounds in a row the wake word is needed, so a TV can't talk to Claude forever.
+- After every answer a satellite listens again without the wake word: 5 seconds, or 10 when the answer ends with a question. Who starts to speak in time can finish; a pause of 2 seconds ends the reply. After 10 such rounds in a row the wake word is needed, so a TV can't talk to Claude forever.
 - HA has no setting for this. `claude_bridge/listening_ha.py` wraps its voice pipeline; `just ha-check` tests it against the pinned HA image, so run it after `just ha-bump`.
+- The end of speech is found twice: by HA's speech detector (0.7 s after the wake word, 2 s in a reply) and by loudness (2 s of quiet), because the detector once missed the end and listened for 15 s.
 - «Через час напомни …» goes to Claude's voice jobs. HA's own phrase would run «напомни …» as a command an hour later, with nobody to hear the answer.
 - Each listening leaves one line of numbers in HA's log (`listened=… speech=… peak=… clipped=…`), no sound and no words. Gain doesn't help recognition: speech 44 dB quieter was recognised as well (tested 2026-12-29).
 

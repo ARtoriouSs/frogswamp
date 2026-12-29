@@ -2,6 +2,8 @@ import struct
 
 from listening import AFTER_QUESTION, AFTER_REPLY, MAX_CHAIN, FollowUps, Hearing, needs_claude
 
+LOUD, QUIET = 4000, 60
+
 
 def test_windows_after_an_answer_and_a_question():
     follow_ups = FollowUps()
@@ -58,3 +60,46 @@ def test_note_has_numbers():
 def test_only_spoken_commands_go_to_claude():
     assert needs_claude("напомни помыть посуду") and needs_claude("Скажи погоду") and needs_claude("remind me to eat")
     assert not needs_claude("выключи телевизор") and not needs_claude("")
+
+
+def tone(level, seconds):
+    """32 ms chunks like the Satellite's, a square wave with this level"""
+    for _ in range(round(seconds / 0.032)):
+        yield struct.pack("<512h", *([level, -level] * 256))
+
+
+def hear(*parts, window=10, probability=0.0, in_command=False):
+    """Seconds until it stops listening, None when it goes on; HA's detector stays stuck at one value"""
+    hearing = Hearing(window)
+    for level, seconds in parts:
+        for chunk in tone(level, seconds):
+            hearing.sound(chunk)
+            for _ in range(4):
+                if not hearing.heard(0.008, probability, in_command):
+                    return round(hearing.seconds, 1), hearing.ended_by
+    return None
+
+
+def test_two_quiet_seconds_end_the_answer_when_the_detector_is_stuck():
+    for stuck in (dict(), dict(probability=0.9, in_command=True)):
+        ended, by = hear((QUIET, 1), (LOUD, 1.5), (QUIET, 8), **stuck)
+        assert 4.4 <= ended <= 4.8 and by == "quiet"
+    # also a quiet voice, and after the wake word
+    ended, _ = hear((QUIET, 1), (400, 1.5), (QUIET, 8), window=None)
+    assert 4.4 <= ended <= 4.8
+
+
+def test_a_shorter_pause_goes_on():
+    ended, _ = hear((QUIET, 1), (LOUD, 1), (QUIET, 1.5), (LOUD, 1), (QUIET, 5))
+    assert 6.4 <= ended <= 6.8
+
+
+def test_speech_that_starts_late_is_not_cut():
+    ended, by = hear((QUIET, 4.3), (LOUD, 2), (QUIET, 4), window=5)
+    assert 8.2 <= ended <= 8.6 and by == "quiet"
+
+
+def test_silence_and_a_click_only_end_with_the_window():
+    assert hear((QUIET, 12), window=5) == (5.0, "window")
+    assert hear((QUIET, 1), (LOUD, 0.1), (QUIET, 12), window=5) == (5.0, "window")
+    assert hear((QUIET, 12), window=None) is None

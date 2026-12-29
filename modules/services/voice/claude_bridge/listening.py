@@ -8,6 +8,8 @@ import re
 # seconds to start speaking in, HA itself always waits 15
 AFTER_REPLY = 5
 AFTER_QUESTION = 10
+# a pause this long ends what the speaker says; right after the wake word HA's own 0.7 s stays
+PAUSE = 2.0
 # a TV that keeps "answering" must not talk to Claude forever; the wake word starts the count again
 MAX_CHAIN = 10
 # "через час напомни …" is a reminder for Claude's voice jobs. HA would run "напомни …" as a command later,
@@ -38,6 +40,57 @@ class FollowUps:
         return window
 
 
+class Loudness:
+    """Finds the end of speech by loudness alone, for when HA's speech detector misses it"""
+
+    STEP = 0.1
+    # quiet is this much below the speaker's voice, and there must be this much between voice and silence
+    DROP_DB = 15
+    CONTRAST_DB = 12
+    # loud steps that make a voice, a click is shorter
+    VOICE_STEPS = 4
+
+    def __init__(self):
+        self.steps = []
+        self.squares = 0.0
+        self.count = 0
+
+    def add(self, samples, rate=16000):
+        size = int(self.STEP * rate)
+        start = 0
+        while start < len(samples):
+            part = samples[start:start + size - self.count]
+            start += len(part)
+            self.squares += sum(s * s for s in part)
+            self.count += len(part)
+            if self.count == size:
+                self.steps.append(10 * math.log10(max(self.squares / self.count, 1.0)))
+                self.squares, self.count = 0.0, 0
+
+    def _voice(self):
+        """The level under which it is quiet, None while nobody has spoken"""
+        if len(self.steps) <= self.VOICE_STEPS:
+            return None
+        ordered = sorted(self.steps)
+        voice = ordered[-self.VOICE_STEPS]
+        return voice - self.DROP_DB if voice - ordered[0] >= self.CONTRAST_DB else None
+
+    def spoken(self):
+        return self._voice() is not None
+
+    def paused(self):
+        """Seconds of quiet since the last loud step, 0 while nobody has spoken"""
+        quiet = self._voice()
+        if quiet is None:
+            return 0.0
+        count = 0
+        for level in reversed(self.steps):
+            if level >= quiet:
+                break
+            count += 1
+        return count * self.STEP
+
+
 class Hearing:
     """What one listening sounded like, in numbers for the log: never the sound or the words"""
 
@@ -50,6 +103,8 @@ class Hearing:
         self.levels = []
         self.speech_at = None
         self.best_probability = 0.0
+        self.loudness = Loudness()
+        self.ended_by = "vad"
 
     def sound(self, chunk):
         samples = array.array("h", chunk[: len(chunk) // 2 * 2])
@@ -59,15 +114,22 @@ class Hearing:
         self.peak = max(self.peak, peak)
         self.clipped += sum(1 for s in samples if abs(s) >= 32700) if peak >= 32700 else 0
         self.samples += len(samples)
+        self.loudness.add(samples)
         self.levels.append(math.sqrt(sum(s * s for s in samples) / len(samples)))
 
     def heard(self, seconds, probability, in_command):
-        """False when the window is over and nobody started to speak"""
+        """False when the window is over and nobody started to speak, or after a pause HA's detector missed"""
         self.seconds += seconds
         self.best_probability = max(self.best_probability, probability or 0.0)
-        if in_command and self.speech_at is None:
+        if self.speech_at is None and (in_command or self.loudness.spoken()):
             self.speech_at = self.seconds
-        return self.window is None or self.speech_at is not None or self.seconds < self.window
+        if self.loudness.paused() >= PAUSE:
+            self.ended_by = "quiet"
+            return False
+        if self.window and self.speech_at is None and self.seconds >= self.window:
+            self.ended_by = "window"
+            return False
+        return True
 
     def note(self):
         levels = sorted(self.levels) or [0]
@@ -77,7 +139,7 @@ class Hearing:
 
         speech = f"{self.speech_at:.1f}s" if self.speech_at is not None else "never"
         return (
-            f"listened={self.seconds:.1f}s window={self.window or '-'} speech={speech} "
+            f"listened={self.seconds:.1f}s window={self.window or '-'} speech={speech} end={self.ended_by} "
             f"vad={self.best_probability:.2f} peak={db(self.peak)}dB loud={db(levels[len(levels) * 9 // 10])}dB "
             f"quiet={db(levels[len(levels) // 10])}dB clipped={100 * self.clipped / max(self.samples, 1):.2f}%"
         )

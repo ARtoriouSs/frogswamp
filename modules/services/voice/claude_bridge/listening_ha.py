@@ -11,7 +11,7 @@ from homeassistant.components import conversation
 from homeassistant.components.assist_pipeline import PipelineEventType, default_pipeline
 from homeassistant.components.assist_satellite import AssistSatelliteEntity
 
-from .listening import FollowUps, Hearing, needs_claude
+from .listening import PAUSE, FollowUps, Hearing, needs_claude
 
 _LOGGER = logging.getLogger(__name__)
 # HA logs only warnings by default; one line per listening is wanted
@@ -46,6 +46,12 @@ def _follow_ups(satellite) -> FollowUps:
 
 def _segmenter(base):
     class Segmenter(base):
+        def __post_init__(self):
+            hearing = HEARING.get()
+            if hearing and hearing.window:
+                self.silence_seconds = PAUSE
+            super().__post_init__()
+
         def process(self, chunk_seconds, speech_probability):
             going = super().process(chunk_seconds, speech_probability)
             hearing = HEARING.get()

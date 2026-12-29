@@ -16,12 +16,13 @@ package = types.ModuleType("claude_bridge")
 package.__path__ = ["/check/claude_bridge"]
 sys.modules["claude_bridge"] = package
 
-calls, windows, events = [], [], []
+calls, windows, events, pauses = [], [], [], []
 
 
 async def fake_accept(self, audio_stream, *args, **kwargs):
     async def pipeline():
         segmenter = default_pipeline.VoiceCommandSegmenter(silence_seconds=0.7)
+        pauses.append(segmenter.silence_seconds)
         waited = 0
         async for _ in audio_stream:
             pass
@@ -86,6 +87,7 @@ async def main():
     assert reply(True) is True
     await satellite.async_accept_pipeline_from_satellite(audio_stream=sound(), wake_word_phrase=None)
     assert windows == [15, 5, 10], windows
+    assert pauses == [0.7, 2.0, 2.0], pauses
 
     await conversation.async_handle_intents(None, None, None)
     await conversation.async_handle_intents(None, None, None, intent_filter=lambda result: True)
