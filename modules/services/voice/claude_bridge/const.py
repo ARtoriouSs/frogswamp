@@ -11,6 +11,10 @@ ERROR_SPEECH = {
     "ru": "Claude сейчас недоступен",
     "en": "Claude is not available right now",
 }
+BROKEN_OFF_SPEECH = {
+    "ru": "Ответ оборвался, что-то сломалось.",
+    "en": "The answer broke off, something went wrong.",
+}
 
 
 def endpoint(url):
@@ -20,9 +24,17 @@ def endpoint(url):
     return None, url.rstrip("/")
 
 
-def error_speech(language):
+def _in_language(sentences, language):
     base = (language or "").split("-")[0].lower()
-    return ERROR_SPEECH.get(base, ERROR_SPEECH["en"])
+    return sentences.get(base, sentences["en"])
+
+
+def error_speech(language):
+    return _in_language(ERROR_SPEECH, language)
+
+
+def broken_off_speech(language):
+    return _in_language(BROKEN_OFF_SPEECH, language)
 
 # voice jobs (jobs.py, scheduler.py)
 # the notification ids of script.send_notification, by who asked for the job

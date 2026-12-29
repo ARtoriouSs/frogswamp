@@ -115,6 +115,7 @@ let
     fileset = lib.fileset.unions [
       ./bridge.py
       ./report.py
+      ./sentences.py
       ./usage.py
     ];
   };

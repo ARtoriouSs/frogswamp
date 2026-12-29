@@ -72,6 +72,13 @@ pkgs.testers.runNixOSTest {
     ask("и ещё", conv="c2")
     assert "--resume s1" in server.succeed("tail -n 20 /var/lib/voice-agent/claude-calls")
 
+    # HA asks for a stream of JSON lines
+    lines = server.succeed(
+        f"curl -sN --unix-socket {sock} http://localhost/converse -d '{{\"text\": \"привет\", \"language\": \"ru\", \"stream\": true}}'"
+    ).splitlines()
+    assert [json.loads(line) for line in lines] == [{"delta": "Готово."}, {"done": True, "ok": True}], lines
+    assert "--include-partial-messages" in server.succeed("cat /var/lib/voice-agent/claude-calls").split("ARGS ")[-1]
+
     # the owner is admin: no rules, nothing blocked
     ask("привет", speaker={"person": "person.owner"})
     owner = server.succeed("cat /var/lib/voice-agent/claude-calls").split("ARGS ")[-1].split("STDIN")[0]

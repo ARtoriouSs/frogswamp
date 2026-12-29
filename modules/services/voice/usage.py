@@ -5,6 +5,7 @@ import json
 import logging
 import os
 import threading
+from contextlib import closing
 
 log = logging.getLogger("voice-bridge")
 
@@ -99,3 +100,16 @@ class Counted:
         if self.store and getattr(reply, "usage", None):
             self.store.record(self.source, self.person, reply.usage)
         return reply
+
+    def ask_stream(self, *args, **kwargs):
+        try:
+            with closing(self.backend.ask_stream(*args, **kwargs)) as items:
+                for item in items:
+                    # only the reply at the end carries the usage
+                    if self.store and getattr(item, "usage", None):
+                        self.store.record(self.source, self.person, item.usage)
+                    yield item
+        except Exception as e:
+            if self.store and getattr(e, "usage", None):
+                self.store.record(self.source, self.person, e.usage)
+            raise

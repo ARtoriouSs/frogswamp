@@ -91,6 +91,12 @@ One named blind ("открой левые жалюзи", "open the left blind") 
 - The model file is a torch package with Silero's own Python code, pinned by hash. The service has no network except localhost, no writable paths except its cache, no access to `/var/lib` or secrets, and a 3 GB memory limit.
 - Voices: aidar, eugene (male), baya, kseniya, xenia (female). The pipeline sets the voice; `frogswamp.voice.silero.voice` is the default. Piper was removed to save memory; to bring it back, re-add `services.wyoming.piper.servers.ru` and pick it in the pipeline.
 
+## Speaking while Claude writes
+
+- `sentences.py` cuts Claude's text into cleaned sentences (no links, markdown or sources list, 600 characters at most), the bridge sends each one at once, HA passes it on and Silero speaks it. HA starts early only after 60 characters, a shorter answer is spoken when it is complete.
+- When Claude fails after the first sentence, the speaker hears «Ответ оборвался, что-то сломалось». When HA hangs up (the speaker was interrupted), the bridge stops Claude.
+- The bridge logs the times from the start of `claude`: `spawn` (first event), `first_text`, then the whole answer.
+
 ## Jobs, timers and reminders
 
 One-shot "do X when Y" by voice: "когда я вернусь, включи тёплые полы на 2 часа", "включи полотенцесушитель на час", "поставь таймер на 10 минут", "напомни через час…". Design: `docs/superpowers/specs/2026-11-19-voice-jobs-design.md`.
@@ -168,6 +174,7 @@ The bridge knows who sent a request. The request (`POST /converse`) can carry:
 | `channel` | Where it came from: `telegram`, or the satellite's name. Default `assist` |
 | `reply` | `speech` (default, short, for TTS) or `text` (chat) |
 | `attachments` | One image or PDF (jpg, png, webp, pdf) as base64 |
+| `stream` | `true` (HA): the answer comes sentence by sentence as JSON lines, see *Speaking while Claude writes*. Only for `speech` without attachments |
 
 - Memory is per person, not per HA conversation: `person:owner`, `person:partner`, `guest:<id>`, and `guest:voice` for an unknown speaker (a guest). Each speaker keeps one session for the day: HA starts new ones every morning at the *Assistant new session* time (Wakeup − 2 h by default, Times table), through `claude_bridge.new_session` and the bridge's `POST /sessions/reset`. One that isn't reset ends after 30 hours of silence.
 - The last line of the system prompt is like `Speaking: <name> (<role>), via <channel>`. The role and the name are cleaned to one line.

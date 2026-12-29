@@ -3,7 +3,9 @@ import asyncio
 from wyoming.audio import AudioChunk, AudioStart, AudioStop
 from wyoming.error import Error
 from wyoming.info import Describe, Info
-from wyoming.tts import Synthesize, SynthesizeVoice
+from wyoming.tts import (
+    Synthesize, SynthesizeChunk, SynthesizeStart, SynthesizeStop, SynthesizeStopped, SynthesizeVoice
+)
 
 import silero_wyoming
 
@@ -65,3 +67,48 @@ def test_failure_sends_error():
     h = Recorder(FakeEngine(fail=True))
     run(h, Synthesize(text="Привет").event())
     assert any(Error.is_type(e.type) for e in h.events)
+
+
+def stream(handler, *texts, voice=None):
+    """What HA sends: the pieces, the whole text again, the end"""
+    run(handler, SynthesizeStart(voice=voice).event())
+    for text in texts:
+        run(handler, SynthesizeChunk(text=text).event())
+    run(handler, Synthesize(text="".join(texts), voice=voice).event())
+    run(handler, SynthesizeStop().event())
+
+
+def test_stream_speaks_each_sentence_once():
+    engine = FakeEngine()
+    h = Recorder(engine)
+    stream(h, "Первая фраза.", " Вторая", " фраза.", voice=SynthesizeVoice(name="aidar"))
+    assert engine.calls == [("Первая фраза.", "aidar"), ("Вторая фраза.", "aidar")]
+    kinds = [e.type for e in h.events if not AudioChunk.is_type(e.type)]
+    assert len(kinds) == 3
+    assert AudioStart.is_type(kinds[0]) and AudioStop.is_type(kinds[1]) and SynthesizeStopped.is_type(kinds[2])
+
+
+def test_stream_speaks_before_the_next_piece():
+    engine = FakeEngine()
+    h = Recorder(engine)
+    run(h, SynthesizeStart().event())
+    run(h, SynthesizeChunk(text="Первая фраза.").event())
+    assert engine.calls == [("Первая фраза.", "xenia")]
+    assert any(AudioChunk.is_type(e.type) for e in h.events)
+
+
+def test_stream_keeps_a_split_number_and_the_rest():
+    engine = FakeEngine()
+    stream(Recorder(engine), "Сейчас 26.", "7 °C. Тепло")
+    assert [text for text, _ in engine.calls] == ["Сейчас двадцать шесть и семь градусов.", "Тепло."]
+
+
+def test_stream_failure_then_a_normal_request():
+    engine = FakeEngine(fail=True)
+    h = Recorder(engine)
+    stream(h, "Первая.", " Вторая.")
+    assert sum(Error.is_type(e.type) for e in h.events) == 1
+    engine.fail = False
+    run(h, Synthesize(text="Привет").event())
+    stream(h, "Снова.")
+    assert [text for text, _ in engine.calls] == ["Привет.", "Снова."]

@@ -1,4 +1,6 @@
+import contextlib
 import logging
+from collections.abc import AsyncGenerator
 from typing import Literal
 
 import aiohttp
@@ -11,9 +13,10 @@ from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
-from .const import SESSION_TTL, TIMEOUT, endpoint, error_speech
+from .const import SESSION_TTL, TIMEOUT, broken_off_speech, endpoint, error_speech
 from .history import Forwarded, pending_turns
 from .identity import channel_for, speaker_for
+from .stream import speech_pieces
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -28,6 +31,8 @@ class ClaudeBridgeEntity(conversation.ConversationEntity, conversation.AbstractC
     _attr_has_entity_name = True
     # No device, so the name gives the entity ID: conversation.claude
     _attr_name = "Claude"
+    # HA starts speaking while Claude still writes, once there are more than 60 characters
+    _attr_supports_streaming = True
     always_guest = False
 
     def __init__(self, entry: ConfigEntry) -> None:
@@ -69,14 +74,13 @@ class ClaudeBridgeEntity(conversation.ConversationEntity, conversation.AbstractC
             "earlier": pending_turns(entries, self.forwarded.get(conv_id)),
             "channel": self._channel(user_input),
             "reply": "speech",
+            "stream": True,
         }
         speaker = self._speaker(user_input)
         if speaker:
             payload["speaker"] = speaker
-        speech = await self._ask(payload)
-        chat_log.async_add_assistant_content_without_tools(
-            conversation.AssistantContent(agent_id=user_input.agent_id, content=speech)
-        )
+        async for _ in chat_log.async_add_delta_content_stream(user_input.agent_id, self._deltas(payload)):
+            pass
         self.forwarded.set(conv_id, len(chat_log.content))
         return conversation.async_get_result_from_chat_log(user_input, chat_log)
 
@@ -99,7 +103,21 @@ class ClaudeBridgeEntity(conversation.ConversationEntity, conversation.AbstractC
     def _channel(self, user_input: conversation.ConversationInput) -> str:
         return channel_for(self._satellite(user_input))
 
-    async def _ask(self, payload: dict) -> str:
+    async def _deltas(self, payload: dict) -> AsyncGenerator[conversation.AssistantContentDeltaDict]:
+        yield {"role": "assistant"}
+        language = payload["language"]
+        errors = (aiohttp.ClientError, TimeoutError, ValueError, KeyError)
+        async with contextlib.aclosing(self._lines(payload)) as lines:
+            async for piece in speech_pieces(
+                lines, error_speech(language), broken_off_speech(language), self._failed, errors
+            ):
+                yield {"content": piece}
+
+    @staticmethod
+    def _failed(err: Exception) -> None:
+        _LOGGER.warning("Voice bridge failed: %s", type(err).__name__)
+
+    async def _lines(self, payload: dict) -> AsyncGenerator[bytes]:
         socket_path, base_url = endpoint(self.entry.data[CONF_URL])
         if socket_path is None:
             session = async_get_clientsession(self.hass)
@@ -107,17 +125,14 @@ class ClaudeBridgeEntity(conversation.ConversationEntity, conversation.AbstractC
             if self.socket_session is None:
                 self.socket_session = aiohttp.ClientSession(connector=aiohttp.UnixConnector(path=socket_path))
             session = self.socket_session
-        try:
-            async with session.post(
-                base_url + "/converse",
-                json=payload,
-                timeout=aiohttp.ClientTimeout(total=TIMEOUT),
-            ) as resp:
-                resp.raise_for_status()
-                return (await resp.json())["speech"]
-        except (aiohttp.ClientError, TimeoutError, ValueError, KeyError) as err:
-            _LOGGER.warning("Voice bridge failed: %s", type(err).__name__)
-            return error_speech(payload["language"])
+        async with session.post(
+            base_url + "/converse",
+            json=payload,
+            timeout=aiohttp.ClientTimeout(total=TIMEOUT),
+        ) as resp:
+            resp.raise_for_status()
+            async for line in resp.content:
+                yield line
 
 
 class ClaudeGuestEntity(ClaudeBridgeEntity):

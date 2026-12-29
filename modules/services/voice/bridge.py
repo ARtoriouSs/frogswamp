@@ -1,6 +1,7 @@
 """Voice bridge: text from Home Assistant's voice pipeline in, a short spoken answer out.
 
 POST /converse {"text", "language", "earlier", "speaker", "channel", "reply", "attachments", "timeout"} -> {"speech", "ok"}
+With "stream": true the answer comes sentence by sentence as JSON lines: {"delta"} ..., {"done", "ok"}.
 Only "text" is required. "speaker" is {"person"} from HA or {"role", "id", "name"} from the bot,
 "reply" is "speech" (default) or "text". Memory is kept per person, not per HA conversation.
 
@@ -17,12 +18,17 @@ import grp
 import json
 import logging
 import os
-import re
+import queue
+import select
+import signal
+import socket
 import subprocess
+import tempfile
 import threading
 import time
 import urllib.error
 import urllib.request
+from contextlib import closing, suppress
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from socketserver import ThreadingMixIn, UnixStreamServer
 from datetime import datetime, timezone
@@ -30,6 +36,7 @@ from typing import NamedTuple
 
 import report
 import usage
+from sentences import SOURCES_RE, SentenceCutter, sanitize_speech
 
 log = logging.getLogger("voice-bridge")
 
@@ -43,12 +50,15 @@ ERROR_SPEECH = {
     "ru": "Claude сейчас недоступен",
     "en": "Claude is not available right now",
 }
-URL_RE = re.compile(r"https?://\S+")
-# the web search tool asks for a sources list at the end, it makes no sense in speech
-SOURCES_RE = re.compile(r"^\s*(?:Sources|Источники)\s*:.*", re.MULTILINE | re.DOTALL | re.IGNORECASE)
-MD_LINK_RE = re.compile(r"\[([^\]]*)\]\([^)]*\)?")
-LIST_MARK_RE = re.compile(r"^\s*(?:[-•]|\d+\.)\s+", re.MULTILINE)
-MARKDOWN_RE = re.compile(r"[*_#`>]")
+# said after the part that was already spoken
+BROKEN_OFF_SPEECH = {
+    "ru": "Ответ оборвался, что-то сломалось.",
+    "en": "The answer broke off, something went wrong.",
+}
+# how often a silent stream checks that the client is still there
+TICK_SECONDS = 0.5
+# from ask_stream: Claude starts another message, e.g. after a tool call
+NEW_MESSAGE = "\n\n"
 REPLY_KINDS = ("speech", "text")
 # an unknown voice or HA user is a guest until voice ID can tell people apart
 UNKNOWN_SPEAKER = {"role": "guest", "name": "", "key": "guest:voice"}
@@ -59,11 +69,18 @@ MIN_RUN_SECONDS = 3
 SESSION_LOST = "No conversation found"
 
 
+class Timing(NamedTuple):
+    """Seconds from the start of the `claude` process, None when it never happened"""
+    spawn: float | None
+    first_text: float | None
+
+
 class Reply(NamedTuple):
     text: str
     session_id: str | None
     # the tokens it used (usage.from_result), None when the result had no usage
     usage: dict | None = None
+    timing: Timing | None = None
 
 
 class BackendError(Exception):
@@ -153,20 +170,6 @@ def build_prompt(text, language, earlier, reply="speech"):
     return "\n".join(lines)
 
 
-def sanitize_speech(text, limit=600):
-    text = SOURCES_RE.sub("", text)
-    text = MD_LINK_RE.sub(r"\1", text)
-    text = URL_RE.sub("", text)
-    text = LIST_MARK_RE.sub("", text)
-    text = MARKDOWN_RE.sub("", text)
-    text = " ".join(text.split())
-    if len(text) <= limit:
-        return text
-    cut = text[:limit]
-    end = max(cut.rfind(c) for c in ".!?")
-    return cut[: end + 1] if end > 0 else cut
-
-
 def format_text(text, limit=4000):
     text = SOURCES_RE.sub("", text).strip()
     if len(text) <= limit:
@@ -222,19 +225,23 @@ class SessionStore:
 
 
 class ClaudeCodeBackend:
-    def __init__(self, cfg, run=subprocess.run):
+    def __init__(self, cfg, run=subprocess.run, popen=subprocess.Popen):
         self.cfg = cfg
         self.run = run
+        self.popen = popen
 
     # `--input-format stream-json` works only with `--output-format stream-json`, and `-p` needs
     # `--verbose` for that output (checked in claude-code 2.1.223, its --help names the first rule only)
     # Input is one JSON line per user turn: {"type":"user","message":{"role":"user","content":[blocks]}}
     # no_tools: the weekly report, Claude only reads the text it gets. No MCP config with
     # --strict-mcp-config means no MCP servers, and --tools "" turns the built-in tools off
-    def args(self, system_prompt, session_id, stream=False, deny=(), no_tools=False):
+    # partial: the answer's text piece by piece, the prompt still goes in as plain text
+    def args(self, system_prompt, session_id, stream=False, deny=(), no_tools=False, partial=False):
         c = self.cfg
         formats = ["--input-format", "stream-json", "--output-format", "stream-json", "--verbose"] if stream \
             else ["--output-format", "json"]
+        if partial:
+            formats = ["--output-format", "stream-json", "--verbose", "--include-partial-messages"]
         model = (c.get("report_model") or c["model"]) if no_tools else c["model"]
         args = [
             c["claude"], "-p",
@@ -322,13 +329,119 @@ class ClaudeCodeBackend:
             out = self.parse_output(done.stdout, stream)
         except ValueError:
             raise BackendError(f"exit {done.returncode}, no JSON")
+        return self.reply_from(out)
+
+    @staticmethod
+    def reply_from(out, timing=None, empty_ok=False):
         used = usage.from_result(out)
-        if out.get("is_error") or not out.get("result"):
+        if out.get("is_error") or not (out.get("result") or empty_ok):
             error = BackendError(out.get("subtype") or "error result")
             # a failed run used tokens too, usage.Counted records them
             error.usage = used
             raise error
-        return Reply(out["result"], out.get("session_id"), used)
+        return Reply(out.get("result") or "", out.get("session_id"), used, timing)
+
+    def ask_stream(self, prompt, system_prompt, session_id, timeout, deny=()):
+        """Yields the text as Claude writes it, NEW_MESSAGE where a new message starts, None at least every
+        TICK_SECONDS, and a Reply at the end. The Reply comes before the process exits: the
+        session is saved only when the generator ends. Closing it early stops Claude"""
+        started = time.monotonic()
+        spawn = first_text = result = None
+        lost = False
+        last_tick = started
+        with tempfile.TemporaryFile("w+") as errors:
+            process = self.popen(
+                self.args(system_prompt, session_id, deny=deny, partial=True),
+                stdin=subprocess.PIPE,
+                stdout=subprocess.PIPE,
+                stderr=errors,
+                text=True,
+                cwd=self.cfg["workdir"],
+                env=self.env(),
+                # its children are stopped with it
+                start_new_session=True,
+            )
+            lines = queue.Queue()
+
+            def read():
+                with process.stdout:
+                    for line in process.stdout:
+                        lines.put(line)
+                lines.put(None)
+
+            def write():
+                try:
+                    with process.stdin:
+                        process.stdin.write(prompt)
+                except OSError:
+                    pass
+
+            threading.Thread(target=read, daemon=True).start()
+            threading.Thread(target=write, daemon=True).start()
+            try:
+                while True:
+                    left = timeout - (time.monotonic() - started)
+                    if left <= 0:
+                        raise BackendError("timeout")
+                    if time.monotonic() - last_tick >= TICK_SECONDS:
+                        yield None
+                        last_tick = time.monotonic()
+                    try:
+                        line = lines.get(timeout=min(TICK_SECONDS, left))
+                    except queue.Empty:
+                        continue
+                    if line is None:
+                        break
+                    if spawn is None:
+                        spawn = time.monotonic() - started
+                    try:
+                        event = json.loads(line)
+                    except ValueError:
+                        event = None
+                    if not isinstance(event, dict):
+                        lost = lost or SESSION_LOST in line
+                        continue
+                    if event.get("type") == "result":
+                        result = event
+                        if event.get("is_error") and SESSION_LOST in line:
+                            raise SessionLost("session lost")
+                        # an empty last message is fine once the answer itself was written
+                        yield self.reply_from(event, Timing(spawn, first_text), empty_ok=first_text is not None)
+                        return
+                    text = self.delta_text(event)
+                    if text:
+                        if text.strip() and first_text is None:
+                            first_text = time.monotonic() - started
+                        yield text
+                process.wait(timeout=5)
+                errors.seek(0)
+                if lost or SESSION_LOST in errors.read():
+                    raise SessionLost("session lost")
+                raise BackendError(f"exit {process.returncode}, no JSON")
+            except subprocess.TimeoutExpired:
+                raise BackendError("no result")
+            finally:
+                # after a result it gets a moment to save the session
+                self.stop(process, grace=2 if result else 0)
+
+    @staticmethod
+    def delta_text(event):
+        if event.get("type") != "stream_event" or event.get("parent_tool_use_id"):
+            return None
+        inner = event.get("event") or {}
+        if inner.get("type") == "message_start":
+            return NEW_MESSAGE
+        delta = inner.get("delta") or {}
+        return delta.get("text") if delta.get("type") == "text_delta" else None
+
+    @staticmethod
+    def stop(process, grace):
+        try:
+            process.wait(timeout=grace)
+        except subprocess.TimeoutExpired:
+            with suppress(ProcessLookupError):
+                os.killpg(process.pid, signal.SIGKILL)
+            process.wait()
 
 
 BACKENDS = {"claude-code": ClaudeCodeBackend}
@@ -341,23 +454,41 @@ def make_backend(cfg):
     return BACKENDS[name](cfg[name])
 
 
-def converse(backend, store, req, system_prompt, timeout, debug_log=False, people=None, scopes=None, usage_store=None):
-    """`timeout` is the whole budget: waiting for a busy session counts too, so HA gets an answer in time"""
+class Turn(NamedTuple):
+    """One request, ready for the backend"""
+    backend: usage.Counted
+    language: str
+    session: str
+    prompt: str
+    system_prompt: str
+    deny: list
+
+
+def make_turn(backend, req, system_prompt, people, scopes, usage_store):
     language = normalize_language(req.get("language"))
     speaker = resolve_speaker(req.get("speaker"), people or {})
-    conv_id = session_key(speaker)
     # a satellite's name as the channel is voice, "assist" is typed in HA (the dashboard's Assist)
     channel = req.get("channel")
     source = "telegram" if channel == "telegram" else ("assist" if channel in (None, "", "assist") else "voice")
-    backend = usage.Counted(backend, usage_store, source, speaker["role"])
-    as_text = req.get("reply") == "text"
-    attachments = req.get("attachments") or ()
-    prompt = build_prompt(req["text"], language, req.get("earlier") or [], req.get("reply", "speech"))
     # no scopes configured means no limits
     scope = scope_for(speaker["role"], scopes) if scopes else {"name": "admin", "rules": [], "deny": []}
     # in the system prompt, so the user's own text can't pretend to be someone else or drop the rules
-    parts = [system_prompt, rules_block(scope), speaking_line(speaker, req.get("channel"))]
-    system_prompt = "\n\n".join(part for part in parts if part)
+    parts = [system_prompt, rules_block(scope), speaking_line(speaker, channel)]
+    return Turn(
+        usage.Counted(backend, usage_store, source, speaker["role"]),
+        language,
+        session_key(speaker),
+        build_prompt(req["text"], language, req.get("earlier") or [], req.get("reply", "speech")),
+        "\n\n".join(part for part in parts if part),
+        scope["deny"],
+    )
+
+
+def converse(backend, store, req, system_prompt, timeout, debug_log=False, people=None, scopes=None, usage_store=None):
+    """`timeout` is the whole budget: waiting for a busy session counts too, so HA gets an answer in time"""
+    turn = make_turn(backend, req, system_prompt, people, scopes, usage_store)
+    language = turn.language
+    attachments = req.get("attachments") or ()
     started = time.monotonic()
 
     def left():
@@ -367,31 +498,111 @@ def converse(backend, store, req, system_prompt, timeout, debug_log=False, peopl
         log.warning("lang=%s ok=False %.1fs error=%s", language, time.monotonic() - started, error)
         return {"speech": error_speech(language), "ok": False}
 
-    lock = store.lock(conv_id)
+    lock = store.lock(turn.session)
     if not lock.acquire(timeout=max(0, timeout - MIN_RUN_SECONDS)):
         return fail("busy")
     try:
-        session_id = store.get(conv_id)
+        session_id = store.get(turn.session)
         try:
             try:
-                reply = backend.ask(prompt, system_prompt, session_id, left(), attachments, scope["deny"])
+                reply = turn.backend.ask(turn.prompt, turn.system_prompt, session_id, left(), attachments, turn.deny)
             except SessionLost:
                 if left() < MIN_RUN_SECONDS:
                     raise
                 # nothing ran in a lost session, so asking again is safe
-                reply = backend.ask(prompt, system_prompt, None, left(), attachments, scope["deny"])
+                reply = turn.backend.ask(turn.prompt, turn.system_prompt, None, left(), attachments, turn.deny)
         except BackendError as e:
             return fail(e)
-        store.put(conv_id, reply.session_id)
+        store.put(turn.session, reply.session_id)
     finally:
         lock.release()
-    speech = format_text(reply.text) if as_text else sanitize_speech(reply.text)
+    speech = format_text(reply.text) if req.get("reply") == "text" else sanitize_speech(reply.text)
     if not speech:
         return fail("empty answer")
     log.info("lang=%s ok=True %.1fs", language, time.monotonic() - started)
     if debug_log:
         log.info("text=%r speech=%r", req["text"], speech)
     return {"speech": speech, "ok": True}
+
+
+def converse_stream(
+    backend, store, req, system_prompt, timeout, debug_log=False, people=None, scopes=None, usage_store=None
+):
+    """Like converse, but yields {"delta"} per sentence, None while waiting, then {"done", "ok"}.
+    Closing the generator stops Claude and frees the session"""
+    turn = make_turn(backend, req, system_prompt, people, scopes, usage_store)
+    language = turn.language
+    started = time.monotonic()
+    said = []
+
+    def left():
+        return timeout - (time.monotonic() - started)
+
+    def say(pieces):
+        for piece in pieces:
+            # the space keeps the sentences apart when HA joins them
+            yield {"delta": f" {piece}" if said else piece}
+            said.append(piece)
+
+    def fail(error):
+        log.warning("lang=%s ok=False %.1fs error=%s", language, time.monotonic() - started, error)
+        yield from say([BROKEN_OFF_SPEECH[language] if said else error_speech(language)])
+        yield {"done": True, "ok": False}
+
+    def finish(reply):
+        store.put(turn.session, reply.session_id)
+        if not said:
+            # no text events, so say the result itself
+            yield from say(filter(None, [sanitize_speech(reply.text)]))
+        if not said:
+            yield from fail("empty answer")
+            return
+        log.info("lang=%s ok=True %.1fs%s", language, time.monotonic() - started, timing_note(reply.timing))
+        if debug_log:
+            log.info("text=%r speech=%r", req["text"], " ".join(said))
+        yield {"done": True, "ok": True}
+
+    def run(session_id):
+        cutter = SentenceCutter()
+        with closing(turn.backend.ask_stream(turn.prompt, turn.system_prompt, session_id, left(), turn.deny)) as items:
+            for item in items:
+                if item is None:
+                    yield None
+                elif isinstance(item, Reply):
+                    yield from say(cutter.flush())
+                    # the client has its whole answer now, closing waits for Claude to save the session
+                    yield from finish(item)
+                    return
+                elif item == NEW_MESSAGE:
+                    yield from say(cutter.flush())
+                    cutter.feed(item)
+                else:
+                    yield from say(cutter.feed(item))
+        raise BackendError("no result")
+
+    lock = store.lock(turn.session)
+    if not lock.acquire(timeout=max(0, timeout - MIN_RUN_SECONDS)):
+        yield from fail("busy")
+        return
+    try:
+        try:
+            try:
+                yield from run(store.get(turn.session))
+            except SessionLost:
+                if said or left() < MIN_RUN_SECONDS:
+                    raise
+                # nothing ran in a lost session, so asking again is safe
+                yield from run(None)
+        except BackendError as e:
+            yield from fail(e)
+    finally:
+        lock.release()
+
+
+def timing_note(timing):
+    if not timing:
+        return ""
+    return "".join(f" {name}={value:.1f}s" for name, value in timing._asdict().items() if value is not None)
 
 
 def valid_attachments(items):
@@ -417,6 +628,10 @@ def valid_request(req):
         and isinstance(req.get("speaker", {}), dict)
         and req.get("reply", "speech") in REPLY_KINDS
         and valid_attachments(req.get("attachments", []))
+        # only speech is streamed
+        and (req.get("stream", False) is False or (
+            req["stream"] is True and req.get("reply", "speech") == "speech" and not req.get("attachments")
+        ))
     )
 
 
@@ -502,9 +717,33 @@ def make_handler(cfg, backend, system_prompt, home=None):
             timeout = req.get("timeout")
             if not isinstance(timeout, (int, float)) or isinstance(timeout, bool) or not 0 < timeout <= max_timeout:
                 timeout = cfg["timeout"]
-            self.reply(200, converse(
-                backend, store, req, prompt, timeout, cfg["debug_log"], people, scopes, usage_store
-            ))
+            args = (backend, store, req, prompt, timeout, cfg["debug_log"], people, scopes, usage_store)
+            if req.get("stream"):
+                return self.reply_stream(converse_stream(*args))
+            self.reply(200, converse(*args))
+
+        def reply_stream(self, events):
+            # no length: HTTP/1.0, the end of the connection ends the answer
+            self.send_response(200)
+            self.send_header("Content-Type", "application/x-ndjson; charset=utf-8")
+            self.end_headers()
+            with closing(events):
+                try:
+                    for event in events:
+                        if event is not None:
+                            self.wfile.write(json.dumps(event, ensure_ascii=False).encode() + b"\n")
+                        elif self.client_gone():
+                            log.info("stopped by the client")
+                            return
+                except (BrokenPipeError, ConnectionResetError):
+                    log.info("stopped by the client")
+
+        def client_gone(self):
+            try:
+                readable, _, _ = select.select([self.connection], [], [], 0)
+                return bool(readable) and self.connection.recv(1, socket.MSG_PEEK) == b""
+            except OSError:
+                return True
 
         def log_message(self, *args):
             pass
