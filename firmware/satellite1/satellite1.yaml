@@ -133,10 +133,25 @@ script:
               return light_signals::shown().active() && !own_light &&
                      (phase == ${voice_assist_idle_phase_id} || announcing);
           then:
+            - logger.log:
+                level: INFO
+                tag: light_signal
+                format: "showing %s"
+                args: ["light_signals::shown().name().c_str()"]
             - light.turn_on:
                 id: voice_assistant_leds
                 brightness: 80%
                 effect: "Light signal"
+          else:
+            - if:
+                condition:
+                  lambda: return light_signals::shown().active();
+                then:
+                  - logger.log:
+                      level: INFO
+                      tag: light_signal
+                      format: "%s waits, the device shows its own light (phase %d)"
+                      args: ["light_signals::shown().name().c_str()", "id(voice_assistant_phase)"]
   - id: wake_word_heard
     mode: restart
     parameters:
