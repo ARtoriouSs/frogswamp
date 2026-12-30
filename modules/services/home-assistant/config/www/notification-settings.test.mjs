@@ -46,8 +46,8 @@ test("every box has a tooltip (8 channels, the Satellite1's light, the cube, the
   const item = { id: "water_leak", title: "Water leak", hint: "h", default: "push_admin" };
   const off = card.row(item, null, ["push_admin"]);
   assert.equal((off.match(/data-token=/g) || []).length, 8);
-  assert.equal((off.match(/title="/g) || []).length, 12);
-  assert.equal((off.match(/class="cell first"/g) || []).length, 1);
+  assert.equal((off.match(/ title="/g) || []).length, 13);
+  assert.equal((off.match(/class="[^"]*\bfirst"/g) || []).length, 1);
   assert.match(off, /data-token="satellite_guests"[^>]* disabled/);
   assert.doesNotMatch(card.row(item, null, ["satellite"]), /data-token="satellite_guests"[^>]* disabled/);
 });
@@ -131,10 +131,9 @@ test("while event runs is offered only to a notification that can say when its e
   card.open = new Set();
   card._hass = { states: {} };
   const leak = { id: "water_leak", title: "Water leak", hint: "h", default: "push_admin", ongoing: true, cube: "water_leak:while" };
-  const row = card.row(leak, null, ["push_admin"]);
-  assert.match(row, /<option value="while" selected>while event runs<\/option>/);
-  const plainRow = card.row({ id: "x", title: "X", hint: "h", default: "push_admin", cube: "check:5" }, null, ["push_admin"]);
-  assert.doesNotMatch(plainRow, /value="while"/);
+  const fields = (item) => card.effects(item).map((sign) => card.signFields(sign, item)).join("");
+  assert.match(fields(leak), /<option value="while" selected>while event runs<\/option>/);
+  assert.doesNotMatch(fields({ id: "x", title: "X", hint: "h", default: "push_admin", cube: "check:5" }), /value="while"/);
 });
 
 test("the columns are the Satellite1's light by its speech, the cube, the tree and the balcony, the tree has the service's events", () => {
@@ -145,7 +144,7 @@ test("the columns are the Satellite1's light by its speech, the cube, the tree a
   for (const name of ["blinds_open", "blinds_close", "curtains_open", "curtains_close", "error"]) assert.ok(tree.presets.includes(name));
 });
 
-test("a parent row has the cube check, its selects show by the title only while it is on, a child row has no signs", () => {
+test("a parent row has the light checks and an effects button for the ones that are on, a child row has none", () => {
   const card = new t.FrogNotificationSettings();
   card.config = { catalog: "sensor.catalog" };
   card.open = new Set();
@@ -154,17 +153,23 @@ test("a parent row has the cube check, its selects show by the title only while 
   const on = card.row(item, null, ["push_admin"]);
   assert.match(on, /data-sign="cube" data-sign-helper="input_text.notification_cube_laundry_finished"[^>]* checked/);
   assert.doesNotMatch(on, /data-sign="tree" [^>]*type|type="checkbox" data-sign="tree"[^>]* checked/);
-  assert.match(on, /<option value="laundry" selected>laundry<\/option>/);
-  assert.match(on, /<option value="10" selected>10 s<\/option>/);
-  assert.match(on, /data-sign="cube"[^>]*data-sign-part="preset"/);
+  assert.doesNotMatch(on, /<select/);
+  assert.match(on, /data-effects="laundry_finished"(?![^>]* disabled)/);
+  const kinds = () => plain(card.effects(item).map((sign) => sign.kind));
+  assert.deepEqual(kinds(), ["cube"]);
+  const cube = card.signFields(card.effects(item)[0], item);
+  assert.match(cube, /<option value="laundry" selected>laundry<\/option>/);
+  assert.match(cube, /<option value="10" selected>10 s<\/option>/);
+  assert.match(cube, /data-sign="cube"[^>]*data-sign-part="preset"/);
   card._hass = { states: { "input_text.notification_cube_laundry_finished": { state: "none" }, "input_text.notification_tree_laundry_finished": { state: "error:5" } } };
   const off = card.row(item, null, ["push_admin"]);
   assert.doesNotMatch(off, /type="checkbox" data-sign="cube"[^>]* checked/);
-  assert.doesNotMatch(off, /data-sign="cube"[^>]*data-sign-part="preset"/);
   assert.match(off, /type="checkbox" data-sign="tree"[^>]* checked/);
-  assert.match(off, /<option value="error" selected>error<\/option>/);
+  assert.deepEqual(kinds(), ["tree"]);
+  assert.match(card.signFields(card.effects(item)[0], item), /<option value="error" selected>error<\/option>/);
+  assert.match(card.row({ ...item, cube: undefined, id: "x" }, null, []), /data-effects="x"[^>]* disabled/);
   card._hass = { states: {}, devices: {}, entities: {} };
-  assert.doesNotMatch(card.row({ ...item, child_hint: "device" }, { key: "switch.x", title: "X" }, ["push_admin"]), /data-sign/);
+  assert.doesNotMatch(card.row({ ...item, child_hint: "device" }, { key: "switch.x", title: "X" }, ["push_admin"]), /data-sign|data-effects/);
 });
 
 test("every row is one line, so the thin line runs under all its cells", () => {
@@ -259,14 +264,14 @@ test("a locked row shows its default, every channel check is off for clicks and 
   assert.match(row, /<span class="default">always<\/span>/);
 });
 
-test("a parent row ends with its notification text button, a child row with an empty cell", () => {
+test("a parent row has its notification text button right after the title, a child row an empty cell", () => {
   const card = new t.FrogNotificationSettings();
   card.config = { catalog: "sensor.catalog" };
   card.open = new Set();
   card._hass = { states: {}, devices: {}, entities: {} };
   const item = { id: "adblue", title: "AdBlue low", hint: "h", default: "push_admin", text: "Мало AdBlue\nОсталось <km> км", child_hint: "device" };
   const parent = card.row(item, null, ["push_admin"]);
-  assert.match(parent, /<button class="text" data-hint="Мало AdBlue\nОсталось &lt;km&gt; км" aria-label="AdBlue low: text">[^]*<\/button><\/div>$/);
-  assert.doesNotMatch(card.row(item, { key: "x", title: "X" }, ["push_admin"]), /class="text"/);
+  assert.match(parent, /<\/span><button class="text first" data-hint="Мало AdBlue\nОсталось &lt;km&gt; км" aria-label="AdBlue low: text">[^]*<\/button>/);
+  assert.doesNotMatch(card.row(item, { key: "x", title: "X" }, ["push_admin"]), /class="text /);
   assert.match(card.row(item, { key: "x", title: "X" }, ["push_admin"]), /<span><\/span><span><\/span><\/div>$/);
 });

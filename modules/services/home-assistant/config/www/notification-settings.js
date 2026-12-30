@@ -226,10 +226,16 @@ class FrogNotificationSettings extends HTMLElement {
     return signSetting(this.value(this.signHelper(sign, item.id)), item[sign.kind], sign.fallback);
   }
 
-  // where cell: the check in the sign's column. where title: the animation and the seconds by the title, only
-  // while the check is on
-  signFields(sign, item, where) {
-    const { on, preset, duration } = this.sign(sign, item);
+  // The check in the sign's column
+  signCell(sign, item) {
+    return `<span class="cell"><input type="checkbox" data-sign="${sign.kind}" data-sign-helper="${escape(this.signHelper(sign, item.id))}" title="${escape(sign.hint)}" aria-label="${escape(item.title)}: ${sign.name.toLowerCase()}"${
+      this.sign(sign, item).on ? " checked" : ""
+    }></span>`;
+  }
+
+  // A line of the effects pop-up: the animation and how long it plays
+  signFields(sign, item) {
+    const { preset, duration } = this.sign(sign, item);
     const helper = escape(this.signHelper(sign, item.id));
     const presets = sign.presets.includes(preset) ? sign.presets : [preset, ...sign.presets];
     const seconds = duration === WHILE || SIGN_DURATIONS.includes(duration) ? SIGN_DURATIONS : [...SIGN_DURATIONS, duration].sort((a, b) => a - b);
@@ -238,9 +244,7 @@ class FrogNotificationSettings extends HTMLElement {
       list.map((value) => `<option value="${escape(value)}"${value === current ? " selected" : ""}>${escape(text(value))}</option>`).join("");
     const label = `${escape(item.title)}: ${sign.name.toLowerCase()}`;
     const data = `data-sign="${sign.kind}" data-sign-helper="${helper}"`;
-    if (where === "cell") return `<span class="cell"><input type="checkbox" ${data} title="${escape(sign.hint)}" aria-label="${label}"${on ? " checked" : ""}></span>`;
-    if (!on) return "";
-    return `<span class="sign"><ha-icon icon="${sign.icon}"></ha-icon><select ${data} data-sign-part="preset" aria-label="${label} animation">${options(
+    return `<div class="sign"><ha-icon icon="${sign.icon}"></ha-icon><span>${sign.name}</span><select ${data} data-sign-part="preset" aria-label="${label} animation">${options(
       presets,
       preset,
       (value) => value.replace(/_/g, " ")
@@ -248,7 +252,47 @@ class FrogNotificationSettings extends HTMLElement {
       durations,
       duration,
       (value) => (value === WHILE ? "while event runs" : `${value} s`)
-    )}</select></span>`;
+    )}</select></div>`;
+  }
+
+  // The lights with their check on, for the pop-up of the effects button
+  effects(item) {
+    return SIGNS.filter((sign) => this.sign(sign, item).on);
+  }
+
+  // On the page itself, as the card draws itself again after each change
+  openEffects(item) {
+    const dialog = document.createElement("dialog");
+    dialog.className = "frog-effects";
+    dialog.innerHTML = `<style>
+        dialog.frog-effects { border: none; border-radius: 16px; padding: 20px; box-sizing: border-box; width: min(460px, calc(100vw - 24px));
+          color: var(--primary-text-color); background: linear-gradient(var(--card-background-color, #222), var(--card-background-color, #222)), var(--primary-background-color, #111); font-family: var(--paper-font-body1_-_font-family, sans-serif); }
+        dialog.frog-effects::backdrop { background: rgba(0, 0, 0, 0.5); }
+        .frog-effects h2 { margin: 0 0 4px; font-size: 20px; font-weight: 500; }
+        .frog-effects p { margin: 0 0 12px; font-size: 14px; color: var(--secondary-text-color); }
+        .frog-effects .sign { display: grid; grid-template-columns: 24px 62px minmax(0, 1fr) minmax(0, 1.15fr); align-items: center; gap: 8px; padding: 6px 0; font-size: 14px; }
+        .frog-effects .sign ha-icon { color: var(--secondary-text-color); }
+        .frog-effects select { min-width: 0; font: inherit; padding: 8px 6px; border-radius: 8px; border: 1px solid var(--divider-color);
+          color: var(--primary-text-color); background: var(--secondary-background-color, #333); }
+        .frog-effects button { all: unset; display: block; margin: 12px 0 0 auto; cursor: pointer; padding: 8px 14px; border-radius: 18px; font-size: 14px;
+          font-weight: 500; color: var(--text-primary-color, #fff); background: var(--primary-color); }
+        .frog-effects button:focus-visible { outline: 2px solid var(--primary-text-color); }
+      </style><h2>Light effects</h2><p>${escape(item.title)}</p>${this.effects(item).map((sign) => this.signFields(sign, item)).join("")}<button>Done</button>`;
+    // Both selects of the line, as the state of the first change may not be back yet
+    dialog.addEventListener("change", (event) => {
+      const field = event.target;
+      const part = (name) => field.parentElement.querySelector(`select[data-sign-part="${name}"]`).value;
+      this.saveSign(field.dataset, { preset: part("preset"), duration: part("duration") });
+    });
+    dialog.addEventListener("click", (event) => {
+      // A tap on the backdrop lands on the dialog itself
+      if (event.target === dialog || event.target.localName === "button") dialog.close();
+    });
+    // HA's own keyboard shortcuts must not catch the keys
+    dialog.addEventListener("keydown", (event) => event.stopPropagation());
+    dialog.addEventListener("close", () => dialog.remove());
+    document.body.append(dialog);
+    dialog.showModal();
   }
 
   // The field shows only a level set for this row, the grey number is the one that applies without it
@@ -309,18 +353,18 @@ class FrogNotificationSettings extends HTMLElement {
     root.innerHTML = `<style>
       :host { display: block; }
       ha-card { padding: 12px 16px; }
-      .grid { display: grid; grid-template-columns: minmax(0, 1fr) repeat(3, 48px) 12px repeat(3, 48px) 12px repeat(2, 48px) repeat(${SIGNS.length}, 12px 48px) 12px 32px; align-items: stretch; }
-      :host(.narrow) .grid { grid-template-columns: minmax(0, 1fr) repeat(3, 26px) 4px repeat(3, 26px) 4px repeat(2, 26px) repeat(${SIGNS.length}, 4px 26px) 4px 22px; }
+      .grid, .head { display: grid; grid-template-columns: minmax(0, 1fr) 44px 56px 8px repeat(3, 48px) 12px repeat(3, 48px) 12px repeat(2, 48px) repeat(${SIGNS.length}, 12px 48px); align-items: stretch; }
+      :host(.narrow) :is(.grid, .head) { grid-template-columns: minmax(0, 1fr) repeat(2, minmax(18px, 22px)) 4px repeat(3, minmax(18px, 24px)) 4px repeat(3, minmax(18px, 24px)) 4px repeat(2, minmax(18px, 24px)) repeat(${SIGNS.length}, 4px minmax(18px, 24px)); }
+      :host(.narrow) ha-card { padding: 12px 10px; }
+      /* Stays under HA's top bar while the rows scroll. Solid, as a theme's card can be see-through */
+      .head { grid-column: 1 / -1; position: sticky; z-index: 2; top: calc(var(--header-height, 56px) + var(--safe-area-inset-top, 0px)); padding: 8px 0 6px;
+        background: linear-gradient(var(--card-background-color, transparent), var(--card-background-color, transparent)), var(--primary-background-color);
+        border-bottom: 1px solid var(--divider-color); align-items: end; }
       /* A row's cells sit in the grid, the very thin line runs under all of them */
       .line { display: contents; }
       .line > * { border-bottom: 1px solid color-mix(in srgb, var(--divider-color) 45%, transparent); }
       .line > .cell, .line > span:empty { display: flex; align-items: center; justify-content: center; }
       :host(.narrow) .line > .title { border-bottom: none; }
-      .sign { display: inline-flex; align-items: center; gap: 4px; }
-      .sign ha-icon { --mdc-icon-size: 16px; color: var(--secondary-text-color); }
-      .sign select { font: inherit; font-size: 12px; color: var(--primary-text-color); background: transparent;
-        border: 1px solid var(--divider-color); border-radius: 6px; padding: 1px 2px; }
-      .sign select[data-sign-part="preset"] { width: 130px; }
       :host(.narrow) .title { grid-column: 1 / -1; padding-bottom: 0; }
       :host(.narrow) .first { grid-column: 2; }
       .channel { text-align: center; font-weight: 500; display: flex; justify-content: center; gap: 4px; }
@@ -331,6 +375,8 @@ class FrogNotificationSettings extends HTMLElement {
         text-decoration: underline dotted; text-underline-offset: 3px; }
       .text { all: unset; display: flex; align-items: center; justify-content: center; cursor: help; color: var(--secondary-text-color); }
       .text ha-icon { --mdc-icon-size: 18px; }
+      .effects { cursor: pointer; color: var(--primary-color); }
+      .effects:disabled { cursor: default; color: var(--secondary-text-color); opacity: 0.3; }
       .legend { display: none; font-size: 12px; color: var(--secondary-text-color); padding-bottom: 8px; }
       :host(.narrow) .legend { display: block; }
       .long { display: contents; }
@@ -370,8 +416,10 @@ class FrogNotificationSettings extends HTMLElement {
         border: 1px solid var(--divider-color); box-shadow: 0 4px 16px rgba(0, 0, 0, 0.4);
       }
     </style><ha-card><div class="legend">A admin · P partner · G guest · S say on the Satellite1 · +G also with guests · L satellite light · C cube · T tree · B balcony. Tap a letter for more</div><div class="grid">
-      <span></span>${channels}<span></span><span class="channel"><ha-icon icon="mdi:message-text-outline"></ha-icon><span class="label">Text</span></span>
-      <span></span>${people}<span></span><span></span>
+      <div class="head">
+        <span></span><span class="channel"><ha-icon icon="mdi:message-text-outline"></ha-icon><span class="label">Text</span></span><span class="channel"><ha-icon icon="mdi:palette-outline"></ha-icon><span class="label">Effects</span></span><span></span>${channels}
+        <span></span><span></span><span></span><span></span>${people}
+      </div>
       ${rows || `<div class="group">No notifications: ${escape(this.config.catalog)} is not loaded</div>`}
     </div></ha-card><div class="tip" role="tooltip"></div>`;
     root.querySelectorAll("button[data-hint]").forEach((button) => this.wireHint(button));
@@ -380,8 +428,8 @@ class FrogNotificationSettings extends HTMLElement {
     root.querySelectorAll("select[data-time]").forEach((field) => field.addEventListener("change", () => this.saveTime(field)));
     root.querySelectorAll("input[data-own]").forEach((box) => box.addEventListener("change", () => this.setOwn(box)));
     root.querySelectorAll("input[data-sign]").forEach((box) => box.addEventListener("change", () => this.saveSign(box.dataset, { on: box.checked })));
-    root.querySelectorAll("select[data-sign-part]").forEach((field) =>
-      field.addEventListener("change", () => this.saveSign(field.dataset, { [field.dataset.signPart]: field.value }))
+    root.querySelectorAll("[data-effects]").forEach((button) =>
+      button.addEventListener("click", () => this.openEffects(this.items().find((item) => item.id === button.dataset.effects)))
     );
     root.querySelectorAll("[data-action]").forEach((button) => button.addEventListener("click", () => this.act(button.dataset)));
     this.owner = null;
@@ -403,9 +451,9 @@ class FrogNotificationSettings extends HTMLElement {
     const tokens = child ? (own ? known(value) : parentTokens) : parentTokens;
     const title = child ? child.title : item.title;
     const data = `data-helper="${escape(helper)}"`;
-    const box = (token, index) => {
+    const box = (token) => {
       const off = item.locked || !own || (token === "satellite_guests" && !tokens.includes("satellite"));
-      return `<span class="cell${index === 0 ? " first" : ""}"><input type="checkbox" ${data} data-token="${token}" title="${escape(HINTS[token])}" aria-label="${escape(title)}: ${token.replace("_", " ")}"${
+      return `<span class="cell"><input type="checkbox" ${data} data-token="${token}" title="${escape(HINTS[token])}" aria-label="${escape(title)}: ${token.replace("_", " ")}"${
         tokens.includes(token) ? " checked" : ""
       }${off ? " disabled" : ""}></span>`;
     };
@@ -422,15 +470,18 @@ class FrogNotificationSettings extends HTMLElement {
         : this.notice === helper
           ? '<span class="note">Nobody is picked</span>'
           : `<button class="test" data-action="ask" ${data}>Test</button>`;
-    const signTitles = child ? "" : SIGNS.map((sign) => this.signFields(sign, item, "title")).join("");
-    const signCells = SIGNS.map((sign) => `<span></span>${child ? "<span></span>" : this.signFields(sign, item, "cell")}`).join("");
+    const signCells = SIGNS.map((sign) => `<span></span>${child ? "<span></span>" : this.signCell(sign, item)}`).join("");
     // What the notification says, with <placeholders> for what changes. A child row says what its parent says
     const text = !child && item.text
-      ? `<button class="text" data-hint="${escape(item.text)}" aria-label="${escape(title)}: text"><ha-icon icon="mdi:message-text-outline"></ha-icon></button>`
-      : "<span></span>";
-    return `<div class="line"><span class="title${child ? " child" : ""}">${toggle}${ownBox}${escape(title)}${hint}${this.levelField(item, child)}${this.timeField(item, child)}${signTitles}${label}${test}</span>${CHANNELS.map(([, , columns], channel) =>
-      columns.map(([token], index) => box(token, channel + index)).join("")
-    ).join("<span></span>")}${signCells}<span></span>${text}</div>`;
+      ? `<button class="text first" data-hint="${escape(item.text)}" aria-label="${escape(title)}: text"><ha-icon icon="mdi:message-text-outline"></ha-icon></button>`
+      : '<span class="first"></span>';
+    const lights = child ? [] : this.effects(item);
+    const effects = child
+      ? "<span></span>"
+      : `<button class="text effects" data-effects="${escape(item.id)}" title="${lights.length ? "Light effects" : "No light is picked"}" aria-label="${escape(title)}: light effects"${lights.length ? "" : " disabled"}><ha-icon icon="mdi:palette-outline"></ha-icon></button>`;
+    return `<div class="line"><span class="title${child ? " child" : ""}">${toggle}${ownBox}${escape(title)}${hint}${this.levelField(item, child)}${this.timeField(item, child)}${label}${test}</span>${text}${effects}<span></span>${CHANNELS.map(([, , columns]) =>
+      columns.map(([token]) => box(token)).join("")
+    ).join("<span></span>")}${signCells}</div>`;
   }
 
   // A change of the check or of a select writes the whole value again

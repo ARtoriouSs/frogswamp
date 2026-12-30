@@ -117,7 +117,7 @@ frontend:
     - /local/frogswamp/tree-card.js?v=4
     - /local/frogswamp/cube-card.js?v=1
     - /local/frogswamp/daily-chart.js?v=49
-    - /local/frogswamp/notification-settings.js?v=29
+    - /local/frogswamp/notification-settings.js?v=30
     - /local/frogswamp/notification-history.js?v=3
     # Installed through the Marketplace, its config is custom-sidebar-config.yaml. The -public file reads that file,
     # the folder's custom-sidebar.js only waits for it
