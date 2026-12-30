@@ -77,8 +77,8 @@ let
       listen = "unix:${socketDir}/bridge.sock";
       socket_group = "voice-bridge";
       backend = "claude-code";
-      # web search plus reading a page takes 10-15 s; HA waits 30 s
-      timeout = 25;
+      # web search plus reading a page takes 10-15 s; a job can take 20 s of thinking; HA waits 45 s
+      timeout = 40;
       # the bot may ask for a longer wait than HA's voice pipeline allows
       max_timeout = 90;
       people = config.frogswamp.people;

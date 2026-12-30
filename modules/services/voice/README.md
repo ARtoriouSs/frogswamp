@@ -43,7 +43,7 @@ phone / Voice PE ─ wake word ─▶ HA pipeline ─▶ Whisper ─▶ local ph
 | Tokens stay secret | sops → `LoadCredential`, passed to Claude by env only; no token in the Nix store, a command line or the log. HA's state and `/run/secrets` are hidden from the service |
 | Nothing else on the server can ask Claude | The bridge has no TCP port: its socket folder is `0750` and the socket `0660`, so only the service user, group `voice-bridge` (the Telegram bot) and root (HA's container mounts it as `/run/voice-bridge`) can open it |
 | No local tools | `Bash`, `Edit`, `Write`, `NotebookEdit`, `Read`, `Glob`, `Grep`, `Task`, `Agent` are denied; the unit has the usual systemd hardening (`ProtectProc`, no capabilities, private devices) |
-| HA gets an answer in time | The bridge's 25 s budget includes waiting for a busy session; a failed or timed-out request is never run again, only a lost session is retried |
+| HA gets an answer in time | The bridge's 40 s budget includes waiting for a busy session; a failed or timed-out request is never run again, only a lost session is retried |
 | An error says what really happened | `ERROR_SPEECH` in `bridge.py`, by `BackendError.kind`: Claude unavailable, usage limit, out of time, busy, empty answer, or a fault of the assistant itself. The log line has `kind=`. HA speaks its own sentence only when the bridge doesn't answer (`claude_bridge/const.py`), Telegram sends the bridge's sentence |
 
 The journal has metadata only (language, ok, time). `frogswamp.voice.debugLog = true` also logs the text.
@@ -195,7 +195,7 @@ Setup, once:
 
 - Search: Jellyfin's `/Items` on localhost, nothing leaves the house. A movie that is there twice right after an import comes back once, as the library copy; an unmatched download (torrent name) with the same title and year as a library title is left out too. Titles are in English or Russian, so Claude tries the other language once
 - A show without an episode (with or without a season): the last watched or started episode by the owner's Jellyfin last played date decides. Watched, or at 70 % or more: the next one. Under 70 %: that one again. Nothing watched: the first. Specials, extras and episodes Jellyfin only knows of (not on disk) are never picked
-- Play: *Play on TV* answers at once (the voice request has 25 s in all) and starts *Play on TV (background)* (`script.tv_library_play_run`). That one wakes the TV (`remote.living_room_philips_tv`), opens Kodi through ADB (`media_player.living_room_philips_tv_adb`, `am start` with Kodi's launcher intent, also when Kodi runs, so it comes to the front; once more after 10 s), stops what Kodi plays, waits for `media_player.hall_kodi` and plays through the Kodi Jellyfin add-on (`plugin://plugin.video.jellyfin/…`), so watched status and resume stay in Jellyfin. Without ADB it plays when Kodi is already open. With the TV on and Kodi closed and no ADB it answers "Open Kodi and ask again" at once; anything that fails later comes as the *Library title didn't play* notification (Notifications tab, Light & media). It waits 2 min for playback, because the add-on may first ask "Resume / Start from the beginning" on the TV
+- Play: *Play on TV* answers at once (the voice request has 40 s in all) and starts *Play on TV (background)* (`script.tv_library_play_run`). That one wakes the TV (`remote.living_room_philips_tv`), opens Kodi through ADB (`media_player.living_room_philips_tv_adb`, `am start` with Kodi's launcher intent, also when Kodi runs, so it comes to the front; once more after 10 s), stops what Kodi plays, waits for `media_player.hall_kodi` and plays through the Kodi Jellyfin add-on (`plugin://plugin.video.jellyfin/…`), so watched status and resume stay in Jellyfin. Without ADB it plays when Kodi is already open. With the TV on and Kodi closed and no ADB it answers "Open Kodi and ask again" at once; anything that fails later comes as the *Library title didn't play* notification (Notifications tab, Light & media). It waits 2 min for playback, because the add-on may first ask "Resume / Start from the beginning" on the TV
 - Web guard: unmatched downloads keep their torrent file names, so after *TV library search* the only control in that request is *Play on TV*
 - Guests may use it
 
@@ -294,7 +294,7 @@ Once a week, at the day and time of *Weekly report* on the Schedule tab's Times 
 
 - System prompt: `system-prompt.md` (home rules, scenes first, room temperatures, secrets, memory, web).
 - **Memory:** one session per speaker (see *Who is speaking*), new every morning (or after 30 hours of silence) or when `voice-bridge` restarts. The state folder moved off `DynamicUser` to the static user; `voice-agent-state.service` runs `chown -R` on it before every bridge start. Transcripts are kept by Claude Code for 30 days in `/var/lib/voice-agent/claude/projects/` (0700, only `voice-agent` reads it).
-- Model: `frogswamp.voice.model` (default `haiku`). Bridge timeout 25 s, HA waits 30 s.
+- Model: `frogswamp.voice.model` (default `haiku`). Bridge timeout 40 s, HA waits 45 s.
 
 ## Numbers (2026-11-01, N100)
 

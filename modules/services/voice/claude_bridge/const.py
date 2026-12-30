@@ -4,7 +4,7 @@ DEFAULT_URL = "unix:/run/voice-bridge/bridge.sock"
 # entries made before the socket; migrated to DEFAULT_URL
 OLD_DEFAULT_URL = "http://127.0.0.1:8099"
 # a bit longer than the bridge's own timeout, so the bridge answers first
-TIMEOUT = 30
+TIMEOUT = 45
 SESSION_TTL = 300
 # the bridge says itself what went wrong with Claude, these are for when the bridge doesn't answer
 BRIDGE_LOST_SPEECH = {
