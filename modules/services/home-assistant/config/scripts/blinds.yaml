@@ -23,6 +23,10 @@ blinds_run:
       description: Leaves the door blind alone when it is fully open
       selector:
         boolean:
+    skip_door:
+      description: Leaves the door blind alone wherever it is (the Test tab)
+      selector:
+        boolean:
     door_only:
       description: Runs the move on the door blind alone (the close the balcony door lease put off)
       selector:
@@ -36,7 +40,7 @@ blinds_run:
         door_open: "{{ state_attr('cover.blinds_left_door_local', 'current_position') | int(0) >= 95 }}"
         base_blinds: >-
           {{ ['left_door'] if move in ['open_door', 'close_door'] or door_only | default(false)
-             else (['middle', 'right'] if keep_open_door | default(false) and door_open else ['left_door', 'middle', 'right']) }}
+             else (['middle', 'right'] if skip_door | default(false) or (keep_open_door | default(false) and door_open) else ['left_door', 'middle', 'right']) }}
         # The balcony plug over 500 W (coals for the hookah) or the balcony door lease running (the hot plate cools
         # outside): Open, or a Close from a schedule, leaves the door blind open and keeps the move for later. A Close
         # from a schedule or a shower does it after the lease too, while the hot plate is still out.
@@ -441,6 +445,7 @@ blinds_open_timed:
       data:
         variables:
           move: open_timed
+          skip_door: true
 
 blinds_open_door:
   alias: "Blinds: open door"

@@ -562,6 +562,25 @@ def test_timed_open_raises_waits_and_stops():
         assert delay.render(states=lambda entity: value) == expected
 
 
+def test_the_test_tab_leaves_the_door_blind_alone():
+    scripts = yaml.safe_load(open(f"{CONFIG}/scripts/blinds.yaml"))
+    template = env.from_string(scripts["blinds_run"]["sequence"][0]["variables"]["base_blinds"])
+
+    def blinds(**data):
+        return template.render(door_open=False, **data).strip()
+
+    assert blinds(move="full_close", skip_door=True) == "['middle', 'right']"
+    assert blinds(move="open_timed", skip_door=True) == "['middle', 'right']"
+    assert blinds(move="full_close") == "['left_door', 'middle', 'right']"
+    timed = scripts["blinds_open_timed"]["sequence"][0]["data"]["variables"]
+    assert timed == {"move": "open_timed", "skip_door": True}
+    views = yaml.safe_load(open(f"{CONFIG}/dashboards/main.yaml"))["views"]
+    assert views[-1]["path"] == "test"
+    actions = [c["tap_action"] for c in views[-1]["sections"][0]["cards"] if "tap_action" in c]
+    assert [a["target"]["entity_id"] for a in actions] == ["script.blinds_run", "script.blinds_open_timed"]
+    assert actions[0]["data"]["variables"] == {"move": "full_close", "skip_door": True}
+
+
 failed = 0
 for name, test in list(globals().items()):
     if name.startswith("test_") and callable(test):

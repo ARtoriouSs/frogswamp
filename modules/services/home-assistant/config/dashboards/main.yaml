@@ -12103,7 +12103,11 @@ views:
               action: perform-action
               perform_action: script.turn_on
               target:
-                entity_id: script.blinds_full_close
+                entity_id: script.blinds_run
+              data:
+                variables:
+                  move: full_close
+                  skip_door: true
           - <<: *remote_base
             color: *remote_color
             grid_options: *remote_grid_options
