@@ -92,14 +92,14 @@
 {%- macro _state(ns) -%}
 {{- {'angle': ns.angle, 'last_dir': ns.last_dir, 'known': ns.known, 'pos': ns.pos, 'cmd': ns.cmd,
      'cmd_ts': ns.cmd_ts, 'run_end': ns.run_end, 'run_dir': ns.run_dir, 'run_turn': ns.run_turn,
-     'away_ts': ns.away_ts, 'tilt': ns.tilt} | to_json -}}
+     'away_ts': ns.away_ts, 'tilt': ns.tilt, 'turn_end': ns.turn_end} | to_json -}}
 {%- endmacro -%}
 
 {%- macro slats_next(state, input) -%}
 {%- set ns = namespace(angle=state.get('angle'), last_dir=state.get('last_dir'), known=state.get('known', false),
     pos=state.get('pos'), cmd=state.get('cmd'), cmd_ts=state.get('cmd_ts'), run_end=state.get('run_end'),
     run_dir=state.get('run_dir'), run_turn=state.get('run_turn') or 0, away_ts=state.get('away_ts'),
-    tilt=state.get('tilt', STEP_SETTING)) -%}
+    tilt=state.get('tilt', STEP_SETTING), turn_end=state.get('turn_end')) -%}
 {%- if input.get('tilt') is number and 1 <= input.tilt <= 10 -%}
   {%- set ns.tilt = _num(input.tilt) | float -%}
   {%- set ns.tilt = ns.tilt | int if ns.tilt == ns.tilt | int else ns.tilt -%}
@@ -147,8 +147,19 @@
   {%- set ns.cmd = none -%}
   {%- set distance = (input.target - input.pos) | abs if input.pos is not none else 100 -%}
   {%- set ns.run_end = _run_end(ts, distance) | float -%}
+  {%- set ns.turn_end = ts + RUN_START -%}
   {#- The motor may never report this move, so the target stands in for the next report -#}
   {%- set ns.pos = input.target -%}
+{%- elif kind == 'stop_call' -%}
+  {#- HA stopped its own run while the slats still turned (the Test tab's timed open), so they are somewhere in between.
+      The motor's own `stop` can't tell this: it also sends one when a Close on a lowered blind is done -#}
+  {%- if ns.turn_end is not none and ts < ns.turn_end -%}
+    {%- set ns.known = false -%}
+    {%- set ns.angle = none -%}
+    {%- set ns.run_dir = none -%}
+    {%- set ns.run_turn = 0 -%}
+  {%- endif -%}
+  {%- set ns.turn_end = none -%}
 {%- elif kind == 'position' -%}
   {#- Fallback for travel whose dp 1 was missed. Each report is compared with the last one, since presses
       past the end creep about 1 % each. A report that a command or a run already explains changes nothing: a

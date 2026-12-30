@@ -12070,3 +12070,49 @@ views:
                         unit: ms
                         color: "#0ea5e9"
                         axis: right
+
+  # Experiments only, the last tab
+  - title: Test
+    path: test
+    visible:
+      - user: 276c6c52cb474dd9bdf6dac5ca4fad31 # Alexander
+    icon: mdi:test-tube
+    type: sections
+    sections:
+      - type: grid
+        cards:
+          - type: custom:bubble-card
+            card_type: separator
+            name: "Blinds: open and stop"
+            icon: mdi:blinds
+            grid_options:
+              columns: full
+          - type: entities
+            grid_options:
+              columns: full
+            entities:
+              - input_number.blinds_test_open_pause
+          - <<: *remote_base
+            color: *remote_color
+            grid_options: *remote_grid_options
+            vertical: *remote_vertical
+            entity: script.blinds_full_close
+            primary: Close
+            icon: mdi:roller-shade-closed
+            tap_action:
+              action: perform-action
+              perform_action: script.turn_on
+              target:
+                entity_id: script.blinds_full_close
+          - <<: *remote_base
+            color: *remote_color
+            grid_options: *remote_grid_options
+            vertical: *remote_vertical
+            entity: script.blinds_open_timed
+            primary: Open and stop
+            icon: mdi:timer-play-outline
+            tap_action:
+              action: perform-action
+              perform_action: script.turn_on
+              target:
+                entity_id: script.blinds_open_timed

@@ -16,7 +16,7 @@ blinds_run:
   mode: parallel
   fields:
     move:
-      description: full_close, open, full_close_open, open_door, close_door, match_middle, slats_open, slats_close, slats_reset, raise, raise_reset or stop
+      description: full_close, open, full_close_open, open_door, close_door, match_middle, slats_open, slats_close, slats_reset, raise, raise_reset, open_timed or stop
       required: true
       example: full_close
     keep_open_door:
@@ -78,7 +78,7 @@ blinds_run:
       then:
         - variables:
             opening: >-
-              {{ move in ['open', 'full_close_open', 'open_door', 'slats_open', 'slats_reset', 'raise', 'raise_reset']
+              {{ move in ['open', 'full_close_open', 'open_door', 'slats_open', 'slats_reset', 'raise', 'raise_reset', 'open_timed']
                  or (move == 'match_middle' and door_move == 'open_door') }}
         - action: script.turn_on
           target:
@@ -92,7 +92,7 @@ blinds_run:
                     'open_door': 'Открыть дверь',
                     'close_door': 'Закрыть дверь' if door_close_move == 'full_close' else 'Закрыть дверь, ламели открыты', 'slats_open': 'Ламели открыть',
                     'slats_close': 'Ламели закрыть', 'slats_reset': 'Ламели сбросить', 'raise': 'Поднять',
-                    'raise_reset': 'Поднять и сбросить', 'match_middle': 'Дверь как средние жалюзи'}.get(move, move | replace('_', ' ')) }}
+                    'raise_reset': 'Поднять и сбросить', 'open_timed': 'Тест: открыть и остановить', 'match_middle': 'Дверь как средние жалюзи'}.get(move, move | replace('_', ' ')) }}
     # The door blind left out takes the middle blind's state later; a later move of the door blind does instead
     - if: >-
         {{ (door_deferred or ('left_door' in blinds and move not in ['slats_open', 'slats_close', 'slats_reset', 'stop']))
@@ -278,6 +278,19 @@ blind_run_left_door:
                 position: "{{ target | int }}"
             - delay:
                 milliseconds: "{{ 3000 + ((target | int) - start) | abs * 470 }}"
+        # The Test tab: full open stopped after the pause set there, to turn the slats without travel
+        - conditions: "{{ move == 'open_timed' }}"
+          sequence:
+            - action: cover.set_cover_position
+              target:
+                entity_id: "{{ blind }}"
+              data:
+                position: 100
+            - delay:
+                milliseconds: "{{ (states('input_number.blinds_test_open_pause') | float(1) * 1000) | round | int }}"
+            - action: cover.stop_cover
+              target:
+                entity_id: "{{ blind }}"
         # The Stop button. A position command right after a stop may be ignored by the motor
         - conditions: "{{ move == 'stop' }}"
           sequence:
@@ -412,6 +425,17 @@ blinds_full_close_open:
       data:
         variables:
           move: full_close_open
+
+blinds_open_timed:
+  alias: "Blinds: open and stop (test)"
+  icon: mdi:timer-play-outline
+  sequence:
+    - action: script.turn_on
+      target:
+        entity_id: script.blinds_run
+      data:
+        variables:
+          move: open_timed
 
 blinds_open_door:
   alias: "Blinds: open door"

@@ -2,6 +2,17 @@
 # (2 h after sunset and 1 h after sunrise by default, packages/timings.yaml). It is night while the next open comes
 # before the next close. The evening close, the morning open (automations/blinds.yaml), the robot vacuum's move
 # (automations/robot_blinds.yaml) and "жалюзи" by voice (script.blinds_by_time) all go by it
+input_number:
+  # The Test tab: how long the timed open waits between the full open command and the stop (scripts/blinds.yaml)
+  blinds_test_open_pause:
+    name: Pause between open and stop
+    icon: mdi:timer-outline
+    min: 0
+    max: 10
+    step: 0.01
+    unit_of_measurement: s
+    mode: box
+
 input_boolean:
   # Opens the bedroom curtains in up to three levels around the first phone alarm (packages/curtains_alarm.yaml). Off by default
   curtains_open_at_alarm:

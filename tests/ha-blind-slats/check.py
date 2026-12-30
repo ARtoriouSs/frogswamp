@@ -511,6 +511,53 @@ def test_unavailable_event_entity_makes_unknown():
     assert "event.living_room_blinds_left_door_local_motor_command" in unavailable_triggers("sensor.blind_slats_left_door")
 
 
+def test_ha_stop_while_the_slats_turn_makes_the_angle_unknown():
+    # The Test tab's open: position 100, then a stop before the blind travels
+    s = run(known_at(0, "close", pos_=0), {"kind": "set_position", "target": 100, "pos": 0, "ts": 100.0},
+            {"kind": "stop_call", "ts": 101.0}, ev("stop", 101.1, 100), pos(1, 102.0))
+    assert (s["angle"], s["known"], s["pos"]) == (None, False, 1)
+    assert json.loads(str(macros.slats_to(s, 9, position=1)))[0] == "shut"
+    # Close makes it known again
+    s = run(s, {"kind": "set_position", "target": 0, "pos": 1, "ts": 120.0})
+    assert (s["angle"], s["known"]) == (0, True)
+
+
+def test_ha_stop_of_a_travelling_blind_keeps_its_direction():
+    s = run(known_at(0, "close", pos_=0), {"kind": "set_position", "target": 100, "pos": 0, "ts": 100.0},
+            {"kind": "stop_call", "ts": 110.0})
+    assert (s["angle"], s["known"]) == (18, True)
+
+
+def test_ha_stop_without_a_run_changes_nothing():
+    s = run(known_at(9, "open", pos_=0), {"kind": "stop_call", "ts": 100.0})
+    assert (s["angle"], s["known"]) == (9, True)
+
+
+def test_the_motors_own_stop_after_close_keeps_the_angle():
+    s = run(known_at(9, "open", pos_=0), {"kind": "set_position", "target": 0, "pos": 0, "ts": 100.0}, ev("stop", 102.0, 0))
+    assert (s["angle"], s["known"]) == (0, True)
+
+
+def test_every_slat_sensor_hears_ha_stop_calls():
+    blocks = [b for b in package()["template"] if any(
+        s["default_entity_id"].startswith("sensor.blind_slats_") for s in b.get("sensor", []))]
+    assert len(blocks) == 3
+    for block in blocks:
+        stop = next(t for t in block["triggers"] if t.get("id") == "stop_call")
+        assert stop["event_data"] == {"domain": "cover", "service": "stop_cover"}
+
+
+def test_timed_open_raises_waits_and_stops():
+    scripts = yaml.safe_load(open(f"{CONFIG}/scripts/blinds.yaml"))
+    choose = next(step["choose"] for step in scripts["blind_run_middle"]["sequence"] if "choose" in step)
+    steps = next(c["sequence"] for c in choose if "open_timed" in c["conditions"])
+    assert [s.get("action", "delay") for s in steps] == ["cover.set_cover_position", "delay", "cover.stop_cover"]
+    assert steps[0]["data"] == {"position": 100}
+    delay = env.from_string(steps[1]["delay"]["milliseconds"])
+    for value, expected in (("1.0", "1000"), ("0.57", "570"), ("1.29", "1290")):
+        assert delay.render(states=lambda entity: value) == expected
+
+
 failed = 0
 for name, test in list(globals().items()):
     if name.startswith("test_") and callable(test):
