@@ -13,7 +13,7 @@ const RECIPIENTS = {
   telegram_guest: "Telegram · Guest",
   satellite: "Satellite1",
 };
-const SIGNS = { cube: "Cube", tree: "Tree", balcony: "Balcony lights" };
+const SIGNS = { satellite_light: "Satellite light", cube: "Cube", tree: "Tree", balcony: "Balcony lights" };
 
 const escape = (text) =>
   String(text ?? "").replace(/[&<>"]/g, (char) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[char]);

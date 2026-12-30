@@ -556,6 +556,244 @@ input_text:
   notification_integration_down_wyoming:
     name: "Notify: Integration down: Wyoming (voice)"
     max: 255
+  # The sign on the Satellite1's ring, "signal:seconds" (firmware/satellite1/light_signals.h) or none (off). Empty is the catalogue's
+  notification_satellite_light_water_leak:
+    name: "Notify Satellite1 light: Water leak"
+    max: 255
+  notification_satellite_light_arm_mode:
+    name: "Notify Satellite1 light: Arm mode alert"
+    max: 255
+  notification_satellite_light_arm_mode_off:
+    name: "Notify Satellite1 light: Arm mode off"
+    max: 255
+  notification_satellite_light_window_tamper:
+    name: "Notify Satellite1 light: Window sensor tampered"
+    max: 255
+  notification_satellite_light_fridge_door:
+    name: "Notify Satellite1 light: Fridge door left open"
+    max: 255
+  notification_satellite_light_blinds_window_open:
+    name: "Notify Satellite1 light: Balcony blind stopped, window open"
+    max: 255
+  notification_satellite_light_balcony_hot_plate:
+    name: "Notify Satellite1 light: Hot plate on the balcony"
+    max: 255
+  notification_satellite_light_robot_night_report:
+    name: "Notify Satellite1 light: Robot night clean report"
+    max: 255
+  notification_satellite_light_robot_vacation_clean:
+    name: "Notify Satellite1 light: Robot cleaning on the last Vacation day"
+    max: 255
+  notification_satellite_light_robot_auto_clean:
+    name: "Notify Satellite1 light: Robot cleaning while away"
+    max: 255
+  notification_satellite_light_vacation_window_open:
+    name: "Notify Satellite1 light: Window open when Vacation starts"
+    max: 255
+  notification_satellite_light_window_open_temperature:
+    name: "Notify Satellite1 light: Room temperature changed, window open"
+    max: 255
+  notification_satellite_light_laundry_finished:
+    name: "Notify Satellite1 light: Washing machine finished"
+    max: 255
+  notification_satellite_light_dryer_finished:
+    name: "Notify Satellite1 light: Dryer finished"
+    max: 255
+  notification_satellite_light_robot_vacuum_error:
+    name: "Notify Satellite1 light: Robot vacuum error"
+    max: 255
+  notification_satellite_light_robot_tanks:
+    name: "Notify Satellite1 light: Robot vacuum water tanks"
+    max: 255
+  notification_satellite_light_robot_vacuum_part:
+    name: "Notify Satellite1 light: Robot vacuum part to change"
+    max: 255
+  notification_satellite_light_coffee_machine_care:
+    name: "Notify Satellite1 light: Coffee machine needs care"
+    max: 255
+  notification_satellite_light_coffee_water_tank:
+    name: "Notify Satellite1 light: Coffee machine water tank"
+    max: 255
+  notification_satellite_light_coffee_order:
+    name: "Notify Satellite1 light: Coffee not made"
+    max: 255
+  notification_satellite_light_printer_ink:
+    name: "Notify Satellite1 light: Printer ink low"
+    max: 255
+  notification_satellite_light_fridge_filter:
+    name: "Notify Satellite1 light: Fridge filter"
+    max: 255
+  notification_satellite_light_battery_low:
+    name: "Notify Satellite1 light: Battery low"
+    max: 255
+  notification_satellite_light_radiator_valve_problem:
+    name: "Notify Satellite1 light: Radiator valve problem"
+    max: 255
+  notification_satellite_light_timed_heat:
+    name: "Notify Satellite1 light: Timed heat didn't turn off"
+    max: 255
+  notification_satellite_light_calibration_restore:
+    name: "Notify Satellite1 light: Calibration not restored"
+    max: 255
+  notification_satellite_light_mode_ended:
+    name: "Notify Satellite1 light: Mode ended"
+    max: 255
+  notification_satellite_light_suggest_vacation:
+    name: "Notify Satellite1 light: Suggest Vacation"
+    max: 255
+  notification_satellite_light_in_bed_computer:
+    name: "Notify Satellite1 light: Computer still on at In bed"
+    max: 255
+  notification_satellite_light_desk_up:
+    name: "Notify Satellite1 light: Desk went up"
+    max: 255
+  notification_satellite_light_desk_down:
+    name: "Notify Satellite1 light: Desk went down"
+    max: 255
+  notification_satellite_light_blinds_opening:
+    name: "Notify Satellite1 light: Blinds opening"
+    max: 255
+  notification_satellite_light_blinds_closing:
+    name: "Notify Satellite1 light: Blinds closing"
+    max: 255
+  notification_satellite_light_curtains_opening:
+    name: "Notify Satellite1 light: Curtains opening"
+    max: 255
+  notification_satellite_light_curtains_closing:
+    name: "Notify Satellite1 light: Curtains closing"
+    max: 255
+  notification_satellite_light_mode_on:
+    name: "Notify Satellite1 light: Mode turned on by hand"
+    max: 255
+  notification_satellite_light_mode_off:
+    name: "Notify Satellite1 light: Mode turned off by hand"
+    max: 255
+  notification_satellite_light_tv_cast:
+    name: "Notify Satellite1 light: TV cast started"
+    max: 255
+  notification_satellite_light_download_replaced:
+    name: "Notify Satellite1 light: Download replaced"
+    max: 255
+  notification_satellite_light_media_ready:
+    name: "Notify Satellite1 light: Ready to watch"
+    max: 255
+  notification_satellite_light_new_episode:
+    name: "Notify Satellite1 light: New episode downloading"
+    max: 255
+  notification_satellite_light_media_not_found:
+    name: "Notify Satellite1 light: Nothing to download"
+    max: 255
+  notification_satellite_light_import_stuck:
+    name: "Notify Satellite1 light: Downloaded, not in the library"
+    max: 255
+  notification_satellite_light_torrent_error:
+    name: "Notify Satellite1 light: Torrent error"
+    max: 255
+  notification_satellite_light_download_started:
+    name: "Notify Satellite1 light: Download started"
+    max: 255
+  notification_satellite_light_media_requested:
+    name: "Notify Satellite1 light: New request"
+    max: 255
+  notification_satellite_light_tv_library_failed:
+    name: "Notify Satellite1 light: Library title didn't play"
+    max: 255
+  notification_satellite_light_coffee_ready:
+    name: "Notify Satellite1 light: Coffee ready"
+    max: 255
+  notification_satellite_light_robot_done:
+    name: "Notify Satellite1 light: Robot vacuum finished"
+    max: 255
+  notification_satellite_light_printer_started:
+    name: "Notify Satellite1 light: Printer started"
+    max: 255
+  notification_satellite_light_meeting_soon:
+    name: "Notify Satellite1 light: Work meeting soon"
+    max: 255
+  notification_satellite_light_problem_integration:
+    name: "Notify Satellite1 light: Integration problem"
+    max: 255
+  notification_satellite_light_problem_server:
+    name: "Notify Satellite1 light: Server problem"
+    max: 255
+  notification_satellite_light_car_fuel:
+    name: "Notify Satellite1 light: Car fuel low"
+    max: 255
+  notification_satellite_light_car_part:
+    name: "Notify Satellite1 light: Car part due"
+    max: 255
+  notification_satellite_light_car_part_days:
+    name: "Notify Satellite1 light: Car part due in a month"
+    max: 255
+  notification_satellite_light_adblue:
+    name: "Notify Satellite1 light: AdBlue low"
+    max: 255
+  notification_satellite_light_car_log_failure:
+    name: "Notify Satellite1 light: Car service not saved"
+    max: 255
+  notification_satellite_light_nutrition_over_goal:
+    name: "Notify Satellite1 light: Over the nutrition goal"
+    max: 255
+  notification_satellite_light_nutrition_reminder:
+    name: "Notify Satellite1 light: Nutrition not logged yet"
+    max: 255
+  notification_satellite_light_work_alarm:
+    name: "Notify Satellite1 light: Set the alarm"
+    max: 255
+  notification_satellite_light_voice_job:
+    name: "Notify Satellite1 light: Voice job"
+    max: 255
+  notification_satellite_light_voice_job_partner:
+    name: "Notify Satellite1 light: Voice job (partner)"
+    max: 255
+  notification_satellite_light_battery_hot:
+    name: "Notify Satellite1 light: Phone or watch battery hot"
+    max: 255
+  notification_satellite_light_phone_warm_charge:
+    name: "Notify Satellite1 light: Phone charges while warm"
+    max: 255
+  notification_satellite_light_phone_battery_evening:
+    name: "Notify Satellite1 light: Phone won't last till the evening"
+    max: 255
+  notification_satellite_light_device_offline:
+    name: "Notify Satellite1 light: Device offline"
+    max: 255
+  notification_satellite_light_integration_down:
+    name: "Notify Satellite1 light: Integration down"
+    max: 255
+  notification_satellite_light_balcony_lights_failed:
+    name: "Notify Satellite1 light: Balcony lights: Govee didn't answer"
+    max: 255
+  notification_satellite_light_zigbee_bridge:
+    name: "Notify Satellite1 light: Zigbee bridge down"
+    max: 255
+  notification_satellite_light_internet_down:
+    name: "Notify Satellite1 light: Internet was down"
+    max: 255
+  notification_satellite_light_weekly_report:
+    name: "Notify Satellite1 light: Weekly report"
+    max: 255
+  notification_satellite_light_backup_old:
+    name: "Notify Satellite1 light: Backup is old"
+    max: 255
+  notification_satellite_light_backup_disk:
+    name: "Notify Satellite1 light: Backup disk missing"
+    max: 255
+  notification_satellite_light_server_disk:
+    name: "Notify Satellite1 light: Server disk almost full"
+    max: 255
+  notification_satellite_light_server_cpu:
+    name: "Notify Satellite1 light: Server CPU hot"
+    max: 255
+  notification_satellite_light_work_calendar:
+    name: "Notify Satellite1 light: Work calendar is old"
+    max: 255
+  notification_satellite_light_nutrition_sync:
+    name: "Notify Satellite1 light: Nutrition sync is old"
+    max: 255
+  notification_satellite_light_google_health:
+    name: "Notify Satellite1 light: Google Health sync"
+    max: 255
   # The sign on the balcony lights, "scene:seconds" (the scene as a slug) or none (off). Empty is the catalogue's
   notification_balcony_water_leak:
     name: "Notify balcony: Water leak"
@@ -1464,7 +1702,7 @@ script:
           boolean:
       ongoing:
         description: >-
-          When the event ends, for a cube, tree or balcony sign set to "while event runs": {entities: [...], state: "on"} or
+          When the event ends, for a Satellite1, cube, tree or balcony sign set to "while event runs": {entities: [...], state: "on"} or
           {entities: [...], states: [...]}, it runs while any of them is in that state. Without it such a sign plays 10 s
         selector:
           object:
@@ -1510,6 +1748,10 @@ script:
             {{ {} if is_state('input_boolean.notifications_muted', 'on') else notification_sign('balcony', id) }}
           # A "while event runs" sign goes to script.notification_signs_while, or plays 10 s when the caller can't
           # say when the event ends
+          # So does the Satellite1's ring
+          satellite_light: >-
+            {% from 'notifications.jinja' import notification_sign %}
+            {{ {} if is_state('input_boolean.notifications_muted', 'on') else notification_sign('satellite_light', id) }}
           has_ongoing: "{{ ongoing is defined and ongoing is mapping and (ongoing.entities | default([])) | count > 0 }}"
           cube_while: "{{ cube if cube and cube.duration == 'while' and has_ongoing else {} }}"
           tree_while: "{{ tree if tree and tree.duration == 'while' and has_ongoing else {} }}"
@@ -1545,13 +1787,13 @@ script:
               level: warning
               logger: notifications
               message: "Unknown notification id {{ id }}, sent to the owner"
-      - if: "{{ tokens | count == 0 and cube | count == 0 and tree | count == 0 and balcony | count == 0 }}"
+      - if: "{{ tokens | count == 0 and cube | count == 0 and tree | count == 0 and balcony | count == 0 and satellite_light | count == 0 }}"
         then:
           - stop: Nobody picked, or muted
       # For the log (sensor.notification_history). The satellite is a recipient only when it speaks
       - variables:
           recipients: "{{ tokens | reject('match', 'satellite') | list + (['satellite'] if say else []) }}"
-      - if: "{{ recipients | count > 0 or cube | count > 0 or tree | count > 0 or balcony | count > 0 }}"
+      - if: "{{ recipients | count > 0 or cube | count > 0 or tree | count > 0 or balcony | count > 0 or satellite_light | count > 0 }}"
         then:
           - event: frogswamp_notification_sent
             event_data:
@@ -1563,6 +1805,7 @@ script:
               cube: "{{ cube }}"
               tree: "{{ tree }}"
               balcony: "{{ balcony }}"
+              satellite_light: "{{ satellite_light }}"
               push: "{{ android if recipients | select('match', 'push_') | list | count > 0 else {} }}"
               reply_script: "{{ reply_script | default('') }}"
               home_only: "{{ home_only | default(false) }}"
@@ -1594,6 +1837,17 @@ script:
                   title: "{{ title }}"
                   message: "{{ message }}"
                   data: "{{ repeat.item.data }}"
+      # Before the speech, so its ring shows the signal from the first word
+      - if: "{{ satellite_light | count > 0 }}"
+        then:
+          - action: script.turn_on
+            target:
+              entity_id: script.satellite_light_sign
+            data:
+              variables:
+                preset: "{{ satellite_light.preset }}"
+                duration: "{{ satellite_light.duration if satellite_light.duration != 'while' or has_ongoing else 10 }}"
+                ongoing: "{{ ongoing if has_ongoing else {} }}"
       # On its own too: it takes as long as the speech
       - if: "{{ say }}"
         then:

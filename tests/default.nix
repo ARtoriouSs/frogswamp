@@ -42,6 +42,7 @@ in
   test-notification-settings = call ./notification-settings.nix;
   test-notification-history = call ./notification-history.nix;
   test-notification-catalog = call ./notification-catalog.nix;
+  test-satellite-lights = call ./satellite-lights.nix;
   test-football-unit = call ./football-unit.nix;
   test-voice-bridge-unit = call ./voice-bridge-unit.nix;
   test-telegram-bot-unit = call ./telegram-bot-unit.nix;

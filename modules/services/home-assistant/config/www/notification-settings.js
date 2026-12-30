@@ -24,9 +24,24 @@ const CHANNELS = [
   ]],
 ];
 const HINTS = Object.fromEntries(CHANNELS.flatMap(([, , columns]) => columns.map(([token, , , hint]) => [token, hint])));
-// The sign columns: an animation on the office cube, the Twinkly tree or the balcony lights, in input_text.notification_<kind>_<id>
+// The sign columns: an animation on the Satellite1's ring, the office cube, the Twinkly tree or the balcony lights, in input_text.notification_<kind>_<id>
 // as "preset:seconds" or none (off). Empty is the catalogue's. Only a parent row has them, its child rows use them too
 const SIGNS = [
+  // The signals of our firmware (firmware/satellite1/light_signals.h, a test compares the names)
+  {
+    kind: "satellite_light",
+    name: "Sat. light",
+    icon: "mdi:circle-outline",
+    letter: "L",
+    fallback: "white_pulse:10",
+    hint: "Satellite light\nA signal on the light ring of the Satellite1 in the living room.\nIts own lights always win: listening, thinking, its answers, a timer, muted microphones. While it only says a notification, the signal shows.\nMute all stops it too",
+    presets: [
+      "red_blink", "amber_blink", "green_blink", "blue_blink", "purple_blink", "white_blink", "red_pulse",
+      "amber_pulse", "green_pulse", "blue_pulse", "purple_pulse", "white_pulse", "red_spin", "amber_spin",
+      "green_spin", "blue_spin", "purple_spin", "white_spin", "police", "water_leak", "fridge_door", "sparkle",
+      "rainbow",
+    ],
+  },
   {
     kind: "cube",
     name: "Cube",
@@ -295,7 +310,7 @@ class FrogNotificationSettings extends HTMLElement {
       :host { display: block; }
       ha-card { padding: 12px 16px; }
       .grid { display: grid; grid-template-columns: minmax(0, 1fr) repeat(3, 48px) 12px repeat(3, 48px) 12px repeat(2, 48px) repeat(${SIGNS.length}, 12px 48px) 12px 32px; align-items: stretch; }
-      :host(.narrow) .grid { grid-template-columns: minmax(0, 1fr) repeat(3, 30px) 8px repeat(3, 30px) 8px repeat(2, 30px) repeat(${SIGNS.length}, 8px 30px) 8px 24px; }
+      :host(.narrow) .grid { grid-template-columns: minmax(0, 1fr) repeat(3, 26px) 4px repeat(3, 26px) 4px repeat(2, 26px) repeat(${SIGNS.length}, 4px 26px) 4px 22px; }
       /* A row's cells sit in the grid, the very thin line runs under all of them */
       .line { display: contents; }
       .line > * { border-bottom: 1px solid color-mix(in srgb, var(--divider-color) 45%, transparent); }
@@ -354,7 +369,7 @@ class FrogNotificationSettings extends HTMLElement {
         color: var(--primary-text-color); background: var(--card-background-color, #222);
         border: 1px solid var(--divider-color); box-shadow: 0 4px 16px rgba(0, 0, 0, 0.4);
       }
-    </style><ha-card><div class="legend">A admin · P partner · G guest · S say on the Satellite1 · +G also with guests · C cube · T tree · B balcony. Tap a letter for more</div><div class="grid">
+    </style><ha-card><div class="legend">A admin · P partner · G guest · S say on the Satellite1 · +G also with guests · L satellite light · C cube · T tree · B balcony. Tap a letter for more</div><div class="grid">
       <span></span>${channels}<span></span><span class="channel"><ha-icon icon="mdi:message-text-outline"></ha-icon><span class="label">Text</span></span>
       <span></span>${people}<span></span><span></span>
       ${rows || `<div class="group">No notifications: ${escape(this.config.catalog)} is not loaded</div>`}

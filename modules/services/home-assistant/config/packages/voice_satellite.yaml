@@ -108,3 +108,48 @@ script:
             {% else %}{% set moment = as_local(as_datetime(due | trim)) %}{{ {'result': 'Will announce at ' ~ moment.strftime('%H:%M') ~ (' tomorrow' if moment.date() != now().date() else '')} }}{% endif %}
       - stop: Scheduled
         response_variable: answer
+
+  # A signal of our firmware on its ring (firmware/satellite1/light_signals.h). The device's own lights always win: a
+  # running timer, muted microphones, listening and so on hide it, and it shows again after them
+  satellite_light_sign:
+    alias: "Satellite1: light signal"
+    icon: mdi:alarm-light
+    mode: parallel
+    fields:
+      preset:
+        description: The signal, e.g. red_blink, police
+      duration:
+        description: Seconds, or while (with ongoing)
+      ongoing:
+        description: "For while: {entities: [...], state: on} or {entities: [...], states: [...]}, an hour at most"
+    variables:
+      is_while: "{{ duration | string == 'while' and ongoing is defined and ongoing is mapping }}"
+      entities: "{{ ongoing.entities | default([]) if is_while else [] }}"
+      wanted: >-
+        {{ ((ongoing.states if ongoing.states is defined else [ongoing.state | default('on')]) if is_while else [])
+           | map('string') | list }}
+    sequence:
+      - if: "{{ is_while }}"
+        then:
+          # Asked again every 15 s for 40 s, so the ring doesn't keep blinking when HA goes away, and comes back when the
+          # Satellite1 restarts or another leak with the same signal ends
+          - repeat:
+              while: "{{ repeat.index <= 240 and entities | select('is_state', wanted) | list | count > 0 }}"
+              sequence:
+                - action: esphome.satellite1_c0d2d8_show_light_signal
+                  continue_on_error: true
+                  data:
+                    effect: "{{ preset }}"
+                    seconds: 40
+                - wait_template: "{{ entities | select('is_state', wanted) | list | count == 0 }}"
+                  timeout: "00:00:15"
+          - action: esphome.satellite1_c0d2d8_stop_light_signal
+            continue_on_error: true
+            data:
+              effect: "{{ preset }}"
+        else:
+          - action: esphome.satellite1_c0d2d8_show_light_signal
+            continue_on_error: true
+            data:
+              effect: "{{ preset }}"
+              seconds: "{{ duration | int(10) }}"
