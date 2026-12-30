@@ -17,7 +17,8 @@ template:
         icon: mdi:weather-night
         state: "{{ is_state('input_boolean.in_bed', 'on') or is_state('binary_sensor.sleep_time', 'on') }}"
 
-      # Guests sleep by it: no light signals of ours then, its own lights stay (script.satellite_light_sign)
+      # Guests sleep in the living room: no light signals on its ring (script.satellite_light_sign) and on the tree
+      # (script.send_notification) then. Its own lights stay
       - name: Satellite1 light signals off
         unique_id: repo_satellite_light_signals_off
         default_entity_id: binary_sensor.satellite1_light_signals_off

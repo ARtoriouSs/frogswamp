@@ -1741,6 +1741,7 @@ script:
             {% from 'notifications.jinja' import notification_sign %}
             {{ {} if is_state('input_boolean.notifications_muted', 'on')
                      or is_state('input_boolean.tree_events_paused' if event_row else 'input_boolean.tree_alerts_paused', 'on')
+                     or is_state('binary_sensor.satellite1_light_signals_off', 'on')
                else notification_sign('tree', id) }}
           # The balcony lights follow only Mute all
           balcony: >-
@@ -1748,7 +1749,7 @@ script:
             {{ {} if is_state('input_boolean.notifications_muted', 'on') else notification_sign('balcony', id) }}
           # A "while event runs" sign goes to script.notification_signs_while, or plays 10 s when the caller can't
           # say when the event ends
-          # So does the Satellite1's ring, and it stays dark at night while guests sleep by it
+          # So does the Satellite1's ring. It and the tree stay dark at night while guests sleep by them
           satellite_light: >-
             {% from 'notifications.jinja' import notification_sign %}
             {{ {} if is_state('input_boolean.notifications_muted', 'on') or is_state('binary_sensor.satellite1_light_signals_off', 'on')
@@ -1868,7 +1869,8 @@ script:
               title: "{{ title }}"
               message: "{{ message }}"
               reply_script: "{{ reply_script | default('') }}"
-      - if: "{{ cube_while | count > 0 or tree_while | count > 0 }}"
+      # Each on its own, so the tree can stop for the guests' night while the cube goes on
+      - if: "{{ cube_while | count > 0 }}"
         then:
           - action: script.turn_on
             target:
@@ -1876,6 +1878,16 @@ script:
             data:
               variables:
                 cube: "{{ cube_while }}"
+                tree: {}
+                ongoing: "{{ ongoing }}"
+      - if: "{{ tree_while | count > 0 }}"
+        then:
+          - action: script.turn_on
+            target:
+              entity_id: script.notification_signs_while
+            data:
+              variables:
+                cube: {}
                 tree: "{{ tree_while }}"
                 ongoing: "{{ ongoing }}"
       # The signs are dicts: an HA condition reads a dict as false, so their count is checked
@@ -1936,9 +1948,10 @@ script:
   # an hour at most. The cube's show starts again every minute, so another event on the cube doesn't end it
   notification_signs_while:
     alias: Play a notification sign while its event runs
+    description: For the cube or the tree, one of them a run. The tree's one also ends when the guests' night begins
     icon: mdi:alarm-light
     mode: parallel
-    max: 10
+    max: 20
     fields:
       cube:
         description: '{"preset": ...} or {}'
@@ -1975,9 +1988,13 @@ script:
                       preset: "{{ cube.preset }}"
                       repeat: forever
                       duration: 65
-            - wait_template: "{{ entities | select('is_state', wanted) | list | count == 0 }}"
+            - wait_template: >-
+                {{ entities | select('is_state', wanted) | list | count == 0
+                   or (tree | count > 0 and is_state('binary_sensor.satellite1_light_signals_off', 'on')) }}
               timeout: "00:01:00"
-          until: "{{ entities | select('is_state', wanted) | list | count == 0 or repeat.index >= 60 }}"
+          until: >-
+            {{ entities | select('is_state', wanted) | list | count == 0 or repeat.index >= 60
+               or (tree | count > 0 and is_state('binary_sensor.satellite1_light_signals_off', 'on')) }}
       - if: "{{ tree | count > 0 }}"
         then:
           - action: script.twinkly_event_stop
