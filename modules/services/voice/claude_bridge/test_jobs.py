@@ -11,13 +11,19 @@ NOW = datetime(2026, 11, 19, 8, 0, tzinfo=TZ)
 
 
 class FakeHome:
-    def __init__(self, exposed=(), presence=None, satellites=None):
+    def __init__(self, exposed=(), presence=None, satellites=None, named=()):
+        self._named = list(named)
         self._exposed = set(exposed)
         self._presence = presence or {}
         self._satellites = satellites or {}
 
     def exists(self, entity_id):
+        if self._named:
+            return entity_id in [c["entity_id"] for c in self._named]
         return "missing" not in entity_id
+
+    def candidates(self):
+        return self._named
 
     def exposed(self, entity_id):
         return entity_id in self._exposed
@@ -200,6 +206,57 @@ def test_condition_entity_must_exist():
         parse(job(run_when=[{"type": "state", "entity_id": "binary_sensor.missing_door", "state": "on"}]))
     parsed = parse(job(run_when=[{"type": "state", "entity_id": "binary_sensor.door", "state": "on"}]))
     assert parsed.run_when[0]["state"] == ["on"]
+
+
+BALCONY = "binary_sensor.living_room_balcony_window_sensor_contact"
+NAMED = FakeHome(
+    exposed={BALCONY, "light.hall_main", "switch.guest_towel_heat"},
+    named=[
+        {"entity_id": BALCONY, "name": "Living room balcony window", "aliases": ["Балконное окно"]},
+        {"entity_id": "binary_sensor.office_window_sensor_contact", "name": "Office window", "aliases": []},
+        {"entity_id": "light.balcony_string_lights", "name": "Balcony string lights", "aliases": []},
+        {"entity_id": "light.hall_main", "name": "Hall light", "aliases": ["Свет в прихожей"]},
+        {"entity_id": "switch.guest_towel_heat", "name": "Guest towel heater", "aliases": []},
+        {"entity_id": "sensor.a", "name": "Twin", "aliases": []},
+        {"entity_id": "sensor.b", "name": "Twin", "aliases": []},
+    ],
+)
+
+
+def opened(entity_id):
+    return job(run_when=[{"type": "changed", "entity_id": entity_id, "to": "on"}])
+
+
+def test_an_entity_can_be_given_by_its_name():
+    # Claude sees the names, not the IDs; the third is its guess of the ID from the name
+    for given in (BALCONY, "Living room balcony window", "балконное окно", "binary_sensor.living_room_balcony_window"):
+        assert parse(opened(given), NAMED).run_when[0]["entity_id"] == BALCONY
+    parsed = parse(job(do=[{"type": "turn_on", "entity_id": "Свет в прихожей"}]), NAMED)
+    assert parsed.do[0]["entity_id"] == "light.hall_main"
+
+
+def test_an_unknown_entity_gets_close_names():
+    with pytest.raises(JobError) as error:
+        parse(opened("binary_sensor.balcony_door"), NAMED)
+    assert "no entity binary_sensor.balcony_door" in str(error.value)
+    assert f"Living room balcony window = {BALCONY}" in str(error.value)
+    # another kind of device can't be what was meant
+    assert "string_lights" not in str(error.value) and "Office" not in str(error.value)
+    with pytest.raises(JobError, match="sensor.a.*sensor.b"):
+        parse(opened("Twin"), NAMED)
+    with pytest.raises(JobError, match="GetLiveContext"):
+        parse(opened("sensor.zzz"), NAMED)
+
+
+def test_a_name_does_not_get_around_the_limits_of_an_action():
+    with pytest.raises(JobError, match="use heat"):
+        parse(job(do=[{"type": "turn_on", "entity_id": "Guest towel heater"}]), NAMED)
+    with pytest.raises(JobError, match="not exposed"):
+        parse(job(do=[{"type": "turn_on", "entity_id": "Balcony string lights"}]), NAMED)
+
+
+def test_changed_without_a_window_means_just_now():
+    assert parse(opened(BALCONY), NAMED).run_when[0]["within_min"] == 1
 
 
 # --- conditions and steps

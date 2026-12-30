@@ -13,7 +13,7 @@ from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
-from .const import SESSION_TTL, TIMEOUT, broken_off_speech, endpoint, error_speech
+from .const import SESSION_TTL, TIMEOUT, bridge_error_speech, broken_off_speech, endpoint
 from .history import Forwarded, pending_turns
 from .identity import channel_for, speaker_for
 from .stream import speech_pieces
@@ -109,7 +109,11 @@ class ClaudeBridgeEntity(conversation.ConversationEntity, conversation.AbstractC
         errors = (aiohttp.ClientError, TimeoutError, ValueError, KeyError)
         async with contextlib.aclosing(self._lines(payload)) as lines:
             async for piece in speech_pieces(
-                lines, error_speech(language), broken_off_speech(language), self._failed, errors
+                lines,
+                lambda err: bridge_error_speech(err, language),
+                broken_off_speech(language),
+                self._failed,
+                errors,
             ):
                 yield {"content": piece}
 

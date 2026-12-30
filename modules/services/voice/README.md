@@ -44,6 +44,7 @@ phone / Voice PE ─ wake word ─▶ HA pipeline ─▶ Whisper ─▶ local ph
 | Nothing else on the server can ask Claude | The bridge has no TCP port: its socket folder is `0750` and the socket `0660`, so only the service user, group `voice-bridge` (the Telegram bot) and root (HA's container mounts it as `/run/voice-bridge`) can open it |
 | No local tools | `Bash`, `Edit`, `Write`, `NotebookEdit`, `Read`, `Glob`, `Grep`, `Task`, `Agent` are denied; the unit has the usual systemd hardening (`ProtectProc`, no capabilities, private devices) |
 | HA gets an answer in time | The bridge's 25 s budget includes waiting for a busy session; a failed or timed-out request is never run again, only a lost session is retried |
+| An error says what really happened | `ERROR_SPEECH` in `bridge.py`, by `BackendError.kind`: Claude unavailable, usage limit, out of time, busy, empty answer, or a fault of the assistant itself. The log line has `kind=`. HA speaks its own sentence only when the bridge doesn't answer (`claude_bridge/const.py`), Telegram sends the bridge's sentence |
 
 The journal has metadata only (language, ok, time). `frogswamp.voice.debugLog = true` also logs the text.
 
@@ -149,6 +150,7 @@ For telling voices apart, noticing a whisper and the wake word "Клод Сан�
 One-shot "do X when Y" by voice: "когда я вернусь, включи тёплые полы на 2 часа", "включи полотенцесушитель на час", "поставь таймер на 10 минут", "напомни через час…". Design: `docs/superpowers/specs/2026-11-19-voice-jobs-design.md`.
 
 - A job is JSON from Claude: `arm_when` (optional), `run_when`, `do`, `expires_in_min` (24 h by default, at most 30 days). Conditions: person, state, changed, numeric, time, time_window, room_presence. Actions: heat, turn_on (with `minutes` = a lease that turns it off), turn_off, set_temperature, notify, announce, coffee (one per job, through `script.coffee_order`). A new type is one parser and one checker in `claude_bridge/jobs.py`, plus a line in the prompt
+- `entity_id` in a job may be an entity's name or alias: Claude's tools show it names without IDs. Only a full name counts; otherwise the error lists close names with their IDs
 - "Когда вернусь" first waits for the person to be away for 10 min, so the current presence and the door opening on the way out don't count
 - The engine (`claude_bridge/scheduler.py`) keeps jobs and leases in HA's `.storage/claude_bridge.jobs`. After a restart, leases that ended meanwhile are turned off at once and old jobs expire. A job is marked done before its actions run, so it never runs twice
 - Heater runs go through `script.heat_lease` with `force` (like the button), so their end, retries and pushes are the timed-heat ones. 2 h if no time is said; `minutes: 0` is a run without an end (`script.heat_no_end`), only when the speaker asks for it

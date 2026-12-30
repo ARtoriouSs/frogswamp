@@ -3,8 +3,8 @@
 import json
 
 
-async def speech_pieces(lines, unavailable, broken_off, failed, errors):
-    """The bridge says its own errors, here only a lost bridge is left: `unavailable` is said when nothing
+async def speech_pieces(lines, error_speech, broken_off, failed, errors):
+    """The bridge says its own errors, here only a lost bridge is left: `error_speech(err)` is said when nothing
     was yet, `broken_off` after some text"""
     said = False
     try:
@@ -17,4 +17,4 @@ async def speech_pieces(lines, unavailable, broken_off, failed, errors):
         raise ValueError("the stream ended early")
     except errors as err:
         failed(err)
-        yield f" {broken_off}" if said else unavailable
+        yield f" {broken_off}" if said else error_speech(err)

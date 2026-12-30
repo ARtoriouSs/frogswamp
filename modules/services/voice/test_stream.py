@@ -131,8 +131,10 @@ def test_lost_session_starts_fresh(backend):
 
 def test_error_before_any_text(backend):
     assert events(backend([INIT, {"type": "result", "is_error": True, "subtype": "error_max_turns"}])) \
-        == [{"delta": "Claude сейчас недоступен"}, {"done": True, "ok": False}]
-    assert events(backend(["boom"]))[-1] == {"done": True, "ok": False}
+        == [{"delta": bridge.error_speech("broken", "ru")}, {"done": True, "ok": False}]
+    assert events(backend(["boom"])) == [{"delta": bridge.error_speech("broken", "ru")}, {"done": True, "ok": False}]
+    down = {"type": "result", "is_error": True, "subtype": "success", "result": "API Error: 529 Overloaded"}
+    assert events(backend([INIT, down]))[0] == {"delta": "Claude сейчас недоступен"}
 
 
 def test_error_after_text_is_said(backend):
@@ -142,6 +144,13 @@ def test_error_after_text_is_said(backend):
     assert events(b, store) == [
         {"delta": "Первая фраза."}, {"delta": " Ответ оборвался, что-то сломалось."}, {"done": True, "ok": False}]
     assert store.get("guest:voice") == "old" and not store.lock("guest:voice").locked()
+
+
+def test_timeout_is_not_called_unavailable(backend):
+    assert events(backend([INIT, 30]), timeout=1) == [
+        {"delta": bridge.error_speech("timeout", "ru")}, {"done": True, "ok": False}]
+    assert events(backend([delta("Первая. Вт"), 30]), timeout=1) == [
+        {"delta": "Первая."}, {"delta": " Дальше не успел, время вышло."}, {"done": True, "ok": False}]
 
 
 def test_timeout_kills_claude(backend):
@@ -162,7 +171,8 @@ def test_closing_stops_claude_and_frees_the_session(backend):
 def test_busy_session(backend):
     store = bridge.SessionStore(300)
     with store.lock("guest:voice"):
-        assert events(backend([result()]), store, timeout=0.2)[-1] == {"done": True, "ok": False}
+        assert events(backend([result()]), store, timeout=0.2) == [
+            {"delta": bridge.error_speech("busy", "ru")}, {"done": True, "ok": False}]
 
 
 def thinking():

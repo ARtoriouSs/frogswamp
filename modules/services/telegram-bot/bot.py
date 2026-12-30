@@ -544,10 +544,8 @@ class Bot:
         if not isinstance(response, dict):
             log.warning("bridge answer is not an object")
             response = {}
-        if response.get("ok") and response.get("speech"):
-            self.tg.send(chat_id, response["speech"])
-        else:
-            self.tg.send(chat_id, TEXT_ASSISTANT_DOWN)
+        # a failed answer has its reason as the speech
+        self.tg.send(chat_id, response.get("speech") or TEXT_ASSISTANT_DOWN)
 
     def _file_of(self, msg):
         if "photo" in msg:

@@ -459,14 +459,18 @@ def test_bridge_gets_speaker_and_text_reply(parts, user_id, role):
 
 
 @pytest.mark.parametrize(
-    "bridge_fake",
-    [FakeBridge(response={"ok": False, "speech": "oops"}), FakeBridge(error=OSError("no socket"))],
+    ("bridge_fake", "said"),
+    [
+        (FakeBridge(response={"ok": False, "speech": "Не успел ответить вовремя."}), "Не успел ответить вовремя."),
+        (FakeBridge(response={"ok": False}), "Ассистент сейчас недоступен"),
+        (FakeBridge(error=OSError("no socket")), "Ассистент сейчас недоступен"),
+    ],
 )
-def test_bridge_failure_replies_error(tmp_path, access, bridge_fake):
+def test_bridge_failure_replies_error(tmp_path, access, bridge_fake, said):
     telegram = FakeTg()
     the_bot = bot.Bot(telegram, access, FakeHa(), bridge_fake, tmp_path)
     the_bot.handle(message(OWNER, "вопрос"))
-    assert telegram.texts_to(OWNER) == ["Ассистент сейчас недоступен"]
+    assert telegram.texts_to(OWNER) == [said]
 
 
 def test_file_command_saves_to_inbox(parts):

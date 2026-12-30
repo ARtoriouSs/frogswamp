@@ -118,8 +118,16 @@ def test_language_normalized():
     assert bridge.normalize_language("pl") == "en"
     assert bridge.normalize_language(None) == "en"
     assert bridge.normalize_language("") == "en"
-    assert bridge.error_speech("pl") == "Claude is not available right now"
-    assert bridge.error_speech("ru") == "Claude сейчас недоступен"
+    assert bridge.error_speech("unavailable", "pl") == "Claude is not available right now"
+    assert bridge.error_speech("unavailable", "ru") == "Claude сейчас недоступен"
+
+
+def test_every_error_has_its_own_sentence_in_both_languages():
+    for language in bridge.LANGUAGES:
+        sentences = [bridge.error_speech(kind, language) for kind in bridge.ERROR_SPEECH]
+        assert len(set(sentences)) == len(bridge.ERROR_SPEECH)
+        # only this one blames Claude
+        assert [kind for kind, s in zip(bridge.ERROR_SPEECH, sentences) if s.startswith("Claude")] == ["unavailable"]
 
 
 def test_prompt_has_language_and_earlier_turns():
@@ -156,7 +164,7 @@ def test_speech_keeps_sources_in_a_sentence():
 
 
 def test_empty_speech_is_an_error():
-    assert converse(FakeBackend(text="https://a.b/c"), request(language="ru")) == {"speech": "Claude сейчас недоступен", "ok": False}
+    assert converse(FakeBackend(text="https://a.b/c"), request(language="ru")) == {"speech": bridge.error_speech("empty", "ru"), "ok": False}
 
 
 def test_speech_short_text_kept():
@@ -363,7 +371,7 @@ def test_busy_session_waits_only_within_budget():
     try:
         started = time.monotonic()
         r = bridge.converse(backend, store, request(), "Be short.", 0.3)
-        assert r["ok"] is False and backend.calls == []
+        assert r == {"speech": bridge.error_speech("busy", "en"), "ok": False} and backend.calls == []
         assert time.monotonic() - started < 1
     finally:
         lock.release()
@@ -389,8 +397,23 @@ def test_timeout_kills_and_speaks_error(claude_cfg):
     run = FakeRun([subprocess.TimeoutExpired("claude", 20)])
     backend = bridge.ClaudeCodeBackend(claude_cfg, run=run)
     r = converse(backend, request("x", language="ru-RU"))
-    assert r == {"speech": "Claude сейчас недоступен", "ok": False}
+    assert r == {"speech": bridge.error_speech("timeout", "ru"), "ok": False}
     assert 19 < run.calls[0]["timeout"] <= 20
+
+
+@pytest.mark.parametrize(("out", "kind"), [
+    # the API call itself failed: overloaded, no internet, a bad token
+    ({"is_error": True, "subtype": "success", "result": "API Error: 529 Overloaded"}, "unavailable"),
+    ({"is_error": True, "subtype": "success", "result": "You've hit your limit · resets 5pm"}, "limit"),
+    ({"is_error": True, "subtype": "success", "result": "Claude AI usage limit reached|1767110400"}, "limit"),
+    ({"is_error": True, "subtype": "error_during_execution"}, "broken"),
+    ({"is_error": False, "subtype": "success", "result": ""}, "empty"),
+    ("not json", "broken"),
+])
+def test_what_is_said_for_each_failure(claude_cfg, out, kind):
+    out = out if isinstance(out, str) else {"type": "result", **out}
+    r = converse(bridge.ClaudeCodeBackend(claude_cfg, run=FakeRun([out])), request("x", language="ru"))
+    assert r == {"speech": bridge.error_speech(kind, "ru"), "ok": False}
 
 
 def test_converse_sanitizes_answer():

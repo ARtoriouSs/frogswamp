@@ -6,11 +6,16 @@ OLD_DEFAULT_URL = "http://127.0.0.1:8099"
 # a bit longer than the bridge's own timeout, so the bridge answers first
 TIMEOUT = 30
 SESSION_TTL = 300
-# same sentences as the bridge speaks
-ERROR_SPEECH = {
-    "ru": "Claude сейчас недоступен",
-    "en": "Claude is not available right now",
+# the bridge says itself what went wrong with Claude, these are for when the bridge doesn't answer
+BRIDGE_LOST_SPEECH = {
+    "ru": "Голосовой помощник на сервере не отвечает",
+    "en": "The voice assistant on the server does not answer",
 }
+BRIDGE_SLOW_SPEECH = {
+    "ru": "Голосовой помощник на сервере не успел ответить",
+    "en": "The voice assistant on the server ran out of time",
+}
+# same sentence as the bridge speaks
 BROKEN_OFF_SPEECH = {
     "ru": "Ответ оборвался, что-то сломалось.",
     "en": "The answer broke off, something went wrong.",
@@ -29,8 +34,8 @@ def _in_language(sentences, language):
     return sentences.get(base, sentences["en"])
 
 
-def error_speech(language):
-    return _in_language(ERROR_SPEECH, language)
+def bridge_error_speech(err, language):
+    return _in_language(BRIDGE_SLOW_SPEECH if isinstance(err, TimeoutError) else BRIDGE_LOST_SPEECH, language)
 
 
 def broken_off_speech(language):

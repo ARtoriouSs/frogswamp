@@ -15,7 +15,7 @@ def collect(*items):
 
     async def run():
         return [piece async for piece in speech_pieces(
-            lines(*items), "Недоступен", "Оборвался", failures.append, (OSError, TimeoutError, ValueError, KeyError))]
+            lines(*items), lambda err: type(err).__name__, "Оборвался", failures.append, (OSError, TimeoutError, ValueError, KeyError))]
 
     return asyncio.run(run()), len(failures)
 
@@ -29,8 +29,14 @@ def test_pieces_until_done():
 
 
 def test_lost_bridge_before_any_text():
-    for broken in ([OSError()], [TimeoutError()], [b"not json"], [b"{}"], []):
-        assert collect(*broken) == (["Недоступен"], 1)
+    for broken, error in (
+        ([OSError()], "OSError"),
+        ([TimeoutError()], "TimeoutError"),
+        ([b"not json"], "JSONDecodeError"),
+        ([b"{}"], "KeyError"),
+        ([], "ValueError"),
+    ):
+        assert collect(*broken) == ([error], 1)
 
 
 def test_lost_bridge_after_text():

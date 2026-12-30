@@ -15,7 +15,7 @@ from . import lookup
 from .report_digest import history_rows
 
 
-def _candidates(hass: HomeAssistant) -> list[dict]:
+def candidates(hass: HomeAssistant) -> list[dict]:
     registry = er.async_get(hass)
     found = []
     for state in hass.states.async_all():
@@ -38,7 +38,7 @@ def _read(hass, start, end, entity_id):
 
 async def entity_history(hass: HomeAssistant, entity: str, hours: float) -> dict:
     """Never raises: an error comes back as {"error"}, so the script passes it to Claude"""
-    found = lookup.resolve(entity, _candidates(hass))
+    found = lookup.resolve(entity, candidates(hass))
     if "entity_id" not in found:
         return found
     entity_id = found["entity_id"]

@@ -48,6 +48,10 @@ COFFEE_AROMA = {"fine": "мягкий", "balanced": "сбалансирован�
 DEFAULT_EXPIRY_MIN = 1440
 KEEP_FINISHED = timedelta(hours=24)
 
+ENTITY_ID_RE = re.compile(r"^[a-z_]+\.[a-z0-9_]+$")
+# words are compared by their beginning, so "балкон" finds "балконе"
+STEM = 5
+MAX_CLOSE = 10
 HHMM_RE = re.compile(r"^([01]?\d|2[0-3]):([0-5]\d)$")
 
 
@@ -59,6 +63,8 @@ class Home(Protocol):
     def exists(self, entity_id: str) -> bool: ...
 
     def exposed(self, entity_id: str) -> bool: ...
+
+    def candidates(self) -> list[dict]: ...
 
     def presence_sensors(self, area: str) -> list[str]: ...
 
@@ -113,11 +119,34 @@ def _choice(spec, key, options):
     return value
 
 
+def _name_words(text):
+    return re.findall(r"\w+", text.casefold().replace("_", " "))
+
+
 def _entity(spec, home):
-    entity_id = _text(spec, "entity_id")
-    if not home.exists(entity_id):
-        raise JobError(f"{spec.get('type')}: no entity {entity_id}")
-    return entity_id
+    """An entity ID or a name. Claude's tools show it the names without the IDs, so it also guesses an ID from the
+    name. Only a full name counts, for anything less it gets close names to choose from"""
+    given = _text(spec, "entity_id")
+    if home.exists(given):
+        return given
+    domain, name = given.split(".") if ENTITY_ID_RE.match(given) else (None, given)
+    words = _name_words(name)
+    named = [c for c in home.candidates() if domain in (None, c["entity_id"].split(".")[0])]
+    same = [c for c in named if words in [_name_words(n) for n in (c["name"], *c["aliases"]) if n]]
+    if len(same) == 1:
+        return same[0]["entity_id"]
+
+    def in_common(candidate):
+        known = {w[:STEM] for n in (candidate["name"], candidate["entity_id"], *candidate["aliases"]) for w in _name_words(n)}
+        return len({w[:STEM] for w in words} & known)
+
+    close = same or sorted((c for c in named if in_common(c)), key=in_common, reverse=True)
+    hint = (
+        "did you mean " + ", ".join(f"{c['name']} = {c['entity_id']}" for c in close[:MAX_CLOSE])
+        if close
+        else "use a name from GetLiveContext"
+    )
+    raise JobError(f"{spec.get('type')}: no entity {given}; {hint}")
 
 
 def _hhmm(spec, key):
@@ -159,7 +188,7 @@ def _parse_changed(spec, now, home):
         "type": "changed",
         "entity_id": _entity(spec, home),
         "to": _text(spec, "to"),
-        "within_min": _number(spec, "within_min", 1, MAX_EXPIRY_MIN),
+        "within_min": _number(spec, "within_min", 1, MAX_EXPIRY_MIN, required=False) or 1,
     }
 
 
@@ -226,7 +255,7 @@ CONDITION_PARSERS = {
 
 def _allowed_entity(spec, home):
     kind = spec["type"]
-    entity_id = _text(spec, "entity_id")
+    entity_id = _entity(spec, home)
     if entity_id in HEATER_ENTITIES:
         raise JobError(f"{kind}: {entity_id} is a heater, use heat for heaters")
     if entity_id.split(".")[0] not in ALLOWED_DOMAINS[kind]:

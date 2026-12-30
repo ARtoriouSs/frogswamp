@@ -19,6 +19,7 @@ import json
 import logging
 import os
 import queue
+import re
 import select
 import socket
 import subprocess
@@ -45,15 +46,46 @@ MAX_ATTACHMENTS = 1
 MAX_ATTACHMENT_BASE64 = 14 * 1024 * 1024
 # one attachment plus the JSON around it
 MAX_BODY = 16 * 1024 * 1024
+# by BackendError.kind; only "unavailable" may say that Claude is unavailable
 ERROR_SPEECH = {
-    "ru": "Claude сейчас недоступен",
-    "en": "Claude is not available right now",
+    # the request to Claude itself failed: overloaded, no internet, a bad token
+    "unavailable": {
+        "ru": "Claude сейчас недоступен",
+        "en": "Claude is not available right now",
+    },
+    "limit": {
+        "ru": "Лимит запросов к Claude исчерпан, попробуй позже.",
+        "en": "The Claude usage limit is reached, try again later.",
+    },
+    # tools may have run before the time was up
+    "timeout": {
+        "ru": "Не успел ответить вовремя. Если просил что-то сделать, проверь, сделано ли это.",
+        "en": "I ran out of time. If you asked me to do something, check whether it was done.",
+    },
+    "busy": {
+        "ru": "Ещё занят прошлым запросом, попробуй чуть позже.",
+        "en": "I am still busy with the last request, try again in a moment.",
+    },
+    "empty": {
+        "ru": "Ответ получился пустым, спроси ещё раз.",
+        "en": "The answer came out empty, ask me again.",
+    },
+    "broken": {
+        "ru": "В голосовом помощнике произошёл сбой.",
+        "en": "Something went wrong in the voice assistant.",
+    },
 }
 # said after the part that was already spoken
 BROKEN_OFF_SPEECH = {
     "ru": "Ответ оборвался, что-то сломалось.",
     "en": "The answer broke off, something went wrong.",
 }
+OUT_OF_TIME_SPEECH = {
+    "ru": "Дальше не успел, время вышло.",
+    "en": "I ran out of time for the rest.",
+}
+# Claude Code's words when the subscription's limit is used up
+LIMIT_RE = re.compile(r"hit your .*limit|limit reached", re.IGNORECASE)
 # how often a silent stream checks that the client is still there
 TICK_SECONDS = 0.5
 # a waiting process answers at once that it begins; one stuck on its HA connection doesn't
@@ -85,7 +117,11 @@ class Reply(NamedTuple):
 
 
 class BackendError(Exception):
-    pass
+    """`kind` picks the sentence in ERROR_SPEECH"""
+
+    def __init__(self, message, kind="broken"):
+        super().__init__(message)
+        self.kind = kind
 
 
 class NotStarted(BackendError):
@@ -101,8 +137,18 @@ def normalize_language(lang):
     return base if base in LANGUAGES else "en"
 
 
-def error_speech(language):
-    return ERROR_SPEECH[normalize_language(language)]
+def error_speech(kind, language):
+    return ERROR_SPEECH[kind][normalize_language(language)]
+
+
+def result_error_kind(out):
+    """Why a result has no answer. A failed request to Claude has is_error with the subtype "success", its
+    text says what happened; a run that broke by itself has an error_... subtype"""
+    if not out.get("is_error"):
+        return "empty"
+    if LIMIT_RE.search(str(out.get("result") or "")):
+        return "limit"
+    return "unavailable" if out.get("subtype") == "success" else "broken"
 
 
 def clean_label(value, limit):
@@ -341,7 +387,7 @@ class ClaudeCodeBackend:
                 env=env,
             )
         except subprocess.TimeoutExpired:
-            raise BackendError("timeout")
+            raise BackendError("timeout", "timeout")
         if SESSION_LOST in done.stdout or SESSION_LOST in done.stderr:
             raise SessionLost("session lost")
         try:
@@ -354,7 +400,7 @@ class ClaudeCodeBackend:
     def reply_from(out, timing=None, empty_ok=False):
         used = usage.from_result(out)
         if out.get("is_error") or not (out.get("result") or empty_ok):
-            error = BackendError(out.get("subtype") or "error result")
+            error = BackendError(out.get("subtype") or "error result", result_error_kind(out))
             # a failed run used tokens too, usage.Counted records them
             error.usage = used
             raise error
@@ -403,7 +449,7 @@ class ClaudeCodeBackend:
             while True:
                 left = deadline - time.monotonic()
                 if left <= 0:
-                    raise BackendError("timeout")
+                    raise BackendError("timeout", "timeout")
                 if waited and spawn is None and time.monotonic() - started > WAKE_SECONDS:
                     raise NotStarted("no sign of life")
                 if time.monotonic() - last_tick >= TICK_SECONDS:
@@ -515,13 +561,13 @@ def converse(backend, store, req, system_prompt, timeout, debug_log=False, peopl
     def left():
         return timeout - (time.monotonic() - started)
 
-    def fail(error):
-        log.warning("lang=%s ok=False %.1fs error=%s", language, time.monotonic() - started, error)
-        return {"speech": error_speech(language), "ok": False}
+    def fail(error, kind):
+        log.warning("lang=%s ok=False %.1fs kind=%s error=%s", language, time.monotonic() - started, kind, error)
+        return {"speech": error_speech(kind, language), "ok": False}
 
     lock = store.lock(turn.session)
     if not lock.acquire(timeout=max(0, timeout - MIN_RUN_SECONDS)):
-        return fail("busy")
+        return fail("busy", "busy")
     try:
         session_id = store.get(turn.session)
         try:
@@ -533,13 +579,13 @@ def converse(backend, store, req, system_prompt, timeout, debug_log=False, peopl
                 # nothing ran in a lost session, so asking again is safe
                 reply = turn.backend.ask(turn.prompt, turn.system_prompt, None, left(), attachments, turn.deny)
         except BackendError as e:
-            return fail(e)
+            return fail(e, e.kind)
         store.put(turn.session, reply.session_id)
     finally:
         lock.release()
     speech = format_text(reply.text) if req.get("reply") == "text" else sanitize_speech(reply.text)
     if not speech:
-        return fail("empty answer")
+        return fail("empty answer", "empty")
     log.info("lang=%s ok=True %.1fs", language, time.monotonic() - started)
     if debug_log:
         log.info("text=%r speech=%r", req["text"], speech)
@@ -565,9 +611,10 @@ def converse_stream(
             yield {"delta": f" {piece}" if said else piece}
             said.append(piece)
 
-    def fail(error):
-        log.warning("lang=%s ok=False %.1fs error=%s", language, time.monotonic() - started, error)
-        yield from say([BROKEN_OFF_SPEECH[language] if said else error_speech(language)])
+    def fail(error, kind):
+        log.warning("lang=%s ok=False %.1fs kind=%s error=%s", language, time.monotonic() - started, kind, error)
+        broken_off = OUT_OF_TIME_SPEECH if kind == "timeout" else BROKEN_OFF_SPEECH
+        yield from say([broken_off[language] if said else error_speech(kind, language)])
         yield {"done": True, "ok": False}
 
     def finish(reply):
@@ -576,7 +623,7 @@ def converse_stream(
             # no text events, so say the result itself
             yield from say(filter(None, [sanitize_speech(reply.text)]))
         if not said:
-            yield from fail("empty answer")
+            yield from fail("empty answer", "empty")
             return
         log.info("lang=%s ok=True %.1fs%s", language, time.monotonic() - started, timing_note(reply.timing))
         if debug_log:
@@ -603,7 +650,7 @@ def converse_stream(
 
     lock = store.lock(turn.session)
     if not lock.acquire(timeout=max(0, timeout - MIN_RUN_SECONDS)):
-        yield from fail("busy")
+        yield from fail("busy", "busy")
         return
     try:
         try:
@@ -615,7 +662,7 @@ def converse_stream(
                 # nothing ran in a lost session, so asking again is safe
                 yield from run(None)
         except BackendError as e:
-            yield from fail(e)
+            yield from fail(e, e.kind)
     finally:
         lock.release()
 

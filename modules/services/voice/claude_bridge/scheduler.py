@@ -20,6 +20,7 @@ from homeassistant.util import dt as dt_util
 
 from . import jobs as J
 from .const import NOTIFY_IDS, SIGNAL_JOBS, STORE_KEY, STORE_VERSION
+from .lookup_ha import candidates
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -40,6 +41,9 @@ class HassHome:
 
     def exposed(self, entity_id: str) -> bool:
         return self.exists(entity_id) and async_should_expose(self.hass, "conversation", entity_id)
+
+    def candidates(self) -> list[dict]:
+        return candidates(self.hass)
 
     def _area_ids(self, area: str) -> list[str]:
         wanted = area.strip().casefold()
