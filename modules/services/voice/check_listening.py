@@ -95,6 +95,12 @@ async def main():
     assert windows == [15, 5, 10, 5], windows
     assert pauses == [0.7, 2.0, 2.0, 2.0], pauses
 
+    # recording mode waits longer and keeps the pauses, off it changes nothing
+    for state in ("on", "off"):
+        satellite.hass = types.SimpleNamespace(states=types.SimpleNamespace(is_state=lambda _id, wanted, s=state: s == wanted))
+        await satellite.async_accept_pipeline_from_satellite(audio_stream=sound(), wake_word_phrase="Okay Nabu")
+    assert windows[4:] == [15, 15] and pauses[4:] == [2.0, 0.7], (windows, pauses)
+
     await conversation.async_handle_intents(None, None, None)
     await conversation.async_handle_intents(None, None, None, intent_filter=lambda result: True)
 

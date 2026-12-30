@@ -14,6 +14,8 @@
       event: start
   conditions:
     - "{{ states('input_boolean.guests') in ['on', 'off'] and has_value('select.living_room_satellite1_assistant') }}"
+    # recording mode sets it back itself when it ends
+    - "{{ not is_state('input_boolean.voice_recording', 'on') }}"
   actions:
     - action: select.select_option
       target:

@@ -5730,6 +5730,57 @@ views:
                     tap_action:
                       action: fire-dom-event
                       frog_announce: {}
+                  # Voice samples (packages/voice_recording.yaml). The phrase to read shows only while it records
+                  - type: custom:mushroom-template-card
+                    entity: input_boolean.voice_recording
+                    primary: Record voice samples
+                    secondary: >-
+                      {% set done = state_attr('sensor.voice_recorder', 'done') or {} %}{% set total = state_attr('sensor.voice_recorder', 'total') %}
+                      {{ 'Recorder is offline' if not has_value('sensor.voice_recorder') else 'Alexander ' ~ done.owner | default(0) ~ ' of ' ~ total ~ ' · Natallia ' ~ done.partner | default(0) ~ ' of ' ~ total }}
+                    icon: mdi:record-rec
+                    color: "{{ 'red' if is_state(entity, 'on') else 'disabled' }}"
+                    grid_options:
+                      columns: full
+                      rows: 1
+                    tap_action:
+                      action: toggle
+                      confirmation:
+                        text: The Satellite1 answers nobody while it records. Switch?
+                  - type: vertical-stack
+                    visibility:
+                      - condition: state
+                        entity: input_boolean.voice_recording
+                        state: "on"
+                    cards:
+                      - type: entities
+                        entities:
+                          - input_select.voice_recording_person
+                      - type: markdown
+                        content: >-
+                          {% set next = state_attr('sensor.voice_recorder', 'next') %}{% set last = state_attr('sensor.voice_recorder', 'last') %}
+                          {% if not is_state('sensor.voice_recorder', 'recording') %}Starting…
+                          {% elif not next %}## All done, thank you
+                          {% else %}Press the right button (O) on the Satellite1, wait for the sound, then say:
+
+
+                          ## {{ next.text }}
+
+
+                          **{{ next.hint }}**{% endif %}
+
+
+                          {% if last %}{{ '⚠️ Not saved: ' ~ last.problem ~ '. Once more, please' if last.problem else '✅ Saved, ' ~ last.seconds ~ ' s' }}{% endif %}
+                      - type: custom:mushroom-template-card
+                        primary: Again
+                        secondary: Delete the sample just saved and repeat its phrase
+                        icon: mdi:undo
+                        color: blue
+                        grid_options:
+                          columns: full
+                          rows: 1
+                        tap_action:
+                          action: perform-action
+                          perform_action: script.voice_recording_again
                   - type: heading
                     heading: Automations
                     heading_style: subtitle

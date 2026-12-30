@@ -1,0 +1,61 @@
+# Recording mode for voice samples: who is speaking, whispering and the wake word "Клод Саныч". The samples stay on the
+# server (modules/services/voice/recorder). While it is on, the Satellite1 uses the "Recording" pipeline, made in the UI,
+# whose speech-to-text only saves the sound: no command runs. Off, nothing of the assistant is touched
+input_boolean:
+  # Off after a restart, so a forgotten one doesn't come back
+  voice_recording:
+    name: Record voice samples
+    icon: mdi:record-rec
+    initial: false
+
+input_select:
+  voice_recording_person:
+    name: Who records
+    icon: mdi:account-voice
+    options:
+      - Alexander
+      - Natallia
+
+rest_command:
+  voice_recorder_start:
+    url: http://127.0.0.1:10302/start
+    method: post
+    content_type: application/json
+    payload: '{"person": "{{ person }}"}'
+    timeout: 5
+  voice_recorder_stop:
+    url: http://127.0.0.1:10302/stop
+    method: post
+    timeout: 5
+  voice_recorder_undo:
+    url: http://127.0.0.1:10302/undo
+    method: post
+    timeout: 5
+
+sensor:
+  - platform: rest
+    resource: http://127.0.0.1:10302/status
+    # read again after each sample (automations/voice_recording.yaml), this only catches its end by itself
+    scan_interval: 60
+    timeout: 5
+    name: Voice recorder
+    unique_id: repo_voice_recorder
+    icon: mdi:record-rec
+    value_template: "{{ 'recording' if value_json.recording else 'off' }}"
+    json_attributes:
+      - person
+      - total
+      - done
+      - next
+      - last
+
+script:
+  # The card's "Again" button
+  voice_recording_again:
+    alias: "Voice samples: record the last one again"
+    icon: mdi:undo
+    sequence:
+      - action: rest_command.voice_recorder_undo
+      - action: homeassistant.update_entity
+        target:
+          entity_id: sensor.voice_recorder

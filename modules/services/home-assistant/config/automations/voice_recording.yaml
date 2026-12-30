@@ -1,0 +1,86 @@
+# Recording mode for voice samples (packages/voice_recording.yaml)
+- id: repo_voice_recording_mode
+  alias: "Voice samples: recording mode"
+  description: Puts the Satellite1 on the Recording pipeline and back
+  mode: queued
+  triggers:
+    - trigger: state
+      entity_id: input_boolean.voice_recording
+      to: ["on", "off"]
+      # its first state after a restart isn't a switch
+      not_from: [unavailable, unknown]
+    - trigger: state
+      entity_id: input_select.voice_recording_person
+      not_from: [unavailable, unknown]
+  variables:
+    satellite: select.living_room_satellite1_assistant
+  actions:
+    - choose:
+        - conditions: "{{ is_state('input_boolean.voice_recording', 'on') }}"
+          sequence:
+            - action: rest_command.voice_recorder_start
+              continue_on_error: true
+              data:
+                person: "{{ 'partner' if is_state('input_select.voice_recording_person', 'Natallia') else 'owner' }}"
+              response_variable: started
+            - if: "{{ (started | default({}, true)).status | default(0) == 200 and 'Recording' in (state_attr(satellite, 'options') or []) }}"
+              then:
+                - action: select.select_option
+                  target:
+                    entity_id: "{{ satellite }}"
+                  data:
+                    option: Recording
+              else:
+                - action: input_boolean.turn_off
+                  target:
+                    entity_id: input_boolean.voice_recording
+        - conditions: "{{ trigger.entity_id == 'input_boolean.voice_recording' }}"
+          sequence:
+            # the assistant comes back first, whatever the recorder says
+            - if: "{{ is_state(satellite, 'Recording') }}"
+              then:
+                - action: select.select_option
+                  target:
+                    entity_id: "{{ satellite }}"
+                  data:
+                    option: "{{ 'Assistant' if is_state('input_boolean.guests', 'on') else 'preferred' }}"
+            - action: rest_command.voice_recorder_stop
+              continue_on_error: true
+    - action: homeassistant.update_entity
+      target:
+        entity_id: sensor.voice_recorder
+
+- id: repo_voice_recording_progress
+  alias: "Voice samples: next phrase after a sample"
+  mode: restart
+  triggers:
+    - trigger: state
+      entity_id: assist_satellite.living_room_satellite1
+      from: listening
+  conditions:
+    - "{{ is_state('input_boolean.voice_recording', 'on') }}"
+  actions:
+    - delay: "00:00:01"
+    - action: homeassistant.update_entity
+      target:
+        entity_id: sensor.voice_recorder
+
+# The recorder stops after 15 min without a sample or when it restarts, the Satellite1 then goes back to the assistant
+- id: repo_voice_recording_end
+  alias: "Voice samples: recording ended"
+  mode: single
+  triggers:
+    - trigger: state
+      entity_id: sensor.voice_recorder
+      from: recording
+    # it never started or is down
+    - trigger: state
+      entity_id: input_boolean.voice_recording
+      to: "on"
+      for: "00:16:00"
+  conditions:
+    - "{{ is_state('input_boolean.voice_recording', 'on') and not is_state('sensor.voice_recorder', 'recording') }}"
+  actions:
+    - action: input_boolean.turn_off
+      target:
+        entity_id: input_boolean.voice_recording

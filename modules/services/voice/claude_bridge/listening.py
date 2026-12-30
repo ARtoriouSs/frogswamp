@@ -11,6 +11,8 @@ AFTER_REPLY = 5
 AFTER_QUESTION = 10
 # a pause this long ends what the speaker says; right after the wake word HA's own 0.7 s stays
 PAUSE = 2.0
+# recording voice samples: time to read the phrase, and pauses inside it are kept
+RECORDING = 15
 # the Satellite1 opens the microphone this soon after an answer by itself, a wake word takes longer
 AT_ONCE = 0.25
 # a TV that keeps "answering" must not talk to Claude forever; the wake word starts the count again

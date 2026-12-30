@@ -68,6 +68,14 @@ pkgs.testers.runNixOSTest {
     assert "voice-agent/work\n" in calls, calls
     assert "skills ->" in calls, calls
 
+    # the sample recorder: off after a start, samples closed to others, ports only on localhost
+    server.wait_for_unit("voice-recorder.service")
+    server.wait_for_open_port(10301, "127.0.0.1")
+    recorder = json.loads(server.succeed("curl -sf http://127.0.0.1:10302/status"))
+    assert not recorder["recording"] and recorder["done"] == {"owner": 0} and recorder["total"] == 57, recorder
+    assert server.succeed("stat -L -c %a /var/lib/private/voice-samples").strip() == "700"
+    server.fail("ss -ltnH | grep -E '(0.0.0.0|\\[::\\]|\\*):1030[12]'")
+
     # a follow-up resumes the session, even from another HA conversation
     ask("и ещё", conv="c2")
     assert "--resume s1" in server.succeed("tail -n 20 /var/lib/voice-agent/claude-calls")

@@ -12,6 +12,8 @@ let
   # (HA's container) can open it
   socketDir = "/run/voice-agent";
   sileroPort = 10202;
+  recorderPort = 10301;
+  recorderHttpPort = 10302;
 
   claudeSettings = pkgs.writeText "claude-settings.json" (
     builtins.toJSON {
@@ -131,6 +133,13 @@ let
     fileset = lib.fileset.difference ./silero (
       lib.fileset.fileFilter (file: lib.hasPrefix "test_" file.name) ./silero
     );
+  };
+  recorderSource = lib.fileset.toSource {
+    root = ./recorder;
+    fileset = lib.fileset.unions [
+      ./recorder/recorder.py
+      ./recorder/phrases.json
+    ];
   };
   sileroModel = pkgs.fetchurl {
     url = "https://models.silero.ai/models/tts/ru/v5_6_ru.pt";
@@ -298,6 +307,74 @@ in
           UMask = "0077";
           InaccessiblePaths = [
             "-/var/lib"
+            "-/run/secrets"
+            "-/run/credentials"
+            "-/etc/nixos"
+          ];
+        };
+      };
+
+      # Voice samples of the household, only on this server: not in the backup (its paths are listed one by one)
+      voice-recorder = {
+        description = "Voice samples from the Satellite1, only in recording mode";
+        wantedBy = [ "multi-user.target" ];
+        serviceConfig = {
+          ExecStart = lib.escapeShellArgs (
+            [
+              "${pkgs.python3.withPackages (ps: [ ps.wyoming ])}/bin/python3"
+              "${recorderSource}/recorder.py"
+              "--uri"
+              "tcp://127.0.0.1:${toString recorderPort}"
+              "--http-port"
+              (toString recorderHttpPort)
+              "--folder"
+              "/var/lib/voice-samples"
+              "--phrases"
+              "${recorderSource}/phrases.json"
+            ]
+            ++ lib.concatMap (person: [
+              "--person"
+              person
+            ]) (lib.attrNames config.frogswamp.people)
+          );
+          Restart = "on-failure";
+          DynamicUser = true;
+          StateDirectory = "voice-samples";
+          StateDirectoryMode = "0700";
+          MemoryMax = "256M";
+          IPAddressAllow = "localhost";
+          IPAddressDeny = "any";
+          RestrictAddressFamilies = [
+            "AF_INET"
+            "AF_INET6"
+            "AF_UNIX"
+          ];
+          ProtectSystem = "strict";
+          ProtectHome = true;
+          PrivateTmp = true;
+          PrivateDevices = true;
+          NoNewPrivileges = true;
+          ProtectProc = "invisible";
+          ProtectKernelTunables = true;
+          ProtectKernelModules = true;
+          ProtectKernelLogs = true;
+          ProtectControlGroups = true;
+          ProtectClock = true;
+          ProtectHostname = true;
+          RestrictNamespaces = true;
+          RestrictRealtime = true;
+          RestrictSUIDSGID = true;
+          LockPersonality = true;
+          SystemCallArchitectures = "native";
+          SystemCallFilter = [
+            "@system-service"
+            "~@privileged"
+          ];
+          CapabilityBoundingSet = "";
+          UMask = "0077";
+          InaccessiblePaths = [
+            "-/var/lib/home-assistant"
+            "-/var/lib/voice-agent"
             "-/run/secrets"
             "-/run/credentials"
             "-/etc/nixos"

@@ -11,7 +11,7 @@ from homeassistant.components import conversation
 from homeassistant.components.assist_pipeline import PipelineEventType, default_pipeline
 from homeassistant.components.assist_satellite import AssistSatelliteEntity
 
-from .listening import PAUSE, FollowUps, Hearing, needs_claude
+from .listening import PAUSE, RECORDING, FollowUps, Hearing, needs_claude
 
 _LOGGER = logging.getLogger(__name__)
 # HA logs only warnings by default; one line per listening is wanted
@@ -20,6 +20,10 @@ _LOGGER.setLevel(logging.INFO)
 HEARING: contextvars.ContextVar[Hearing | None] = contextvars.ContextVar("claude_bridge_hearing", default=None)
 # the firmware shows no error light for this code; silence after an answer is not an error
 QUIET_CODE = "duplicate_wake_up_detected"
+
+
+# on while voice samples are recorded (home-assistant/config/packages/voice_recording.yaml)
+RECORDING_MODE = "input_boolean.voice_recording"
 
 
 def install() -> None:
@@ -73,7 +77,11 @@ def _accept(original):
     async def accept(self, audio_stream, *args, **kwargs):
         # also reads it when HA passes it by position: (audio_stream, start_stage, end_stage, wake_word_phrase)
         wake_word = kwargs.get("wake_word_phrase") or (args[2] if len(args) > 2 else None)
-        hearing = Hearing(_follow_ups(self).started(wake_word))
+        window = _follow_ups(self).started(wake_word)
+        hass = getattr(self, "hass", None)
+        if hass is not None and hass.states.is_state(RECORDING_MODE, "on"):
+            window = RECORDING
+        hearing = Hearing(window)
 
         async def listened():
             async for chunk in audio_stream:

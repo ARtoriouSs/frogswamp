@@ -27,5 +27,8 @@ pkgs.runCommand "test-voice-bridge-unit"
     # Silero's server and text prep, with a fake engine instead of the model
     cp ${../modules/services/voice/silero}/*.py .
     python -m pytest -q -p no:cacheprovider test_ru_text.py test_silero_wyoming.py
+    # the voice sample recorder
+    cp ${../modules/services/voice/recorder}/{recorder.py,test_recorder.py,phrases.json} .
+    python -m pytest -q -p no:cacheprovider test_recorder.py
     touch $out
   ''

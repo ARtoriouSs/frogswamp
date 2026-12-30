@@ -5,6 +5,7 @@ Talk to the home in Russian (English names inside Russian speech work too). Spee
 | Part | Where | What it does |
 |---|---|---|
 | Whisper (STT) | `127.0.0.1:10300` | Speech → text. `auto` model: GigaAM for Russian. The Telegram bot uses it too, for voice messages |
+| `voice-recorder` | `127.0.0.1:10301`, HTTP `10302` | Saves voice samples in recording mode only, see *Voice samples* |
 | Silero (TTS) | `127.0.0.1:10202`, `wyoming-silero` | Text → speech, voice aidar. Model `v5_6_ru` (CC BY-NC, home use only) |
 | Local phrases | `home-assistant/config/custom_sentences/{ru,en}/voice.yaml` | Blinds, curtains, heating, room temperature without Claude (English ones only for typed Assist) |
 | `claude_bridge` | HA custom integration (conversation entity *Claude*) | Hands the text and the turns HA handled itself to the bridge |
@@ -112,6 +113,16 @@ One named blind ("открой левые жалюзи", "open the left blind") 
 - The end of speech is found twice: by HA's speech detector (0.7 s after the wake word, 2 s in a reply) and by loudness (2 s of quiet), because the detector once missed the end and listened for 15 s.
 - «Через час напомни …» goes to Claude's voice jobs. HA's own phrase would run «напомни …» as a command an hour later, with nobody to hear the answer.
 - Each listening leaves one line of numbers in HA's log (`listened=… speech=… peak=… clipped=…`), no sound and no words. Gain doesn't help recognition: speech 44 dB quieter was recognised as well (tested 2026-12-29).
+
+## Voice samples
+
+For telling voices apart, noticing a whisper and the wake word "Клод Саныч" (stage 2, not built yet): **Record voice samples** in the Assistant fold of the Light & media tab.
+
+- `voice-recorder` (`recorder/recorder.py`): a speech-to-text server on `127.0.0.1:10301` that recognises nothing. It saves the sound and answers with an empty text, so no command runs. HTTP on `127.0.0.1:10302`: `/status`, `/start`, `/stop`, `/undo`.
+- It saves only in recording mode, which ends after 15 minutes without a sample and after a restart of HA or the service.
+- Recording mode puts the Satellite1 on the **Recording** pipeline (made in the UI: speech-to-text `voice-recorder`, no speech) and back (`home-assistant/config/packages/voice_recording.yaml`, `automations/voice_recording.yaml`). Off, the recorder isn't in the assistant's way at all.
+- 57 samples per person (`recorder/phrases.json`): 30 normal phrases, 15 whispered, 12 with the wake word 5 times. Too short, too quiet or clipped ones are asked again.
+- They are in `/var/lib/private/voice-samples/<owner|partner>/`, readable by root and the service only, never in the repo, a cloud or the backup. Delete them with `rm` there.
 
 ## Jobs, timers and reminders
 
