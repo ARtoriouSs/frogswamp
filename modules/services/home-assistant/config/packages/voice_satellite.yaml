@@ -30,3 +30,81 @@ sensor:
     json_attributes:
       - html_url
       - published_at
+
+script:
+  # The Announce card on the Light & media tab (www/announce-dialog.js). Later ones are voice jobs: they survive a
+  # restart and are listed under Voice jobs. Not exposed to Assist, Claude has its own jobs
+  announce:
+    alias: "Satellite1: announce"
+    icon: mdi:bullhorn
+    mode: parallel
+    fields:
+      message:
+        required: true
+        selector:
+          text:
+            multiline: true
+      at:
+        description: The time, HH:MM, tomorrow when it has passed today. Leave out for now or a delay
+        example: "18:30"
+        selector:
+          text:
+      in_min:
+        description: The delay in minutes. Leave out for now or a time
+        selector:
+          number:
+            min: 1
+            max: 1440
+    variables:
+      time: "{{ at | default('', true) | string }}"
+      delay_min: "{{ in_min | default(0, true) | int(0) }}"
+      problem: >-
+        {% if time | length > 0 and delay_min > 0 %}Pick a time or a delay, not both
+        {% elif message | string | trim | length == 0 %}There is no text
+        {% elif time | length > 0 and not time is match('^([01][0-9]|2[0-3]):[0-5][0-9]$') %}The time must be HH:MM
+        {% elif not 0 <= delay_min <= 1440 %}The delay is 1 minute to 24 hours
+        {% elif is_state('input_boolean.notifications_muted', 'on') or is_state('input_boolean.notifications_satellite_muted', 'on') %}Announcements are muted on the Notifications tab
+        {% elif time | length == 0 and delay_min == 0 and states('assist_satellite.living_room_satellite1') in ['unavailable', 'unknown'] %}The Satellite1 is offline
+        {% endif %}
+    sequence:
+      - if: "{{ problem | trim | length > 0 }}"
+        then:
+          - variables:
+              answer:
+                error: "{{ problem | trim }}"
+          - stop: Not announced
+            response_variable: answer
+      - if: "{{ time | length == 0 and delay_min == 0 }}"
+        then:
+          # not waited for: it queues after a notification being said
+          - action: script.turn_on
+            target:
+              entity_id: script.notification_say
+            data:
+              variables:
+                title: ""
+                message: "{{ message }}"
+          - variables:
+              answer:
+                result: Announcing now
+          - stop: Announced
+            response_variable: answer
+      - variables:
+          due: >-
+            {% if delay_min > 0 %}{{ (now() + timedelta(minutes=delay_min)).isoformat() }}
+            {% else %}{% set today = today_at(time) %}{{ (today if today > now() else today + timedelta(days=1)).isoformat() }}{% endif %}
+      - action: claude_bridge.add_job
+        data:
+          # half an hour late at most, when HA was down at the time
+          job: >-
+            {{ {'title': 'Объявление: ' ~ (message | string | replace('\n', ' ') | truncate(60)),
+                'run_when': [{'type': 'time', 'at': due | trim}],
+                'do': [{'type': 'announce', 'message': message | string}],
+                'expires_in_min': ((as_datetime(due | trim) - now()).total_seconds() / 60) | round(0, 'ceil') | int + 30} | to_json }}
+        response_variable: job
+      - variables:
+          answer: >-
+            {% if job.error is defined %}{{ {'error': job.error} }}
+            {% else %}{% set moment = as_local(as_datetime(due | trim)) %}{{ {'result': 'Will announce at ' ~ moment.strftime('%H:%M') ~ (' tomorrow' if moment.date() != now().date() else '')} }}{% endif %}
+      - stop: Scheduled
+        response_variable: answer

@@ -127,6 +127,7 @@ One-shot "do X when Y" by voice: "когда я вернусь, включи т�
 - "Поставь таймер на 10 минут" said to the Satellite1 is not a job but HA's own timer: it rings there until "stop" or a button, and is lost when HA restarts. The same goes for "выключи телевизор через 30 минут". Other timers and reminders said there are jobs that push and are said aloud. On the phone and the dashboard timers are still jobs
 - Claude uses three scripts in `home-assistant/config/packages/voice_jobs.yaml`: *Add voice job*, *Voice jobs* (read only), *Cancel voice job*. They have to be exposed to Assist once, with aliases (Добавить задание, Задания, Отменить задание)
 - `sensor.voice_jobs`: active job count; attributes `jobs`, `recent`, `leases`. The Schedule tab shows them, with a tap to cancel
+- The **Announce** card (Assistant fold, Light & media tab, not on the Guest view) says a text on the Satellite1: now, at a time or after a delay up to 24 h (`script.announce` in `home-assistant/config/packages/voice_satellite.yaml`, dialog in `www/announce-dialog.js`). Later ones are voice jobs, so they are listed here and count toward the 10
 
 ## Coffee
 

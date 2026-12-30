@@ -1675,7 +1675,7 @@ script:
         target:
           entity_id: assist_satellite.living_room_satellite1
         data:
-          message: "{{ (title ~ '. ' ~ message) | replace('\n', '. ') | truncate(300, false, '') }}"
+          message: "{{ ([title, message] | select | join('. ')) | replace('\n', '. ') | truncate(300, false, '') }}"
 
   # A cube or tree sign set to "while event runs": it plays until none of the ongoing entities is in its state,
   # an hour at most. The cube's show starts again every minute, so another event on the cube doesn't end it

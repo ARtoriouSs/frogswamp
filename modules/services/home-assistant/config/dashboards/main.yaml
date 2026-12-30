@@ -3224,7 +3224,7 @@ views:
                 cards:
                   # Which sensors make each room's temperature: one gives its value, more their average, then the
                   # adjustment is added. Every automation uses it (packages/room_temperature.yaml). A room lists the
-                  # temperature sensors of its area, the thermostats also go to the bathrooms and the hall, the master one to the bedroom.
+                  # temperature sensors of its area, the thermostats also go to the bathrooms, the master one to the bedroom, the guest one to the hall.
                   # The "?" says how the radiator valves use the picks (automations/radiator_valves.yaml)
                   - type: custom:frog-room-sensors
                     grid_options:
@@ -3256,7 +3256,7 @@ views:
                       - room: hall
                         name: Hall
                         area: hall
-                        extra: *thermostats
+                        extra: [climate.thermostat_guest_local]
           - type: custom:expander-card
             storage-id: climate_device_temperature_calibration
             expanded: false
@@ -5718,6 +5718,18 @@ views:
                       action: assist
                       pipeline_id: 01m5zm9azpze6aa3t4z44wmh41
                       start_listening: false
+                  # A text to say now, at a time or after a delay (www/announce-dialog.js). Not on the Guest view
+                  - type: custom:mushroom-template-card
+                    primary: Announce
+                    secondary: Say a text on the Satellite1, now or later
+                    icon: mdi:bullhorn
+                    color: blue
+                    grid_options:
+                      columns: full
+                      rows: 1
+                    tap_action:
+                      action: fire-dom-event
+                      frog_announce: {}
                   - type: heading
                     heading: Automations
                     heading_style: subtitle
