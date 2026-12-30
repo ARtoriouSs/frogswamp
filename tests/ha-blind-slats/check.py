@@ -162,6 +162,71 @@ def test_short_unavailable_keeps_state():
     assert (s["angle"], s["known"]) == (9, True)
 
 
+def set_position(target, pos_, ts):
+    return {"kind": "set_position", "target": target, "pos": pos_, "ts": ts}
+
+
+def test_ha_move_stopped_part_way_keeps_its_direction():
+    s = run(known_at(18, "open", pos_=100), set_position(0, 100, 0.0), ev("stop", 20.0, 0), pos(50, 20.2))
+    assert (s["angle"], s["last_dir"], s["pos"]) == (0, "close", 50)
+    s = run(known_at(0, "close", pos_=0), set_position(100, 0, 0.0), ev("stop", 20.0, 100), pos(50, 20.2))
+    assert (s["angle"], s["last_dir"], s["pos"]) == (18, "open", 50)
+
+
+def test_ha_move_that_jumps_to_its_target_then_stops_part_way():
+    # The motor reports the target at once, the real position only at the stop
+    s = run(known_at(18, "open", pos_=100), set_position(0, 100, 0.0), pos(0, 0.5), ev("stop", 20.0, 0), pos(50, 20.2))
+    assert (s["angle"], s["pos"]) == (0, 50)
+
+
+def test_remote_press_that_stops_an_ha_move_counts():
+    s = run(known_at(18, "open", pos_=100), set_position(0, 100, 0.0), ev("open", 20.0, 0), ev("stop", 20.1, 0),
+            pos(50, 20.2))
+    assert (s["angle"], s["last_dir"]) == (1, "open")
+
+
+def test_remote_press_that_stops_remote_travel_counts():
+    s = run(known_at(18, "open", pos_=100), ev("close", 0.0, 100), {"kind": "settle", "ts": 3.0},
+            ev("open", 20.0, 100), ev("stop", 20.1, 100), pos(50, 20.2))
+    assert (s["angle"], s["last_dir"]) == (1, "open")
+
+
+def test_remote_long_press_with_its_late_report():
+    # The door blind on 29.12 02:44: two presses, travel up for 42 s, the position 0.1 s after the stop
+    s = run(known_at(0, "close", pos_=0), ev("open", 14.83, 0), ev("stop", 15.40, 0), ev("open", 15.76, 0),
+            ev("stop", 15.87, 0), ev("open", 16.25, 0), {"kind": "settle", "ts": 19.26}, ev("stop", 58.10, 0),
+            pos(100, 58.20))
+    assert (s["angle"], s["last_dir"], s["pos"]) == (18, "open", 100)
+
+
+def test_unreported_ha_stop_shows_up_with_a_later_remote_press():
+    s = run(known_at(18, "open", pos_=100), set_position(0, 100, 0.0), ev("open", 300.0, 0), pos(50, 300.05),
+            ev("stop", 300.1, 50))
+    assert (s["angle"], s["last_dir"], s["pos"]) == (1, "open", 50)
+
+
+def test_travel_with_missed_commands_after_an_ha_move_still_counts():
+    s = run(known_at(18, "open", pos_=100), set_position(0, 100, 0.0), pos(0, 7.0), pos(60, 300.0))
+    assert (s["angle"], s["last_dir"]) == (18, "open")
+
+
+def test_long_unavailable_forgets_an_open_command():
+    s = run(known_at(9, "open", pos_=0), ev("close", 0.0, 0), {"kind": "unavailable", "ts": 1.0},
+            {"kind": "available", "ts": 101.0}, *presses("open", 1, start=200.0))
+    assert not s["known"]
+
+
+def test_ha_position_100_at_100_turns_slats_up():
+    s = run(known_at(18, "open", pos_=100), set_position(100, 100, 0.0))
+    assert (s["angle"], s["last_dir"]) == (18, "open")
+
+
+def test_ha_move_replaces_an_open_remote_command():
+    # A remote press whose stop got lost, then HA's move: the press's settle must not count as travel
+    s = run(known_at(9, "open", pos_=0), ev("close", 0.0, 0), set_position(100, 0, 0.5), {"kind": "settle", "ts": 3.0})
+    assert (s["angle"], s["last_dir"]) == (18, "open")
+
+
 def slats_to(state, target, **kwargs):
     return json.loads(str(macros.slats_to(state, target, **kwargs)))
 

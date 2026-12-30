@@ -23,6 +23,12 @@
 {%- set DOWN_LIMIT = 3 -%}
 {%- set AWAY_LIMIT = 60 -%}
 {%- set MAX_PRESSES = 40 -%}
+{#- A run takes 3 s for the slats to turn, then 0.47 s per percent; the spare covers a late report -#}
+{%- set RUN_START = 3 -%}
+{%- set RUN_PER_PERCENT = 0.47 -%}
+{%- set RUN_SPARE = 5 -%}
+{#- The position can come this long after the command that explains it -#}
+{%- set REPORT_GRACE = 3 -%}
 {#- How far from a target angle still counts as there: exact -#}
 {%- set ANGLE_TOLERANCE = 0 -%}
 {#- A position 0 command on a lowered blind shuts its slats at 0 in one go (about 3 s), counted as 3 presses -#}
@@ -50,6 +56,14 @@
 {{- 1 + ((SLAT_RANGE - _slack_step(tilt) | float) / full) | round(0, 'ceil') | int -}}
 {%- endmacro -%}
 
+{%- macro _run_end(ts, distance) -%}{{- ts + RUN_START + distance * RUN_PER_PERCENT + RUN_SPARE -}}{%- endmacro -%}
+
+{#- Travel by the motor's own command, from the remote or HA: how far it goes isn't known -#}
+{%- macro _command_travel(ns) -%}
+  {%- set _ = _travel(ns, ns.cmd) -%}
+  {%- set ns.run_end = _run_end(ns.cmd_ts, 100) | float -%}
+{%- endmacro -%}
+
 {%- macro _press(ns, dir) -%}
   {%- set tilt = ns.tilt if ns.tilt else STEP_SETTING -%}
   {%- set step = (_full_step(tilt) if dir == ns.last_dir else _slack_step(tilt)) | float -%}
@@ -74,13 +88,13 @@
 
 {%- macro _state(ns) -%}
 {{- {'angle': ns.angle, 'last_dir': ns.last_dir, 'known': ns.known, 'pos': ns.pos, 'cmd': ns.cmd,
-     'cmd_ts': ns.cmd_ts, 'cmd_pos': ns.cmd_pos, 'run_dir': ns.run_dir, 'run_len': ns.run_len,
+     'cmd_ts': ns.cmd_ts, 'run_end': ns.run_end, 'run_dir': ns.run_dir, 'run_len': ns.run_len,
      'away_ts': ns.away_ts, 'tilt': ns.tilt} | to_json -}}
 {%- endmacro -%}
 
 {%- macro slats_next(state, input) -%}
 {%- set ns = namespace(angle=state.get('angle'), last_dir=state.get('last_dir'), known=state.get('known', false),
-    pos=state.get('pos'), cmd=state.get('cmd'), cmd_ts=state.get('cmd_ts'), cmd_pos=state.get('cmd_pos'),
+    pos=state.get('pos'), cmd=state.get('cmd'), cmd_ts=state.get('cmd_ts'), run_end=state.get('run_end'),
     run_dir=state.get('run_dir'), run_len=state.get('run_len', 0), away_ts=state.get('away_ts'),
     tilt=state.get('tilt', STEP_SETTING)) -%}
 {%- if input.get('tilt') is number and 1 <= input.tilt <= 10 -%}
@@ -99,12 +113,11 @@
       {%- if ts - ns.cmd_ts <= CHAIN_WINDOW -%}
         {%- set _ = _press(ns, ns.cmd) -%}
       {%- else -%}
-        {%- set _ = _travel(ns, ns.cmd) -%}
+        {%- set _ = _command_travel(ns) -%}
       {%- endif -%}
     {%- endif -%}
     {%- set ns.cmd = input.type -%}
     {%- set ns.cmd_ts = ts -%}
-    {%- set ns.cmd_pos = input.get('pos') -%}
   {%- endif -%}
 {%- elif kind == 'event' and input.type == 'stop' -%}
   {%- if ns.cmd -%}
@@ -113,24 +126,34 @@
     {%- if ts - ns.cmd_ts <= STEP_WINDOW -%}
       {%- set _ = _press(ns, ns.cmd) -%}
     {%- else -%}
-      {%- set _ = _travel(ns, ns.cmd) -%}
+      {%- set _ = _command_travel(ns) -%}
     {%- endif -%}
     {%- set ns.cmd = none -%}
   {%- endif -%}
 {%- elif kind == 'settle' -%}
   {%- if ns.cmd and ts - ns.cmd_ts >= STEP_WINDOW -%}
-    {%- set _ = _travel(ns, ns.cmd) -%}
+    {%- set _ = _command_travel(ns) -%}
     {%- set ns.cmd = none -%}
   {%- endif -%}
 {%- elif kind == 'set_position' -%}
-  {#- Down to the current position or lower shuts the slats even on a blind that is already down -#}
-  {%- set _ = _travel(ns, 'close' if input.pos is none or input.target <= input.pos else 'open') -%}
+  {#- Down to the current position or lower shuts the slats even on a blind that is already down, and all the way up
+      turns them up even on a blind that is already there -#}
+  {%- set _ = _travel(ns, 'open' if input.target >= 100 or (input.pos is not none and input.target > input.pos)
+      else 'close') -%}
+  {#- It replaces a command still open from before -#}
+  {%- set ns.cmd = none -%}
+  {%- set distance = (input.target - input.pos) | abs if input.pos is not none else 100 -%}
+  {%- set ns.run_end = _run_end(ts, distance) | float -%}
   {#- The motor may never report this move, so the target stands in for the next report -#}
   {%- set ns.pos = input.target -%}
 {%- elif kind == 'position' -%}
   {#- Fallback for travel whose dp 1 was missed. Each report is compared with the last one, since presses
-      past the end creep about 1 % each -#}
-  {%- if ns.pos is not none and input.pos is not none and (input.pos - ns.pos) | abs > POS_TOLERANCE -%}
+      past the end creep about 1 % each. A report that a command or a run already explains changes nothing: a
+      blind stopped part-way reports a position on the wrong side of the target, and only after the stop -#}
+  {%- set explained = ns.cmd or (ns.run_end is not none and ts < ns.run_end)
+      or (ns.cmd_ts is not none and ts - ns.cmd_ts < REPORT_GRACE) -%}
+  {%- if not explained and ns.pos is not none and input.pos is not none
+         and (input.pos - ns.pos) | abs > POS_TOLERANCE -%}
     {%- set _ = _travel(ns, 'close' if input.pos < ns.pos else 'open') -%}
   {%- endif -%}
   {%- set ns.pos = input.pos -%}
@@ -140,6 +163,7 @@
   {%- if ns.away_ts is not none and ts - ns.away_ts > AWAY_LIMIT -%}
     {%- set ns.known = false -%}
     {%- set ns.angle = none -%}
+    {%- set ns.cmd = none -%}
     {%- set ns.run_dir = none -%}
     {%- set ns.run_len = 0 -%}
   {%- endif -%}
