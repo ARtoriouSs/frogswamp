@@ -3682,6 +3682,11 @@ views:
                     name: Master bathroom fan on
                     states: switch.master_bathroom_fan_relay
                     color: "#84cc16"
+                  # From a fast rise of the humidity (packages/shower.yaml)
+                  - &band_master_bathroom_shower
+                    name: Shower
+                    states: binary_sensor.master_bathroom_shower
+                    color: "#d946ef"
               # Hours each valve was open and each floor and towel heater heated: Day rising from midnight, then per day
               # (Week, Month), week (3 months) or month (Year). Total is all of them added up. Day, Week and Month in the
               # last 31 days count the binary sensors' raw states, the rest the statistics. packages/heating_time.yaml
@@ -3833,6 +3838,8 @@ views:
                 bands:
                   - <<: *band_master_bathroom_fan
                     group: Fan
+                  - <<: *band_master_bathroom_shower
+                    group: Shower
                   - *band_living_room_heating
                   - *band_bedroom_heating
                   - *band_office_heating
@@ -7449,6 +7456,8 @@ views:
 
                       In bed sets bedtime to the time it turns on, from 2 h before the planned time.
 
+                      A shower in the master bathroom that starts between 22:00 and 03:00 sets bedtime to 30 min after its start.
+
                       Cube night, the thermostat screens dim and the night heating follow this bedtime. The floors and the towel heat keep the planned time.
                   - type: grid
                     columns: 2
@@ -7475,7 +7484,7 @@ views:
                         {% set late = ((at - planned).total_seconds() / 60) | round | int %}
                         {% set devices = state_attr('binary_sensor.bedtime_devices_on', 'devices') or [] %}
                         {{ as_local(at).strftime('%H:%M') }}{{ (', %s%d:%02d' % ('+' if late > 0 else '−', (late | abs) // 60, (late | abs) % 60)) if late != 0 else '' }} ·
-                        {% if state_attr(entity, 'early') %}early{% elif state_attr(entity, 'final') %}final{% elif devices %}on: {{ devices | join(', ') }}{% else %}planned{% endif %}
+                        {% if state_attr(entity, 'shower') %}after the shower{% elif state_attr(entity, 'early') %}early{% elif state_attr(entity, 'final') %}final{% elif devices %}on: {{ devices | join(', ') }}{% else %}planned{% endif %}
                       {% endif %}
                     icon: mdi:bed-clock
                     color: "{{ 'deep-purple' if state_attr(entity, 'final') else 'disabled' }}"
@@ -7791,6 +7800,27 @@ views:
                         primary: Satellite1 25 %
                         secondary: "{{ 'On · bedtime to wakeup' if is_state(entity, 'on') else 'Off' }}"
                         icon: mdi:speaker
+                      - type: custom:frog-hint-card
+                        hint: |-
+                          A shower in the master bathroom that starts between 22:00 and 03:00 moves tonight's bedtime to 30 min after its start, sooner or later than planned. Without a shower the usual bedtime stays.
+
+                          A shower is a rise of the humidity by more than 5 points within 5 min.
+
+                          When that is sooner than planned, the night floors and towel heat start at once. Cube night, the thermostat screens dim and the night heating follow the new bedtime.
+
+                          Not on Vacation, and not once In bed is on.
+                        card:
+                          <<: *sched_toggle_base
+                          color: *toggle_color
+                          tap_action: *toggle_tap_action
+                          vertical: false
+                          grid_options: *sched_small_grid_options
+                          hold_action: *toggle_hold_action
+                          type: *toggle_type
+                          entity: automation.bedtime_by_shower
+                          primary: Before bed by shower
+                          secondary: "{{ 'On · 30 min after it' if is_state(entity, 'on') else 'Off' }}"
+                          icon: mdi:shower-head
           - type: custom:expander-card
             storage-id: schedules_heating
             expanded: false

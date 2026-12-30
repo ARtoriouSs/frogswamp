@@ -46,3 +46,23 @@
         - action: script.thermostat_backlight_set
           data:
             level: night
+
+# A shower in the master bathroom (packages/shower.yaml) that starts from 22:00 to 03:00 moves tonight's bedtime to 30 min
+# after its start. sensor.actual_bedtime does it on this event, but not on Vacation or with In bed on
+- id: repo_bedtime_by_shower
+  alias: "Bedtime: by shower"
+  description: Bedtime 30 min after a shower that starts between 22:00 and 03:00
+  mode: queued
+  triggers:
+    - trigger: state
+      entity_id: binary_sensor.master_bathroom_shower
+      from: "off"
+      to: "on"
+  conditions:
+    - >-
+      {% set since = as_datetime(state_attr('binary_sensor.master_bathroom_shower', 'since'), none) %}
+      {{ since is not none and (as_local(since).hour >= 22 or as_local(since).hour < 3) }}
+  actions:
+    - event: frogswamp_bedtime_shower
+      event_data:
+        since: "{{ state_attr('binary_sensor.master_bathroom_shower', 'since') }}"

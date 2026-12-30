@@ -192,6 +192,9 @@ template:
   # It also comes early: when the devices have been off for 10 min, from 2 h before the planned time, it is now
   # (early, automations/bedtime.yaml starts the night heat at once). Only with someone home, and the 10 min count
   # from when someone came back: devices off in an empty home don't mean anyone went to bed.
+  # A shower in the master bathroom that starts from 22:00 to 03:00 sets it to 30 min after its start, sooner or later than
+  # it was, and final (automation "Bedtime: by shower"; the last shower counts, none while In bed is on). Sooner than
+  # planned counts as early, so the night heat starts at once
   # On Vacation none of this: it stays at the planned time and is final there, and so it goes to the history
   # A new night (next_bedtime moves on at noon) or a changed plan starts again from the planned time.
   # Cube night, the screens dim and the night heating follow it (custom_templates/timings.jinja)
@@ -211,6 +214,9 @@ template:
         entity_id: input_boolean.in_bed
         from: "off"
         to: "on"
+      - trigger: event
+        id: shower
+        event_type: frogswamp_bedtime_shower
       - trigger: state
         id: early
         entity_id: binary_sensor.bedtime_devices_on
@@ -242,7 +248,8 @@ template:
               {{ {'at': old.isoformat() if old else none,
                   'planned': state_attr('sensor.actual_bedtime', 'planned'),
                   'final': state_attr('sensor.actual_bedtime', 'final') == true,
-                  'early': state_attr('sensor.actual_bedtime', 'early') == true} }}
+                  'early': state_attr('sensor.actual_bedtime', 'early') == true,
+                  'shower': state_attr('sensor.actual_bedtime', 'shower') == true} }}
             {% else %}
               {% set planned = as_local(planned) %}
               {% set night = (planned - timedelta(hours=12)).date() %}
@@ -250,7 +257,8 @@ template:
               {% set same = old is not none and state_attr('sensor.actual_bedtime', 'planned') == planned.isoformat() %}
               {% set ns = namespace(at=as_local(old) if same else planned,
                                     final=same and state_attr('sensor.actual_bedtime', 'final') == true,
-                                    early=same and state_attr('sensor.actual_bedtime', 'early') == true) %}
+                                    early=same and state_attr('sensor.actual_bedtime', 'early') == true,
+                                    shower=same and state_attr('sensor.actual_bedtime', 'shower') == true) %}
               {% set vacation = is_state('input_boolean.vacation', 'on') %}
               {% if vacation and not ns.final %}{% set ns.at = planned %}{% endif %}
               {% set off_since = [states.binary_sensor.bedtime_devices_on.last_changed,
@@ -260,6 +268,16 @@ template:
               {% if trigger.id == 'in_bed' and not vacation and planned - timedelta(hours=2) <= now() and now() <= latest %}
                 {% set ns.at = now().replace(microsecond=0) %}
                 {% set ns.final = true %}
+                {% set ns.shower = false %}
+              {% elif trigger.id == 'shower' %}
+                {% set since = trigger.event.data.get('since') %}
+                {% if since is number and not vacation and is_state('input_boolean.in_bed', 'off') %}
+                  {% set ns.at = [as_local(as_datetime(since)).replace(microsecond=0) + timedelta(minutes=30), now().replace(microsecond=0)] | max %}
+                  {% set ns.final = true %}
+                  {# Once early it stays so: the night heat has run and its schedules must not run again #}
+                  {% set ns.early = ns.early or ns.at < planned %}
+                  {% set ns.shower = true %}
+                {% endif %}
               {% elif trigger.id == 'early' and not vacation and not ns.final and planned - timedelta(hours=2) <= now() and now() < planned
                       and off_since is not none and off_since <= now() - timedelta(minutes=10) + timedelta(seconds=5) %}
                 {% set ns.at = now().replace(microsecond=0) %}
@@ -277,7 +295,7 @@ template:
                   {% set ns.final = true %}
                 {% endif %}
               {% endif %}
-              {{ {'at': ns.at.isoformat(), 'planned': planned.isoformat(), 'final': ns.final, 'early': ns.early} }}
+              {{ {'at': ns.at.isoformat(), 'planned': planned.isoformat(), 'final': ns.final, 'early': ns.early, 'shower': ns.shower} }}
             {% endif %}
     sensor:
       - name: Actual bedtime
@@ -290,6 +308,7 @@ template:
           planned: "{{ bedtime.planned }}"
           final: "{{ bedtime.final }}"
           early: "{{ bedtime.early }}"
+          shower: "{{ bedtime.shower }}"
 
   # The last 90 nights for the chart on the Schedule tab: n is the evening's date, p the planned bedtime, b the
   # actual one once final, w the first wakeup of the next morning. Short keys keep the attribute small

@@ -1,0 +1,57 @@
+{# Shower in the master bathroom from its humidity (packages/shower.yaml). It starts when the humidity is more than
+   RISE points over its lowest of the last WINDOW seconds, and still is CONFIRM seconds later: a wet hand near the
+   sensor jumps as high and is gone in under a minute. It ends when only LEFT of the rise is left. The last of it dries
+   for 1–2 hours, long after the shower, so the humidity from before isn't waited for. Checked on 10 days of
+   December 2026: 10 showers of 3 to 36 min, 1 jump left out #}
+{%- set RISE = 5 -%}
+{%- set WINDOW = 300 -%}
+{%- set CONFIRM = 60 -%}
+{%- set LEFT = 0.4 -%}
+{%- set LONGEST = 7200 -%}
+
+{#- `input`: ts, and the humidity now, none while the sensor is offline -#}
+{%- macro shower_next(state, input) -%}
+{%- set ts = input.ts -%}
+{%- set humidity = input.humidity -%}
+{%- set ns = namespace(on=state.get('on', false), since=state.get('since'), base=state.get('base'), peak=state.get('peak'),
+    rise_ts=state.get('rise_ts'), samples=state.get('samples') or []) -%}
+{%- if humidity is none -%}
+  {#- What it reads after a gap isn't a rise -#}
+  {%- set ns.samples = [] -%}
+  {%- set ns.rise_ts = none -%}
+{%- else -%}
+  {%- if not ns.samples or ns.samples[-1][1] != humidity -%}
+    {#- The sensor reports changes only, so the last report before the window still counts in it -#}
+    {%- set old = ns.samples | selectattr(0, 'le', ts - WINDOW) | list -%}
+    {%- set ns.samples = old[-1:] + ns.samples | selectattr(0, 'gt', ts - WINDOW) | list + [[ts, humidity]] -%}
+  {%- endif -%}
+  {%- if not ns.on -%}
+    {%- if ns.rise_ts is none -%}
+      {%- set old = ns.samples | selectattr(0, 'le', ts - WINDOW) | list -%}
+      {%- set lowest = (old[-1:] + ns.samples | selectattr(0, 'gt', ts - WINDOW) | list) | map(attribute=1) | min -%}
+      {%- if humidity - lowest > RISE -%}
+        {%- set ns.rise_ts = ts -%}
+        {%- set ns.base = lowest -%}
+        {%- set ns.peak = humidity -%}
+      {%- endif -%}
+    {%- elif humidity - ns.base <= RISE -%}
+      {%- set ns.rise_ts = none -%}
+    {%- else -%}
+      {%- set ns.peak = [ns.peak, humidity] | max -%}
+      {%- if ts - ns.rise_ts >= CONFIRM -%}
+        {%- set ns.on = true -%}
+        {%- set ns.since = ns.rise_ts -%}
+        {%- set ns.rise_ts = none -%}
+      {%- endif -%}
+    {%- endif -%}
+  {%- else -%}
+    {%- set ns.peak = [ns.peak, humidity] | max -%}
+  {%- endif -%}
+{%- endif -%}
+{%- if ns.on and (ts - ns.since >= LONGEST or (humidity is not none and humidity <= ns.base + (ns.peak - ns.base) * LEFT)) -%}
+  {%- set ns.on = false -%}
+  {#- The next shower is a rise from here -#}
+  {%- set ns.samples = [[ts, humidity]] if humidity is not none else [] -%}
+{%- endif -%}
+{{- {'on': ns.on, 'since': ns.since, 'base': ns.base, 'peak': ns.peak, 'rise_ts': ns.rise_ts, 'samples': ns.samples} | to_json -}}
+{%- endmacro -%}

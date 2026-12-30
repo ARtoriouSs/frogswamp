@@ -1,0 +1,30 @@
+# A shower in the master bathroom, from the humidity (custom_templates/shower.jinja). It moves the bedtime
+# (automations/bedtime.yaml) and colours the humidity charts on the Climate tab
+template:
+  - triggers:
+      - trigger: state
+        entity_id: sensor.master_bathroom_temperature_sensor_humidity
+      # The sensor reports changes only, and a shower is confirmed 1 min after the rise
+      - trigger: time_pattern
+        minutes: "/1"
+      - trigger: homeassistant
+        event: start
+        id: start
+    actions:
+      - variables:
+          next: >-
+            {% from 'shower.jinja' import shower_next %}
+            {% set humidity = states('sensor.master_bathroom_temperature_sensor_humidity') | float(none) %}
+            {# After a restart the last humidity can be hours old, so a higher one now is no rise #}
+            {{ shower_next(state_attr('binary_sensor.master_bathroom_shower', 'machine') or {},
+                           {'ts': as_timestamp(now()), 'humidity': none if trigger.id == 'start' else humidity}) | from_json }}
+    binary_sensor:
+      - name: Master bathroom shower
+        unique_id: repo_master_bathroom_shower
+        default_entity_id: binary_sensor.master_bathroom_shower
+        icon: mdi:shower-head
+        state: "{{ next.on }}"
+        attributes:
+          machine: "{{ next }}"
+          # When the humidity started to rise, a timestamp
+          since: "{{ next.since }}"
