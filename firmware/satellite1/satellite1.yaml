@@ -129,7 +129,10 @@ interval:
     then:
       - if:
           condition:
-            lambda: return light_signals::shown().expire(millis());
+            # Also when HA's LED Ring went off: its on_turn_off doesn't update the ring's state in time
+            lambda: |-
+              const bool light_went_off = id(ring_state).state == "light" && !id(led_ring).remote_values.is_on();
+              return light_signals::shown().expire(millis()) || light_went_off;
           then:
             - script.execute: control_leds
 
