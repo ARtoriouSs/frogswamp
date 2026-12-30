@@ -5737,6 +5737,12 @@ views:
                     tap_action:
                       action: fire-dom-event
                       frog_announce: {}
+                  # Its light ring live, the brush draws on it, see www/ring-card.js
+                  - type: custom:frog-ring-card
+                    device: satellite1_c0d2d8
+                    state: sensor.living_room_satellite1_ring
+                    pixels: sensor.living_room_satellite1_ring_pixels
+                    drawing: sensor.living_room_satellite1_ring_drawing
                   # Voice samples (packages/voice_recording.yaml). The phrase to read shows only while it records
                   - type: custom:mushroom-template-card
                     entity: input_boolean.voice_recording

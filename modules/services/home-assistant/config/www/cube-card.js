@@ -5,7 +5,7 @@
 //   drawing: input_text.cube_drawing   the drawing's pixels, "5x5:" and RGB in hex, row by row from the top left
 //   timer: timer.cube_drawing     runs while a drawing is on the cube
 // The drawing is kept and shown by script.cube_drawing and script.cube_drawing_clear (scripts/cube.yaml)
-import { BUTTONS, DrawingEditor, defineWhenReady, fit, fromHex, leftText, minutesLeft, toHex } from "./drawing-editor.js?v=1";
+import { BUTTONS, DrawingEditor, defineWhenReady, fit, fromHex, leftText, minutesLeft, toHex } from "./drawing-editor.js?v=2";
 
 // Every new picture sets the lamp's direct mode again, and it stops answering when that comes too often
 const SEND_EVERY = 500;
@@ -149,4 +149,4 @@ defineWhenReady("frog-cube-card", FrogCubeCard);
 window.customCards = window.customCards || [];
 window.customCards.push({ type: "frog-cube-card", name: "Office cube", description: "The cube's pixels live, the brush draws on it" });
 
-export { crossed, grid, savedPixels };
+export { crossed, drawPixels, grid, savedPixels };

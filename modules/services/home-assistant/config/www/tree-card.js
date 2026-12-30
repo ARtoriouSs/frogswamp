@@ -8,7 +8,7 @@
 // The brush opens the drawing editor. A drawing is always sent whole, so a lost stroke comes with the next
 // The colours are streamed from the twinkly-stream service (modules/services/twinkly) only while the card is visible.
 // What the string plays by itself isn't known, then every LED is white
-import { BUTTONS, DrawingEditor, defineWhenReady, fit, fromHex, leftText, minutesLeft, toHex } from "./drawing-editor.js?v=1";
+import { BUTTONS, DrawingEditor, defineWhenReady, fit, fromHex, leftText, minutesLeft, toHex } from "./drawing-editor.js?v=2";
 
 const API = "/api/frogswamp/tree/";
 const RETRY = 5000;
@@ -369,4 +369,4 @@ defineWhenReady("frog-tree-card", FrogTreeCard);
 window.customCards = window.customCards || [];
 window.customCards.push({ type: "frog-tree-card", name: "Christmas tree", description: "The tree's LEDs live, a drag turns it" });
 
-export { HEIGHT, modeOf, place, project, readFrames, shape, shine, touched };
+export { HEIGHT, drawTree, modeOf, place, project, readFrames, shape, shine, touched };

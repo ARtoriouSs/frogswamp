@@ -1,4 +1,4 @@
-// g++ -std=c++20 test_light_signals.cpp && ./a.out. With "names" it prints the presets
+// g++ -std=c++20 test_light_signals.cpp && ./a.out. With "names" it prints the presets, with "frames" some frames of each
 #include "light_signals.h"
 
 #include <cstdio>
@@ -25,9 +25,13 @@ static int lit(const std::vector<Rgb> &leds) {
   return count;
 }
 
-int main(int argc, char **) {
+int main(int argc, char **argv) {
   if (argc > 1) {
-    for (const auto &name : NAMES) std::printf("%s\n", name.c_str());
+    const bool frames = std::string(argv[1]) == "frames";
+    for (const auto &name : NAMES) {
+      if (!frames) std::printf("%s\n", name.c_str());
+      for (uint32_t ms = 0; frames && ms < 5000; ms += 130) std::printf("%s %u %s\n", name.c_str(), ms, to_hex(frame(name, ms).data()).c_str());
+    }
     return 0;
   }
   CHECK(std::set<std::string>(NAMES.begin(), NAMES.end()).size() == NAMES.size());
@@ -71,6 +75,23 @@ int main(int argc, char **) {
   // over the end of the 32-bit clock
   signals.show("police", 0xFFFFFF00u, 1000);
   CHECK(!signals.expire(0xFFFFFFFFu) && !signals.expire(500) && signals.expire(800));
+
+  Signals drawing;
+  const std::string picture = to_hex(frame("rainbow", 0).data());
+  CHECK(picture.size() == 144 && drawing.drawing() == "none");
+  CHECK(!drawing.set_drawing("ff0000") && !drawing.set_drawing(std::string(144, 'x')) && !drawing.active());
+  CHECK(drawing.set_drawing(picture) && drawing.active() && drawing.name() == "drawing" && drawing.drawing() == picture);
+  Rgb shown[LEDS];
+  drawing.draw_now(123456, shown);
+  CHECK(to_hex(shown) == picture);
+  CHECK(!drawing.expire(0x7FFFFFFFu) && drawing.active());
+  // any signal removes it, and it doesn't come back
+  drawing.show("police", 0, 1000);
+  CHECK(drawing.name() == "police" && drawing.drawing() == "none" && !drawing.set_drawing(picture));
+  CHECK(drawing.expire(2000) && !drawing.active());
+  CHECK(drawing.set_drawing(picture));
+  drawing.clear_drawing();
+  CHECK(!drawing.active());
   if (!failed) std::printf("light signals ok\n");
   return failed != 0;
 }

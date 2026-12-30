@@ -763,3 +763,14 @@ def test_a_string_turned_off_during_music_stays_off():
     player.set_music(False)
     player.step()
     assert device.current == "off" and not player.streaming
+
+
+def test_preview_is_whole_frames_of_every_event():
+    layout = ts.Layout(ts.clean_layout(cone()))
+    frames = ts.PREVIEW_FPS * ts.PREVIEW_SECONDS
+    for name in ts.EVENTS:
+        assert len(ts.preview(layout, name)) == frames * layout.count * 3, name
+    leak = ts.preview(layout, "water_leak")
+    assert leak[:3] == bytes((255, 0, 0)) and bytes((0, 40, 255)) in leak
+    with pytest.raises(ValueError):
+        ts.preview(layout, "nope")

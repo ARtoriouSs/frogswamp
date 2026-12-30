@@ -72,6 +72,21 @@
               data:
                 value: 0
 
+# A drawing on its ring (www/ring-card.js) stays until another light runs. It also goes at In bed, and when the night of
+# guests who sleep in the living room begins
+- id: repo_voice_satellite_drawing_off
+  alias: "Voice: Satellite1 drawing off for the night"
+  mode: single
+  triggers:
+    - trigger: state
+      entity_id:
+        - input_boolean.in_bed
+        - binary_sensor.satellite1_light_signals_off
+      from: "off"
+      to: "on"
+  actions:
+    - action: esphome.satellite1_c0d2d8_clear_ring_drawing
+
 # A notice in HA only (the bell). HA forgets notices on a restart, so it is made again at start
 - id: repo_voice_satellite_new_firmware
   alias: "Voice: Satellite1 new official firmware"

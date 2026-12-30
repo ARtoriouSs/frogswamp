@@ -7,10 +7,11 @@ The living room voice satellite ([Satellite1](https://docs.futureproofhomes.net/
 | The wake word stops the answer, or a listening that already runs, and listens again at once | The official firmware only stops. The word "stop" still only stops, a ringing timer is only turned off |
 
 | Light signals from HA (`light_signals.h`): two actions, `show_light_signal` (effect, seconds) and `stop_light_signal` | HA can only colour the whole ring by itself. Used by the **Sat. light** column of the Notifications tab |
+| A drawing on the ring: `draw_ring` (24 LEDs, RGB in hex) and `clear_ring_drawing`, and what the ring shows in HA (`Ring`, `Ring drawing`, `Ring pixels`) | The ring card on the Light & media tab. The pixels are sent only for some seconds after `watch_ring`, which the open card repeats |
 
-**Which light wins.** The official actions pick the device's own light first, `light_signal_wins` runs after them. A signal shows only while the device is idle, or while it says an announcement, so the light and the voice come together. Listening, thinking, an answer to someone, a timer, muted microphones, the volume and so on hide it, and it shows again after them. Several signals at once: the newest shows, the older one comes back.
+**Which light wins.** The official actions pick the device's own light first, `light_signal_wins` runs after them. A signal shows only while the device is idle, or while it says an announcement, so the light and the voice come together. Listening, thinking, an answer to someone, a timer, muted microphones, the volume and so on hide it, and it shows again after them. Several signals at once: the newest shows, the older one comes back. A drawing is the lowest: any other light, also HA's LED Ring turned on, removes it for good.
 
-**A new signal:** a name in `NAMES` and its drawing in `draw()` (24 LEDs, any colour each), the same name in `presets` in `home-assistant/config/www/notification-settings.js`, then build and flash. `test-satellite-lights` tests both.
+**A new signal:** a name in `NAMES` and its drawing in `draw()` (24 LEDs, any colour each), the same name in `presets` in `home-assistant/config/www/notification-settings.js` and the same drawing in `www/ring.js` (the previews), then build and flash. `test-satellite-lights` tests both.
 
 ## Commands
 

@@ -1,7 +1,7 @@
 #pragma once
 // The light signals HA can show on the Satellite1's ring (satellite1.yaml). Plain C++ without ESPHome, so
 // test_light_signals.cpp runs on the PC. NAMES is also the preset list on HA's Notifications tab
-// (www/notification-settings.js), a test compares them
+// (www/notification-settings.js), and www/ring.js draws the same frames for its previews. A test compares both
 
 #include <algorithm>
 #include <cmath>
@@ -94,7 +94,38 @@ inline void draw(const std::string &name, uint32_t ms, Rgb *leds) {
   }
 }
 
-// What HA asked for. The newest one shows, an older one that still runs comes back after it
+inline std::string to_hex(const Rgb *leds) {
+  static const char DIGITS[] = "0123456789abcdef";
+  std::string text;
+  text.reserve(LEDS * 6);
+  for (int i = 0; i < LEDS; i++) {
+    for (const uint8_t part : {leds[i].r, leds[i].g, leds[i].b}) {
+      text += DIGITS[part >> 4];
+      text += DIGITS[part & 15];
+    }
+  }
+  return text;
+}
+
+// False when it isn't RGB in hex for every LED
+inline bool from_hex(const std::string &text, Rgb *leds) {
+  if (text.size() != LEDS * 6) return false;
+  uint8_t bytes[LEDS * 3];
+  for (int i = 0; i < LEDS * 6; i++) {
+    const char c = text[i];
+    int digit;
+    if (c >= '0' && c <= '9') digit = c - '0';
+    else if (c >= 'a' && c <= 'f') digit = c - 'a' + 10;
+    else if (c >= 'A' && c <= 'F') digit = c - 'A' + 10;
+    else return false;
+    bytes[i / 2] = i % 2 ? bytes[i / 2] | digit : digit << 4;
+  }
+  for (int i = 0; i < LEDS; i++) leds[i] = {bytes[i * 3], bytes[i * 3 + 1], bytes[i * 3 + 2]};
+  return true;
+}
+
+// What HA asked for. The newest one shows, an older one that still runs comes back after it.
+// A drawing has no end, but any other light removes it for good
 class Signals {
  public:
   void show(const std::string &name, uint32_t now, uint32_t duration) {
@@ -107,6 +138,7 @@ class Signals {
       }
     }
     signals_.push_back({name, now, now + duration});
+    drawn_ = false;
   }
 
   void stop(const std::string &name) {
@@ -124,10 +156,23 @@ class Signals {
     return signals_.size() != before;
   }
 
-  bool active() const { return !signals_.empty(); }
-  std::string name() const { return active() ? signals_.back().name : ""; }
+  // Not while a signal runs, that would remove it at once
+  bool set_drawing(const std::string &pixels) {
+    if (!signals_.empty() || !from_hex(pixels, drawing_)) return false;
+    drawn_ = true;
+    return true;
+  }
+  void clear_drawing() { drawn_ = false; }
+  std::string drawing() const { return drawn_ ? to_hex(drawing_) : "none"; }
+
+  bool active() const { return drawn_ || !signals_.empty(); }
+  std::string name() const { return !signals_.empty() ? signals_.back().name : drawn_ ? "drawing" : ""; }
 
   void draw_now(uint32_t now, Rgb *leds) const {
+    if (drawn_ && signals_.empty()) {
+      std::copy(drawing_, drawing_ + LEDS, leds);
+      return;
+    }
     draw(name(), active() ? now - signals_.back().start : 0, leds);
   }
 
@@ -137,6 +182,8 @@ class Signals {
     uint32_t start, end;
   };
   std::vector<Signal> signals_;
+  Rgb drawing_[LEDS]{};
+  bool drawn_ = false;
 };
 
 // The device's own list. Not an ESPHome global: those are declared before this file is included

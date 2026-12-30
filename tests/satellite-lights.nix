@@ -1,8 +1,11 @@
 { pkgs, ... }:
-# The light signals of our Satellite1 firmware, and that the Notifications tab offers the same ones
+# The light signals of our Satellite1 firmware, that the Notifications tab offers the same ones and shows them as they are
 pkgs.runCommandCC "test-satellite-lights"
   {
-    nativeBuildInputs = [ pkgs.python3 ];
+    nativeBuildInputs = [
+      pkgs.python3
+      pkgs.nodejs
+    ];
   }
   ''
     cp ${../firmware/satellite1/light_signals.h} light_signals.h
@@ -20,5 +23,10 @@ pkgs.runCommandCC "test-satellite-lights"
     defaults = re.findall(r'"satellite_light": "([a-z_]+):', open(sys.argv[3]).read())
     assert len(defaults) >= 3 and set(defaults) <= set(names), defaults
     PY
+    ./test_light_signals frames > frames
+    cp ${../modules/services/home-assistant/config/www}/{ring,ring-card,light-previews,drawing-editor,tree-card,cube-card}.js .
+    cp ${../modules/services/home-assistant/config/www}/{ring-card.test,browser-stubs.test-helper}.mjs .
+    echo '{"type": "module"}' > package.json
+    RING_FRAMES=$PWD/frames node --test ring-card.test.mjs
     touch $out
   ''

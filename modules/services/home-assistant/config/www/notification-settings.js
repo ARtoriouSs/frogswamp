@@ -244,7 +244,7 @@ class FrogNotificationSettings extends HTMLElement {
       list.map((value) => `<option value="${escape(value)}"${value === current ? " selected" : ""}>${escape(text(value))}</option>`).join("");
     const label = `${escape(item.title)}: ${sign.name.toLowerCase()}`;
     const data = `data-sign="${sign.kind}" data-sign-helper="${helper}"`;
-    return `<div class="sign"><ha-icon icon="${sign.icon}"></ha-icon><span>${sign.name}</span><select ${data} data-sign-part="preset" aria-label="${label} animation">${options(
+    return `<div class="sign"><div class="preview" data-preview="${sign.kind}"><ha-icon icon="${sign.icon}"></ha-icon></div><span>${sign.name}</span><select ${data} data-sign-part="preset" aria-label="${label} animation">${options(
       presets,
       preset,
       (value) => value.replace(/_/g, " ")
@@ -270,7 +270,14 @@ class FrogNotificationSettings extends HTMLElement {
         dialog.frog-effects::backdrop { background: rgba(0, 0, 0, 0.5); }
         .frog-effects h2 { margin: 0 0 4px; font-size: 20px; font-weight: 500; }
         .frog-effects p { margin: 0 0 12px; font-size: 14px; color: var(--secondary-text-color); }
-        .frog-effects .sign { display: grid; grid-template-columns: 24px 62px minmax(0, 1fr) minmax(0, 1.15fr); align-items: center; gap: 8px; padding: 6px 0; font-size: 14px; }
+        .frog-effects .sign { display: grid; grid-template-columns: 92px minmax(0, 1fr) minmax(0, 1.15fr); align-items: center; gap: 6px 8px; padding: 6px 0; font-size: 14px; }
+        .frog-effects .sign > span { grid-column: 2 / -1; align-self: end; }
+        .frog-effects .sign > select { align-self: start; }
+        .frog-effects .preview { position: relative; grid-row: span 2; height: 92px; border-radius: 10px; background: #0c1210; display: grid; place-items: center; overflow: hidden;
+          font-size: 11px; color: #aeb8b2; }
+        .frog-effects .preview > div { width: 100%; height: 100%; display: grid; place-items: center; }
+        .frog-effects .preview :is(svg, canvas) { width: 100%; height: 100%; display: block; }
+        .frog-effects .preview[data-preview="tree"] canvas { position: absolute; left: -25%; top: -20%; width: 150%; height: 150%; }
         .frog-effects .sign ha-icon { color: var(--secondary-text-color); }
         .frog-effects select { min-width: 0; font: inherit; padding: 8px 6px; border-radius: 8px; border: 1px solid var(--divider-color);
           color: var(--primary-text-color); background: var(--secondary-background-color, #333); }
@@ -283,6 +290,7 @@ class FrogNotificationSettings extends HTMLElement {
       const field = event.target;
       const part = (name) => field.parentElement.querySelector(`select[data-sign-part="${name}"]`).value;
       this.saveSign(field.dataset, { preset: part("preset"), duration: part("duration") });
+      if (field.dataset.signPart === "preset") previews[field.dataset.sign]?.play(field.value);
     });
     dialog.addEventListener("click", (event) => {
       // A tap on the backdrop lands on the dialog itself
@@ -293,6 +301,18 @@ class FrogNotificationSettings extends HTMLElement {
     dialog.addEventListener("close", () => dialog.remove());
     document.body.append(dialog);
     dialog.showModal();
+    // The balcony's Govee scenes are drawn by the lights themselves, so only their icon shows
+    const previews = {};
+    import("./light-previews.js?v=1")
+      .then(({ Preview, hasPreview }) => {
+        for (const box of dialog.querySelectorAll("[data-preview]")) {
+          const kind = box.dataset.preview;
+          if (!hasPreview(kind)) continue;
+          previews[kind] = new Preview(this._hass, kind, box);
+          previews[kind].play(box.parentElement.querySelector('select[data-sign-part="preset"]').value);
+        }
+      })
+      .catch((error) => console.debug("light previews:", error));
   }
 
   // The field shows only a level set for this row, the grey number is the one that applies without it

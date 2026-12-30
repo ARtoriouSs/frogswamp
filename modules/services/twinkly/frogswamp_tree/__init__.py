@@ -1,6 +1,8 @@
 """Passes the tree's LED positions and live frames from the twinkly-stream service to the tree card, and drawings back.
-The service listens only on the server itself, a browser can't reach it"""
+The service listens only on the server itself, a browser can't reach it.
+Also what the tree's events and the cube's presets look like, for the pop-up on the Notifications tab"""
 
+import re
 from http import HTTPStatus
 
 from aiohttp import ClientError, ClientTimeout, web
@@ -94,8 +96,54 @@ class TreeDrawingView(HomeAssistantView):
         return await self.pass_on("POST", "/drawing/clear", b"{}")
 
 
+class TreePreviewView(HomeAssistantView):
+    """The frames of an event, RGB per LED, 10 a second"""
+
+    url = "/api/frogswamp/tree/preview/{event}"
+    name = "api:frogswamp:tree:preview"
+
+    def __init__(self, hass: HomeAssistant, service: str = SERVICE) -> None:
+        self.hass = hass
+        self.service = service
+
+    async def get(self, request: web.Request, event: str) -> web.Response:
+        if not re.fullmatch(r"[a-z_]{1,40}", event):
+            return web.Response(status=HTTPStatus.NOT_FOUND)
+        try:
+            async with async_get_clientsession(self.hass).get(f"{self.service}/preview/{event}", timeout=ClientTimeout(total=15)) as answer:
+                return web.Response(status=answer.status, body=await answer.read(), content_type="application/octet-stream")
+        except (ClientError, TimeoutError):
+            return web.Response(status=HTTPStatus.BAD_GATEWAY)
+
+
+class CubePreviewView(HomeAssistantView):
+    """A preset of the Cube Matrix integration: its frames in hex and how long each one stays"""
+
+    url = "/api/frogswamp/cube/preview/{preset}"
+    name = "api:frogswamp:cube:preview"
+
+    def __init__(self, hass: HomeAssistant) -> None:
+        self.hass = hass
+
+    async def get(self, request: web.Request, preset: str) -> web.Response:
+        # The integration is installed by HA's Marketplace, an update may move this: then there is no preview
+        try:
+            art = self.hass.data["cubematrix"].library().get(preset)
+            body = {
+                "width": art.width,
+                "height": art.height,
+                "frames": ["".join("%02x%02x%02x" % tuple(pixel) for pixel in frame) for frame in art.frames],
+                "seconds": [seconds or 1 / art.fps for seconds in art.durations],
+            }
+        except (KeyError, AttributeError, TypeError):
+            return web.Response(status=HTTPStatus.NOT_FOUND)
+        return self.json(body)
+
+
 async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     hass.http.register_view(TreeLayoutView(hass))
     hass.http.register_view(TreeFramesView(hass))
     hass.http.register_view(TreeDrawingView(hass))
+    hass.http.register_view(TreePreviewView(hass))
+    hass.http.register_view(CubePreviewView(hass))
     return True

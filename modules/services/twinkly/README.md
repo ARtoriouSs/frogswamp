@@ -6,6 +6,7 @@
 - **API:** HTTP on `127.0.0.1:8133`, for HA's `rest_command` and rest sensor:
   - `GET /status`: what plays now, the lists of effects and events
   - `GET /layout`: every LED's position, `GET /frames`: the colours on the string now, 12.5 times a second (a byte 1 and RGB per LED, or a single byte 0 while the string isn't streamed to)
+  - `GET /preview/<event>`: how an event looks, 5 s of frames at 10 a second, for the effects pop-up of the Notifications tab. The integration below passes it on, and the cube's presets too (`/api/frogswamp/cube/preview/<preset>`)
   - `POST /effect {"effect": "fire", "speed": 1}`: `off` gives the string back to its own mode
   - `POST /event {"event": "pulse", "color": [255, 0, 0], "duration": 5}`: `"while"` plays until `/event/stop` (1 h at most)
   - `POST /event/stop {"event": "water_leak"}`: ends that event, or any event without a name

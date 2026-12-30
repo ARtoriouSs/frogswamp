@@ -38,8 +38,17 @@ logger:
 
 # HA's light signals (light_signals.h). The device's own lights always win, see light_signal_wins
 globals:
+  # HA's ring card is open until then (millis), only so long the pixels are sent
+  - id: ring_watched_until
+    type: uint32_t
+    restore_value: no
+    initial_value: "0"
   # An answer to someone, not an announcement: listening came before it
   - id: in_conversation
+    type: bool
+    restore_value: no
+    initial_value: "false"
+  - id: light_signal_shows
     type: bool
     restore_value: no
     initial_value: "false"
@@ -61,7 +70,61 @@ api:
         - lambda: light_signals::shown().stop(std::string(effect.c_str(), effect.size()));
         - script.execute: control_leds
 
+    # A picture that stays until any other light: 24 LEDs, RGB in hex
+    - action: draw_ring
+      variables:
+        pixels: string
+      then:
+        - lambda: light_signals::shown().set_drawing(std::string(pixels.c_str(), pixels.size()));
+        - script.execute: control_leds
+    - action: clear_ring_drawing
+      then:
+        - lambda: light_signals::shown().clear_drawing();
+        - script.execute: control_leds
+    - action: watch_ring
+      variables:
+        seconds: int
+      then:
+        - lambda: |-
+            id(ring_watched_until) = millis() + std::clamp<int>(seconds, 1, 120) * 1000;
+            // sends the pixels now, also when nothing changes
+            id(ring_pixels).state.clear();
+
+text_sensor:
+  # What the ring shows: off, a signal, drawing, light (HA's LED Ring), or the device's own state
+  - platform: template
+    id: ring_state
+    name: Ring
+    icon: mdi:circle-outline
+    entity_category: diagnostic
+    update_interval: never
+  - platform: template
+    id: ring_drawing
+    name: Ring drawing
+    icon: mdi:brush
+    entity_category: diagnostic
+    update_interval: never
+  # The LEDs as they are, with brightness and gamma, RGB in hex. Many times a second, so HA's recorder leaves it out
+  - platform: template
+    id: ring_pixels
+    name: Ring pixels
+    icon: mdi:led-on
+    entity_category: diagnostic
+    update_interval: never
+
 interval:
+  - interval: 100ms
+    then:
+      - lambda: |-
+          if (int32_t(id(ring_watched_until) - millis()) <= 0) return;
+          auto &ring = *static_cast<light::AddressableLight *>(id(hw_led_ring).get_output());
+          light_signals::Rgb leds[light_signals::LEDS];
+          for (int i = 0; i < light_signals::LEDS; i++) {
+            const auto led = ring[i];
+            leds[i] = {led.get_red_raw(), led.get_green_raw(), led.get_blue_raw()};
+          }
+          const std::string pixels = light_signals::to_hex(leds);
+          if (id(ring_pixels).state != pixels) id(ring_pixels).publish_state(pixels);
   - interval: 200ms
     then:
       - if:
@@ -71,6 +134,11 @@ interval:
             - script.execute: control_leds
 
 light:
+  # Turned on in HA it is another light, so a drawing goes
+  - id: !extend led_ring
+    on_turn_on:
+      - lambda: light_signals::shown().clear_drawing();
+      - script.execute: control_leds
   - id: !extend voice_assistant_leds
     effects:
       - addressable_lambda:
@@ -108,7 +176,8 @@ script:
   - id: !extend control_leds
     then:
       - script.execute: light_signal_wins
-  # Only over idle, and over the talking light of an announcement: the light and the voice come together
+  # Only over idle, and over the talking light of an announcement: the light and the voice come together.
+  # A drawing shows only over idle, and any light of the device removes it
   - id: light_signal_wins
     then:
       - lambda: |-
@@ -119,19 +188,37 @@ script:
           } else if (phase != ${voice_assist_replying_phase_id}) {
             id(in_conversation) = false;
           }
+      - lambda: |-
+          const int phase = id(voice_assistant_phase);
+          const char *own = nullptr;
+          if (id(xmos_flashing_state) > 0 || id(improv_ble_in_progress) || id(init_in_progress) ||
+              !id(network_controller).ready() || !id(api_id).is_connected()) own = "starting";
+          else if (id(volume_buttons_touched)) own = "volume";
+          else if (id(btn_action).state) own = "button";
+          else if (id(jack_plugged_recently) || id(jack_unplugged_recently)) own = "audio cable";
+          else if (id(warning)) own = "warning";
+          else if (id(timer_ringing).state) own = "timer ringing";
+          else if (phase == ${voice_assist_waiting_for_command_phase_id} || phase == ${voice_assist_listening_for_command_phase_id}) own = "listening";
+          else if (phase == ${voice_assist_thinking_phase_id}) own = "thinking";
+          else if (phase == ${voice_assist_replying_phase_id} && id(in_conversation)) own = "answering";
+          else if (phase == ${voice_assist_error_phase_id}) own = "error";
+          else if (phase == ${voice_assist_not_ready_phase_id}) own = "starting";
+          else if (id(is_timer_active)) own = "timer";
+          else if (id(master_mute_switch).state || id(external_media_player).is_muted()) own = "muted";
+          const bool announcing = phase == ${voice_assist_replying_phase_id} && !id(in_conversation);
+          auto &signals = light_signals::shown();
+          if (own != nullptr || announcing) signals.clear_drawing();
+          id(light_signal_shows) = own == nullptr && signals.active();
+          const std::string state = own != nullptr ? own
+                                    : signals.active() ? signals.name()
+                                    : announcing ? "announcing"
+                                    : id(led_ring).remote_values.is_on() ? "light"
+                                                                         : "off";
+          if (id(ring_state).state != state) id(ring_state).publish_state(state);
+          if (id(ring_drawing).state != signals.drawing()) id(ring_drawing).publish_state(signals.drawing());
       - if:
           condition:
-            lambda: |-
-              const int phase = id(voice_assistant_phase);
-              const bool announcing = phase == ${voice_assist_replying_phase_id} && !id(in_conversation);
-              const bool own_light =
-                  id(xmos_flashing_state) > 0 || id(improv_ble_in_progress) || id(init_in_progress) ||
-                  !id(network_controller).ready() || !id(api_id).is_connected() || id(volume_buttons_touched) ||
-                  id(btn_action).state || id(jack_plugged_recently) || id(jack_unplugged_recently) || id(warning) ||
-                  id(timer_ringing).state || id(is_timer_active) || id(master_mute_switch).state ||
-                  id(external_media_player).is_muted();
-              return light_signals::shown().active() && !own_light &&
-                     (phase == ${voice_assist_idle_phase_id} || announcing);
+            lambda: return id(light_signal_shows);
           then:
             - logger.log:
                 level: INFO

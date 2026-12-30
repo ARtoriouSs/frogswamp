@@ -10,6 +10,7 @@
 //   save(pixels, minutes)   without minutes a drawing stays 20 min or as long as it already has
 //   clear(), sent()    sent: everything went out
 //   every              ms between two sends
+//   stays              instead of a time: the note for a drawing that has no end, Done only closes then
 const COLORS = {
   White: "#ffffff", Warm: "#ff9a3c", Red: "#ff0000", Orange: "#ff5a00", Yellow: "#ffc800", Green: "#00ff00",
   Cyan: "#00ffd0", Blue: "#0000ff", Purple: "#8c00ff", Pink: "#ff0078",
@@ -124,6 +125,10 @@ class DrawingEditor {
     this.showSteps();
   }
 
+  get hint() {
+    return this.kit.stays ?? "Done asks how long it stays";
+  }
+
   listen() {
     const actions = {
       back: () => this.step(true),
@@ -210,7 +215,7 @@ class DrawingEditor {
       const last = this.steps?.now;
       if (!last || last.shown !== shown || toHex(last.pixels) !== toHex(this.pixels)) this.steps = new Steps({ pixels: this.pixels.slice(), shown });
       this.showSteps();
-      this.note.textContent = "Done asks how long it stays";
+      this.note.textContent = this.hint;
     } catch (error) {
       console.debug("drawing editor:", error);
       this.note.textContent = `The ${this.kit.thing} can't be reached, close and try again`;
@@ -277,7 +282,7 @@ class DrawingEditor {
 
   done() {
     this.endStroke();
-    if (this.pixels && this.steps.now.shown) this.ask(true);
+    if (this.pixels && this.steps.now.shown && !this.kit.stays) this.ask(true);
     else this.dialog.close();
   }
 
@@ -288,7 +293,7 @@ class DrawingEditor {
       this.setTime(DEFAULT_TIME);
       this.note.textContent = "How long should it stay?";
       this.dialog.querySelector(".save").focus();
-    } else if (this.pixels) this.note.textContent = "Done asks how long it stays";
+    } else if (this.pixels) this.note.textContent = this.hint;
   }
 
   setTime(minutes) {
@@ -319,7 +324,7 @@ class DrawingEditor {
       try {
         await (pixels ? this.kit.save(pixels, minutes) : this.kit.clear());
         arrived = true;
-        if (!this.asking) this.note.textContent = pixels ? "Done asks how long it stays" : `Cleared, the ${this.kit.thing} goes on as before`;
+        if (!this.asking) this.note.textContent = pixels ? this.hint : `Cleared, the ${this.kit.thing} goes on as before`;
       } catch (error) {
         console.debug("drawing editor:", error);
         arrived = false;

@@ -635,6 +635,22 @@ EVENTS = {
 }
 
 
+# How an event looks, for the pop-up of the Notifications tab: RGB per LED, frame after frame, over a dark tree
+PREVIEW_FPS = 10
+PREVIEW_SECONDS = 5
+
+
+def preview(layout, name):
+    if name not in EVENTS:
+        raise ValueError(f"unknown event {name}")
+    frames = PREVIEW_FPS * PREVIEW_SECONDS
+    state = {"duration": PREVIEW_SECONDS}
+    dark = [(0, 0, 0)] * layout.count
+    return b"".join(
+        frame_bytes(overlay(dark, EVENTS[name](layout, number / frames, (255, 255, 255), state))) for number in range(frames)
+    )
+
+
 def overlay(base, top):
     """An event frame over the frame below it, None shows the one below"""
     return [b if t is None else t for b, t in zip(base, top)]
@@ -1086,10 +1102,25 @@ def handler_for(player):
             elif self.path == "/drawing":
                 drawing = player.drawing
                 self.reply(200, {"leds": drawing["leds"] if drawing else None})
+            elif self.path.startswith("/preview/"):
+                self.preview(self.path.removeprefix("/preview/"))
             elif self.path == "/frames":
                 self.frames()
             else:
                 self.reply(404, {"error": "not found"})
+
+        def preview(self, name):
+            try:
+                data = preview(player.load_layout(), name)
+            except ValueError as error:
+                return self.reply(404, {"error": str(error)})
+            except (OSError, KeyError) as error:
+                return self.reply(503, {"error": str(error)})
+            self.send_response(200)
+            self.send_header("Content-Type", "application/octet-stream")
+            self.send_header("Content-Length", str(len(data)))
+            self.end_headers()
+            self.wfile.write(data)
 
         def frames(self):
             """One message per frame: a byte 1 and RGB for every LED, or a single byte 0 while the string plays its
