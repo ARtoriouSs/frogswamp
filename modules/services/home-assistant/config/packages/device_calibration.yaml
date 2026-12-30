@@ -1,4 +1,4 @@
-# The devices' own temperature calibrations, set again after an outage (automations/device_calibration.yaml,
+# The devices' own temperature and humidity calibrations, set again after an outage (automations/device_calibration.yaml,
 # the list in custom_templates/device_calibration.jinja)
 
 # The last value each device had while it was online. Empty until HA has seen one
@@ -20,6 +20,21 @@ input_text:
     max: 16
   device_calibration_balcony_sensor:
     name: Calibration to restore, balcony sensor
+    max: 16
+  device_calibration_satellite1:
+    name: Calibration to restore, Satellite1
+    max: 16
+  device_calibration_living_room_screen_humidity:
+    name: Calibration to restore, living room screen humidity
+    max: 16
+  device_calibration_master_bathroom_sensor_humidity:
+    name: Calibration to restore, master bathroom sensor humidity
+    max: 16
+  device_calibration_balcony_sensor_humidity:
+    name: Calibration to restore, balcony sensor humidity
+    max: 16
+  device_calibration_satellite1_humidity:
+    name: Calibration to restore, Satellite1 humidity
     max: 16
 
 # Until then a restore is running, so a value the device reports isn't taken as the new one
@@ -46,6 +61,26 @@ input_datetime:
     has_time: true
   device_calibration_restore_until_balcony_sensor:
     name: Calibration restore until, balcony sensor
+    has_date: true
+    has_time: true
+  device_calibration_restore_until_satellite1:
+    name: Calibration restore until, Satellite1
+    has_date: true
+    has_time: true
+  device_calibration_restore_until_living_room_screen_humidity:
+    name: Calibration restore until, living room screen humidity
+    has_date: true
+    has_time: true
+  device_calibration_restore_until_master_bathroom_sensor_humidity:
+    name: Calibration restore until, master bathroom sensor humidity
+    has_date: true
+    has_time: true
+  device_calibration_restore_until_balcony_sensor_humidity:
+    name: Calibration restore until, balcony sensor humidity
+    has_date: true
+    has_time: true
+  device_calibration_restore_until_satellite1_humidity:
+    name: Calibration restore until, Satellite1 humidity
     has_date: true
     has_time: true
 

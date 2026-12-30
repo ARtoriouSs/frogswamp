@@ -3268,7 +3268,7 @@ views:
               icon: mdi:thermometer-plus
               hint: |-
                 Added by the device itself to what its sensor reads, so the device and HA see the corrected value.
-                The thermostats and the towel heater go in steps of 1 °C, the sensors 0.1 °C.
+                The thermostats and the towel heater go in steps of 1 °C, the sensors and the Satellite1 0.1 °C.
                 The radiator valves aren't here: HA sets their calibration to the room temperature by itself
             cards:
               - type: vertical-stack
@@ -3314,6 +3314,49 @@ views:
                         entity: number.balcony_temperature_sensor_temperature_calibration
                         primary: Balcony sensor
                         icon: mdi:thermometer
+                      - <<: *device_calibration_base
+                        entity: number.living_room_satellite1_offset_temperature
+                        primary: Satellite1
+                        icon: mdi:account-voice
+          - type: custom:expander-card
+            storage-id: climate_device_humidity_calibration
+            expanded: false
+            title-card-clickable: true
+            grid_options:
+              columns: full
+            title-card:
+              type: custom:frog-hint-card
+              heading: Device humidity calibration
+              icon: mdi:water-percent
+              hint: |-
+                Added by the device itself to what its sensor reads, so the device and HA see the corrected value.
+                In steps of 0.1 %
+            cards:
+              - type: vertical-stack
+                cards:
+                  - type: grid
+                    columns: 2
+                    square: false
+                    cards:
+                      - &device_humidity_calibration
+                        <<: &device_humidity_calibration_base
+                          <<: *device_calibration_base
+                          secondary: "{{ '%+g' | format(states(entity) | float(0)) }} %"
+                        entity: number.living_room_temperature_screen_humidity_calibration
+                        primary: Living room screen
+                        icon: mdi:water-percent
+                      - <<: *device_humidity_calibration_base
+                        entity: number.master_bathroom_temperature_sensor_humidity_calibration
+                        primary: Master bathroom sensor
+                        icon: mdi:water-percent
+                      - <<: *device_humidity_calibration_base
+                        entity: number.balcony_temperature_sensor_humidity_calibration
+                        primary: Balcony sensor
+                        icon: mdi:water-percent
+                      - <<: *device_humidity_calibration_base
+                        entity: number.living_room_satellite1_offset_humidity
+                        primary: Satellite1
+                        icon: mdi:account-voice
 
       - type: grid
         cards:

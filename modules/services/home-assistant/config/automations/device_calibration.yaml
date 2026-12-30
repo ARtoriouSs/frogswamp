@@ -1,4 +1,5 @@
-# The temperature calibrations stored on the devices (the Device temperature calibration cards on the Climate tab).
+# The temperature and humidity calibrations stored on the devices (the Device temperature calibration and Device
+# humidity calibration cards on the Climate tab).
 # A device that was reset or paired again comes back with its factory value, so HA keeps the last value each one
 # had while online and sets it again after an outage (script.device_calibration_restore). A change from the
 # device's buttons or the card while it's online stays: it only becomes the value to restore.
@@ -17,6 +18,11 @@
         - number.living_room_temperature_screen_temperature_calibration
         - number.master_bathroom_temperature_sensor_temperature_calibration
         - number.balcony_temperature_sensor_temperature_calibration
+        - number.living_room_satellite1_offset_temperature
+        - number.living_room_temperature_screen_humidity_calibration
+        - number.master_bathroom_temperature_sensor_humidity_calibration
+        - number.balcony_temperature_sensor_humidity_calibration
+        - number.living_room_satellite1_offset_humidity
       not_from: [unavailable, unknown]
       not_to: [unavailable, unknown]
   variables:

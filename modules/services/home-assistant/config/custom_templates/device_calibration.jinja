@@ -1,5 +1,5 @@
-{# The temperature calibrations kept on the devices themselves, as on the Climate tab's Device temperature
-   calibration cards. key names the helpers (input_text.device_calibration_<key>,
+{# The temperature and humidity calibrations kept on the devices themselves, as on the Climate tab's Device
+   temperature calibration and Device humidity calibration cards. key names the helpers (input_text.device_calibration_<key>,
    input_datetime.device_calibration_restore_until_<key>). automations/device_calibration.yaml lists the same
    entities in its triggers #}
 {% macro calibration_devices() -%}
@@ -15,6 +15,15 @@
    'name': 'Master bathroom sensor'},
   {'key': 'balcony_sensor', 'entity': 'number.balcony_temperature_sensor_temperature_calibration',
    'name': 'Balcony sensor'},
+  {'key': 'satellite1', 'entity': 'number.living_room_satellite1_offset_temperature', 'name': 'Satellite1'},
+  {'key': 'living_room_screen_humidity', 'entity': 'number.living_room_temperature_screen_humidity_calibration',
+   'name': 'Living room screen humidity'},
+  {'key': 'master_bathroom_sensor_humidity', 'entity': 'number.master_bathroom_temperature_sensor_humidity_calibration',
+   'name': 'Master bathroom sensor humidity'},
+  {'key': 'balcony_sensor_humidity', 'entity': 'number.balcony_temperature_sensor_humidity_calibration',
+   'name': 'Balcony sensor humidity'},
+  {'key': 'satellite1_humidity', 'entity': 'number.living_room_satellite1_offset_humidity',
+   'name': 'Satellite1 humidity'},
 ] | to_json -}}
 {%- endmacro %}
 
