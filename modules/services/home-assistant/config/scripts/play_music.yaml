@@ -96,9 +96,11 @@ like_song:
         players:
           media_player.living_room_satellite1_music: button.living_room_satellite1_music_favorite_current_song
           media_player.tv_music: button.65pus7956_12_favorite_current_song
+        # or paused a moment ago, a player can stay paused on an old song for days
         player: >-
-          {{ (players | select('is_state', 'playing') | list + players | select('is_state', 'paused') | list)
-             | first | default('', true) }}
+          {% set ns = namespace(paused=[]) %}
+          {% for id in players if is_state(id, 'paused') and now() - states[id].last_changed < timedelta(minutes=5) %}{% set ns.paused = ns.paused + [id] %}{% endfor %}
+          {{ (players | select('is_state', 'playing') | list + ns.paused) | first | default('', true) }}
     - if: "{{ not player }}"
       then:
         - variables:
