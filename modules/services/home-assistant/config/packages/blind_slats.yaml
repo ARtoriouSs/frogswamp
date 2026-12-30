@@ -61,7 +61,7 @@ template:
       - &slat_step
         variables:
           # `this` isn't there in a trigger block's actions, so the sensor's last state is read by its id
-          machine: "{{ state_attr(slat_sensor, 'machine') or {'angle': none, 'last_dir': none, 'known': false, 'run_len': 0} }}"
+          machine: "{{ state_attr(slat_sensor, 'machine') or {'angle': none, 'last_dir': none, 'known': false, 'run_turn': 0} }}"
           slat_input: >-
             {% set kind = trigger.id %}
             {% set ts = as_timestamp(now()) %}

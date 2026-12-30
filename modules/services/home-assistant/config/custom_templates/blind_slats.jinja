@@ -2,7 +2,7 @@
    The angle counts half-steps: 0 = shut by `close` presses (room-side edge up), 9 = default open,
    18 = shut by `open` presses (room-side edge down). A press turns 2, the first press after a change of
    direction turns 1 (the cord takes up its slack), and the ends clamp. Those steps are for the motor's step
-   setting 4 (dp 109, `number.living_room_blinds_<blind>_local_slat_step`); another setting scales them in proportion. The motor reports each press as an
+   setting 4 (dp 109, `number.living_room_blinds_<blind>_local_slat_step`); SETTING_OFFSET has the other settings. The motor reports each press as an
    `open`/`close` then `stop` on dp 1 about 0.1 s later. Travel has no quick `stop`, and HA's own
    set_cover_position sends nothing at all, so that comes in as its own input #}
 {%- set SLAT_RANGE = 18 -%}
@@ -14,6 +14,9 @@
 {%- set SATURATE_PRESSES = 10 -%}
 {#- The motor's step setting (dp 109, 1–10) FULL_STEP and SLACK_STEP were measured at -#}
 {%- set STEP_SETTING = 4 -%}
+{#- Setting 1 (10 % in the Tuya app) turns half of 4 (measured on 30.12: 1.01 half-steps a press), so the step grows
+    with setting + 2: 7 turns 1.5 times and 10 twice as much as 4, those two by the same line, not measured -#}
+{%- set SETTING_OFFSET = 2 -%}
 {%- set STEP_WINDOW = 1.0 -%}
 {#- The motor sometimes drops the stop of a press, and sometimes sends a command twice -#}
 {%- set DUPLICATE_WINDOW = 0.3 -%}
@@ -39,7 +42,7 @@
   {%- set ns.last_dir = dir -%}
   {%- set ns.known = true -%}
   {%- set ns.run_dir = none -%}
-  {%- set ns.run_len = 0 -%}
+  {%- set ns.run_turn = 0 -%}
 {%- endmacro -%}
 
 {#- A whole number stays an int, so the step setting 4 gives the same states as before -#}
@@ -48,8 +51,8 @@
 {{- rounded | int if rounded == rounded | int else rounded -}}
 {%- endmacro -%}
 
-{%- macro _full_step(tilt) -%}{{- _num(FULL_STEP * tilt / STEP_SETTING) -}}{%- endmacro -%}
-{%- macro _slack_step(tilt) -%}{{- _num(SLACK_STEP * tilt / STEP_SETTING) -}}{%- endmacro -%}
+{%- macro _full_step(tilt) -%}{{- _num(FULL_STEP * (tilt + SETTING_OFFSET) / (STEP_SETTING + SETTING_OFFSET)) -}}{%- endmacro -%}
+{%- macro _slack_step(tilt) -%}{{- _num(SLACK_STEP * (tilt + SETTING_OFFSET) / (STEP_SETTING + SETTING_OFFSET)) -}}{%- endmacro -%}
 {#- Presses one way that reach the end from any angle: 10 at the step setting 4 -#}
 {%- macro _saturate(tilt) -%}
 {%- set full = _full_step(tilt) | float -%}
@@ -74,13 +77,13 @@
   {%- endif -%}
   {%- set ns.last_dir = dir -%}
   {%- if ns.run_dir == dir -%}
-    {%- set ns.run_len = ns.run_len + 1 -%}
+    {%- set ns.run_turn = ns.run_turn + _full_step(tilt) | float -%}
   {%- else -%}
     {%- set ns.run_dir = dir -%}
-    {%- set ns.run_len = 1 -%}
+    {%- set ns.run_turn = _slack_step(tilt) | float -%}
   {%- endif -%}
-  {#- That many presses one way reach the end from any angle -#}
-  {%- if ns.run_len >= _saturate(tilt) | int -%}
+  {#- Presses one way that turned the whole range, at whatever settings, reach the end from any angle -#}
+  {%- if ns.run_turn >= SLAT_RANGE -%}
     {%- set ns.angle = 0 if dir == 'close' else SLAT_RANGE -%}
     {%- set ns.known = true -%}
   {%- endif -%}
@@ -88,14 +91,14 @@
 
 {%- macro _state(ns) -%}
 {{- {'angle': ns.angle, 'last_dir': ns.last_dir, 'known': ns.known, 'pos': ns.pos, 'cmd': ns.cmd,
-     'cmd_ts': ns.cmd_ts, 'run_end': ns.run_end, 'run_dir': ns.run_dir, 'run_len': ns.run_len,
+     'cmd_ts': ns.cmd_ts, 'run_end': ns.run_end, 'run_dir': ns.run_dir, 'run_turn': ns.run_turn,
      'away_ts': ns.away_ts, 'tilt': ns.tilt} | to_json -}}
 {%- endmacro -%}
 
 {%- macro slats_next(state, input) -%}
 {%- set ns = namespace(angle=state.get('angle'), last_dir=state.get('last_dir'), known=state.get('known', false),
     pos=state.get('pos'), cmd=state.get('cmd'), cmd_ts=state.get('cmd_ts'), run_end=state.get('run_end'),
-    run_dir=state.get('run_dir'), run_len=state.get('run_len', 0), away_ts=state.get('away_ts'),
+    run_dir=state.get('run_dir'), run_turn=state.get('run_turn') or 0, away_ts=state.get('away_ts'),
     tilt=state.get('tilt', STEP_SETTING)) -%}
 {%- if input.get('tilt') is number and 1 <= input.tilt <= 10 -%}
   {%- set ns.tilt = _num(input.tilt) | float -%}
@@ -165,7 +168,7 @@
     {%- set ns.angle = none -%}
     {%- set ns.cmd = none -%}
     {%- set ns.run_dir = none -%}
-    {%- set ns.run_len = 0 -%}
+    {%- set ns.run_turn = 0 -%}
   {%- endif -%}
   {%- set ns.away_ts = none -%}
 {%- endif -%}
@@ -178,7 +181,7 @@
 {%- set best = namespace(score=9999, segments=none) -%}
 {%- set limit = _saturate(tilt) | int -%}
 {%- for first in ['open', 'close'] -%}
-  {%- set ns = namespace(angle=angle, last_dir=last_dir, known=true, run_dir=none, run_len=0, tilt=tilt) -%}
+  {%- set ns = namespace(angle=angle, last_dir=last_dir, known=true, run_dir=none, run_turn=0, tilt=tilt) -%}
   {%- for k1 in range(1, limit + 1) -%}
     {#- One more press each round, so the search stays quick with small steps -#}
     {%- set _ = _press(ns, first) -%}
@@ -188,7 +191,7 @@
       {%- set best.segments = [[first, k1]] -%}
     {%- endif -%}
     {%- set second = 'close' if first == 'open' else 'open' -%}
-    {%- set ns2 = namespace(angle=ns.angle, last_dir=ns.last_dir, known=true, run_dir=none, run_len=0, tilt=tilt) -%}
+    {%- set ns2 = namespace(angle=ns.angle, last_dir=ns.last_dir, known=true, run_dir=none, run_turn=0, tilt=tilt) -%}
     {%- for k2 in range(1, limit + 1) -%}
       {%- set _ = _press(ns2, second) -%}
       {%- set score = (k1 + k2) * 10 + (ns2.angle - target) | abs -%}
@@ -216,7 +219,8 @@
     blind maybe first `shut`, a position 0 command that shuts them at 0 in one go, when that is quicker than
     pressing all the way. With the angle unknown a lowered blind (`position`, the cover's live one, else the last
     one the machine saw) shuts first, which makes the angle known at 0. [] when they are there already, none when
-    the angle is unknown on a raised blind or no plan fits in MAX_PRESSES. Used by scripts/blinds.yaml -#}
+    the angle is unknown on a raised blind or no plan fits in MAX_PRESSES. When no plan ends exactly there, the nearest
+    one (off by half a press at most). Used by scripts/blinds.yaml -#}
 {%- macro slats_to(state, target, tolerance=ANGLE_TOLERANCE, position=none) -%}
 {%- set result = namespace(presses=none) -%}
 {%- set tilt = state.get('tilt') or STEP_SETTING -%}
@@ -245,7 +249,12 @@
     {%- if pressed is not none and pressed | length <= MAX_PRESSES -%}{%- set result.presses = pressed -%}{%- endif -%}
   {%- endif -%}
 {%- endif -%}
+{%- set nearest = _full_step(tilt) | float / 2 -%}
+{%- if result.presses is none and tolerance < nearest -%}
+{{- slats_to(state, target, nearest, position) -}}
+{%- else -%}
 {{- result.presses | to_json -}}
+{%- endif -%}
 {%- endmacro -%}
 
 {#- Slat tilt in degrees for each half-step, room-side edge down positive, the blinds card draws from it through the

@@ -15,7 +15,7 @@ for name in ("tan", "cos", "atan"):
 env.globals["pi"] = math.pi
 macros = env.get_template("blind_slats.jinja").module
 
-EMPTY = {"angle": None, "last_dir": None, "known": False, "run_len": 0}
+EMPTY = {"angle": None, "last_dir": None, "known": False, "run_turn": 0}
 UNKNOWN = dict(EMPTY, pos=None)
 
 
@@ -318,31 +318,59 @@ def test_step_setting_4_keeps_whole_numbers():
     assert s["angle"] == 3 and isinstance(s["angle"], int)
 
 
-def test_smaller_step_setting_turns_less():
-    # setting 2: half the steps, 1 and 0.5
-    s = run(with_tilt(known_at(0, "close", pos_=0), 2), *presses("open", 3))
-    assert s["angle"] == 2.5
+def test_step_setting_sizes():
+    # 10 % turns half of 40 % (measured), 70 % half more, 100 % twice as much
+    for setting, angle in ((1, 2.5), (4, 5), (7, 7.5), (10, 10)):
+        s = run(with_tilt(known_at(0, "close", pos_=0), setting), *presses("open", 3))
+        assert s["angle"] == angle, setting
 
 
-def test_bigger_step_setting_turns_more():
-    s = run(with_tilt(known_at(0, "close", pos_=0), 8), *presses("open", 2))
-    assert s["angle"] == 6
+def test_measured_angles_at_10_percent():
+    # Middle blind, 30.12, a phone level: the start and 14 presses up, room-side edge down positive, without two
+    # readings taken twice. The phone read about 5 % more than for the degree table, and in the middle one press is
+    # about 10 degrees
+    measured = [-67.5, -65.5, -64.5, -60, -50, -41, -29, -20, -13, -2, 12, 28, 41, 52, 65]
+    s = with_tilt(known_at(0, "close", pos_=0), 1)
+    misses = []
+    for reading in measured:
+        misses.append(float(str(macros.slat_degrees(s["angle"]))) - reading * 0.94)
+        s = run(s, *presses("open", 1))
+    assert (sum(miss * miss for miss in misses) / len(misses)) ** 0.5 < 10
 
 
 def test_step_setting_comes_with_the_inputs():
-    s = run(known_at(0, "close", pos_=0), dict(ev("open", 0.0, 0), tilt=2.0), dict(ev("stop", 0.1, 0), tilt=2.0))
-    assert (s["angle"], s["tilt"]) == (0.5, 2)
+    s = run(known_at(0, "close", pos_=0), dict(ev("open", 0.0, 0), tilt=1.0), dict(ev("stop", 0.1, 0), tilt=1.0))
+    assert (s["angle"], s["tilt"]) == (0.5, 1)
 
 
 def test_small_steps_need_more_presses_to_saturate():
-    # setting 2: 1 + ceil(17.5 / 1) = 19 presses reach the end
-    assert not run(with_tilt(UNKNOWN_AT(0), 2), *presses("close", 18))["known"]
-    assert run(with_tilt(UNKNOWN_AT(0), 2), *presses("close", 19))["known"]
+    # setting 1: 0.5 and then 1 each, 19 presses reach the end
+    assert not run(with_tilt(UNKNOWN_AT(0), 1), *presses("close", 18))["known"]
+    assert run(with_tilt(UNKNOWN_AT(0), 1), *presses("close", 19))["known"]
+
+
+def test_small_presses_then_a_big_one_are_not_the_end():
+    # The middle blind on 30.12: a few presses at 10 %, then one at 100 %, was counted as the end
+    s = run(with_tilt(known_at(6, "close", pos_=0), 1), *presses("open", 6))
+    assert s["angle"] == 11.5
+    s = run(with_tilt(s, 10), *presses("open", 1, start=200.0))
+    assert s["angle"] == 15.5
 
 
 def test_planner_uses_the_step_setting():
-    # setting 2 from 0: 0.5, 1.5, ... 9.5 after 10 presses, then the slack half step back to 9
-    assert slats_to(with_tilt(known_at(0, "close", pos_=0), 2), 9) == ["open"] * 10 + ["close"]
+    # setting 1 from 0: 0.5, 1.5, ... 9.5 after 10 presses, then the slack half step back to 9
+    assert slats_to(with_tilt(known_at(0, "close", pos_=0), 1), 9) == ["open"] * 10 + ["close"]
+
+
+def test_planner_takes_the_nearest_angle_when_none_is_exact():
+    # 100 %: 2, 6, 10
+    assert slats_to(with_tilt(known_at(0, "close", pos_=0), 10), 9) == ["open"] * 3
+
+
+def test_planner_goes_by_the_end_for_an_exact_angle():
+    # half a step off after presses at 10 %, back at 40 %: down to 0 in 3 presses, then 1, 3, ... 9
+    for position in (0, 60):
+        assert slats_to(with_tilt(known_at(4.5, "open", pos_=position), 4), 9) == ["close"] * 3 + ["open"] * 5
 
 
 def test_degrees_between_half_steps():
