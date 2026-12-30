@@ -17,7 +17,8 @@ script:
             title: ""
             message: Звоню на Пиксель
       # rings through the alarm sound in silent mode too, and has the button
-      - action: notify.mobile_app_pixel_7
+      - &pixel_alarm
+        action: notify.mobile_app_pixel_7
         continue_on_error: true
         data:
           title: Телефон ищут
@@ -32,16 +33,21 @@ script:
                 title: Нашёлся
       - repeat:
           sequence:
-            # spoken at the full alarm volume, the phone then puts its own volume back
-            - action: notify.mobile_app_pixel_7
-              continue_on_error: true
-              data:
-                message: TTS
-                data:
-                  ttl: 0
-                  priority: high
-                  media_stream: alarm_stream_max
-                  tts_text: Я здесь! Я здесь!
+            # the first two are spoken at the full alarm volume, the phone then puts its own volume back. After them
+            # the alarm sounds again
+            - if: "{{ repeat.index <= 2 }}"
+              then:
+                - action: notify.mobile_app_pixel_7
+                  continue_on_error: true
+                  data:
+                    message: TTS
+                    data:
+                      ttl: 0
+                      priority: high
+                      media_stream: alarm_stream_max
+                      tts_text: Я здесь! Я здесь!
+              else:
+                - *pixel_alarm
             - wait_for_trigger: &found
                 - trigger: event
                   event_type: mobile_app_notification_action

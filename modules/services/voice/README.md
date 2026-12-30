@@ -124,7 +124,7 @@ The right button (O) of the Satellite1. One press belongs to the firmware: turn 
 | Triple | previous track | find a phone |
 | Long (1 s) | Music time on or off | In bed on or off |
 
-- **Find a phone** (`config/packages/voice_button.yaml`): rings Alexander's Pixel through its alarm sound for a minute at most, until «Нашёлся» on it or another triple press. A second triple press within 10 s rings Natallia's iPhone instead, as a critical alert, which the HA app on it has to be allowed to send.
+- **Find a phone** (`config/packages/voice_button.yaml`): rings Alexander's Pixel through its alarm sound for a minute at most (it also says «Я здесь!» twice at full volume), until «Нашёлся» on it or another triple press. A second triple press within 10 s rings Natallia's iPhone instead, as a critical alert, which the HA app on it has to be allowed to send.
 - **In bed**: before 2 h before the planned bedtime it says «Ещё рано» and does nothing, then «Спокойной ночи» until the wakeup, and «Доброе утро» when it was on.
 - Held for 10 s it warns about a factory reset, at 22 s it does one.
 - In recording mode only the single press works.
