@@ -3224,7 +3224,7 @@ views:
                 cards:
                   # Which sensors make each room's temperature: one gives its value, more their average, then the
                   # adjustment is added. Every automation uses it (packages/room_temperature.yaml). A room lists the
-                  # temperature sensors of its area, the thermostats also go to the bathrooms, the hall and the bedroom.
+                  # temperature sensors of its area, the thermostats also go to the bathrooms and the hall, the master one to the bedroom.
                   # The "?" says how the radiator valves use the picks (automations/radiator_valves.yaml)
                   - type: custom:frog-room-sensors
                     grid_options:
@@ -3240,14 +3240,15 @@ views:
                       - room: bedroom
                         name: Bedroom
                         area: spalnia
-                        extra: &thermostats [climate.thermostat_master_local, climate.thermostat_guest_local]
+                        # its air sensor hangs in the bedroom, the guest one's in the hall
+                        extra: [climate.thermostat_master_local]
                       - room: office
                         name: Office
                         area: office
                       - room: master_bathroom
                         name: Master bath
                         area: master_bathroom
-                        extra: *thermostats
+                        extra: &thermostats [climate.thermostat_master_local, climate.thermostat_guest_local]
                       - room: guest_bathroom
                         name: Guest bath
                         area: guest_bathroom

@@ -5,8 +5,8 @@
 // Periods are calendar ones: Day is a day from midnight, Week is Monday to Sunday, Month a calendar month,
 // 3 months three calendar months, Year a calendar year. Back goes one period further.
 //
-//   type: custom:frog-wellness-nav        the range buttons, ◀ period ▶ and Today. Pinned under the top bar once it
-//   range: input_select.wellness_range    scrolls away
+//   type: custom:frog-wellness-nav        the range buttons, ◀ period ▶ and Today. Pinned under the top bar, or to
+//   range: input_select.wellness_range    the top of its pop-up, once it scrolls away
 //   energy: true                          (optional, HA's own energy cards on this dashboard show the same period)
 //   ranges: [Week, Month]                 (optional, only these range buttons)
 //
@@ -2756,13 +2756,24 @@ class FrogWellnessNav extends HTMLElement {
       },
       { rootMargin: `-${this.headerHeight()}px 0px 0px 0px` }
     );
-    this.observer.observe(this);
+    this.scroller = this.popUpScroller();
+    if (this.scroller) this.scroller.addEventListener("scroll", this.onPlace, { passive: true });
+    else this.observer.observe(this);
+  }
+
+  // A Bubble Card pop-up scrolls in a box of its own, there the bar is pinned to the top of that box
+  popUpScroller() {
+    for (let node = this; node; node = node.assignedSlot || node.parentNode || node.host) {
+      if (node.classList?.contains("bubble-pop-up-container")) return node;
+    }
+    return null;
   }
 
   disconnectedCallback() {
     window.removeEventListener(VIEW_EVENT, this.onView);
     window.removeEventListener("resize", this.onPlace);
     this.observer?.disconnect();
+    this.scroller?.removeEventListener("scroll", this.onPlace);
   }
 
   headerHeight() {
@@ -2772,15 +2783,23 @@ class FrogWellnessNav extends HTMLElement {
   place() {
     const bar = this.shadowRoot?.querySelector(".pinned");
     if (!bar) return;
+    const card = this.shadowRoot.querySelector("ha-card").getBoundingClientRect();
+    const top = this.scroller ? this.scroller.getBoundingClientRect().top : this.headerHeight();
+    // The pop-up fades its content out at the top, over about its own padding. The bar fills that, its buttons are under it
+    const fade = this.scroller ? parseFloat(getComputedStyle(this.scroller).paddingTop) || 0 : 0;
+    if (this.scroller) this.pinned = card.height > 0 && card.bottom <= top + fade;
     if (!this.pinned) return void (bar.style.display = "none");
-    const box = this.getBoundingClientRect();
-    Object.assign(bar.style, { display: "flex", left: `${box.left}px`, width: `${box.width}px`, top: `${this.headerHeight()}px` });
+    // A pop-up's transform moves the zero point of position: fixed, so measure where it is
+    Object.assign(bar.style, { display: "flex", left: "0px", top: "0px", width: `${card.width}px`, paddingTop: `${fade + 4}px` });
+    const zero = bar.getBoundingClientRect();
+    Object.assign(bar.style, { left: `${card.left - zero.left}px`, top: `${top - zero.top}px` });
   }
 
   // Some browsers, on touch above all, jump to the top while the cards below redraw. Back to where it was
   keepScroll() {
-    const y = window.scrollY;
-    const back = () => window.scrollY < y - 40 && window.scrollTo(0, y);
+    const box = this.scroller || document.scrollingElement;
+    const y = box.scrollTop;
+    const back = () => box.scrollTop < y - 40 && box.scrollTo(0, y);
     for (const ms of [0, 100, 300, 700, 1200]) setTimeout(back, ms);
   }
 
