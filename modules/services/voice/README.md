@@ -97,6 +97,14 @@ One named blind ("открой левые жалюзи", "open the left blind") 
 - When Claude fails after the first sentence, the speaker hears «Ответ оборвался, что-то сломалось». When HA hangs up (the speaker was interrupted), the bridge stops Claude.
 - The bridge logs the times from the start of `claude`: `spawn` (first event), `first_text`, then the whole answer.
 
+### Claude waits for the question
+
+- After each streamed answer the bridge starts the next `claude` process for that session (`warm.py`). It has read the session and connected to HA's tools before the question comes.
+- It serves one question, and only with exactly the same speaker, rules and session. A message to the same session from Telegram drops it, as it hasn't read that message.
+- At most 2 wait (about 250 MB each), each is started anew after 10 minutes, and the morning's session reset ends them. The first question after that or after a restart starts Claude as before.
+- One that lost HA's tools or died is dropped, and the question goes to a new process. Once a process has begun, nothing is asked twice.
+- `ENABLE_TOOL_SEARCH=false`: Claude gets HA's tools with the prompt, else it spends its first step on searching for them.
+
 ## Listening after an answer
 
 - After every answer a satellite listens again without the wake word: 5 seconds, or 10 when the answer ends with a question. Who starts to speak in time can finish; a pause of 2 seconds ends the reply. After 10 such rounds in a row the wake word is needed, so a TV can't talk to Claude forever.

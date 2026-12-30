@@ -20,10 +20,8 @@ import logging
 import os
 import queue
 import select
-import signal
 import socket
 import subprocess
-import tempfile
 import threading
 import time
 import urllib.error
@@ -36,6 +34,7 @@ from typing import NamedTuple
 
 import report
 import usage
+import warm
 from sentences import SOURCES_RE, SentenceCutter, sanitize_speech
 
 log = logging.getLogger("voice-bridge")
@@ -57,6 +56,8 @@ BROKEN_OFF_SPEECH = {
 }
 # how often a silent stream checks that the client is still there
 TICK_SECONDS = 0.5
+# a waiting process answers at once that it begins; one stuck on its HA connection doesn't
+WAKE_SECONDS = 2.5
 # from ask_stream: Claude starts another message, e.g. after a tool call
 NEW_MESSAGE = "\n\n"
 REPLY_KINDS = ("speech", "text")
@@ -85,6 +86,10 @@ class Reply(NamedTuple):
 
 class BackendError(Exception):
     pass
+
+
+class NotStarted(BackendError):
+    """A waiting process that can't answer and hasn't begun"""
 
 
 class SessionLost(BackendError):
@@ -229,19 +234,27 @@ class ClaudeCodeBackend:
         self.cfg = cfg
         self.run = run
         self.popen = popen
+        self.pool = warm.WarmPool(self.start)
+
+    def start(self, args):
+        return warm.ClaudeProcess(self.popen, args, self.cfg["workdir"], self.env())
 
     # `--input-format stream-json` works only with `--output-format stream-json`, and `-p` needs
     # `--verbose` for that output (checked in claude-code 2.1.223, its --help names the first rule only)
     # Input is one JSON line per user turn: {"type":"user","message":{"role":"user","content":[blocks]}}
     # no_tools: the weekly report, Claude only reads the text it gets. No MCP config with
     # --strict-mcp-config means no MCP servers, and --tools "" turns the built-in tools off
-    # partial: the answer's text piece by piece, the prompt still goes in as plain text
+    # partial: the answer's text piece by piece, the prompt goes in as plain text. With stream too, the process
+    # connects to HA's tools and waits for its question (warm.py)
     def args(self, system_prompt, session_id, stream=False, deny=(), no_tools=False, partial=False):
         c = self.cfg
         formats = ["--input-format", "stream-json", "--output-format", "stream-json", "--verbose"] if stream \
             else ["--output-format", "json"]
         if partial:
-            formats = ["--output-format", "stream-json", "--verbose", "--include-partial-messages"]
+            formats = [
+                *(["--input-format", "stream-json"] if stream else []),
+                "--output-format", "stream-json", "--verbose", "--include-partial-messages",
+            ]
         model = (c.get("report_model") or c["model"]) if no_tools else c["model"]
         args = [
             c["claude"], "-p",
@@ -275,6 +288,10 @@ class ClaudeCodeBackend:
             "HA_TOKEN": self.secret("ha_token"),
             "DISABLE_AUTOUPDATER": "1",
             "CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC": "1",
+            # HA's tools are in the prompt from the start, else Claude first spends a step on searching for them
+            "ENABLE_TOOL_SEARCH": "false",
+            # a waiting process connects to them before its question comes
+            "MCP_CONNECTION_NONBLOCKING": "0",
         }
 
     @staticmethod
@@ -287,7 +304,7 @@ class ClaudeCodeBackend:
             for item in attachments
         ]
         blocks.append({"type": "text", "text": prompt})
-        return json.dumps({"type": "user", "message": {"role": "user", "content": blocks}}) + "\n"
+        return warm.input_line(blocks)
 
     @staticmethod
     def parse_output(stdout, stream):
@@ -307,6 +324,8 @@ class ClaudeCodeBackend:
 
     def ask(self, prompt, system_prompt, session_id, timeout, attachments=(), deny=(), no_tools=False):
         stream = bool(attachments)
+        # the waiting process doesn't know this message
+        self.pool.drop(session_id)
         env = self.env()
         if attachments:
             # read by web_guard.py: text inside a file must not control the home
@@ -345,84 +364,95 @@ class ClaudeCodeBackend:
         """Yields the text as Claude writes it, NEW_MESSAGE where a new message starts, None at least every
         TICK_SECONDS, and a Reply at the end. The Reply comes before the process exits: the
         session is saved only when the generator ends. Closing it early stops Claude"""
+        deadline = time.monotonic() + timeout
+
+        def waiting_args(session):
+            return self.args(system_prompt, session, stream=True, deny=deny, partial=True)
+
+        def run(process, text, waited):
+            with closing(self.run_stream(process, text, deadline, waited)) as items:
+                for item in items:
+                    if isinstance(item, Reply):
+                        replies.append(item)
+                    yield item
+
+        replies = []
+        generation = self.pool.generation
+        process = self.pool.take(session_id, waiting_args(session_id)) if session_id else None
+        try:
+            if process:
+                try:
+                    yield from run(process, warm.input_line([{"type": "text", "text": prompt}]), True)
+                    return
+                except NotStarted as e:
+                    log.info("the waiting Claude process wasn't usable: %s", e)
+            yield from run(self.start(self.args(system_prompt, session_id, deny=deny, partial=True)), prompt, False)
+        finally:
+            # the session is saved by now, so the next process can read it. The caller stops reading at the Reply
+            if replies and replies[-1].session_id:
+                self.pool.prepare(replies[-1].session_id, waiting_args(replies[-1].session_id), generation)
+
+    def run_stream(self, process, text, deadline, waited):
+        """NotStarted: a process that waited is broken, and it has done nothing yet, so asking another is safe"""
         started = time.monotonic()
         spawn = first_text = result = None
         lost = False
         last_tick = started
-        with tempfile.TemporaryFile("w+") as errors:
-            process = self.popen(
-                self.args(system_prompt, session_id, deny=deny, partial=True),
-                stdin=subprocess.PIPE,
-                stdout=subprocess.PIPE,
-                stderr=errors,
-                text=True,
-                cwd=self.cfg["workdir"],
-                env=self.env(),
-                # its children are stopped with it
-                start_new_session=True,
-            )
-            lines = queue.Queue()
-
-            def read():
-                with process.stdout:
-                    for line in process.stdout:
-                        lines.put(line)
-                lines.put(None)
-
-            def write():
+        process.send(text)
+        try:
+            while True:
+                left = deadline - time.monotonic()
+                if left <= 0:
+                    raise BackendError("timeout")
+                if waited and spawn is None and time.monotonic() - started > WAKE_SECONDS:
+                    raise NotStarted("no sign of life")
+                if time.monotonic() - last_tick >= TICK_SECONDS:
+                    yield None
+                    last_tick = time.monotonic()
                 try:
-                    with process.stdin:
-                        process.stdin.write(prompt)
-                except OSError:
-                    pass
+                    line = process.lines.get(timeout=min(TICK_SECONDS, left))
+                except queue.Empty:
+                    continue
+                if line is None:
+                    if waited and spawn is None:
+                        raise NotStarted("it ended")
+                    break
+                if spawn is None:
+                    spawn = time.monotonic() - started
+                try:
+                    event = json.loads(line)
+                except ValueError:
+                    event = None
+                if not isinstance(event, dict):
+                    lost = lost or SESSION_LOST in line
+                    continue
+                if waited and event.get("subtype") == "init" and not self.servers_connected(event):
+                    raise NotStarted("no connection to the home")
+                if event.get("type") == "result":
+                    result = event
+                    if event.get("is_error") and SESSION_LOST in line:
+                        raise SessionLost("session lost")
+                    # an empty last message is fine once the answer itself was written
+                    yield self.reply_from(event, Timing(spawn, first_text), empty_ok=first_text is not None)
+                    return
+                text = self.delta_text(event)
+                if text:
+                    if text.strip() and first_text is None:
+                        first_text = time.monotonic() - started
+                    yield text
+            process.process.wait(timeout=5)
+            if lost or SESSION_LOST in process.error_text():
+                raise SessionLost("session lost")
+            raise BackendError(f"exit {process.process.returncode}, no JSON")
+        except subprocess.TimeoutExpired:
+            raise BackendError("no result")
+        finally:
+            # after a result it gets a moment to save the session
+            process.stop(grace=2 if result else 0)
 
-            threading.Thread(target=read, daemon=True).start()
-            threading.Thread(target=write, daemon=True).start()
-            try:
-                while True:
-                    left = timeout - (time.monotonic() - started)
-                    if left <= 0:
-                        raise BackendError("timeout")
-                    if time.monotonic() - last_tick >= TICK_SECONDS:
-                        yield None
-                        last_tick = time.monotonic()
-                    try:
-                        line = lines.get(timeout=min(TICK_SECONDS, left))
-                    except queue.Empty:
-                        continue
-                    if line is None:
-                        break
-                    if spawn is None:
-                        spawn = time.monotonic() - started
-                    try:
-                        event = json.loads(line)
-                    except ValueError:
-                        event = None
-                    if not isinstance(event, dict):
-                        lost = lost or SESSION_LOST in line
-                        continue
-                    if event.get("type") == "result":
-                        result = event
-                        if event.get("is_error") and SESSION_LOST in line:
-                            raise SessionLost("session lost")
-                        # an empty last message is fine once the answer itself was written
-                        yield self.reply_from(event, Timing(spawn, first_text), empty_ok=first_text is not None)
-                        return
-                    text = self.delta_text(event)
-                    if text:
-                        if text.strip() and first_text is None:
-                            first_text = time.monotonic() - started
-                        yield text
-                process.wait(timeout=5)
-                errors.seek(0)
-                if lost or SESSION_LOST in errors.read():
-                    raise SessionLost("session lost")
-                raise BackendError(f"exit {process.returncode}, no JSON")
-            except subprocess.TimeoutExpired:
-                raise BackendError("no result")
-            finally:
-                # after a result it gets a moment to save the session
-                self.stop(process, grace=2 if result else 0)
+    @staticmethod
+    def servers_connected(event):
+        return all(server.get("status") == "connected" for server in event.get("mcp_servers") or [])
 
     @staticmethod
     def delta_text(event):
@@ -433,15 +463,6 @@ class ClaudeCodeBackend:
             return NEW_MESSAGE
         delta = inner.get("delta") or {}
         return delta.get("text") if delta.get("type") == "text_delta" else None
-
-    @staticmethod
-    def stop(process, grace):
-        try:
-            process.wait(timeout=grace)
-        except subprocess.TimeoutExpired:
-            with suppress(ProcessLookupError):
-                os.killpg(process.pid, signal.SIGKILL)
-            process.wait()
 
 
 BACKENDS = {"claude-code": ClaudeCodeBackend}
@@ -698,6 +719,8 @@ def make_handler(cfg, backend, system_prompt, home=None):
                 return self.do_report()
             if self.path == "/sessions/reset":
                 cleared = store.clear()
+                if hasattr(backend, "pool"):
+                    backend.pool.close()
                 log.info("sessions reset: %d", cleared)
                 return self.reply(200, {"cleared": cleared})
             if self.path != "/converse":
@@ -861,9 +884,9 @@ def main():
         if cfg.get("ha_config_url")
         else None
     )
-    server = make_server(
-        cfg["listen"], make_handler(cfg, make_backend(cfg), system_prompt, home), cfg.get("socket_group")
-    )
+    backend = make_backend(cfg)
+    threading.Thread(target=warm.keep_fresh, args=(backend.pool,), daemon=True).start()
+    server = make_server(cfg["listen"], make_handler(cfg, backend, system_prompt, home), cfg.get("socket_group"))
     log.info("listening on %s, backend %s", cfg["listen"], cfg["backend"])
     server.serve_forever()
 

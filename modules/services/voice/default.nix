@@ -117,6 +117,7 @@ let
       ./report.py
       ./sentences.py
       ./usage.py
+      ./warm.py
     ];
   };
   integration = lib.fileset.toSource {
