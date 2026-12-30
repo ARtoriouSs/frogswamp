@@ -164,15 +164,90 @@ def automation():
     return next(a for a in yaml.safe_load(open(f"{CONFIG}/automations/bedtime.yaml")) if a["id"] == "repo_bedtime_by_shower")
 
 
-def test_only_showers_from_22_to_3_move_the_bedtime():
+def test_only_showers_from_22_to_4_30_move_the_bedtime():
     condition = automation()["conditions"][0]
-    for time, expected in (("21:59", False), ("22:00", True), ("23:30", True), ("00:10", True), ("02:59", True), ("03:00", False),
+    for time, expected in (("21:59", False), ("22:00", True), ("23:30", True), ("00:10", True), ("03:21", True), ("04:29", True), ("04:30", False),
                            ("12:40", False)):
         rendered = env.from_string(condition).render(
             state_attr=lambda entity, name: at(time).timestamp(), as_local=lambda value: value,
             as_datetime=lambda value, default=None: datetime.fromtimestamp(value, TZ),
         )
         assert (rendered.strip() == "True") is expected, time
+
+
+# The night heat after a move of the bedtime (custom_templates/night_heat.jinja): floors and towel from 1 h before it, 3 h
+
+def night_lease(now, bedtime_at, fresh, ends=None, anchor="Bedtime", offset=-60):
+    values = {"sensor.actual_bedtime": bedtime_at.isoformat(), "input_select.time_anchor_towel_master": anchor,
+              "input_number.time_offset_towel_master": str(offset), "input_number.time_duration_towel_master": "3.0"}
+    env.globals.update(
+        now=lambda: now, timedelta=timedelta, states=lambda entity: values[entity],
+        is_state=lambda entity, state: entity == "timer.heat_towel_master" and state == "active" and ends is not None,
+        as_datetime=lambda value, default=None: datetime.fromisoformat(value),
+    )
+    macros = env.get_template("night_heat.jinja").make_module()
+    return int(str(macros.night_lease("towel_master", "towel_master", fresh)))
+
+
+def test_shower_starts_night_heat_that_has_not_run():
+    assert night_lease(at("22:31"), at("23:00"), True) == 180
+
+
+def test_shower_starts_night_heat_that_is_over():
+    assert night_lease(at("03:11", 31), at("03:40", 31), True) == 180
+
+
+def test_running_night_heat_ends_2_h_after_the_moved_bedtime():
+    # 23:00 to 02:00 for a bedtime at 00:00, which moves to 01:15
+    assert night_lease(at("00:45", 31), at("01:15", 31), True, ends=at("02:00", 31)) == 150
+
+
+def test_screens_that_move_the_bedtime_start_nothing_that_is_off():
+    assert night_lease(at("23:59"), at("00:30", 31), False) == 0
+    assert night_lease(at("23:59"), at("00:30", 31), False, ends=at("02:00", 31)) == 151
+
+
+def test_night_heat_after_the_bedtime_waits_for_its_time():
+    assert night_lease(at("22:31"), at("23:00"), True, offset=30) == 0
+
+
+def test_night_heat_at_a_set_time_does_not_follow_the_bedtime():
+    assert night_lease(at("22:31"), at("23:00"), True, anchor="Time") == 0
+
+
+def test_night_heat_schedules_follow_the_actual_bedtime():
+    source = open(f"{CONFIG}/custom_templates/timings.jinja").read()
+    keys = source.split("actual_bedtime_keys = [")[1].split("]")[0]
+    for key in ("floor_master_night", "floor_guest_night", "towel_master", "night_target_start", "screens_dim", "cube_night_on"):
+        assert f"'{key}'" in keys, key
+
+
+def test_shower_closes_curtains_and_blinds():
+    steps = json.dumps(automation()["actions"])
+    assert "script.curtains_close_after_robot" in steps
+    close = next(step for step in automation()["actions"] if "if" in step)
+    assert "binary_sensor.guests_in_living_room" in json.dumps(close["if"])
+    # scheduled leaves the balcony door open for the coals
+    assert close["then"] == [{"action": "script.blinds_full_close", "data": {"scheduled": True}}]
+
+
+def door_deferred(on=(), power=0, lease=False, scheduled=True, move="full_close"):
+    template = yaml.safe_load(open(f"{CONFIG}/scripts/blinds.yaml"))["blinds_run"]["sequence"][0]["variables"]["door_deferred"]
+    now = at("03:20", 31)
+    return env.from_string(template).render(
+        base_blinds=["left_door", "middle", "right"], move=move, scheduled=scheduled, now=lambda: now,
+        is_state=lambda entity, state: (entity in on) == (state == "on"), states=lambda entity: str(power),
+        state_attr=lambda entity, name: now.timestamp() + (60 if lease else -60),
+    ).strip() == "True"
+
+
+def test_balcony_door_stays_while_the_hot_plate_is_out():
+    out = ("input_boolean.balcony_hot_plate_out",)
+    assert door_deferred(on=out) and door_deferred(power=900) and door_deferred(lease=True)
+    assert not door_deferred()
+    # the Close button still closes it, and so does the check switched off
+    assert not door_deferred(on=out, scheduled=False)
+    assert not door_deferred(on=out + ("input_boolean.balcony_blind_power_hold_paused",))
 
 
 failed = 0

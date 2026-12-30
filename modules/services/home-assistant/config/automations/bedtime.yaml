@@ -1,38 +1,57 @@
-# Early bedtime (sensor.actual_bedtime in packages/schedule.yaml): the screens were off for 10 min within 2 h before
-# the planned bedtime. The night floors and towel heat start now when their scheduled time hasn't come yet tonight,
-# and their schedules skip that night (automations/floor_warming.yaml, automations/towel_heat.yaml), so the lease
-# isn't made longer. Cube night and the screens dim come now when their time is now: a time trigger doesn't fire
-# for a time that is already here. Same conditions as their schedules
+# The bedtime moved (sensor.actual_bedtime in packages/schedule.yaml). The schedules follow the new time by themselves
+# (custom_templates/timings.jinja) unless it has passed already, so that is done here.
+# Night floors and towel heat (custom_templates/night_heat.jinja): early, or after a shower, they start now when they
+# should be on by the new bedtime, also when they ran before. When it moves for any reason, a run in progress lasts
+# until the end that fits it. Only the ones with their schedule on, not on Vacation and not with In bed on.
+# Cube night and the screens dim come now when their time is now: a time trigger doesn't fire for a time that is
+# already here. Same conditions as their schedules
 - id: repo_bedtime_early_start
   alias: "Bedtime: early start"
-  description: Night heat, cube night and screens dim at once when bedtime comes early
+  description: Night heat, cube night and screens dim follow a bedtime that moves
   mode: queued
   triggers:
     - trigger: state
       entity_id: sensor.actual_bedtime
-      attribute: early
-      to: true
+  variables:
+    # A new night or a restart isn't a move
+    same_night: >-
+      {{ trigger.from_state is not none and trigger.to_state is not none
+         and trigger.to_state.attributes.get('planned') is not none
+         and trigger.from_state.attributes.get('planned') == trigger.to_state.attributes.get('planned') }}
+    moved: "{{ same_night and trigger.from_state.state != trigger.to_state.state }}"
+    fresh: "{{ moved and (trigger.to_state.attributes.get('early') == true or trigger.to_state.attributes.get('shower') == true) }}"
+  conditions:
+    - "{{ moved }}"
   actions:
     # The time sensors follow the new bedtime first
     - delay: "00:00:02"
-    - repeat:
-        for_each:
-          - {device: floor_master, key: floor_master_night}
-          - {device: floor_guest, key: floor_guest_night}
-          - {device: towel_master, key: towel_master}
-          - {device: towel_guest, key: towel_master, guests: true}
-        sequence:
-          - variables:
-              start: "{{ as_datetime(states('sensor.time_' ~ repeat.item.key), none) }}"
-          - if: >-
-              {{ is_state('input_boolean.vacation', 'off')
-                 and (not repeat.item.guests | default(false) or is_state('input_boolean.guests', 'on'))
-                 and start is not none and as_datetime(start) < now() + timedelta(hours=12) }}
-            then:
-              - action: script.heat_lease
-                data:
-                  device: "{{ repeat.item.device }}"
-                  duration: "{% from 'timings.jinja' import duration %}{{ duration(repeat.item.key) }}"
+    - if:
+        - condition: state
+          entity_id:
+            - input_boolean.vacation
+            - input_boolean.in_bed
+          state: "off"
+      then:
+        - repeat:
+            for_each:
+              - {device: floor_master, key: floor_master_night, schedule: automation.floor_warming_master_schedule}
+              - {device: floor_guest, key: floor_guest_night, schedule: automation.floor_warming_guest_schedule}
+              - {device: towel_master, key: towel_master, schedule: automation.towel_heat_master_schedule}
+              - {device: towel_guest, key: towel_master, schedule: automation.towel_heat_guest_schedule, guests: true}
+            sequence:
+              - variables:
+                  minutes: >-
+                    {% from 'night_heat.jinja' import night_lease %}
+                    {{ night_lease(repeat.item.key, repeat.item.device, fresh) | int(0) }}
+              - if: >-
+                  {{ minutes > 0 and is_state(repeat.item.schedule, 'on')
+                     and (not repeat.item.guests | default(false) or is_state('input_boolean.guests', 'on')) }}
+                then:
+                  - action: script.heat_lease
+                    data:
+                      device: "{{ repeat.item.device }}"
+                      duration: "{{ '%02d:%02d:00' % (minutes // 60, minutes % 60) }}"
+    # Only an early bedtime is now, a shower's is still to come
     - if: "{{ as_datetime(states('sensor.time_cube_night_on'), now() + timedelta(days=1)) <= now() + timedelta(minutes=1) }}"
       then:
         - action: input_boolean.turn_on
@@ -47,11 +66,13 @@
           data:
             level: night
 
-# A shower in the master bathroom (packages/shower.yaml) that starts from 22:00 to 03:00 moves tonight's bedtime to 30 min
-# after its start. sensor.actual_bedtime does it on this event, but not on Vacation or with In bed on
+# A shower in the master bathroom (packages/shower.yaml) that starts from 22:00 to 04:30 moves tonight's bedtime to 30 min
+# after its start (sensor.actual_bedtime does it on this event), and closes the curtains and the blinds. Like the
+# schedules' closes: not on Vacation, the blinds not with guests in the living room, and the door blind stays open for
+# the coals and while the hot plate is out (`scheduled`, scripts/blinds.yaml). Nothing once In bed is on
 - id: repo_bedtime_by_shower
   alias: "Bedtime: by shower"
-  description: Bedtime 30 min after a shower that starts between 22:00 and 03:00
+  description: Bedtime 30 min after a shower that starts between 22:00 and 04:30, curtains and blinds close
   mode: queued
   triggers:
     - trigger: state
@@ -61,8 +82,27 @@
   conditions:
     - >-
       {% set since = as_datetime(state_attr('binary_sensor.master_bathroom_shower', 'since'), none) %}
-      {{ since is not none and (as_local(since).hour >= 22 or as_local(since).hour < 3) }}
+      {% set at = as_local(since).hour * 60 + as_local(since).minute if since is not none else none %}
+      {{ at is not none and (at >= 22 * 60 or at < 4 * 60 + 30) }}
+    - condition: state
+      entity_id:
+        - input_boolean.vacation
+        - input_boolean.in_bed
+      state: "off"
   actions:
     - event: frogswamp_bedtime_shower
       event_data:
         since: "{{ state_attr('binary_sensor.master_bathroom_shower', 'since') }}"
+    - action: script.curtains_close_after_robot
+      continue_on_error: true
+    # The robot vacuum's blinds close after it (automations/robot_blinds.yaml)
+    - if:
+        - condition: state
+          entity_id:
+            - binary_sensor.guests_in_living_room
+            - input_boolean.robot_blinds_raised
+          state: "off"
+      then:
+        - action: script.blinds_full_close
+          data:
+            scheduled: true

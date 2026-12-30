@@ -1,7 +1,7 @@
 # Both bathroom floors, through script.floor_warming_set (Tuya Local). Each floor starts in the morning and at night,
 # at the times and for the lengths picked on the Schedule tab (packages/timings.yaml; 1 h before wakeup and 1 h
-# before bedtime, 3 h, by default). The schedule only asks for a lease (script.heat_lease) and never turns the floor
-# off, the end of the lease does. Vacation stops it. One automation per bathroom (each has its own area)
+# before the actual bedtime, 3 h, by default; automations/bedtime.yaml follows a bedtime that moves). The schedule
+# only asks for a lease (script.heat_lease) and never turns the floor off, the end of the lease does. Vacation stops it. One automation per bathroom (each has its own area)
 - id: repo_floor_warming_guest_schedule
   alias: "Floor warming: guest schedule"
   description: Guest bathroom floor
@@ -19,8 +19,6 @@
     - condition: state
       entity_id: input_boolean.vacation
       state: "off"
-    # An early bedtime has started the night floor already (automations/bedtime.yaml)
-    - "{{ trigger.id != 'night' or state_attr('sensor.actual_bedtime', 'early') != true }}"
   actions: &floor_warming_actions
     - action: script.heat_lease
       data:

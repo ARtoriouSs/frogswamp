@@ -7456,9 +7456,9 @@ views:
 
                       In bed sets bedtime to the time it turns on, from 2 h before the planned time.
 
-                      A shower in the master bathroom that starts between 22:00 and 03:00 sets bedtime to 30 min after its start.
+                      A shower in the master bathroom that starts between 22:00 and 04:30 sets bedtime to 30 min after its start.
 
-                      Cube night, the thermostat screens dim and the night heating follow this bedtime. The floors and the towel heat keep the planned time.
+                      Cube night, the thermostat screens dim and the night heating follow this bedtime, and so do the night floors and the towel heat: when it moves later, a run in progress ends later too.
                   - type: grid
                     columns: 2
                     square: false
@@ -7802,11 +7802,13 @@ views:
                         icon: mdi:speaker
                       - type: custom:frog-hint-card
                         hint: |-
-                          A shower in the master bathroom that starts between 22:00 and 03:00 moves tonight's bedtime to 30 min after its start, sooner or later than planned. Without a shower the usual bedtime stays.
+                          A shower in the master bathroom that starts between 22:00 and 04:30 moves tonight's bedtime to 30 min after its start, sooner or later than planned. Without a shower the usual bedtime stays.
 
                           A shower is a rise of the humidity by more than 5 points within 5 min.
 
-                          When that is sooner than planned, the night floors and towel heat start at once. Cube night, the thermostat screens dim and the night heating follow the new bedtime.
+                          The curtains and the blinds close. The blinds stay as they are with guests in the living room, and the balcony door's one while the coals heat or the hot plate is still on the balcony.
+
+                          The night floors and the towel heat start at once, or run longer if they are on. Cube night, the thermostat screens dim and the night heating follow the new bedtime.
 
                           Not on Vacation, and not once In bed is on.
                         card:

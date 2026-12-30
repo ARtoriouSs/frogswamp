@@ -2,7 +2,7 @@
 # Nights only, at the time and for the length picked on the Schedule tab (packages/timings.yaml; 1 h before bedtime,
 # 3 h, by default). The schedule
 # only asks for a lease (script.heat_lease) and never turns the heater off, the end of the lease does.
-# sensor.next_bedtime picks the workday or the weekend bedtime by the next day.
+# It goes by the actual bedtime (sensor.actual_bedtime), automations/bedtime.yaml follows one that moves.
 # Vacation on turns it off. Vacation off doesn't turn it on, the next night does.
 # The guest towel heat has the same schedule, but only while Guests is on
 - id: repo_towel_heat_master_schedule
@@ -22,8 +22,6 @@
       from: "off"
       to: "on"
   conditions:
-    # An early bedtime has started it already (automations/bedtime.yaml)
-    - &towel_not_early "{{ trigger.id != 'on_night' or state_attr('sensor.actual_bedtime', 'early') != true }}"
     - condition: or
       conditions:
         - condition: trigger
@@ -52,7 +50,6 @@
     heater: climate.guest_bathroom_towel_heat_guest
   triggers: *towel_heat_triggers
   conditions:
-    - *towel_not_early
     - condition: or
       conditions:
         - condition: trigger

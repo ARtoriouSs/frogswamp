@@ -192,12 +192,12 @@ template:
   # It also comes early: when the devices have been off for 10 min, from 2 h before the planned time, it is now
   # (early, automations/bedtime.yaml starts the night heat at once). Only with someone home, and the 10 min count
   # from when someone came back: devices off in an empty home don't mean anyone went to bed.
-  # A shower in the master bathroom that starts from 22:00 to 03:00 sets it to 30 min after its start, sooner or later than
+  # A shower in the master bathroom that starts from 22:00 to 04:30 sets it to 30 min after its start, sooner or later than
   # it was, and final (automation "Bedtime: by shower"; the last shower counts, none while In bed is on). Sooner than
   # planned counts as early, so the night heat starts at once
   # On Vacation none of this: it stays at the planned time and is final there, and so it goes to the history
   # A new night (next_bedtime moves on at noon) or a changed plan starts again from the planned time.
-  # Cube night, the screens dim and the night heating follow it (custom_templates/timings.jinja)
+  # Cube night, the screens dim, the night heating, the night floors and the towel heat follow it (custom_templates/timings.jinja)
   - triggers:
       - trigger: time
         id: check

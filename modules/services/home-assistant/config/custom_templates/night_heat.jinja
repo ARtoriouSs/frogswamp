@@ -1,0 +1,20 @@
+{# Minutes of a heat lease (script.heat_lease) for a night floor or towel heat after the actual bedtime moved, 0 for none
+   (automations/bedtime.yaml). Only for a start picked from Bedtime. Before that start its own schedule does it. A run in
+   progress gets the end that fits the new bedtime. One that isn't running starts for its whole length, but only when
+   `fresh`: bedtime came early or after a shower. Screens that move the bedtime later don't start it again #}
+{% macro night_lease(key, device, fresh) -%}
+{%- set bedtime = as_datetime(states('sensor.actual_bedtime'), none) -%}
+{%- set ns = namespace(minutes=0) -%}
+{%- if bedtime is not none and states('input_select.time_anchor_' ~ key) == 'Bedtime' -%}
+  {%- set start = bedtime + timedelta(minutes=states('input_number.time_offset_' ~ key) | float(0)) -%}
+  {%- set length = states('input_number.time_duration_' ~ key) | float(3) * 60 -%}
+  {%- if start <= now() -%}
+    {%- if is_state('timer.heat_' ~ device, 'active') -%}
+      {%- set ns.minutes = [0, ((start + timedelta(minutes=length) - now()).total_seconds() / 60) | round | int] | max -%}
+    {%- elif fresh -%}
+      {%- set ns.minutes = length | int -%}
+    {%- endif -%}
+  {%- endif -%}
+{%- endif -%}
+{{- ns.minutes -}}
+{%- endmacro %}
