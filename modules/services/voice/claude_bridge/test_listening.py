@@ -21,6 +21,23 @@ def test_wake_word_during_the_answer_is_a_new_start():
     assert follow_ups.started(None) is None
 
 
+def test_old_wake_word_sent_with_a_follow_up():
+    """The Satellite1 sends the wake word that began the conversation with each follow-up too"""
+    now = [100.0]
+    follow_ups = FollowUps(clock=lambda: now[0])
+    follow_ups.started("Hey Jarvis")
+    follow_ups.replied(question=False)
+    now[0] += 40
+    follow_ups.finished()
+    now[0] += 0.07
+    assert follow_ups.started("Hey Jarvis") == AFTER_REPLY
+    # said again after the answer: its sound takes 0.3 s, so it can't start that soon
+    follow_ups.replied(question=True)
+    follow_ups.finished()
+    now[0] += 0.4
+    assert follow_ups.started("Hey Jarvis") is None and follow_ups.chain == 0
+
+
 def test_chain_ends_and_the_wake_word_resets_it():
     follow_ups = FollowUps()
     follow_ups.started("Hey Jarvis")

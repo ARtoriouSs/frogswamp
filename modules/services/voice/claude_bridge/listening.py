@@ -4,12 +4,15 @@ unit-tested alone; listening_ha.py puts it into HA's voice pipeline"""
 import array
 import math
 import re
+import time
 
 # seconds to start speaking in, HA itself always waits 15
 AFTER_REPLY = 5
 AFTER_QUESTION = 10
 # a pause this long ends what the speaker says; right after the wake word HA's own 0.7 s stays
 PAUSE = 2.0
+# the Satellite1 opens the microphone this soon after an answer by itself, a wake word takes longer
+AT_ONCE = 0.25
 # a TV that keeps "answering" must not talk to Claude forever; the wake word starts the count again
 MAX_CHAIN = 10
 # "через час напомни …" is a reminder for Claude's voice jobs. HA would run "напомни …" as a command later,
@@ -22,7 +25,9 @@ def needs_claude(command):
 
 
 class FollowUps:
-    def __init__(self):
+    def __init__(self, clock=time.monotonic):
+        self.clock = clock
+        self.finished_at = None
         self.window = None
         self.chain = 0
 
@@ -33,9 +38,16 @@ class FollowUps:
             self.window = AFTER_QUESTION if question else AFTER_REPLY
         return self.window is not None
 
+    def finished(self):
+        """The answer was spoken to the end, or stopped"""
+        self.finished_at = self.clock()
+
     def started(self, wake_word):
-        """The window of the listening that starts now, None after a wake word"""
-        window, self.window = (None if wake_word else self.window), None
+        """The window of the listening that starts now, None after a wake word. The Satellite1 sends the wake
+        word that began the conversation with its follow-ups too, so those are known by their timing"""
+        by_itself = self.finished_at is not None and self.clock() - self.finished_at < AT_ONCE
+        self.finished_at = None
+        window, self.window = (None if wake_word and not by_itself else self.window), None
         self.chain = self.chain + 1 if window else 0
         return window
 

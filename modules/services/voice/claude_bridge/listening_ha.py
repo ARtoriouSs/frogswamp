@@ -1,4 +1,4 @@
-"""HA has no settings for how long a satellite listens after an answer, so this wraps three places of its voice
+"""HA has no settings for how long a satellite listens after an answer, so this wraps a few places of its voice
 pipeline. check_listening.py runs it against the pinned HA image (`just ha-check`); when an update moves
 something, HA works as without it and logs a warning"""
 
@@ -29,6 +29,7 @@ def install() -> None:
         segmenter = _segmenter(default_pipeline.VoiceCommandSegmenter)
         accept = _accept(AssistSatelliteEntity.async_accept_pipeline_from_satellite)
         on_event = _on_event(AssistSatelliteEntity._internal_on_pipeline_event)
+        finished = _finished(AssistSatelliteEntity.tts_response_finished)
         handle_intents = _handle_intents(conversation.async_handle_intents)
     except AttributeError as err:
         _LOGGER.warning("Home Assistant's voice pipeline changed, answers keep its own listening time: %s", err)
@@ -36,6 +37,7 @@ def install() -> None:
     default_pipeline.VoiceCommandSegmenter = segmenter
     AssistSatelliteEntity.async_accept_pipeline_from_satellite = accept
     AssistSatelliteEntity._internal_on_pipeline_event = on_event
+    AssistSatelliteEntity.tts_response_finished = finished
     conversation.async_handle_intents = handle_intents
     AssistSatelliteEntity.claude_bridge_listening = True
 
@@ -102,6 +104,15 @@ def _on_event(original):
         return original(self, event)
 
     return on_event
+
+
+def _finished(original):
+    @functools.wraps(original)
+    def finished(self):
+        _follow_ups(self).finished()
+        return original(self)
+
+    return finished
 
 
 def _handle_intents(original):

@@ -45,6 +45,8 @@ for name in ("async_accept_pipeline_from_satellite", "_internal_on_pipeline_even
 assert callable(conversation.async_handle_intents)
 AssistSatelliteEntity.async_accept_pipeline_from_satellite = fake_accept
 AssistSatelliteEntity._internal_on_pipeline_event = lambda self, event: events.append(event)
+assert callable(AssistSatelliteEntity.tts_response_finished)
+AssistSatelliteEntity.tts_response_finished = lambda self: None
 conversation.async_handle_intents = fake_intents
 
 from claude_bridge import listening_ha
@@ -86,8 +88,12 @@ async def main():
     assert events[-1].data["code"] == listening_ha.QUIET_CODE
     assert reply(True) is True
     await satellite.async_accept_pipeline_from_satellite(audio_stream=sound(), wake_word_phrase=None)
-    assert windows == [15, 5, 10], windows
-    assert pauses == [0.7, 2.0, 2.0], pauses
+    # the Satellite1 repeats the old wake word in a follow-up
+    reply(False)
+    satellite.tts_response_finished()
+    await satellite.async_accept_pipeline_from_satellite(audio_stream=sound(), wake_word_phrase="Hey Jarvis")
+    assert windows == [15, 5, 10, 5], windows
+    assert pauses == [0.7, 2.0, 2.0, 2.0], pauses
 
     await conversation.async_handle_intents(None, None, None)
     await conversation.async_handle_intents(None, None, None, intent_filter=lambda result: True)
