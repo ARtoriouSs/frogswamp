@@ -25,12 +25,63 @@ packages:
           ext_comp_repo_url: https://github.com/FutureProofHomes/Satellite1-ESPHome
           ext_comp_repo_ref: ${stock_version}
 
+esphome:
+  includes:
+    - light_signals.h
+
 logger:
   deassert_rts_dtr: true
   hardware_uart: USB_SERIAL_JTAG
   level: debug
   logs:
     ltr_als_ps: WARN
+
+# HA's light signals (light_signals.h). The device's own lights always win, see light_signal_wins
+globals:
+  # An answer to someone, not an announcement: listening came before it
+  - id: in_conversation
+    type: bool
+    restore_value: no
+    initial_value: "false"
+
+api:
+  actions:
+    - action: show_light_signal
+      variables:
+        effect: string
+        seconds: int
+      then:
+        - lambda: light_signals::shown().show(std::string(effect.c_str(), effect.size()), millis(), std::clamp<int>(seconds, 1, 3600) * 1000);
+        - script.execute: control_leds
+    # an empty effect stops all of them
+    - action: stop_light_signal
+      variables:
+        effect: string
+      then:
+        - lambda: light_signals::shown().stop(std::string(effect.c_str(), effect.size()));
+        - script.execute: control_leds
+
+interval:
+  - interval: 200ms
+    then:
+      - if:
+          condition:
+            lambda: return light_signals::shown().expire(millis());
+          then:
+            - script.execute: control_leds
+
+light:
+  - id: !extend voice_assistant_leds
+    effects:
+      - addressable_lambda:
+          name: "Light signal"
+          update_interval: 20ms
+          lambda: |-
+            light_signals::Rgb leds[light_signals::LEDS];
+            light_signals::shown().draw_now(millis(), leds);
+            for (int i = 0; i < light_signals::LEDS; i++) {
+              it[i] = Color(leds[i].r, leds[i].g, leds[i].b);
+            }
 
 micro_wake_word:
   # The official one only stops when the assistant is busy. Here the wake word also starts to listen again,
@@ -53,6 +104,39 @@ micro_wake_word:
                       phrase: !lambda return wake_word;
 
 script:
+  # Added after the official actions: first the device picks its own light, then a signal may replace it
+  - id: !extend control_leds
+    then:
+      - script.execute: light_signal_wins
+  # Only over idle, and over the talking light of an announcement: the light and the voice come together
+  - id: light_signal_wins
+    then:
+      - lambda: |-
+          const int phase = id(voice_assistant_phase);
+          if (phase == ${voice_assist_waiting_for_command_phase_id} || phase == ${voice_assist_listening_for_command_phase_id} ||
+              phase == ${voice_assist_thinking_phase_id}) {
+            id(in_conversation) = true;
+          } else if (phase != ${voice_assist_replying_phase_id}) {
+            id(in_conversation) = false;
+          }
+      - if:
+          condition:
+            lambda: |-
+              const int phase = id(voice_assistant_phase);
+              const bool announcing = phase == ${voice_assist_replying_phase_id} && !id(in_conversation);
+              const bool own_light =
+                  id(xmos_flashing_state) > 0 || id(improv_ble_in_progress) || id(init_in_progress) ||
+                  !id(network_controller).ready() || !id(api_id).is_connected() || id(volume_buttons_touched) ||
+                  id(btn_action).state || id(jack_plugged_recently) || id(jack_unplugged_recently) || id(warning) ||
+                  id(timer_ringing).state || id(is_timer_active) || id(master_mute_switch).state ||
+                  id(external_media_player).is_muted();
+              return light_signals::shown().active() && !own_light &&
+                     (phase == ${voice_assist_idle_phase_id} || announcing);
+          then:
+            - light.turn_on:
+                id: voice_assistant_leds
+                brightness: 80%
+                effect: "Light signal"
   - id: wake_word_heard
     mode: restart
     parameters:

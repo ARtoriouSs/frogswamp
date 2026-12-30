@@ -6,6 +6,12 @@ The living room voice satellite ([Satellite1](https://docs.futureproofhomes.net/
 |---|---|
 | The wake word stops the answer, or a listening that already runs, and listens again at once | The official firmware only stops. The word "stop" still only stops, a ringing timer is only turned off |
 
+| Light signals from HA (`light_signals.h`): two actions, `show_light_signal` (effect, seconds) and `stop_light_signal` | HA can only colour the whole ring by itself. Used by the **Sat. light** column of the Notifications tab |
+
+**Which light wins.** The official actions pick the device's own light first, `light_signal_wins` runs after them. A signal shows only while the device is idle, or while it says an announcement, so the light and the voice come together. Listening, thinking, an answer to someone, a timer, muted microphones, the volume and so on hide it, and it shows again after them. Several signals at once: the newest shows, the older one comes back.
+
+**A new signal:** a name in `NAMES` and its drawing in `draw()` (24 LEDs, any colour each), the same name in `presets` in `home-assistant/config/www/notification-settings.js`, then build and flash. `test-satellite-lights` tests both.
+
 ## Commands
 
 - `just satellite-build`: check and compile on the PC (the first build takes a while, the cache is `~/.cache/satellite1-firmware`)
@@ -13,7 +19,7 @@ The living room voice satellite ([Satellite1](https://docs.futureproofhomes.net/
 
 ## Updates
 
-There is no update button in HA with our build. HA checks the official releases twice a day and shows a notice (the bell in the sidebar) when a newer one is out. For a new official version change `stock_version`, check the [release notes](https://github.com/FutureProofHomes/Satellite1-ESPHome/releases) and whether `on_wake_word_detected` in their `config/common/voice_assistant.yaml` changed, then build and flash. A newer `min_version` there needs a newer image in `esphome.sh`.
+There is no update button in HA with our build. HA checks the official releases twice a day and shows a notice (the bell in the sidebar) when a newer one is out. For a new official version change `stock_version`, check the [release notes](https://github.com/FutureProofHomes/Satellite1-ESPHome/releases) and whether `on_wake_word_detected` in their `config/common/voice_assistant.yaml` or the states in `control_leds` (`config/common/led_ring.yaml`, copied in `light_signal_wins`) changed, then build and flash. A newer `min_version` there needs a newer image in `esphome.sh`.
 
 ## Back to the official firmware
 
