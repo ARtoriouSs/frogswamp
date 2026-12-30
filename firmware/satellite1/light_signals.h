@@ -6,6 +6,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
+#include <cstdlib>
 #include <string>
 #include <vector>
 
@@ -22,6 +23,8 @@ constexpr Rgb BLACK{0, 0, 0};
 constexpr Rgb RED{255, 0, 0};
 constexpr Rgb BLUE{0, 40, 255};
 constexpr Rgb WHITE{255, 255, 255};
+constexpr Rgb YELLOW{255, 215, 0};
+constexpr Rgb GREEN{0, 255, 40};
 
 inline const std::vector<std::string> NAMES = {
     "red_blink",  "amber_blink", "green_blink", "blue_blink", "purple_blink", "white_blink", "red_pulse",   "amber_pulse",
@@ -39,7 +42,7 @@ inline Rgb color_of(const std::string &name) {
   const std::string color = name.substr(0, name.find('_'));
   if (color == "red") return RED;
   if (color == "amber") return {255, 110, 0};
-  if (color == "green") return {0, 255, 40};
+  if (color == "green") return GREEN;
   if (color == "blue") return BLUE;
   if (color == "purple") return {160, 0, 255};
   return WHITE;
@@ -124,8 +127,49 @@ inline bool from_hex(const std::string &text, Rgb *leds) {
   return true;
 }
 
-// What HA asked for. The newest one shows, an older one that still runs comes back after it.
-// A drawing has no end, but any other light removes it for good
+// The last minute before something runs: the whole ring green, empty at the end. Less than a minute from the start on
+// (a 30 s timer) begins with the whole ring too
+class Countdown {
+ public:
+  // Told again and again, a second of difference doesn't move it
+  void set(float seconds, uint32_t now) {
+    if (!(seconds > 0)) {
+      set_ = false;
+      return;
+    }
+    const uint32_t left = std::min(seconds, MOST_SECONDS) * 1000;
+    const uint32_t end = now + left;
+    if (!set_ || std::abs(int32_t(end - end_)) > 2000) {
+      end_ = end;
+      length_ = std::min<uint32_t>(left, 60000);
+    }
+    set_ = true;
+  }
+  // A moment longer than the time, so the ring stays empty until what it waited for begins
+  bool running(uint32_t now) const {
+    const int32_t left = end_ - now;
+    return set_ && left > -1500 && left <= int32_t(length_);
+  }
+  void draw(uint32_t now, Rgb *leds) const {
+    const float lit = LEDS * std::max(0.0f, float(int32_t(end_ - now)) / length_);
+    for (int i = 0; i < LEDS; i++) leds[i] = scale(GREEN, std::clamp(lit - i, 0.0f, 1.0f));
+  }
+
+ private:
+  // HA tells the time again every hour, this only keeps it inside 32 bits
+  static constexpr float MOST_SECONDS = 1000000;
+  bool set_ = false;
+  uint32_t end_ = 0, length_ = 1;
+};
+
+// Every second LED first, then the ones between them
+inline int task_led(int task) { return task < LEDS / 2 ? task * 2 : (task - LEDS / 2) * 2 + 1; }
+
+// Which light of the device itself is on, see satellite1.yaml
+enum class Own { NONE, TIMER, OTHER };
+
+// What HA asked for. The newest signal shows, an older one that still runs comes back after it. Under them the countdown,
+// the drawing and the waiting tasks. A drawing has no end, but any other light removes it for good
 class Signals {
  public:
   void show(const std::string &name, uint32_t now, uint32_t duration) {
@@ -147,6 +191,42 @@ class Signals {
                    signals_.end());
   }
 
+  // left: seconds until each waiting task runs or expires. next: seconds until the next one that runs at a set time, or -1.
+  // quiet: neither the tasks nor a countdown show
+  template<typename List> void set_tasks(const List &left, float next, bool quiet, uint32_t now) {
+    const auto before = tasks_.size();
+    tasks_.clear();
+    for (const auto seconds : left) {
+      if (tasks_.size() < LEDS) tasks_.push_back(seconds);
+    }
+    tasks_at_ = now;
+    quiet_ = quiet;
+    countdown_.set(next, now);
+    if (tasks_.size() > before && !quiet) drawn_ = false;
+  }
+
+  // The device's own timer, 0 when there is none
+  void set_timer(float seconds, uint32_t now) { timer_.set(seconds, now); }
+
+  // What shows now, empty for the device's own light. lamp: HA's LED Ring is on
+  std::string pick(uint32_t now, Own own, bool announcing, bool lamp) {
+    counting_ = countdown_.running(now);
+    const bool counts = counting_ && !quiet_;
+    if (own != Own::NONE || announcing || counts || !signals_.empty()) drawn_ = false;
+    view_ = "";
+    if (own == Own::TIMER && !quiet_ && timer_.running(now)) view_ = "timer countdown";
+    else if (own != Own::NONE) view_ = "";
+    else if (!signals_.empty()) view_ = signals_.back().name;
+    else if (announcing) view_ = "";
+    else if (counts) view_ = "countdown";
+    else if (drawn_) view_ = "drawing";
+    else if (!tasks_.empty() && !quiet_ && !lamp) view_ = "tasks";
+    return view_;
+  }
+
+  // True when something else may have to show: a signal ended, or a countdown began or ended
+  bool changed(uint32_t now) { return expire(now) || countdown_.running(now) != counting_; }
+
   // True when a signal ended. Signed, as millis() starts again at 0 after 49 days
   bool expire(uint32_t now) {
     const auto before = signals_.size();
@@ -156,27 +236,35 @@ class Signals {
     return signals_.size() != before;
   }
 
-  // Not while a signal runs, that would remove it at once
-  bool set_drawing(const std::string &pixels) {
-    if (!signals_.empty() || !from_hex(pixels, drawing_)) return false;
+  // Not while a signal or a countdown runs, that would remove it at once
+  bool set_drawing(const std::string &pixels, uint32_t now) {
+    if (!signals_.empty() || (countdown_.running(now) && !quiet_) || !from_hex(pixels, drawing_)) return false;
     drawn_ = true;
     return true;
   }
   void clear_drawing() { drawn_ = false; }
   std::string drawing() const { return drawn_ ? to_hex(drawing_) : "none"; }
 
-  bool active() const { return drawn_ || !signals_.empty(); }
-  std::string name() const { return !signals_.empty() ? signals_.back().name : drawn_ ? "drawing" : ""; }
+  std::string signal() const { return signals_.empty() ? "" : signals_.back().name; }
 
+  // What pick() chose
   void draw_now(uint32_t now, Rgb *leds) const {
-    if (drawn_ && signals_.empty()) {
-      std::copy(drawing_, drawing_ + LEDS, leds);
-      return;
-    }
-    draw(name(), active() ? now - signals_.back().start : 0, leds);
+    if (view_ == "timer countdown") timer_.draw(now, leds);
+    else if (view_ == "countdown") countdown_.draw(now, leds);
+    else if (view_ == "drawing") std::copy(drawing_, drawing_ + LEDS, leds);
+    else if (view_ == "tasks") draw_tasks(now, leds);
+    else draw(signal(), signals_.empty() ? 0 : now - signals_.back().start, leds);
   }
 
  private:
+  // One yellow LED for a task. In its last hour it breathes, once in 4 s
+  void draw_tasks(uint32_t now, Rgb *leds) const {
+    std::fill(leds, leds + LEDS, BLACK);
+    const float breath = 0.1f + 0.9f * (0.5f + 0.5f * std::cos(now % 4000 / 4000.0f * 6.2832f));
+    const int32_t passed = (now - tasks_at_) / 1000;
+    for (size_t i = 0; i < tasks_.size(); i++) leds[task_led(i)] = scale(YELLOW, tasks_[i] - passed < 3600 ? breath : 1.0f);
+  }
+
   struct Signal {
     std::string name;
     uint32_t start, end;
@@ -184,6 +272,12 @@ class Signals {
   std::vector<Signal> signals_;
   Rgb drawing_[LEDS]{};
   bool drawn_ = false;
+  std::vector<int32_t> tasks_;
+  uint32_t tasks_at_ = 0;
+  bool quiet_ = false;
+  Countdown countdown_, timer_;
+  bool counting_ = false;
+  std::string view_;
 };
 
 // The device's own list. Not an ESPHome global: those are declared before this file is included

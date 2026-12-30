@@ -33,7 +33,7 @@ phone / Voice PE ─ wake word ─▶ HA pipeline ─▶ Whisper ─▶ local ph
 |---|---|
 | Only exposed entities | HA MCP uses the non-admin, local-only user `voice-agent`; Assist sees exposed entities only, "expose new entities" is off |
 | No automations, scripts or scenes edited | No such tools in the Assist API; the prompt says it can't |
-| Voice jobs stay one-shot and small | Claude only fills in a job form; fixed code in `claude_bridge/jobs.py` refuses unknown types, entities that aren't exposed, heaters outside the lease scripts, locks, the alarm, blinds, scripts and automations. At most 10 jobs, leases up to 6 h, expiry up to 30 days |
+| Voice jobs stay one-shot and small | Claude only fills in a job form; fixed code in `claude_bridge/jobs.py` refuses unknown types, entities that aren't exposed, heaters outside the lease scripts, locks, the alarm, blinds, scripts and automations. At most 50 jobs, leases up to 6 h, expiry up to 30 days |
 | No device changes the owner didn't ask for | Prompt: only the newest request, never repeat earlier actions |
 | Read only: Zigbee bridge, car, qBittorrent, phone | Only sensors of these are exposed (Zigbee bridge: connection state and version). Integrations can add tools to the Assist API past exposure (VW Group Connect adds Škoda ones), so the hook `web_guard.py home` allows HA tools of known integrations only (`HA_INTEGRATIONS`); add a new one there on purpose |
 | Never "Tuya mode" / "Home Assistant mode" | Not exposed, and named in the prompt |

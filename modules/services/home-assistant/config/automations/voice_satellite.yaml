@@ -87,6 +87,42 @@
   actions:
     - action: esphome.satellite1_c0d2d8_clear_ring_drawing
 
+# The assistant's waiting tasks on the ring: a yellow LED for each, and a green countdown in the last minute before one that
+# runs at a set time. The Satellite1 counts by itself, so this only tells it about changes, and once an hour the exact time
+- id: repo_voice_satellite_tasks
+  alias: "Voice: Satellite1 shows the waiting tasks"
+  mode: restart
+  triggers:
+    - trigger: state
+      entity_id:
+        - sensor.voice_jobs
+        - binary_sensor.satellite1_light_signals_off
+    - trigger: state
+      entity_id: assist_satellite.living_room_satellite1
+      from: unavailable
+    - trigger: time_pattern
+      minutes: 0
+  conditions:
+    - "{{ has_value('sensor.voice_jobs') and has_value('assist_satellite.living_room_satellite1') }}"
+  actions:
+    - action: esphome.satellite1_c0d2d8_show_tasks
+      continue_on_error: true
+      data:
+        left: >-
+          {% set ns = namespace(left=[]) %}
+          {% for job in (state_attr('sensor.voice_jobs', 'timeline') or [])[:24] %}
+            {% set ns.left = ns.left + [[(as_datetime(job.runs or job.expires) - now()).total_seconds() | int, 0] | max] %}
+          {% endfor %}
+          {{ ns.left }}
+        countdown: >-
+          {% set ns = namespace(next=-1) %}
+          {% for job in state_attr('sensor.voice_jobs', 'timeline') or [] if job.runs %}
+            {% set left = (as_datetime(job.runs) - now()).total_seconds() %}
+            {% if left > 0 and (ns.next < 0 or left < ns.next) %}{% set ns.next = left %}{% endif %}
+          {% endfor %}
+          {{ ns.next }}
+        quiet: "{{ is_state('binary_sensor.satellite1_light_signals_off', 'on') }}"
+
 # A notice in HA only (the bell). HA forgets notices on a restart, so it is made again at start
 - id: repo_voice_satellite_new_firmware
   alias: "Voice: Satellite1 new official firmware"

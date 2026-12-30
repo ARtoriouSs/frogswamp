@@ -15,7 +15,7 @@ const WATCH = 30;
 const WATCH_EVERY = 20000;
 // ESPHome's gamma, taken off again for a screen
 const GAMMA = 2.8;
-const HIDDEN = { muted: "the microphones or the speaker are muted", timer: "a timer runs", "timer ringing": "a timer rings" };
+const HIDDEN = { muted: "the microphones or the speaker are muted", timer: "a timer runs", "timer ringing": "a timer rings", countdown: "a countdown runs" };
 
 const screenColor = (raw) => Math.round(255 * (raw / 255) ** (1 / GAMMA));
 

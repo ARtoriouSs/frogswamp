@@ -54,44 +54,119 @@ int main(int argc, char **argv) {
   CHECK(lit(frame("nothing_known", 0)) == 0);
 
   Signals signals;
-  CHECK(!signals.active() && signals.name().empty());
+  CHECK(signals.signal().empty());
   signals.show("unknown", 0, 1000);
-  CHECK(!signals.active());
+  CHECK(signals.signal().empty());
   signals.show("red_blink", 0, 30000);
   signals.show("police", 1000, 5000);
-  CHECK(signals.name() == "police");
+  CHECK(signals.signal() == "police");
   // asked again it lasts longer, but doesn't come in front
   signals.show("red_blink", 2000, 30000);
-  CHECK(signals.name() == "police");
+  CHECK(signals.signal() == "police");
   CHECK(!signals.expire(5999) && signals.expire(6000));
-  CHECK(signals.name() == "red_blink");
-  CHECK(!signals.expire(31000) && signals.expire(32000) && !signals.active());
+  CHECK(signals.signal() == "red_blink");
+  CHECK(!signals.expire(31000) && signals.expire(32000) && signals.signal().empty());
   signals.show("police", 0, 1000);
   signals.show("rainbow", 0, 1000);
   signals.stop("police");
-  CHECK(signals.name() == "rainbow");
+  CHECK(signals.signal() == "rainbow");
   signals.stop("");
-  CHECK(!signals.active());
+  CHECK(signals.signal().empty());
   // over the end of the 32-bit clock
   signals.show("police", 0xFFFFFF00u, 1000);
   CHECK(!signals.expire(0xFFFFFFFFu) && !signals.expire(500) && signals.expire(800));
 
+  const auto look = [](Signals &on, uint32_t now) {
+    std::vector<Rgb> leds(LEDS);
+    on.draw_now(now, leds.data());
+    return leds;
+  };
+  const auto pick = [](Signals &on, uint32_t now, Own own = Own::NONE, bool announcing = false, bool lamp = false) {
+    return on.pick(now, own, announcing, lamp);
+  };
+
   Signals drawing;
   const std::string picture = to_hex(frame("rainbow", 0).data());
   CHECK(picture.size() == 144 && drawing.drawing() == "none");
-  CHECK(!drawing.set_drawing("ff0000") && !drawing.set_drawing(std::string(144, 'x')) && !drawing.active());
-  CHECK(drawing.set_drawing(picture) && drawing.active() && drawing.name() == "drawing" && drawing.drawing() == picture);
-  Rgb shown[LEDS];
-  drawing.draw_now(123456, shown);
-  CHECK(to_hex(shown) == picture);
-  CHECK(!drawing.expire(0x7FFFFFFFu) && drawing.active());
-  // any signal removes it, and it doesn't come back
+  CHECK(!drawing.set_drawing("ff0000", 0) && !drawing.set_drawing(std::string(144, 'x'), 0) && pick(drawing, 0).empty());
+  CHECK(drawing.set_drawing(picture, 0) && pick(drawing, 0) == "drawing" && drawing.drawing() == picture);
+  CHECK(to_hex(look(drawing, 123456).data()) == picture);
+  CHECK(!drawing.changed(0x7FFFFFFFu) && pick(drawing, 0x7FFFFFFFu, Own::NONE, false, true) == "drawing");
+  // any other light removes it, and it doesn't come back
   drawing.show("police", 0, 1000);
-  CHECK(drawing.name() == "police" && drawing.drawing() == "none" && !drawing.set_drawing(picture));
-  CHECK(drawing.expire(2000) && !drawing.active());
-  CHECK(drawing.set_drawing(picture));
-  drawing.clear_drawing();
-  CHECK(!drawing.active());
+  CHECK(pick(drawing, 0) == "police" && drawing.drawing() == "none" && !drawing.set_drawing(picture, 0));
+  CHECK(drawing.changed(2000) && pick(drawing, 2000).empty());
+  drawing.set_drawing(picture, 0);
+  CHECK(pick(drawing, 0, Own::OTHER).empty() && pick(drawing, 0).empty());
+  drawing.set_drawing(picture, 0);
+  CHECK(pick(drawing, 0, Own::NONE, true).empty() && pick(drawing, 0).empty());
+
+  // every second LED first, then the gaps, each LED once
+  std::set<int> places;
+  for (int task = 0; task < LEDS; task++) places.insert(task_led(task));
+  CHECK(places.size() == LEDS && *places.begin() == 0 && *places.rbegin() == LEDS - 1);
+  CHECK(task_led(0) == 0 && task_led(1) == 2 && task_led(11) == 22 && task_led(12) == 1 && task_led(23) == 23);
+
+  const std::vector<int32_t> day{86400, 86400, 86400};
+  Signals tasks;
+  tasks.set_tasks(day, -1, false, 0);
+  CHECK(pick(tasks, 0) == "tasks" && lit(look(tasks, 0)) == 3);
+  CHECK(look(tasks, 0)[0] == YELLOW && look(tasks, 0)[1] == BLACK && look(tasks, 2000)[4] == YELLOW);
+  tasks.set_tasks(std::vector<int32_t>(30, 86400), -1, false, 0);
+  CHECK(lit(look(tasks, 0)) == LEDS);
+  // breathes in the last hour only, and never goes fully dark
+  tasks.set_tasks(std::vector<int32_t>{3700, 86400}, -1, false, 0);
+  CHECK(look(tasks, 2000)[0] == YELLOW);
+  CHECK(look(tasks, 202000)[0].r < 40 && look(tasks, 202000)[0].r > 0 && look(tasks, 204000)[0] == YELLOW);
+  CHECK(look(tasks, 202000)[2] == YELLOW);
+  // the device's lights, a signal, an announcement and HA's LED Ring hide them
+  CHECK(pick(tasks, 0, Own::OTHER).empty() && pick(tasks, 0, Own::NONE, true).empty() && pick(tasks, 0, Own::NONE, false, true).empty());
+  tasks.show("police", 0, 1000);
+  CHECK(pick(tasks, 0) == "police" && tasks.changed(1000) && pick(tasks, 1000) == "tasks");
+  // a drawing covers them until a new one comes
+  CHECK(tasks.set_drawing(picture, 0) && pick(tasks, 0) == "drawing");
+  tasks.set_tasks(std::vector<int32_t>{3700, 86400}, -1, false, 0);
+  CHECK(pick(tasks, 0) == "drawing");
+  tasks.set_tasks(day, -1, false, 0);
+  CHECK(pick(tasks, 0) == "tasks");
+  tasks.set_tasks(day, 30, true, 0);
+  CHECK(pick(tasks, 0).empty());
+  tasks.set_tasks(std::vector<int32_t>{}, -1, false, 0);
+  CHECK(pick(tasks, 0).empty());
+
+  // the last minute: full, half, empty, and the waiting tasks are back after it. Also over the end of the clock
+  for (const uint32_t start : {0u, 0xFFFFF000u}) {
+    Signals count;
+    count.set_tasks(day, 100, false, start);
+    CHECK(pick(count, start + 39000) == "tasks" && !count.changed(start + 39900) && count.changed(start + 40000));
+    CHECK(count.set_drawing(picture, start) && pick(count, start + 40000) == "countdown" && count.drawing() == "none");
+    CHECK(!count.set_drawing(picture, start + 40000));
+    CHECK(look(count, start + 40000) == std::vector<Rgb>(LEDS, GREEN));
+    CHECK(lit(look(count, start + 70000)) == 12 && look(count, start + 70000)[0] == GREEN);
+    // told again, it doesn't jump
+    count.set_tasks(day, 30.9f, false, start + 70000);
+    CHECK(lit(look(count, start + 70000)) == 12);
+    CHECK(lit(look(count, start + 100000)) == 0 && pick(count, start + 100000) == "countdown");
+    CHECK(pick(count, start + 80000, Own::OTHER).empty());
+    CHECK(pick(count, start + 101000) == "countdown" && count.changed(start + 101500) && pick(count, start + 101500) == "tasks");
+  }
+  // shorter than a minute it begins full too, cancelled it goes at once
+  Signals quick;
+  quick.set_tasks(std::vector<int32_t>{30}, 30, false, 0);
+  CHECK(pick(quick, 0) == "countdown" && lit(look(quick, 0)) == LEDS && lit(look(quick, 15000)) == 12);
+  quick.set_tasks(std::vector<int32_t>{}, -1, false, 5000);
+  CHECK(quick.changed(5000) && pick(quick, 5000).empty());
+  // a month ahead doesn't overflow
+  quick.set_tasks(std::vector<int32_t>{2592000}, 2592000, false, 0);
+  CHECK(pick(quick, 0) == "tasks" && look(quick, 2000)[0] == YELLOW);
+
+  // the device's own timer: its own light until the last minute
+  Signals timer;
+  for (int second = 0; second <= 240; second++) timer.set_timer(300 - second, second * 1000);
+  CHECK(pick(timer, 239000, Own::TIMER).empty() && pick(timer, 240000, Own::TIMER) == "timer countdown");
+  CHECK(lit(look(timer, 270000)) == 12 && pick(timer, 270000, Own::OTHER).empty());
+  timer.set_timer(0, 271000);
+  CHECK(pick(timer, 271000, Own::TIMER).empty());
   if (!failed) std::printf("light signals ok\n");
   return failed != 0;
 }

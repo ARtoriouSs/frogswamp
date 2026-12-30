@@ -75,11 +75,20 @@ api:
       variables:
         pixels: string
       then:
-        - lambda: light_signals::shown().set_drawing(std::string(pixels.c_str(), pixels.size()));
+        - lambda: light_signals::shown().set_drawing(std::string(pixels.c_str(), pixels.size()), millis());
         - script.execute: control_leds
     - action: clear_ring_drawing
       then:
         - lambda: light_signals::shown().clear_drawing();
+        - script.execute: control_leds
+    # The assistant's waiting tasks, see set_tasks() in light_signals.h
+    - action: show_tasks
+      variables:
+        left: int[]
+        countdown: float
+        quiet: bool
+      then:
+        - lambda: light_signals::shown().set_tasks(left, countdown, quiet, millis());
         - script.execute: control_leds
     - action: watch_ring
       variables:
@@ -132,7 +141,7 @@ interval:
             # Also when HA's LED Ring went off: its on_turn_off doesn't update the ring's state in time
             lambda: |-
               const bool light_went_off = id(ring_state).state == "light" && !id(led_ring).remote_values.is_on();
-              return light_signals::shown().expire(millis()) || light_went_off;
+              return light_signals::shown().changed(millis()) || light_went_off;
           then:
             - script.execute: control_leds
 
@@ -180,7 +189,8 @@ script:
     then:
       - script.execute: light_signal_wins
   # Only over idle, and over the talking light of an announcement: the light and the voice come together.
-  # A drawing shows only over idle, and any light of the device removes it
+  # A countdown, a drawing and the waiting tasks show only over idle, in this order. Any other light removes a drawing.
+  # The tasks can wait for days, so HA's LED Ring hides them
   - id: light_signal_wins
     then:
       - lambda: |-
@@ -210,10 +220,19 @@ script:
           else if (id(master_mute_switch).state || id(external_media_player).is_muted()) own = "muted";
           const bool announcing = phase == ${voice_assist_replying_phase_id} && !id(in_conversation);
           auto &signals = light_signals::shown();
-          if (own != nullptr || announcing) signals.clear_drawing();
-          id(light_signal_shows) = own == nullptr && signals.active();
-          const std::string state = own != nullptr ? own
-                                    : signals.active() ? signals.name()
+          // The last minute of the device's own timer looks like the countdown to a task. Not with muted microphones or
+          // speaker, their red marks are on the timer's own light
+          const bool muted = id(master_mute_switch).state || id(external_media_player).is_muted();
+          const bool own_timer = own != nullptr && strcmp(own, "timer") == 0 && !muted;
+          signals.set_timer(id(is_timer_active) ? id(first_active_timer).seconds_left : 0, millis());
+          const auto kind = own == nullptr ? light_signals::Own::NONE
+                            : own_timer    ? light_signals::Own::TIMER
+                                           : light_signals::Own::OTHER;
+          const std::string view = signals.pick(millis(), kind, announcing, id(led_ring).remote_values.is_on());
+          id(light_signal_shows) = !view.empty();
+          const std::string state = view == "timer countdown" ? "countdown"
+                                    : !view.empty() ? view
+                                    : own != nullptr ? own
                                     : announcing ? "announcing"
                                     : id(led_ring).remote_values.is_on() ? "light"
                                                                          : "off";
@@ -227,7 +246,7 @@ script:
                 level: INFO
                 tag: light_signal
                 format: "showing %s"
-                args: ["light_signals::shown().name().c_str()"]
+                args: ["id(ring_state).state.c_str()"]
             - light.turn_on:
                 id: voice_assistant_leds
                 brightness: 80%
@@ -235,13 +254,13 @@ script:
           else:
             - if:
                 condition:
-                  lambda: return light_signals::shown().active();
+                  lambda: return !light_signals::shown().signal().empty();
                 then:
                   - logger.log:
                       level: INFO
                       tag: light_signal
                       format: "%s waits, the device shows its own light (phase %d)"
-                      args: ["light_signals::shown().name().c_str()", "id(voice_assistant_phase)"]
+                      args: ["light_signals::shown().signal().c_str()", "id(voice_assistant_phase)"]
   - id: wake_word_heard
     mode: restart
     parameters:

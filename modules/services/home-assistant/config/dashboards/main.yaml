@@ -5842,7 +5842,7 @@ views:
                     type: custom:mushroom-template-card
                     entity: sensor.voice_jobs
                     primary: >-
-                      {% set n = states('sensor.voice_jobs') | int(0) %}{{ 'No jobs waiting' if n == 0 else n ~ ' waiting, tap one to cancel' }}
+                      {% set n = states('sensor.voice_jobs') | int(0) %}{{ 'No jobs waiting' if n == 0 else n ~ ' waiting, ' ~ ('the first 10 are here' if n > 10 else 'tap one to cancel') }}
                     secondary: >-
                       {% set leases = state_attr('sensor.voice_jobs', 'leases') or [] %}{% for l in leases %}{{ l.title }} → off {{ l.ends }}{{ ', ' if not loop.last }}{% else %}Nothing turns off by itself{% endfor %}
                     icon: mdi:timer-sand

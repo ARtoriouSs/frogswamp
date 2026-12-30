@@ -4,7 +4,7 @@ from zoneinfo import ZoneInfo
 
 import pytest
 
-from jobs import JobError, describe_action, parse_job, wait_text
+from jobs import JobError, describe_action, parse_job, timeline, wait_text
 
 TZ = ZoneInfo("Europe/Warsaw")
 NOW = datetime(2026, 11, 19, 8, 0, tzinfo=TZ)
@@ -95,7 +95,7 @@ def test_limits():
         with pytest.raises(JobError):
             parse(bad)
     with pytest.raises(JobError):
-        parse(job(), active=10)
+        parse(job(), active=50)
     assert parse(job(expires_in_min=43200)).expires == NOW + timedelta(days=30)
     assert parse(job(do=[{"type": "heat", "device": "towel_guest", "minutes": 360}])).do[0]["minutes"] == 360
 
@@ -577,3 +577,16 @@ def test_describe_coffee_amount_keyword():
 def test_coffee_milk_as_float():
     job = parse_job(coffee_job({"type": "coffee", "drink": "Espresso", "milk": 80.0}), NOW, HOME, "j1", 0)
     assert job.do[0]["milk"] == "80"
+
+
+def test_timeline_has_the_run_time_only_when_a_time_alone_decides():
+    timed = parse(job(run_when=[{"type": "time", "in_min": 10}]))
+    mixed = parse(job(run_when=[{"type": "time", "in_min": 10}, {"type": "time_window", "from": "08:00", "to": "22:00"}]))
+    waiting = parse(BACK_HOME)
+    done = parse(job(run_when=[{"type": "time", "in_min": 10}]))
+    done.status = "done"
+    assert timeline([timed, mixed, done, waiting]) == [
+        {"runs": (NOW + timedelta(minutes=10)).isoformat(), "expires": timed.expires.isoformat()},
+        {"runs": None, "expires": mixed.expires.isoformat()},
+        {"runs": None, "expires": waiting.expires.isoformat()},
+    ]

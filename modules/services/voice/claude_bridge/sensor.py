@@ -16,6 +16,7 @@ from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from homeassistant.helpers.update_coordinator import CoordinatorEntity, DataUpdateCoordinator, UpdateFailed
 
 from .const import DOMAIN, SIGNAL_JOBS, endpoint
+from .jobs import timeline
 from .usage_view import SERIES, USAGE_PATH, value
 
 _LOGGER = logging.getLogger(__name__)
@@ -85,7 +86,7 @@ class VoiceJobsSensor(SensorEntity):
     _attr_icon = "mdi:clipboard-clock-outline"
     _attr_should_poll = False
     # the lists change often and are kept in .storage anyway
-    _unrecorded_attributes = frozenset({"jobs", "recent", "leases"})
+    _unrecorded_attributes = frozenset({"jobs", "recent", "leases", "timeline"})
 
     def __init__(self, entry: ConfigEntry, scheduler) -> None:
         self.scheduler = scheduler
@@ -100,4 +101,4 @@ class VoiceJobsSensor(SensorEntity):
 
     @property
     def extra_state_attributes(self) -> dict:
-        return self.scheduler.listing()
+        return {**self.scheduler.listing(), "timeline": timeline(self.scheduler.jobs)}

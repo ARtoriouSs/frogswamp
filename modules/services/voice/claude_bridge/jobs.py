@@ -34,7 +34,7 @@ ALLOWED_DOMAINS = {
     "turn_off": {"light", "switch", "fan", "climate", "media_player"},
     "set_temperature": {"climate"},
 }
-MAX_ACTIVE = 10
+MAX_ACTIVE = 50
 MAX_CONDITIONS = 5
 MAX_ACTIONS = 5
 MAX_LEASE_MIN = 360
@@ -676,6 +676,17 @@ def wait_text(job: Job, now: datetime) -> str | None:
         return None
     parts = ((left // 3600, "ч"), (left // 60 % 60, "мин"), (left % 60, "сек"))
     return "через " + " ".join(f"{count} {unit}" for count, unit in parts if count)
+
+
+def timeline(jobs: list[Job]) -> list[dict]:
+    """When each waiting job runs, if only a time decides it, and when it expires. For the Satellite1's ring"""
+
+    def runs(job):
+        dues = [cond.get("due") for cond in job.run_when if cond["type"] == "time"]
+        only_time = job.status == "armed" and len(dues) == len(job.run_when) and all(dues)
+        return max(dues, key=datetime.fromisoformat) if only_time else None
+
+    return [{"runs": runs(job), "expires": job.expires.isoformat()} for job in jobs if is_active(job)]
 
 
 def describe_action(action: dict, name: str | None = None) -> str:
