@@ -1,0 +1,86 @@
+# The Satellite1's action button (O). One press belongs to the firmware: listen, stop, pause the music.
+#            music plays on it      no music
+#   double   next track             TV mode on or off
+#   triple   previous track         find a phone (packages/voice_button.yaml)
+#   long     Music time on or off   In bed on or off
+- id: repo_voice_button
+  alias: "Voice: Satellite1 action button"
+  mode: queued
+  triggers:
+    - trigger: state
+      entity_id: event.living_room_satellite1_action_button_press
+      # back after a restart it only shows its last press again
+      not_from: [unavailable, unknown]
+      not_to: [unavailable, unknown]
+  variables:
+    press: "{{ trigger.to_state.attributes.event_type }}"
+    player: media_player.living_room_satellite1_music
+    music: "{{ is_state(player, ['playing', 'buffering']) }}"
+  conditions:
+    # there the button is pressed for every sample
+    - "{{ not is_state('input_boolean.voice_recording', 'on') }}"
+    - "{{ trigger.from_state is not none and trigger.to_state.state != trigger.from_state.state }}"
+    - "{{ press in ['double_press', 'triple_press', 'long_press'] }}"
+  actions:
+    - choose:
+        - conditions: "{{ music and press == 'double_press' }}"
+          sequence:
+            - action: media_player.media_next_track
+              target:
+                entity_id: "{{ player }}"
+        - conditions: "{{ music and press == 'triple_press' }}"
+          sequence:
+            - action: media_player.media_previous_track
+              target:
+                entity_id: "{{ player }}"
+        - conditions: "{{ music }}"
+          sequence:
+            - action: input_boolean.toggle
+              target:
+                entity_id: input_boolean.music_time
+        - conditions: "{{ press == 'double_press' }}"
+          sequence:
+            - action: input_boolean.toggle
+              target:
+                entity_id: input_boolean.tv_mode
+        - conditions: "{{ press == 'triple_press' }}"
+          sequence:
+            - variables:
+                since: "{{ (now() - (state_attr('script.find_phone_alexander', 'last_triggered') or now())).total_seconds() }}"
+            - choose:
+                # nobody can tell who pressed: a second triple press means the other phone
+                - conditions: "{{ is_state('script.find_phone_alexander', 'on') and since < 10 }}"
+                  sequence:
+                    - action: script.find_phone_stop
+                    - action: script.turn_on
+                      target:
+                        entity_id: script.find_phone_natallia
+                - conditions: "{{ is_state('script.find_phone_alexander', 'on') or is_state('script.find_phone_natallia', 'on') }}"
+                  sequence:
+                    - action: script.find_phone_stop
+              default:
+                - action: script.turn_on
+                  target:
+                    entity_id: script.find_phone_alexander
+      # Long press, no music: In bed. Late enough is from 2 h before the planned bedtime, as in sensor.actual_bedtime,
+      # until the wakeup after it. sensor.next_bedtime stays on last night until noon, the wakeup moves on at once
+      default:
+        - variables:
+            in_bed: "{{ is_state('input_boolean.in_bed', 'on') }}"
+            late: >-
+              {% set planned = as_datetime(states('sensor.next_bedtime'), none) %}
+              {% set wakeup = as_datetime(states('sensor.first_wakeup'), none) %}
+              {{ planned is not none and wakeup is not none and planned - timedelta(hours=2) <= now() < wakeup
+                 and wakeup - planned < timedelta(hours=18) }}
+        - action: script.turn_on
+          target:
+            entity_id: script.notification_say
+          data:
+            variables:
+              title: ""
+              message: "{{ 'Доброе утро' if in_bed else 'Спокойной ночи' if late else 'Ещё рано' }}"
+        - if: "{{ in_bed or late }}"
+          then:
+            - action: "input_boolean.turn_{{ 'off' if in_bed else 'on' }}"
+              target:
+                entity_id: input_boolean.in_bed

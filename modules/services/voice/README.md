@@ -114,6 +114,21 @@ One named blind ("открой левые жалюзи", "open the left blind") 
 - «Через час напомни …» goes to Claude's voice jobs. HA's own phrase would run «напомни …» as a command an hour later, with nobody to hear the answer.
 - Each listening leaves one line of numbers in HA's log (`listened=… speech=… peak=… clipped=…`), no sound and no words. Gain doesn't help recognition: speech 44 dB quieter was recognised as well (tested 2026-12-29).
 
+## The action button
+
+The right button (O) of the Satellite1. One press belongs to the firmware: turn off a ringing timer, stop the assistant or an announcement, pause the music, else listen. The rest is in `home-assistant/config/automations/voice_button.yaml`:
+
+| Press | Music plays on the Satellite1 | No music |
+|---|---|---|
+| Double | next track | TV mode on or off (off leaves the TV on) |
+| Triple | previous track | find a phone |
+| Long (1 s) | Music time on or off | In bed on or off |
+
+- **Find a phone** (`config/packages/voice_button.yaml`): rings Alexander's Pixel through its alarm sound for a minute at most, until «Нашёлся» on it or another triple press. A second triple press within 10 s rings Natallia's iPhone instead, as a critical alert, which the HA app on it has to be allowed to send.
+- **In bed**: before 2 h before the planned bedtime it says «Ещё рано» and does nothing, then «Спокойной ночи» until the wakeup, and «Доброе утро» when it was on.
+- Held for 10 s it warns about a factory reset, at 22 s it does one.
+- In recording mode only the single press works.
+
 ## Voice samples
 
 For telling voices apart, noticing a whisper and the wake word "Клод Саныч" (stage 2, not built yet): **Record voice samples** in the Assistant fold of the Light & media tab.

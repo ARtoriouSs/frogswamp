@@ -1,0 +1,111 @@
+# The Satellite1's action button (O): what a double, triple and long press do is in automations/voice_button.yaml
+
+script:
+  # Rings a lost phone for a minute at most, until "Нашёлся" on it or another triple press (script.find_phone_stop).
+  # Not a notification of the Notifications tab: someone at home asked for it a second ago
+  find_phone_alexander:
+    alias: "Find Alexander's phone"
+    icon: mdi:cellphone-sound
+    mode: single
+    max_exceeded: silent
+    sequence:
+      - action: script.turn_on
+        target:
+          entity_id: script.notification_say
+        data:
+          variables:
+            title: ""
+            message: Звоню на Пиксель
+      # rings through the alarm sound in silent mode too, and has the button
+      - action: notify.mobile_app_pixel_7
+        continue_on_error: true
+        data:
+          title: Телефон ищут
+          message: Нажми, когда найдётся
+          data:
+            tag: find-phone
+            ttl: 0
+            priority: high
+            channel: alarm_stream
+            actions: &found_button
+              - action: FIND_PHONE_FOUND
+                title: Нашёлся
+      - repeat:
+          sequence:
+            # spoken at the full alarm volume, the phone then puts its own volume back
+            - action: notify.mobile_app_pixel_7
+              continue_on_error: true
+              data:
+                message: TTS
+                data:
+                  ttl: 0
+                  priority: high
+                  media_stream: alarm_stream_max
+                  tts_text: Я здесь! Я здесь!
+            - wait_for_trigger: &found
+                - trigger: event
+                  event_type: mobile_app_notification_action
+                  event_data:
+                    action: FIND_PHONE_FOUND
+              timeout: "00:00:06"
+          until: "{{ wait.trigger is not none or repeat.index >= 10 }}"
+      - action: script.turn_on
+        target:
+          entity_id: script.find_phone_stop
+
+  find_phone_natallia:
+    alias: "Find Natallia's phone"
+    icon: mdi:cellphone-sound
+    mode: single
+    max_exceeded: silent
+    sequence:
+      - action: script.turn_on
+        target:
+          entity_id: script.notification_say
+        data:
+          variables:
+            title: ""
+            message: Звоню на Айфон
+      - repeat:
+          sequence:
+            # a critical alert sounds in silent mode and Do Not Disturb, when the app may send them
+            - action: notify.mobile_app_iphone
+              continue_on_error: true
+              data:
+                title: Телефон ищут
+                message: Нажми, когда найдётся
+                data:
+                  tag: find-phone
+                  actions: *found_button
+                  push:
+                    interruption-level: critical
+                    sound:
+                      name: default
+                      critical: 1
+                      volume: 1.0
+            - wait_for_trigger: *found
+              timeout: "00:00:10"
+          until: "{{ wait.trigger is not none or repeat.index >= 6 }}"
+      - action: script.turn_on
+        target:
+          entity_id: script.find_phone_stop
+
+  find_phone_stop:
+    alias: "Find a phone: stop ringing"
+    icon: mdi:cellphone-check
+    mode: queued
+    sequence:
+      - action: script.turn_off
+        target:
+          entity_id:
+            - script.find_phone_alexander
+            - script.find_phone_natallia
+      - repeat:
+          for_each: [notify.mobile_app_pixel_7, notify.mobile_app_iphone]
+          sequence:
+            - action: "{{ repeat.item }}"
+              continue_on_error: true
+              data:
+                message: clear_notification
+                data:
+                  tag: find-phone
