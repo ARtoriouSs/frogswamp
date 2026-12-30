@@ -1748,10 +1748,11 @@ script:
             {{ {} if is_state('input_boolean.notifications_muted', 'on') else notification_sign('balcony', id) }}
           # A "while event runs" sign goes to script.notification_signs_while, or plays 10 s when the caller can't
           # say when the event ends
-          # So does the Satellite1's ring
+          # So does the Satellite1's ring, and it stays dark at night while guests sleep by it
           satellite_light: >-
             {% from 'notifications.jinja' import notification_sign %}
-            {{ {} if is_state('input_boolean.notifications_muted', 'on') else notification_sign('satellite_light', id) }}
+            {{ {} if is_state('input_boolean.notifications_muted', 'on') or is_state('binary_sensor.satellite1_light_signals_off', 'on')
+               else notification_sign('satellite_light', id) }}
           has_ongoing: "{{ ongoing is defined and ongoing is mapping and (ongoing.entities | default([])) | count > 0 }}"
           cube_while: "{{ cube if cube and cube.duration == 'while' and has_ongoing else {} }}"
           tree_while: "{{ tree if tree and tree.duration == 'while' and has_ongoing else {} }}"
