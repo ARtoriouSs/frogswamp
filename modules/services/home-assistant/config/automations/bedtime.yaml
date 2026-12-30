@@ -66,13 +66,13 @@
           data:
             level: night
 
-# A shower in the master bathroom (packages/shower.yaml) that starts from 22:00 to 04:30 moves tonight's bedtime to 30 min
-# after its start (sensor.actual_bedtime does it on this event), and closes the curtains and the blinds. Like the
+# A shower in the master bathroom (packages/shower.yaml) in the late evening (custom_templates/late_evening.jinja)
+# moves tonight's bedtime to 30 min after its start (sensor.actual_bedtime does it on this event), and closes the curtains and the blinds. Like the
 # schedules' closes: not on Vacation, the blinds not with guests in the living room, and the door blind stays open for
 # the coals and while the hot plate is out (`scheduled`, scripts/blinds.yaml). Nothing once In bed is on
 - id: repo_bedtime_by_shower
   alias: "Bedtime: by shower"
-  description: Bedtime 30 min after a shower that starts between 22:00 and 04:30, curtains and blinds close
+  description: Bedtime 30 min after a shower in the late evening, curtains and blinds close
   mode: queued
   triggers:
     - trigger: state
@@ -80,10 +80,11 @@
       from: "off"
       to: "on"
   conditions:
+    # More than 5 h after the bedtime it is the morning's shower, before the wakeup
     - >-
-      {% set since = as_datetime(state_attr('binary_sensor.master_bathroom_shower', 'since'), none) %}
-      {% set at = as_local(since).hour * 60 + as_local(since).minute if since is not none else none %}
-      {{ at is not none and (at >= 22 * 60 or at < 4 * 60 + 30) }}
+      {% from 'late_evening.jinja' import late_evening %}
+      {% set bedtime = as_datetime(states('sensor.actual_bedtime'), none) %}
+      {{ late_evening() | trim == 'True' and bedtime is not none and now() < bedtime + timedelta(hours=5) }}
     - condition: state
       entity_id:
         - input_boolean.vacation

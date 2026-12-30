@@ -260,6 +260,24 @@ input_select:
       - Bedtime
       - Sunset
       - Sunrise
+  time_anchor_late_evening_start:
+    name: Late evening start anchor
+    icon: mdi:weather-night
+    options:
+      - Time
+      - Wakeup
+      - Bedtime
+      - Sunset
+      - Sunrise
+  time_anchor_late_evening_end:
+    name: Late evening end anchor
+    icon: mdi:weather-night
+    options:
+      - Time
+      - Wakeup
+      - Bedtime
+      - Sunset
+      - Sunrise
   time_anchor_tree_on:
     name: Tree on anchor
     icon: mdi:pine-tree
@@ -459,6 +477,16 @@ input_datetime:
   time_at_robot_dnd_end:
     name: Robot do not disturb end set time
     icon: mdi:robot-vacuum
+    has_date: false
+    has_time: true
+  time_at_late_evening_start:
+    name: Late evening start set time
+    icon: mdi:weather-night
+    has_date: false
+    has_time: true
+  time_at_late_evening_end:
+    name: Late evening end set time
+    icon: mdi:weather-night
     has_date: false
     has_time: true
   time_at_tree_on:
@@ -706,6 +734,22 @@ input_number:
     step: 5
     mode: box
     unit_of_measurement: min
+  time_offset_late_evening_start:
+    name: Late evening start adjustment
+    icon: mdi:clock-plus-outline
+    min: -600
+    max: 600
+    step: 5
+    mode: box
+    unit_of_measurement: min
+  time_offset_late_evening_end:
+    name: Late evening end adjustment
+    icon: mdi:clock-plus-outline
+    min: -600
+    max: 600
+    step: 5
+    mode: box
+    unit_of_measurement: min
   time_offset_weekly_report:
     name: Weekly report adjustment
     icon: mdi:clock-plus-outline
@@ -848,6 +892,9 @@ input_boolean:
     icon: mdi:check
   timings_robot_dnd_ready:
     name: Robot do not disturb time pickers set up
+    icon: mdi:check
+  timings_late_evening_ready:
+    name: Late evening time pickers set up
     icon: mdi:check
   timings_tree_ready:
     name: Tree time pickers set up
@@ -1096,6 +1143,20 @@ template:
         icon: mdi:robot-vacuum
         state: "{% from 'timings.jinja' import next_time %}{{ next_time('robot_dnd_end') or none }}"
         availability: "{% from 'timings.jinja' import next_time %}{{ next_time('robot_dnd_end') != '' }}"
+      - device_class: timestamp
+        name: Late evening start time
+        unique_id: repo_time_late_evening_start
+        default_entity_id: sensor.time_late_evening_start
+        icon: mdi:weather-night
+        state: "{% from 'timings.jinja' import next_time %}{{ next_time('late_evening_start') or none }}"
+        availability: "{% from 'timings.jinja' import next_time %}{{ next_time('late_evening_start') != '' }}"
+      - device_class: timestamp
+        name: Late evening end time
+        unique_id: repo_time_late_evening_end
+        default_entity_id: sensor.time_late_evening_end
+        icon: mdi:weather-night
+        state: "{% from 'timings.jinja' import next_time %}{{ next_time('late_evening_end') or none }}"
+        availability: "{% from 'timings.jinja' import next_time %}{{ next_time('late_evening_end') != '' }}"
       - device_class: timestamp
         name: Tree on time
         unique_id: repo_time_tree_on

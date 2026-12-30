@@ -186,13 +186,14 @@ template:
                | selectattr(1) | map(attribute=0) | list }}
 
   # The bedtime of the coming night as it really happens. It starts at sensor.next_bedtime. 1 min before it, while
-  # binary_sensor.bedtime_devices_on is on, it moves 30 min later, up to 04:00 of that night; at 04:00 it stays.
-  # Once a check finds the devices off it is final. "In bed" (input_boolean.in_bed) turned on from 2 h before the
-  # planned time until 04:00 sets it to the time it turned on. A check missed while HA was down is done at the start.
-  # It also comes early: when the devices have been off for 10 min, from 2 h before the planned time, it is now
+  # binary_sensor.bedtime_devices_on is on, it moves 30 min later, up to the end of the late evening.
+  # Once a check finds the devices off it is final. The rest works in the late evening only (custom_templates/late_evening.jinja,
+  # from 2 h before the planned time to the planned wakeup by default, its times are on the Schedule tab).
+  # "In bed" (input_boolean.in_bed) sets it to the time it turned on. A check missed while HA was down is done at the start.
+  # It also comes sooner: when the devices have been off for 10 min, it is now
   # (early, automations/bedtime.yaml starts the night heat at once). Only with someone home, and the 10 min count
   # from when someone came back: devices off in an empty home don't mean anyone went to bed.
-  # A shower in the master bathroom that starts from 22:00 to 04:30 sets it to 30 min after its start, sooner or later than
+  # A shower in the master bathroom sets it to 30 min after its start, sooner or later than
   # it was, and final (automation "Bedtime: by shower"; the last shower counts, none while In bed is on). Sooner than
   # planned counts as early, so the night heat starts at once
   # On Vacation none of this: it stays at the planned time and is final there, and so it goes to the history
@@ -231,8 +232,7 @@ template:
       - trigger: time
         id: early
         at:
-          entity_id: sensor.next_bedtime
-          offset: "-02:00:00"
+          entity_id: sensor.time_late_evening_start
       - trigger: homeassistant
         id: plan
         event: start
@@ -242,6 +242,8 @@ template:
     actions:
       - variables:
           bedtime: >-
+            {% from 'late_evening.jinja' import late_evening, late_evening_end %}
+            {% set late = late_evening() | trim == 'True' %}
             {% set planned = as_datetime(states('sensor.next_bedtime'), none) %}
             {% set old = as_datetime(states('sensor.actual_bedtime'), none) %}
             {% if planned is none %}
@@ -252,8 +254,7 @@ template:
                   'shower': state_attr('sensor.actual_bedtime', 'shower') == true} }}
             {% else %}
               {% set planned = as_local(planned) %}
-              {% set night = (planned - timedelta(hours=12)).date() %}
-              {% set latest = [planned, as_local(as_datetime((night + timedelta(days=1)) ~ ' 04:00:00'))] | max %}
+              {% set latest = [planned, as_local(as_datetime(late_evening_end(planned) | trim))] | max %}
               {% set same = old is not none and state_attr('sensor.actual_bedtime', 'planned') == planned.isoformat() %}
               {% set ns = namespace(at=as_local(old) if same else planned,
                                     final=same and state_attr('sensor.actual_bedtime', 'final') == true,
@@ -265,7 +266,7 @@ template:
                                   states.input_boolean.nobody_home.last_changed] | max
                                  if is_state('binary_sensor.bedtime_devices_on', 'off')
                                     and is_state('input_boolean.nobody_home', 'off') else none %}
-              {% if trigger.id == 'in_bed' and not vacation and planned - timedelta(hours=2) <= now() and now() <= latest %}
+              {% if trigger.id == 'in_bed' and not vacation and late %}
                 {% set ns.at = now().replace(microsecond=0) %}
                 {% set ns.final = true %}
                 {% set ns.shower = false %}
@@ -278,11 +279,12 @@ template:
                   {% set ns.early = ns.early or ns.at < planned %}
                   {% set ns.shower = true %}
                 {% endif %}
-              {% elif trigger.id == 'early' and not vacation and not ns.final and planned - timedelta(hours=2) <= now() and now() < planned
+              {% elif trigger.id == 'early' and not vacation and not ns.final and late and now() < ns.at
                       and off_since is not none and off_since <= now() - timedelta(minutes=10) + timedelta(seconds=5) %}
                 {% set ns.at = now().replace(microsecond=0) %}
                 {% set ns.final = true %}
-                {% set ns.early = true %}
+                {# Off after the planned time, when they had moved it later: sooner than that, but not early #}
+                {% set ns.early = now() < planned %}
               {% elif not ns.final and ns.at <= now() + timedelta(minutes=1) %}
                 {% if not vacation and is_state('binary_sensor.bedtime_devices_on', 'on') and ns.at < latest %}
                   {# One step normally, more after a restart #}
@@ -291,6 +293,8 @@ template:
                       {% set ns.at = [ns.at + timedelta(minutes=30), latest] | min %}
                     {% endif %}
                   {% endfor %}
+                  {# Still passed: HA was down until after the late evening #}
+                  {% if ns.at <= now() + timedelta(minutes=1) %}{% set ns.final = true %}{% endif %}
                 {% else %}
                   {% set ns.final = true %}
                 {% endif %}

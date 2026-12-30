@@ -62,16 +62,12 @@
                 - action: script.turn_on
                   target:
                     entity_id: script.find_phone_alexander
-      # Double press, no music: In bed. Late enough is from 2 h before the planned bedtime, as in sensor.actual_bedtime,
-      # until the wakeup after it. sensor.next_bedtime stays on last night until noon, the wakeup moves on at once
+      # Double press, no music: In bed. It turns on in the late evening only (custom_templates/late_evening.jinja)
       default:
         - variables:
             in_bed: "{{ is_state('input_boolean.in_bed', 'on') }}"
             late: >-
-              {% set planned = as_datetime(states('sensor.next_bedtime'), none) %}
-              {% set wakeup = as_datetime(states('sensor.first_wakeup'), none) %}
-              {{ planned is not none and wakeup is not none and planned - timedelta(hours=2) <= now() < wakeup
-                 and wakeup - planned < timedelta(hours=18) }}
+              {% from 'late_evening.jinja' import late_evening %}{{ late_evening() | trim == 'True' }}
         - action: script.turn_on
           target:
             entity_id: script.notification_say

@@ -7456,13 +7456,13 @@ views:
                     heading: Bedtime
                     icon: mdi:sleep
                     hint: |-
-                      The times below are the planned bedtime. When the TV, PS5, PC or laptop is still on at that time, bedtime moves 30 min later and is checked again, until 04:00 at most. It is only for that night.
+                      The times below are the planned bedtime. When the TV, PS5, PC or laptop is still on at that time, bedtime moves 30 min later and is checked again, until the end of the late evening at most. It is only for that night.
 
-                      When they are all off for 10 min within 2 h before the planned time, bedtime starts then, and the night floors and towel heat start with it.
+                      The rest works in the late evening only (Late evening time window under Times). When the screens are all off for 10 min, bedtime starts then, and before the planned time the night floors and towel heat start with it.
 
-                      In bed sets bedtime to the time it turns on, from 2 h before the planned time.
+                      In bed sets bedtime to the time it turns on.
 
-                      A shower in the master bathroom that starts between 22:00 and 04:30 sets bedtime to 30 min after its start.
+                      A shower in the master bathroom sets bedtime to 30 min after its start.
 
                       Cube night, the thermostat screens dim and the night heating follow this bedtime, and so do the night floors and the towel heat: when it moves later, a run in progress ends later too.
                   - type: grid
@@ -7573,6 +7573,30 @@ views:
                 cards:
                   # When the scheduled automations run: a set time, or wakeup, bedtime, sunset or sunrise with an adjustment.
                   # The right side shows the next time (packages/timings.yaml)
+                  - type: custom:frog-hint-card
+                    heading: Late evening time window
+                    hint: |-
+                      By default from 2 h before the planned bedtime to the planned wakeup. Only in this window:
+
+                      • Double press of the Satellite1's button turns In bed on. Sooner it says it's too early. The dashboard and the voice turn it on at any time.
+
+                      • In bed sets tonight's bedtime to the time it turns on.
+
+                      • TV, PS5, PC and laptop all off for 10 min: bedtime is now.
+
+                      • A shower in the master bathroom: bedtime is 30 min after its start, the curtains and the blinds close. Not more than 5 h after the bedtime, that is a morning shower.
+
+                      Only the end counts for screens that are still on 1 min before bedtime: they move it by 30 min each time, up to the end of the window.
+
+                      Cube night, the Satellite1's night volume, the night floors, towel heat, night heating, thermostat screens and the tree's off follow the bedtime set this way.
+
+                      The blinds' own times and the robot's night clean don't use the window. The robot still waits for the bedtime.
+                  - type: custom:frog-time-pickers
+                    rows:
+                      - key: late_evening_start
+                        name: Start
+                      - key: late_evening_end
+                        name: End
                   - type: heading
                     heading: Blinds and curtains
                     heading_style: subtitle
@@ -7808,7 +7832,7 @@ views:
                         icon: mdi:speaker
                       - type: custom:frog-hint-card
                         hint: |-
-                          A shower in the master bathroom that starts between 22:00 and 04:30 moves tonight's bedtime to 30 min after its start, sooner or later than planned. Without a shower the usual bedtime stays.
+                          A shower in the master bathroom in the late evening (Late evening time window under Times) moves tonight's bedtime to 30 min after its start, sooner or later than planned. Without a shower the usual bedtime stays. A shower more than 5 h after the bedtime is a morning one and changes nothing.
 
                           A shower is a rise of the humidity by more than 5 points within 5 min.
 

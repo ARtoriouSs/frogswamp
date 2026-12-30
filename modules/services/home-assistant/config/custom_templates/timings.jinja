@@ -11,7 +11,7 @@
    7 days on to reach it #}
 {% macro next_time(key) -%}
 {%- set actual_bedtime_keys = ['cube_night_on', 'screens_dim', 'night_target_start',
-                             'floor_master_night', 'floor_guest_night', 'towel_master'] -%}
+                             'floor_master_night', 'floor_guest_night', 'towel_master', 'tree_off'] -%}
 {%- set anchor = states('input_select.time_anchor_' ~ key) -%}
 {%- set offset = timedelta(minutes=0 if anchor == 'Time' else states('input_number.time_offset_' ~ key) | float(0)) -%}
 {%- set ns = namespace(times=[], best=none) -%}

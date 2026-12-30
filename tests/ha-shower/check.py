@@ -98,8 +98,24 @@ def bedtime_template():
                 return block["actions"][0]["variables"]["bedtime"]
 
 
+def set_globals(**values):
+    # An imported macro keeps the globals of its first import
+    env.cache.clear()
+    env.globals.update(values)
+
+
+def window(now, start="22:00", end="09:30"):
+    """The next start and end of the late evening, as the time sensors have them (a passed one stays for 1 min)"""
+    def coming(text):
+        hour, minute = map(int, text.split(":"))
+        time = now.replace(hour=hour, minute=minute, second=0, microsecond=0)
+        return time if time > now - timedelta(minutes=1) else time + timedelta(days=1)
+
+    return {"sensor.time_late_evening_start": coming(start).isoformat(), "sensor.time_late_evening_end": coming(end).isoformat()}
+
+
 def bedtime(trigger, now, planned, old=None, final=False, early=False, on=(), since=None):
-    entities = {"sensor.next_bedtime": planned.isoformat(), "sensor.actual_bedtime": (old or planned).isoformat()}
+    entities = {"sensor.next_bedtime": planned.isoformat(), "sensor.actual_bedtime": (old or planned).isoformat(), **window(now)}
     attributes = {"planned": planned.isoformat(), "final": final, "early": early}
 
     class States(SimpleNamespace):
@@ -108,7 +124,7 @@ def bedtime(trigger, now, planned, old=None, final=False, early=False, on=(), si
 
     changed = SimpleNamespace(last_changed=now - timedelta(hours=1))
     states = States(binary_sensor=SimpleNamespace(bedtime_devices_on=changed), input_boolean=SimpleNamespace(nobody_home=changed))
-    result = env.from_string(bedtime_template()).render(
+    set_globals(
         trigger=SimpleNamespace(id=trigger, event=SimpleNamespace(data={"since": since.timestamp() if since else None})),
         now=lambda: now, timedelta=timedelta, states=states, state_attr=lambda entity, name: attributes.get(name),
         is_state=lambda entity, state: (entity in on) == (state == "on"),
@@ -116,7 +132,7 @@ def bedtime(trigger, now, planned, old=None, final=False, early=False, on=(), si
         as_datetime=lambda value, default=None: datetime.fromtimestamp(value, TZ) if isinstance(value, float)
         else value if isinstance(value, datetime) else datetime.fromisoformat(value.strip()) if value and value != "unknown" else default,
     )
-    return eval(result.strip())
+    return eval(env.from_string(bedtime_template()).render().strip())
 
 
 MIDNIGHT = at("00:00", 31)
@@ -164,15 +180,85 @@ def automation():
     return next(a for a in yaml.safe_load(open(f"{CONFIG}/automations/bedtime.yaml")) if a["id"] == "repo_bedtime_by_shower")
 
 
-def test_only_showers_from_22_to_4_30_move_the_bedtime():
-    condition = automation()["conditions"][0]
-    for time, expected in (("21:59", False), ("22:00", True), ("23:30", True), ("00:10", True), ("03:21", True), ("04:29", True), ("04:30", False),
-                           ("12:40", False)):
-        rendered = env.from_string(condition).render(
-            state_attr=lambda entity, name: at(time).timestamp(), as_local=lambda value: value,
-            as_datetime=lambda value, default=None: datetime.fromtimestamp(value, TZ),
-        )
-        assert (rendered.strip() == "True") is expected, time
+def late_evening(now, **kwargs):
+    entities = window(now, **kwargs)
+    set_globals(now=lambda: now, states=lambda entity: entities.get(entity, "unknown"), timedelta=timedelta,
+                       as_datetime=lambda value, default=None: datetime.fromisoformat(value) if value != "unknown" else default)
+    return str(env.get_template("late_evening.jinja").make_module().late_evening()) == "True"
+
+
+def test_late_evening_is_from_its_start_to_its_end():
+    for time, expected in (("21:59", False), ("22:00", True), ("23:59", True), ("00:00", True), ("04:35", True), ("09:29", True),
+                           ("09:30", False), ("12:00", False)):
+        assert late_evening(at(time)) is expected, time
+
+
+def test_late_evening_can_start_after_midnight():
+    assert late_evening(at("01:00"), start="00:30") and not late_evening(at("23:00"), start="00:30")
+
+
+def test_in_bed_sets_the_bedtime_in_the_late_evening_only():
+    for now in (at("22:05"), at("04:50", 31), at("08:00", 31)):
+        assert bedtime("in_bed", now, MIDNIGHT)["at"] == now.isoformat(), now
+    assert bedtime("in_bed", at("15:00"), MIDNIGHT)["at"] == MIDNIGHT.isoformat()
+
+
+def test_screens_push_the_bedtime_until_the_end_of_the_late_evening():
+    screens = ("binary_sensor.bedtime_devices_on",)
+    assert bedtime("check", at("23:59"), MIDNIGHT, on=screens)["at"] == at("00:30", 31).isoformat()
+    late = bedtime("check", at("03:59", 31), MIDNIGHT, old=at("04:00", 31), on=screens)
+    assert late["at"] == at("04:30", 31).isoformat() and not late["final"]
+    assert bedtime("check", at("09:14", 31), MIDNIGHT, old=at("09:15", 31), on=screens)["at"] == at("09:30", 31).isoformat()
+    assert bedtime("check", at("09:29", 31), MIDNIGHT, old=at("09:30", 31), on=screens)["final"]
+
+
+def test_screens_push_after_a_restart_stops_at_last_nights_end():
+    result = bedtime("plan", at("11:00", 31), MIDNIGHT, on=("binary_sensor.bedtime_devices_on",))
+    assert result["at"] == at("09:30", 31).isoformat()
+
+
+def test_screens_push_when_the_window_starts_after_the_bedtime():
+    saved = dict(window.__kwdefaults__ or {}), window.__defaults__
+    window.__defaults__ = ("01:00", "09:30")
+    try:
+        assert bedtime("check", at("23:59"), MIDNIGHT, on=("binary_sensor.bedtime_devices_on",))["at"] == at("00:30", 31).isoformat()
+    finally:
+        window.__defaults__ = saved[1]
+
+
+def test_screens_off_bring_the_bedtime_to_now():
+    early = bedtime("early", at("22:30"), MIDNIGHT)
+    assert early["at"] == at("22:30").isoformat() and early["early"]
+    # pushed to 02:00, then the screens go off
+    later = bedtime("early", at("01:40", 31), MIDNIGHT, old=at("02:00", 31))
+    assert later["at"] == at("01:40", 31).isoformat() and later["final"] and not later["early"]
+    assert bedtime("early", at("21:00"), MIDNIGHT)["at"] == MIDNIGHT.isoformat()
+
+
+def shower_counts(now, bedtime_at):
+    entities = {"sensor.actual_bedtime": bedtime_at.isoformat(), **window(now)}
+    set_globals(now=lambda: now, states=lambda entity: entities.get(entity, "unknown"), timedelta=timedelta,
+                       as_datetime=lambda value, default=None: datetime.fromisoformat(value) if value != "unknown" else default)
+    return env.from_string(automation()["conditions"][0]).render().strip() == "True"
+
+
+def test_showers_of_the_late_evening_count_but_not_the_morning_one():
+    assert shower_counts(at("22:42"), MIDNIGHT)
+    # the shower of 29.12
+    assert shower_counts(at("04:33", 31), MIDNIGHT)
+    # up at 08:00, before the wakeup, the bedtime was at 00:00
+    assert not shower_counts(at("08:00", 31), MIDNIGHT)
+    # still up all night
+    assert shower_counts(at("08:00", 31), at("08:00", 31))
+    assert not shower_counts(at("16:22"), MIDNIGHT)
+
+
+def test_in_bed_closes_the_blinds_with_the_balcony_door_too():
+    actions = next(a for a in yaml.safe_load(open(f"{CONFIG}/automations/in_bed.yaml")) if a["id"] == "repo_in_bed")["actions"]
+    step = next(a for a in actions if "script.blinds_full_close" in json.dumps(a))
+    # not `scheduled`: that leaves the door open for the coals
+    assert step["then"] == [{"action": "script.blinds_full_close", "continue_on_error": True}]
+    assert "binary_sensor.guests_in_living_room" in json.dumps(step["if"])
 
 
 # The night heat after a move of the bedtime (custom_templates/night_heat.jinja): floors and towel from 1 h before it, 3 h
@@ -180,7 +266,7 @@ def test_only_showers_from_22_to_4_30_move_the_bedtime():
 def night_lease(now, bedtime_at, fresh, ends=None, anchor="Bedtime", offset=-60):
     values = {"sensor.actual_bedtime": bedtime_at.isoformat(), "input_select.time_anchor_towel_master": anchor,
               "input_number.time_offset_towel_master": str(offset), "input_number.time_duration_towel_master": "3.0"}
-    env.globals.update(
+    set_globals(
         now=lambda: now, timedelta=timedelta, states=lambda entity: values[entity],
         is_state=lambda entity, state: entity == "timer.heat_towel_master" and state == "active" and ends is not None,
         as_datetime=lambda value, default=None: datetime.fromisoformat(value),
@@ -218,7 +304,7 @@ def test_night_heat_at_a_set_time_does_not_follow_the_bedtime():
 def test_night_heat_schedules_follow_the_actual_bedtime():
     source = open(f"{CONFIG}/custom_templates/timings.jinja").read()
     keys = source.split("actual_bedtime_keys = [")[1].split("]")[0]
-    for key in ("floor_master_night", "floor_guest_night", "towel_master", "night_target_start", "screens_dim", "cube_night_on"):
+    for key in ("floor_master_night", "floor_guest_night", "towel_master", "tree_off", "night_target_start", "screens_dim", "cube_night_on"):
         assert f"'{key}'" in keys, key
 
 

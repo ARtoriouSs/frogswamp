@@ -1,0 +1,21 @@
+{# The late evening: from its start to its end on the Times table (packages/timings.yaml; 2 h before the planned bedtime to
+   the planned wakeup by default). In it In bed, screens that go off and a shower can set tonight's bedtime
+   (packages/schedule.yaml, automations/bedtime.yaml), and the Satellite1's button turns In bed on
+   (automations/voice_button.yaml). It is on while its next end comes before its next start. A time that has just passed
+   stays in its sensor for 1 min #}
+{% macro late_evening() -%}
+{%- set start = as_datetime(states('sensor.time_late_evening_start'), none) -%}
+{%- set end = as_datetime(states('sensor.time_late_evening_end'), none) -%}
+{{- start is not none and end is not none and end > now() and (end < start or start <= now()) -}}
+{%- endmacro %}
+
+{# The end of the late evening of the night with this planned bedtime, 10 h after it while the end is unknown #}
+{% macro late_evening_end(planned) -%}
+{%- set end = as_datetime(states('sensor.time_late_evening_end'), none) -%}
+{%- set ns = namespace(end=end if end is not none else planned + timedelta(hours=10)) -%}
+{#- After it has passed the sensor has the next night's -#}
+{%- for _ in range(2) if ns.end - timedelta(days=1) > planned -%}
+  {%- set ns.end = ns.end - timedelta(days=1) -%}
+{%- endfor -%}
+{{- ns.end.isoformat() -}}
+{%- endmacro %}

@@ -1,7 +1,8 @@
 # "In bed" (input_boolean.in_bed, packages/in_bed.yaml): the buttons on the Remote and Schedule tabs, and the
 # voice assistant through script.in_bed. Turning it on ends both floors, cuts a towel heat lease to 1 h at most, turns
-# off the TV, the PS5 (rest mode) and the coffee machine, puts the cube in quiet mode and closes the curtains. From 2 h
-# before the planned bedtime it also sets tonight's actual bedtime to now (sensor.actual_bedtime in packages/schedule.yaml).
+# off the TV, the PS5 (rest mode) and the coffee machine, puts the cube in quiet mode and closes the
+# curtains and the blinds. In the late evening (custom_templates/late_evening.jinja) it also sets tonight's actual
+# bedtime to now (sensor.actual_bedtime in packages/schedule.yaml).
 # Only leases end: a heater turned on by hand or for the room target (automations/room_targets.yaml) is left alone.
 # Turning it off does nothing
 - id: repo_in_bed
@@ -64,6 +65,25 @@
     - if: "{{ not is_state('cover.bedroom_curtains_local', 'closed') }}"
       then:
         - action: script.curtains_close
+          continue_on_error: true
+    # The balcony door's blind too, also while the coals heat or the hot plate is out. Not with guests in the living room.
+    # The robot vacuum's blinds close after it (automations/robot_blinds.yaml). Not again when all are down and shut:
+    # the motors would only make noise
+    - if:
+        - condition: state
+          entity_id:
+            - binary_sensor.guests_in_living_room
+            - input_boolean.robot_blinds_raised
+          state: "off"
+        - >-
+          {% set ns = namespace(shut=true) %}
+          {% for blind in ['left_door', 'middle', 'right'] %}
+            {% if state_attr('cover.blinds_' ~ blind ~ '_local', 'current_position') | int(100) > 3
+                  or states('sensor.blind_slats_' ~ blind) not in ['0', '18'] %}{% set ns.shut = false %}{% endif %}
+          {% endfor %}
+          {{ not ns.shut }}
+      then:
+        - action: script.blinds_full_close
           continue_on_error: true
 
 # On its own, so a slow push doesn't hold up the night actions
