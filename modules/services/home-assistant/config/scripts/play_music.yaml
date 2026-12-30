@@ -1,16 +1,31 @@
 play_music:
   alias: "Play music"
   description: >-
-    Plays music from Spotify through Music Assistant. `query` is an artist, album, track or
-    playlist name in its original spelling (Metallica, not металлика). `player` is the media
-    player to play on
+    Plays music from Spotify through Music Assistant and returns what it really started, or an error. Say that name.
+    A playlist, album or artist plays on, a track is one song and then the music stops
   icon: mdi:music
   mode: parallel
   fields:
     query:
       name: Query
-      description: Artist, album, track or playlist name in its original spelling
+      description: >-
+        Only the name, without words like playlist or album. Artists, albums and tracks in their original spelling
+        (Metallica, not металлика). A playlist or a mood in the speaker's own language (новогодние песни, not New Year)
       required: true
+      selector:
+        text:
+    media_type:
+      name: Type
+      description: >-
+        playlist for a playlist, a mood, a genre, a holiday or "some songs"; artist for music by someone; album; track
+        only when one certain song is asked for
+      required: true
+      selector:
+        select:
+          options: [playlist, artist, album, track]
+    artist:
+      name: Artist
+      description: The artist of the album or track in the original spelling, when it was said or is known
       selector:
         text:
     player:
@@ -25,9 +40,77 @@ play_music:
     # No \b in the pattern: Jinja turns it into a backspace inside a string
     - condition: template
       value_template: "{{ query is not search('(?i)(https?|ftps?|rtsps?|rtmps?|mms|wss?|sftp)://') }}"
+    - variables:
+        kind: "{{ media_type if media_type is defined and media_type in ['playlist', 'artist', 'album', 'track'] else 'track' }}"
+        by: "{{ artist | default('', true) | string if kind in ['album', 'track'] else '' }}"
+    - if: "{{ states(player) in ['unavailable', 'unknown'] or config_entry_id(player) is none }}"
+      then:
+        - variables:
+            answer: { error: The player is off or not a Music Assistant player }
+        - stop: No player
+          response_variable: answer
+    - action: music_assistant.search
+      data: >-
+        {{ dict({'config_entry_id': config_entry_id(player), 'name': query | string, 'media_type': [kind], 'limit': 5},
+                **({'artist': by} if by else {})) }}
+      response_variable: results
+    # The exact name first, else what the search put on top
+    - variables:
+        hits: "{{ results[kind ~ 's'] | default([]) }}"
+        found: >-
+          {% set ns = namespace(same=[]) %}
+          {% for hit in hits if hit.name | string | lower | trim == query | string | lower | trim %}{% set ns.same = ns.same + [hit] %}{% endfor %}
+          {{ (ns.same + hits) | first | default({}, true) }}
+    - if: "{{ found | count == 0 }}"
+      then:
+        - variables:
+            answer:
+              error: "No {{ kind }} with this name was found, nothing was started"
+        - stop: Nothing found
+          response_variable: answer
     - action: music_assistant.play_media
       target:
         entity_id: "{{ player }}"
       data:
-        media_id: "{{ query }}"
+        media_id: "{{ found.uri }}"
+        media_type: "{{ kind }}"
         enqueue: replace
+    - variables:
+        answer:
+          playing: "{{ found.name }}"
+          type: "{{ kind }}"
+          artist: "{{ found.artists | default([], true) | map(attribute='name') | join(', ') }}"
+    - stop: Playing
+      response_variable: answer
+
+# Music Assistant's favorite also saves the song to Liked Songs of its Spotify account (its library sync, on by default)
+like_song:
+  alias: "Like the song"
+  description: >-
+    Likes the song playing now: saves it to Liked Songs on Spotify and to the favorites in Music Assistant. Only when the
+    speaker asks to like, save or add the current song. Returns the song, or an error. It can't take a like back
+  icon: mdi:heart
+  mode: single
+  sequence:
+    - variables:
+        players:
+          media_player.living_room_satellite1_music: button.living_room_satellite1_music_favorite_current_song
+          media_player.tv_music: button.65pus7956_12_favorite_current_song
+        player: >-
+          {{ (players | select('is_state', 'playing') | list + players | select('is_state', 'paused') | list)
+             | first | default('', true) }}
+    - if: "{{ not player }}"
+      then:
+        - variables:
+            answer: { error: No music is playing now }
+        - stop: No music
+          response_variable: answer
+    - variables:
+        answer:
+          liked: "{{ state_attr(player, 'media_title') }}"
+          artist: "{{ state_attr(player, 'media_artist') }}"
+    - action: button.press
+      target:
+        entity_id: "{{ players[player] }}"
+    - stop: Liked
+      response_variable: answer

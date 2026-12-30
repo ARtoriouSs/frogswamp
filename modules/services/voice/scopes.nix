@@ -74,6 +74,8 @@ in
           "script__room_target_set"
           "script__room_boost"
           "script__room_boost_start"
+          # it goes to the owner's Spotify account
+          "script__like_song"
           "intent_script__FrogBalconyDoorOpen"
           "intent_script__FrogBalconyDoorClose"
           "intent_script__FrogBalconyToggle"
