@@ -757,3 +757,25 @@ def test_snooze_minutes(text, minutes):
 def test_snoozed_speech():
     forms = {1: "минуту", 2: "минуты", 5: "минут", 11: "минут", 12: "минут", 21: "минуту", 22: "минуты"}
     assert [snoozed_speech(n).split()[-1] for n in forms] == list(forms.values())
+
+
+@pytest.mark.parametrize(
+    "now_hour, at, confirmed, refused",
+    [
+        (2, "2026-11-20T07:30:00", False, True),
+        (2, "2026-11-20T07:30:00", True, False),
+        (2, "07:30", False, False),
+        (2, "2026-11-20T01:00:00", False, False),
+        (2, "2026-11-21T07:30:00", False, False),
+        (8, "2026-11-20T09:30:00", False, False),
+        (23, "2026-11-20T07:30:00", False, False),
+    ],
+)
+def test_alarm_at_night_is_for_the_coming_morning(now_hour, at, confirmed, refused):
+    raw = alarm([{"type": "time", "at": at}], day_confirmed=confirmed)
+    now = NOW.replace(hour=now_hour, minute=40)
+    if refused:
+        with pytest.raises(JobError, match='"at":"07:30"'):
+            parse_job(raw, now, SATELLITE_HOME, "j1", 0)
+    else:
+        assert parse_job(raw, now, SATELLITE_HOME, "j1", 0).status == "armed"

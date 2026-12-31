@@ -164,7 +164,7 @@ One-shot "do X when Y" by voice: "когда я вернусь, включи т�
 
 ## Alarm clock
 
-"Поставь будильник на 7:30", "разбуди меня через час". An alarm is a voice job with the action `alarm`: one time and nothing else. When HA was down at that time, it still rings up to 15 minutes late.
+"Поставь будильник на 7:30", "разбуди меня через час". An alarm is a voice job with the action `alarm`: one time and nothing else. When HA was down at that time, it still rings up to 15 minutes late. Between midnight and 05:00 "завтра" is the morning that comes: the engine refuses an alarm for the next calendar day until Claude confirms that day.
 
 - `script.satellite_alarm` (`home-assistant/config/packages/voice_alarm.yaml`): a push with **Выключить** and **Ещё 10 минут**, then the Satellite1 says «Пора просыпаться!» (05:00 to 12:00) or «Будильник!» and plays a melody of 57 s, which gets louder for the first 25 s. With the Satellite1 offline, or when it fails to play, the phone rings through its alarm sound instead
 - It stops with "stop", the wake word, the Satellite1's button or the push. HA's own stop doesn't reach an announcement, so `script.satellite_alarm_stop` plays 0.3 s of silence, which replaces it

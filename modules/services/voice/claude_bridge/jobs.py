@@ -48,6 +48,8 @@ COFFEE_AROMA = {"fine": "мягкий", "balanced": "сбалансирован�
 DEFAULT_EXPIRY_MIN = 1440
 # an alarm HA slept through rings this late at most
 ALARM_LATE = timedelta(minutes=15)
+# before this hour people still say "завтра" for the morning that comes
+NIGHT_ENDS_HOUR = 5
 SNOOZE_MIN = 10
 MAX_SNOOZE_MIN = 60
 # how long after an alarm "ещё 10 минут" means that alarm
@@ -387,6 +389,17 @@ def _is_alarm(do: list[dict]) -> bool:
     return any(action["type"] == "alarm" for action in do)
 
 
+def _check_night_alarm(due: datetime, now: datetime, confirmed: bool) -> None:
+    """An alarm a day too late is a missed morning, so Claude has to be sure"""
+    due = due.astimezone(now.tzinfo)
+    tomorrow = now.date() + timedelta(days=1)
+    if now.hour < NIGHT_ENDS_HOUR and due.date() == tomorrow and due.time() > now.time() and not confirmed:
+        raise JobError(
+            f'alarm: it is {now:%H:%M}, the speaker hasn\'t slept yet, so "завтра" is the morning that comes: use '
+            f'"at":"{due:%H:%M}". Only if they named {due:%d.%m} or said "послезавтра", add "day_confirmed": true'
+        )
+
+
 def parse_job(raw: str | dict, now: datetime, home: Home, job_id: str, active_count: int) -> Job:
     if isinstance(raw, str):
         try:
@@ -418,7 +431,9 @@ def parse_job(raw: str | dict, now: datetime, home: Home, job_id: str, active_co
     expiry = _number({"type": "job", **raw}, "expires_in_min", 1, MAX_EXPIRY_MIN, required=False)
     expires = now + timedelta(minutes=expiry or DEFAULT_EXPIRY_MIN)
     if alarm:
-        expires = datetime.fromisoformat(run_when[0]["due"]) + ALARM_LATE
+        due = datetime.fromisoformat(run_when[0]["due"])
+        _check_night_alarm(due, now, raw.get("day_confirmed") is True)
+        expires = due + ALARM_LATE
     asked_by = raw.get("asked_by") or "owner"
     if asked_by not in ASKED_BY:
         raise JobError(f"asked_by: use one of {', '.join(ASKED_BY)}")
