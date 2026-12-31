@@ -187,6 +187,27 @@ class JobScheduler:
         await self._save()
         return {"cancelled": [job.title for job in chosen]}
 
+    def rang_lately(self) -> bool:
+        return J.rang_lately(self.jobs, dt_util.now()) is not None
+
+    async def snooze(self, minutes: int) -> dict:
+        """The alarm that has just rung, once more. A second snooze replaces the first"""
+        rang = J.rang_lately(self.jobs, dt_util.now())
+        if rang is None:
+            return {"error": "no alarm rang in the last 15 minutes"}
+        for job in [job for job in self.jobs if J.is_active(job) and job.title == J.SNOOZED_TITLE]:
+            await self.cancel(job.id)
+        added = await self.add({
+            "title": J.SNOOZED_TITLE,
+            "run_when": [{"type": "time", "in_min": minutes}],
+            "do": [{"type": "alarm"}],
+            "asked_by": rang.asked_by,
+        })
+        if "error" in added:
+            return added
+        at = _clock(dt_util.now() + timedelta(minutes=minutes))
+        return {**added, "at": at, "notification": NOTIFY_IDS[rang.asked_by]}
+
     # --- jobs
 
     def _state(self, entity_id: str) -> J.EntityState | None:
@@ -303,6 +324,12 @@ class JobScheduler:
             )
         elif kind == "notify":
             self._push("Таймер" if job.title.startswith("Таймер") else "Напоминание", action["message"], job)
+        elif kind == "alarm":
+            # not waited for: it rings for a minute
+            await call("script", "turn_on", {
+                "entity_id": "script.satellite_alarm",
+                "variables": {"notification": NOTIFY_IDS.get(job.asked_by, NOTIFY_IDS["owner"])},
+            }, blocking=True)
         elif kind == "coffee":
             # coffee_order only checks and answers, the drink is made by coffee_order_run, which notifies on failure
             keys = ("drink", "amount_ml", "milk", "two_cups", "strength", "aroma")

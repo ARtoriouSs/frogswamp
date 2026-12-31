@@ -1,0 +1,259 @@
+# The Satellite1's alarm clock. An alarm is a voice job of the assistant (claude_bridge/jobs.py, action "alarm"), which runs
+# script.satellite_alarm: a phrase, then a melody of 57 s that gets louder. The stop word, the wake word, its button or
+# "Выключить" on the phone end it. The mute switches of the Notifications tab don't silence it: someone asked for it.
+# Automations: automations/voice_alarm.yaml, and the blinds in automations/blinds.yaml
+input_select:
+  # The files alarm_melodies.py makes: the name in lower case, spaces as _
+  satellite_alarm_melody:
+    name: Satellite1 alarm melody
+    icon: mdi:music-note
+    options:
+      - Sunrise
+      - Music box
+      - Marimba
+
+input_number:
+  # 0 is not set: 70 %. No initial, so HA restores it
+  satellite_alarm_volume:
+    name: Satellite1 alarm volume
+    icon: mdi:volume-high
+    min: 0
+    max: 100
+    step: 5
+    unit_of_measurement: "%"
+  # The volume to put back after the alarm, -1 while none rings
+  satellite_alarm_volume_before:
+    name: Satellite1 volume before the alarm
+    icon: mdi:volume-medium
+    min: -1
+    max: 1
+    step: 0.01
+    mode: box
+
+input_boolean:
+  # "Выключить" or "Ещё 10 минут" came while the phrase was still being said
+  satellite_alarm_stopped:
+    name: Satellite1 alarm stopped
+    icon: mdi:alarm-off
+
+input_text:
+  # The alarms the evening reminder has told about, so In bed doesn't repeat it
+  satellite_alarm_reminded:
+    name: Satellite1 alarms reminded about
+    icon: mdi:bell-check
+    max: 255
+
+input_datetime:
+  # When the blinds that an alarm opened a little open to the default slats
+  satellite_alarm_blinds_open_at:
+    name: Satellite1 alarm blinds open at
+    icon: mdi:blinds-open
+    has_date: true
+    has_time: true
+
+script:
+  satellite_alarm:
+    alias: "Satellite1: alarm"
+    icon: mdi:alarm
+    mode: single
+    max_exceeded: silent
+    fields:
+      notification:
+        description: The row of the Notifications tab for the push, voice_job or voice_job_partner
+        example: voice_job
+    variables:
+      row: "{{ notification | default('voice_job', true) }}"
+      morning: "{{ 5 <= now().hour < 12 }}"
+      phrase: "{{ 'Пора просыпаться!' if morning else 'Будильник!' }}"
+      offline: "{{ states('assist_satellite.living_room_satellite1') in ['unavailable', 'unknown'] }}"
+      buttons:
+        - action: SATELLITE_ALARM_STOP
+          title: Выключить
+        - action: SATELLITE_ALARM_SNOOZE
+          title: Ещё 10 минут
+    sequence:
+      - event: frogswamp_satellite_alarm
+        event_data:
+          morning: "{{ morning }}"
+      - action: script.turn_on
+        target:
+          entity_id: script.send_notification
+        data:
+          variables:
+            id: "{{ row }}"
+            title: "Будильник {{ now().strftime('%H:%M') }}"
+            message: "{{ 'Колонка не в сети, звонит только телефон' if offline else phrase }}"
+            data: >-
+              {{ dict({'tag': 'satellite-alarm', 'priority': 'high', 'ttl': 0, 'actions': buttons},
+                      **({'channel': 'alarm_stream'} if offline else {})) }}
+      - if: "{{ not offline }}"
+        then:
+          - action: script.satellite_alarm_ring
+            data:
+              phrase: "{{ phrase }}"
+            response_variable: ring
+          - if: "{{ not ring.rang }}"
+            then:
+              - action: script.turn_on
+                target:
+                  entity_id: script.send_notification
+                data:
+                  variables:
+                    id: "{{ row }}"
+                    title: "Будильник {{ now().strftime('%H:%M') }}"
+                    message: Колонка не прозвонила, звонит телефон
+                    data:
+                      tag: satellite-alarm
+                      priority: high
+                      ttl: 0
+                      channel: alarm_stream
+                      actions: "{{ buttons }}"
+
+  # Also the Play card in the Assistant fold: only the sound, no push and no blinds
+  satellite_alarm_ring:
+    alias: "Satellite1: ring"
+    icon: mdi:bell-ring
+    mode: single
+    max_exceeded: silent
+    fields:
+      phrase:
+        required: true
+        example: Будильник!
+    variables:
+      satellite: assist_satellite.living_room_satellite1
+      player: media_player.living_room_satellite1_media_player
+      button: event.living_room_satellite1_action_button_press
+      melody: "/local/frogswamp-alarm/{{ states('input_select.satellite_alarm_melody') | lower | replace(' ', '_') }}.wav"
+    sequence:
+      - action: input_boolean.turn_off
+        target:
+          entity_id: input_boolean.satellite_alarm_stopped
+      # a notification being said ends first
+      - wait_template: "{{ is_state('script.notification_say', 'off') }}"
+        timeout: "00:00:15"
+      - variables:
+          before: "{{ state_attr(player, 'volume_level') | float(-1) }}"
+          muted: "{{ state_attr(player, 'is_volume_muted') == true }}"
+          picked: "{{ states('input_number.satellite_alarm_volume') | float(0) }}"
+          loud: "{{ (picked if picked > 0 else 70) / 100 }}"
+          started: "{{ now().timestamp() }}"
+      - action: input_number.set_value
+        target:
+          entity_id: input_number.satellite_alarm_volume_before
+        data:
+          value: "{{ before | round(2) }}"
+      - if: "{{ muted }}"
+        then:
+          - action: media_player.volume_mute
+            continue_on_error: true
+            target:
+              entity_id: "{{ player }}"
+            data:
+              is_volume_muted: false
+      - action: media_player.volume_set
+        continue_on_error: true
+        target:
+          entity_id: "{{ player }}"
+        data:
+          volume_level: "{{ loud }}"
+      - action: assist_satellite.announce
+        continue_on_error: true
+        target:
+          entity_id: "{{ satellite }}"
+        data:
+          message: "{{ phrase }}"
+          preannounce: false
+      # Not over someone who woke it with the wake word or pressed its button during the phrase. An announcement that
+      # fails (the satellite is busy) returns at once, one that is stopped has played for a while
+      - variables:
+          rang: false
+          stopped: >-
+            {{ is_state('input_boolean.satellite_alarm_stopped', 'on') or is_state(satellite, ['listening', 'processing'])
+               or as_timestamp(states(button), 0) > started }}
+      - if: "{{ not stopped }}"
+        then:
+          - repeat:
+              sequence:
+                - variables:
+                    try_at: "{{ now().timestamp() }}"
+                - action: assist_satellite.announce
+                  continue_on_error: true
+                  target:
+                    entity_id: "{{ satellite }}"
+                  data:
+                    media_id: "{{ melody }}"
+                    preannounce: false
+                - variables:
+                    rang: "{{ now().timestamp() - try_at > 1 or is_state('input_boolean.satellite_alarm_stopped', 'on') }}"
+                - if: "{{ not rang }}"
+                  then:
+                    - delay: "00:00:03"
+              until: "{{ rang or repeat.index >= 5 }}"
+      # A volume changed by hand while it rang stays
+      - if: "{{ before >= 0 and (state_attr(player, 'volume_level') | float(loud) - loud) | abs < 0.02 }}"
+        then:
+          - action: media_player.volume_set
+            continue_on_error: true
+            target:
+              entity_id: "{{ player }}"
+            data:
+              volume_level: "{{ before }}"
+          - if: "{{ muted }}"
+            then:
+              - action: media_player.volume_mute
+                continue_on_error: true
+                target:
+                  entity_id: "{{ player }}"
+                data:
+                  is_volume_muted: true
+      - action: input_number.set_value
+        target:
+          entity_id: input_number.satellite_alarm_volume_before
+        data:
+          value: -1
+      - variables:
+          answer:
+            rang: "{{ rang or stopped }}"
+      - stop: Rang
+        response_variable: answer
+
+  satellite_alarm_stop:
+    alias: "Satellite1: stop the alarm"
+    icon: mdi:alarm-off
+    mode: single
+    max_exceeded: silent
+    sequence:
+      - condition: state
+        entity_id: script.satellite_alarm_ring
+        state: "on"
+      - action: input_boolean.turn_on
+        target:
+          entity_id: input_boolean.satellite_alarm_stopped
+      # The firmware ignores a stop from HA during an announcement, but a new announcement ends the one that plays
+      - action: media_player.play_media
+        target:
+          entity_id: media_player.living_room_satellite1_media_player
+        data:
+          media_content_id: /local/frogswamp-alarm/silence.wav
+          media_content_type: music
+          announce: true
+
+  # From the push. By voice claude_bridge does it itself (conversation.py)
+  satellite_alarm_snooze:
+    alias: "Satellite1: snooze the alarm"
+    icon: mdi:alarm-snooze
+    mode: single
+    max_exceeded: silent
+    sequence:
+      - action: script.satellite_alarm_stop
+      - action: claude_bridge.snooze_alarm
+        data:
+          minutes: 10
+        response_variable: snoozed
+      - action: script.send_notification
+        data:
+          id: "{{ snoozed.notification | default('voice_job') }}"
+          title: "{{ 'Будильник не отложен' if snoozed.error is defined else 'Будильник отложен' }}"
+          message: "{{ 'Он звонил больше 15 минут назад' if snoozed.error is defined else 'Зазвонит в ' ~ snoozed.at }}"
+          data:
+            tag: satellite-alarm

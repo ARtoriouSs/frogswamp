@@ -296,6 +296,9 @@ input_text:
   notification_work_alarm:
     name: "Notify: Set the alarm"
     max: 255
+  notification_satellite_alarm_tonight:
+    name: "Notify: Tonight's alarm"
+    max: 255
   notification_battery_hot:
     name: "Notify: Phone or watch battery hot"
     max: 255
@@ -740,6 +743,9 @@ input_text:
   notification_satellite_light_work_alarm:
     name: "Notify Satellite1 light: Set the alarm"
     max: 255
+  notification_satellite_light_satellite_alarm_tonight:
+    name: "Notify Satellite1 light: Tonight's alarm"
+    max: 255
   notification_satellite_light_voice_job:
     name: "Notify Satellite1 light: Voice job"
     max: 255
@@ -977,6 +983,9 @@ input_text:
     max: 255
   notification_balcony_work_alarm:
     name: "Notify balcony: Set the alarm"
+    max: 255
+  notification_balcony_satellite_alarm_tonight:
+    name: "Notify balcony: Tonight's alarm"
     max: 255
   notification_balcony_voice_job:
     name: "Notify balcony: Voice job"
@@ -1216,6 +1225,9 @@ input_text:
   notification_tree_work_alarm:
     name: "Notify tree: Set the alarm"
     max: 255
+  notification_tree_satellite_alarm_tonight:
+    name: "Notify tree: Tonight's alarm"
+    max: 255
   notification_tree_voice_job:
     name: "Notify tree: Voice job"
     max: 255
@@ -1453,6 +1465,9 @@ input_text:
     max: 255
   notification_cube_work_alarm:
     name: "Notify cube: Set the alarm"
+    max: 255
+  notification_cube_satellite_alarm_tonight:
+    name: "Notify cube: Tonight's alarm"
     max: 255
   notification_cube_voice_job:
     name: "Notify cube: Voice job"

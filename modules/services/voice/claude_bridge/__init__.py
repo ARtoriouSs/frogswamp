@@ -10,6 +10,7 @@ from homeassistant.helpers import config_validation as cv
 
 from . import listening_ha
 from .const import DEFAULT_URL, DOMAIN, OLD_DEFAULT_URL
+from .jobs import MAX_SNOOZE_MIN, SNOOZE_MIN
 from .lookup_ha import entity_history
 from .report import reset_sessions, weekly_report
 from .scheduler import JobScheduler
@@ -33,6 +34,9 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     async def cancel_job(call: ServiceCall) -> ServiceResponse:
         return await scheduler.cancel(call.data["job_id"])
 
+    async def snooze_alarm(call: ServiceCall) -> ServiceResponse:
+        return await scheduler.snooze(call.data["minutes"])
+
     hass.services.async_register(
         DOMAIN,
         "add_job",
@@ -44,6 +48,16 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     hass.services.async_register(DOMAIN, "list_jobs", list_jobs, vol.Schema({}), SupportsResponse.ONLY)
     hass.services.async_register(
         DOMAIN, "cancel_job", cancel_job, vol.Schema({vol.Required("job_id"): cv.string}), SupportsResponse.ONLY
+    )
+
+    hass.services.async_register(
+        DOMAIN,
+        "snooze_alarm",
+        snooze_alarm,
+        vol.Schema({
+            vol.Optional("minutes", default=SNOOZE_MIN): vol.All(vol.Coerce(int), vol.Range(min=1, max=MAX_SNOOZE_MIN))
+        }),
+        SupportsResponse.ONLY,
     )
 
     async def report(call: ServiceCall) -> ServiceResponse:
@@ -83,6 +97,6 @@ async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     ok = await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
     if ok:
         hass.data[DOMAIN].pop("scheduler").async_stop()
-        for service in ("add_job", "list_jobs", "cancel_job"):
+        for service in ("add_job", "list_jobs", "cancel_job", "snooze_alarm"):
             hass.services.async_remove(DOMAIN, service)
     return ok

@@ -1,0 +1,84 @@
+# The Satellite1's alarm clock (packages/voice_alarm.yaml). The blinds follow it in automations/blinds.yaml
+- id: repo_satellite_alarm_buttons
+  alias: "Voice: alarm buttons on the phone"
+  mode: queued
+  triggers:
+    - trigger: event
+      event_type: mobile_app_notification_action
+      event_data:
+        action: SATELLITE_ALARM_STOP
+      id: stop
+    - trigger: event
+      event_type: mobile_app_notification_action
+      event_data:
+        action: SATELLITE_ALARM_SNOOZE
+      id: snooze
+  actions:
+    - action: "script.satellite_alarm_{{ trigger.id }}"
+
+# HA or the Satellite1 restarted while it rang: the volume from before
+- id: repo_satellite_alarm_volume_back
+  alias: "Voice: volume back after a cut-off alarm"
+  mode: single
+  triggers:
+    - trigger: homeassistant
+      event: start
+    - trigger: state
+      entity_id: media_player.living_room_satellite1_media_player
+      from: [unavailable, unknown]
+  conditions:
+    - >-
+      {{ states('input_number.satellite_alarm_volume_before') | float(-1) >= 0 and is_state('script.satellite_alarm_ring', 'off')
+         and has_value('media_player.living_room_satellite1_media_player') }}
+  actions:
+    - action: media_player.volume_set
+      target:
+        entity_id: media_player.living_room_satellite1_media_player
+      data:
+        volume_level: "{{ states('input_number.satellite_alarm_volume_before') | float }}"
+    - action: input_number.set_value
+      target:
+        entity_id: input_number.satellite_alarm_volume_before
+      data:
+        value: -1
+
+# At the before bedtime reminders time (22:00), or at In bed when an alarm was set or changed after that.
+# This night is until 14:00, like for In bed (automations/in_bed.yaml)
+- id: repo_satellite_alarm_reminder
+  alias: "Voice: tonight's alarm reminder"
+  mode: queued
+  triggers:
+    - trigger: time
+      at: input_datetime.bedtime_reminders
+    - trigger: state
+      entity_id: input_boolean.in_bed
+      from: "off"
+      to: "on"
+  variables:
+    # "31.12 07:30, 31.12 08:00"
+    alarms: >-
+      {% set noon = today_at('14:00') %}
+      {% set end = noon if now() < noon else noon + timedelta(days=1) %}
+      {% set ns = namespace(times=[]) %}
+      {% for alarm in state_attr('sensor.voice_jobs', 'alarms') or [] %}
+        {% set at = as_local(as_datetime(alarm.at)) %}
+        {% if now() < at <= end %}{% set ns.times = ns.times + [at.strftime('%d.%m %H:%M')] %}{% endif %}
+      {% endfor %}
+      {{ (ns.times | unique | join(', '))[:255] }}
+  conditions:
+    - "{{ alarms | length > 0 and alarms != states('input_text.satellite_alarm_reminded') }}"
+  actions:
+    - action: input_text.set_value
+      target:
+        entity_id: input_text.satellite_alarm_reminded
+      data:
+        value: "{{ alarms }}"
+    - action: script.send_notification
+      data:
+        id: satellite_alarm_tonight
+        title: Будильник стоит
+        message: >-
+          {% set times = alarms.split(', ') | map('regex_replace', '^\S+ ', '') | list %}
+          Колонка зазвонит в {{ times[:-1] | join(', ') ~ ' и ' ~ times[-1] if times | count > 1 else times[0] }}
+        data:
+          tag: satellite-alarm-tonight

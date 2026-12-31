@@ -164,6 +164,55 @@
       target:
         entity_id: input_boolean.curtains_alarm_levels_ready
 
+# An alarm of the Satellite1 (packages/voice_alarm.yaml, not the phone's) between 05:00 and 12:00: every blind that is down
+# with its slats shut opens them by 2 presses, and 10 minutes later to the default open. It never goes up. Also with
+# guests in the living room. A blind that someone moved in between is left alone. From shut at 0 two presses up reach 3
+# half-steps (custom_templates/blind_slats.jinja), from shut at 18 two down reach 15; nothing else puts slats there
+- id: repo_blinds_open_at_satellite_alarm
+  alias: "Blinds: open at the Satellite1 alarm"
+  mode: queued
+  triggers:
+    - trigger: event
+      event_type: frogswamp_satellite_alarm
+      id: ring
+    - trigger: time
+      at: input_datetime.satellite_alarm_blinds_open_at
+      id: open
+  conditions:
+    - "{{ trigger.id == 'open' or 5 <= now().hour < 12 }}"
+  actions:
+    - variables:
+        moves: >-
+          {% set targets = {0: 3, 18: 15} if trigger.id == 'ring' else {3: 9, 15: 9} %}
+          {% set ns = namespace(moves=[]) %}
+          {% for blind in ['left_door', 'middle', 'right'] %}
+            {% set machine = state_attr('sensor.blind_slats_' ~ blind, 'machine') or {} %}
+            {% if state_attr('cover.blinds_' ~ blind ~ '_local', 'current_position') | int(100) <= 3
+                  and machine.get('known', false) and machine.get('angle') in targets
+                  and is_state('script.blind_run_' ~ blind, 'off') %}
+              {% set ns.moves = ns.moves + [{'blind': blind, 'target': targets[machine.angle]}] %}
+            {% endif %}
+          {% endfor %}
+          {{ ns.moves }}
+    - condition: "{{ moves | count > 0 }}"
+    - if: "{{ trigger.id == 'ring' }}"
+      then:
+        - action: input_datetime.set_datetime
+          target:
+            entity_id: input_datetime.satellite_alarm_blinds_open_at
+          data:
+            timestamp: "{{ (now() + timedelta(minutes=10)).timestamp() }}"
+    - repeat:
+        for_each: "{{ moves }}"
+        sequence:
+          - action: script.turn_on
+            target:
+              entity_id: "script.blind_run_{{ repeat.item.blind }}"
+            data:
+              variables:
+                move: slats_target
+                target: "{{ repeat.item.target }}"
+
 - id: repo_blinds_close_evening
   alias: "Blinds: evening close"
   triggers:

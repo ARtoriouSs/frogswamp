@@ -12,6 +12,13 @@ cancel_job:
       required: true
       selector:
         text:
+snooze_alarm:
+  fields:
+    minutes:
+      selector:
+        number:
+          min: 1
+          max: 60
 weekly_report:
 history:
   fields:

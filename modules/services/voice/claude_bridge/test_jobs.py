@@ -4,7 +4,19 @@ from zoneinfo import ZoneInfo
 
 import pytest
 
-from jobs import JobError, describe_action, parse_job, timeline, wait_text
+from jobs import (
+    JobError,
+    advance,
+    alarms,
+    describe_action,
+    needs_summary,
+    parse_job,
+    rang_lately,
+    snooze_minutes,
+    snoozed_speech,
+    timeline,
+    wait_text,
+)
 
 TZ = ZoneInfo("Europe/Warsaw")
 NOW = datetime(2026, 11, 19, 8, 0, tzinfo=TZ)
@@ -647,3 +659,101 @@ def test_timeline_has_the_run_time_only_when_a_time_alone_decides():
         {"runs": None, "expires": mixed.expires.isoformat()},
         {"runs": None, "expires": waiting.expires.isoformat()},
     ]
+
+
+SATELLITE_HOME = FakeHome(satellites={"living": ["assist_satellite.living_room"]})
+
+
+def alarm(run_when=None, **extra):
+    return job(do=[{"type": "alarm"}], run_when=run_when or [{"type": "time", "at": "07:30"}], **extra)
+
+
+def test_alarm_rings_late_only_for_15_minutes():
+    parsed = parse(alarm(expires_in_min=5), home=SATELLITE_HOME)
+    due = NOW + timedelta(hours=23, minutes=30)
+    assert parsed.do == [{"type": "alarm"}] and not needs_summary(parsed)
+    assert parsed.expires == due + timedelta(minutes=15)
+    assert not advance(parsed, due - timedelta(seconds=1), lambda e: None).run
+    assert advance(parsed, due + timedelta(minutes=14), lambda e: None).run
+    late = parse(alarm(), home=SATELLITE_HOME)
+    assert advance(late, due + timedelta(minutes=16), lambda e: None).expired
+
+
+def test_alarm_days_ahead_does_not_expire_first():
+    parsed = parse(alarm([{"type": "time", "at": "2026-11-22T07:30:00"}]), home=SATELLITE_HOME)
+    due = datetime(2026, 11, 22, 7, 30, tzinfo=TZ)
+    assert not advance(parsed, due - timedelta(minutes=1), lambda e: None).expired
+    assert advance(parsed, due, lambda e: None).run
+
+
+@pytest.mark.parametrize(
+    "raw",
+    [
+        alarm([{"type": "time", "at": "07:30"}, {"type": "person", "who": "owner", "state": "home"}]),
+        alarm([{"type": "person", "who": "owner", "state": "home"}]),
+        alarm([{"type": "time", "in_min": 5, "from": "armed"}]),
+        alarm(arm_when=[{"type": "person", "who": "owner", "state": "away"}]),
+    ],
+)
+def test_alarm_needs_one_time(raw):
+    with pytest.raises(JobError, match="one time condition"):
+        parse(raw, home=SATELLITE_HOME)
+
+
+def test_alarm_needs_a_satellite():
+    with pytest.raises(JobError, match="no voice satellite"):
+        parse(alarm())
+
+
+def test_alarms_next_first():
+    late, early = parse(alarm(), home=SATELLITE_HOME), parse(alarm([{"type": "time", "in_min": 5}]), home=SATELLITE_HOME)
+    cancelled = parse(alarm(), home=SATELLITE_HOME)
+    cancelled.status = "cancelled"
+    found = alarms([late, parse(job()), cancelled, early])
+    assert [a["at"] for a in found] == [early.run_when[0]["due"], late.run_when[0]["due"]]
+
+
+def test_rang_lately():
+    first, second = (parse(alarm([{"type": "time", "in_min": 0}]), home=SATELLITE_HOME) for _ in range(2))
+    assert rang_lately([first, second], NOW) is None
+    advance(first, NOW, lambda e: None)
+    advance(second, NOW + timedelta(minutes=10), lambda e: None)
+    assert rang_lately([second, first], NOW + timedelta(minutes=11)) is second
+    assert rang_lately([second, first], NOW + timedelta(minutes=26)) is None
+
+
+@pytest.mark.parametrize(
+    "text, minutes",
+    [
+        ("Ещё 10 минут.", 10),
+        ("ещё десять минут", 10),
+        ("Ну ещё пять минуточек", 5),
+        ("еще на 15 минут", 15),
+        ("отложи", 10),
+        ("Отложи будильник на 20 минут", 20),
+        ("отложи на полчаса", 30),
+        ("ещё полчасика", 30),
+        ("дай поспать", 10),
+        ("дай мне ещё поспать", 10),
+        ("я ещё немного посплю", 10),
+        ("ещё чуть-чуть", 10),
+        ("snooze", 10),
+        ("отложи до девяти", None),
+        ("отложи на час", None),
+        ("поставь таймер ещё на 10 минут", None),
+        ("не откладывай", None),
+        ("ещё 90 минут", None),
+        ("выключи будильник", None),
+        ("какая погода", None),
+        ("сколько ещё ехать", None),
+        ("включи тёплый пол ещё на 10 минут", None),
+        ("расскажи ещё одну сказку про жабу на болоте ещё 10 минут", None),
+    ],
+)
+def test_snooze_minutes(text, minutes):
+    assert snooze_minutes(text) == minutes
+
+
+def test_snoozed_speech():
+    forms = {1: "минуту", 2: "минуты", 5: "минут", 11: "минут", 12: "минут", 21: "минуту", 22: "минуты"}
+    assert [snoozed_speech(n).split()[-1] for n in forms] == list(forms.values())

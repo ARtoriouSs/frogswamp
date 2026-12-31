@@ -13,9 +13,10 @@ from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
-from .const import SESSION_TTL, TIMEOUT, bridge_error_speech, broken_off_speech, endpoint
+from .const import DOMAIN, SESSION_TTL, TIMEOUT, bridge_error_speech, broken_off_speech, endpoint
 from .history import Forwarded, pending_turns
 from .identity import channel_for, speaker_for
+from .jobs import snooze_minutes, snoozed_speech
 from .stream import speech_pieces
 
 _LOGGER = logging.getLogger(__name__)
@@ -64,6 +65,11 @@ class ClaudeBridgeEntity(conversation.ConversationEntity, conversation.AbstractC
     async def _async_handle_message(
         self, user_input: conversation.ConversationInput, chat_log: conversation.ChatLog
     ) -> conversation.ConversationResult:
+        if snoozed := await self._snooze(user_input.text):
+            chat_log.async_add_assistant_content_without_tools(
+                conversation.AssistantContent(agent_id=user_input.agent_id, content=snoozed)
+            )
+            return conversation.async_get_result_from_chat_log(user_input, chat_log)
         conv_id = chat_log.conversation_id
         entries = [(c.role, getattr(c, "content", None)) for c in chat_log.content]
         payload = {
@@ -83,6 +89,13 @@ class ClaudeBridgeEntity(conversation.ConversationEntity, conversation.AbstractC
             pass
         self.forwarded.set(conv_id, len(chat_log.content))
         return conversation.async_get_result_from_chat_log(user_input, chat_log)
+
+    async def _snooze(self, text: str) -> str | None:
+        """"Ещё 10 минут" right after an alarm: done here, Claude doesn't know that it rang"""
+        scheduler = self.hass.data.get(DOMAIN, {}).get("scheduler")
+        if scheduler is None or not scheduler.rang_lately() or (minutes := snooze_minutes(text)) is None:
+            return None
+        return None if "error" in await scheduler.snooze(minutes) else snoozed_speech(minutes)
 
     def _speaker(self, user_input: conversation.ConversationInput) -> dict | None:
         persons = [(state.entity_id, state.attributes.get("user_id")) for state in self.hass.states.async_all("person")]

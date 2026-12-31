@@ -40,6 +40,9 @@
       {{ states('binary_sensor.satellite1_night') in ['on', 'off'] and has_value('input_number.satellite_day_volume')
          and state_attr('media_player.living_room_satellite1_media_player', 'volume_level') is number }}
   actions:
+    # An alarm has its own volume and puts the old one back (packages/voice_alarm.yaml)
+    - wait_template: "{{ is_state('script.satellite_alarm_ring', 'off') }}"
+      timeout: "00:02:00"
     - variables:
         night: "{{ is_state('binary_sensor.satellite1_night', 'on') }}"
         volume: "{{ state_attr('media_player.living_room_satellite1_media_player', 'volume_level') | float }}"

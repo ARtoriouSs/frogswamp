@@ -46,6 +46,13 @@ COFFEE_ML = (10, 500)
 COFFEE_STRENGTH = ("1", "2", "3", "4", "5")
 COFFEE_AROMA = {"fine": "мягкий", "balanced": "сбалансированный", "distinctive": "выразительный"}
 DEFAULT_EXPIRY_MIN = 1440
+# an alarm HA slept through rings this late at most
+ALARM_LATE = timedelta(minutes=15)
+SNOOZE_MIN = 10
+MAX_SNOOZE_MIN = 60
+# how long after an alarm "ещё 10 минут" means that alarm
+SNOOZE_WINDOW = timedelta(minutes=15)
+SNOOZED_TITLE = "Будильник, отложен"
 KEEP_FINISHED = timedelta(hours=24)
 
 ENTITY_ID_RE = re.compile(r"^[a-z_]+\.[a-z0-9_]+$")
@@ -309,6 +316,13 @@ def _parse_announce(spec, home):
     return {"type": "announce", "message": _text(spec, "message"), "area": area, "entities": entities}
 
 
+def _parse_alarm(spec, home):
+    """The ringing itself is script.satellite_alarm in HA"""
+    if not home.satellites(None):
+        raise JobError("alarm: no voice satellite, use notify")
+    return {"type": "alarm"}
+
+
 def _parse_coffee(spec, home):
     """Only the words are checked here; the drink's own range is checked by script.coffee_order when it runs"""
     drinks = home.select_options(COFFEE_DRINKS)
@@ -351,6 +365,7 @@ ACTION_PARSERS = {
     "set_temperature": _parse_set_temperature,
     "notify": _parse_notify,
     "announce": _parse_announce,
+    "alarm": _parse_alarm,
     "coffee": _parse_coffee,
 }
 
@@ -366,6 +381,10 @@ def _items(raw, key, low, high, parsers, parse):
             raise JobError(f"{key}: unknown type {kind}, use one of {', '.join(parsers)}")
         out.append(parse(parsers[kind], item))
     return out
+
+
+def _is_alarm(do: list[dict]) -> bool:
+    return any(action["type"] == "alarm" for action in do)
 
 
 def parse_job(raw: str | dict, now: datetime, home: Home, job_id: str, active_count: int) -> Job:
@@ -393,7 +412,13 @@ def parse_job(raw: str | dict, now: datetime, home: Home, job_id: str, active_co
     do = _items(raw, "do", 1, MAX_ACTIONS, ACTION_PARSERS, action)
     if sum(item["type"] == "coffee" for item in do) > 1:
         raise JobError("do: one coffee per job, the machine makes one drink at a time")
+    alarm = _is_alarm(do)
+    if alarm and (arm_when or [cond["type"] for cond in run_when] != ["time"] or "due" not in run_when[0]):
+        raise JobError("alarm: run_when must be one time condition, with nothing else and no arm_when")
     expiry = _number({"type": "job", **raw}, "expires_in_min", 1, MAX_EXPIRY_MIN, required=False)
+    expires = now + timedelta(minutes=expiry or DEFAULT_EXPIRY_MIN)
+    if alarm:
+        expires = datetime.fromisoformat(run_when[0]["due"]) + ALARM_LATE
     asked_by = raw.get("asked_by") or "owner"
     if asked_by not in ASKED_BY:
         raise JobError(f"asked_by: use one of {', '.join(ASKED_BY)}")
@@ -404,7 +429,7 @@ def parse_job(raw: str | dict, now: datetime, home: Home, job_id: str, active_co
         run_when=run_when,
         do=do,
         created=now,
-        expires=now + timedelta(minutes=expiry or DEFAULT_EXPIRY_MIN),
+        expires=expires,
         status="waiting_arm",
         asked_by=asked_by,
     )
@@ -651,6 +676,56 @@ def prune(jobs: list[Job], now: datetime) -> list[Job]:
     return [job for job in jobs if is_active(job) or job.finished_at > now - KEEP_FINISHED]
 
 
+# --- the alarm clock
+
+
+def alarms(jobs: list[Job]) -> list[dict]:
+    """The alarms still to ring, the next one first"""
+    waiting = [
+        {"id": job.id, "title": job.title, "at": job.run_when[0]["due"]}
+        for job in jobs
+        if is_active(job) and _is_alarm(job.do)
+    ]
+    return sorted(waiting, key=lambda alarm: datetime.fromisoformat(alarm["at"]))
+
+
+def rang_lately(jobs: list[Job], now: datetime) -> Job | None:
+    """The alarm that "ещё 10 минут" is about"""
+    rang = [j for j in jobs if j.status == "done" and _is_alarm(j.do) and now - j.finished_at <= SNOOZE_WINDOW]
+    return max(rang, key=lambda job: job.finished_at, default=None)
+
+
+NUMBER_WORDS = {
+    "одну": 1, "две": 2, "три": 3, "пять": 5, "пяти": 5, "семь": 7, "десять": 10, "десяти": 10,
+    "пятнадцать": 15, "двадцать": 20, "тридцать": 30, "сорок": 40, "полчаса": 30, "полчасика": 30,
+}
+SNOOZE_RE = re.compile(
+    r"\bотлож\w*|\bеще (на )?(\w+ )?(минут\w*|полчас\w*)|\bеще (чуть|немно|капел)\w*"
+    r"|\b(дай|дайте|хочу|можно) (мне )?(еще )?поспать|\bпоспать еще|\bпосплю|\bsnooze\b"
+)
+# "отложи до девяти", "таймер ещё на 10 минут": more than a snooze, Claude's work
+NOT_SNOOZE_RE = re.compile(r"\b(до|таймер\w*|напомни\w*|не|отмен\w*|выключи\w*|включи\w*|завтра|час|часа|часов)\b")
+MAX_SNOOZE_WORDS = 8
+
+
+def snooze_minutes(text: str) -> int | None:
+    """Minutes when a short phrase asks to sleep on, else None. Only asked right after an alarm"""
+    words = _name_words(text.replace("ё", "е").replace("Ё", "Е"))
+    phrase = " ".join(words)
+    if len(words) > MAX_SNOOZE_WORDS or not SNOOZE_RE.search(phrase) or NOT_SNOOZE_RE.search(phrase):
+        return None
+    numbers = [int(w) if w.isdecimal() else NUMBER_WORDS[w] for w in words if w.isdecimal() or w in NUMBER_WORDS]
+    if not numbers:
+        return SNOOZE_MIN
+    return numbers[0] if len(numbers) == 1 and 1 <= numbers[0] <= MAX_SNOOZE_MIN else None
+
+
+def snoozed_speech(minutes: int) -> str:
+    last, tens = minutes % 10, minutes % 100
+    form = "минуту" if last == 1 and tens != 11 else "минуты" if last in (2, 3, 4) and tens not in (12, 13, 14) else "минут"
+    return f"Хорошо, разбужу через {minutes} {form}"
+
+
 # --- Russian texts for pushes, the list and the dashboard
 
 DEVICE_NAMES = {
@@ -733,6 +808,8 @@ def describe_action(action: dict, name: str | None = None) -> str:
         return f"поставил {label} на {action['temperature']} °C"
     if kind == "notify":
         return f"напомнил: {action['message']}"
+    if kind == "alarm":
+        return "включил будильник"
     if kind == "coffee":
         parts = [f"заказал «{action['drink']}»"]
         if "amount_ml" in action:
@@ -751,8 +828,8 @@ def describe_action(action: dict, name: str | None = None) -> str:
 
 
 def needs_summary(job: Job) -> bool:
-    """A job of only phone pushes (a timer, a reminder) is its own push"""
-    return any(action["type"] != "notify" for action in job.do)
+    """A job of only phone pushes (a timer, a reminder) is its own push, and an alarm sends one itself"""
+    return any(action["type"] not in ("notify", "alarm") for action in job.do)
 
 
 def push_text(job: Job, done: list[str], failed: list[str], lease_end: datetime | None) -> tuple[str, str]:

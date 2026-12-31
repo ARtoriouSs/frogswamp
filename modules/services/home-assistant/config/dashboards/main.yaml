@@ -5739,6 +5739,56 @@ views:
                     tap_action:
                       action: fire-dom-event
                       frog_announce: {}
+                  # The Satellite1's alarm clock (packages/voice_alarm.yaml). Set by voice, cancelled under Voice jobs
+                  - type: custom:mushroom-template-card
+                    entity: sensor.voice_jobs
+                    primary: Alarm
+                    secondary: >-
+                      {% set alarms = state_attr('sensor.voice_jobs', 'alarms') or [] %}
+                      {% if is_state('script.satellite_alarm_ring', 'on') %}Rings now, tap to stop
+                      {% elif alarms | count == 0 %}None. Say «поставь будильник на 7:30»
+                      {% else %}{% set at = as_local(as_datetime(alarms[0].at)) %}{{ at.strftime('%H:%M' if (at - now()).total_seconds() < 86400 else '%d.%m %H:%M') }}{{ ' and ' ~ (alarms | count - 1) ~ ' more' if alarms | count > 1 }}{% endif %}
+                    icon: mdi:alarm
+                    color: "{{ 'red' if is_state('script.satellite_alarm_ring', 'on') else 'light-blue' if state_attr('sensor.voice_jobs', 'alarms') else 'disabled' }}"
+                    grid_options:
+                      columns: full
+                      rows: 1
+                    tap_action:
+                      action: perform-action
+                      perform_action: script.satellite_alarm_stop
+                  - type: grid
+                    columns: 3
+                    square: false
+                    cards:
+                      - type: custom:mushroom-template-card
+                        entity: input_select.satellite_alarm_melody
+                        primary: Melody
+                        secondary: "{{ states(entity) }}"
+                        icon: mdi:music-note
+                        color: blue
+                        tap_action:
+                          action: more-info
+                      - type: custom:mushroom-template-card
+                        entity: input_number.satellite_alarm_volume
+                        primary: Volume
+                        secondary: "{% set volume = states(entity) | int(0) %}{{ volume if volume > 0 else 70 }} %"
+                        icon: mdi:volume-high
+                        color: blue
+                        tap_action:
+                          action: more-info
+                      - type: custom:mushroom-template-card
+                        entity: script.satellite_alarm_ring
+                        primary: Play
+                        secondary: "{{ 'Playing' if is_state(entity, 'on') else 'Up to 1 min' }}"
+                        icon: mdi:play
+                        color: "{{ 'red' if is_state(entity, 'on') else 'blue' }}"
+                        tap_action:
+                          action: perform-action
+                          perform_action: script.satellite_alarm_ring
+                          data:
+                            phrase: Будильник!
+                          confirmation:
+                            text: Play the alarm on the Satellite1 at the alarm's volume?
                   # Its light ring live, the brush draws on it, see www/ring-card.js
                   - type: custom:frog-ring-card
                     device: satellite1_c0d2d8
@@ -7832,6 +7882,17 @@ views:
                         primary: Satellite1 25 %
                         secondary: "{{ 'On · bedtime to wakeup' if is_state(entity, 'on') else 'Off' }}"
                         icon: mdi:speaker
+                      - <<: *sched_toggle_base
+                        color: *toggle_color
+                        tap_action: *toggle_tap_action
+                        vertical: false
+                        grid_options: *sched_small_grid_options
+                        hold_action: *toggle_hold_action
+                        type: *toggle_type
+                        entity: automation.voice_tonight_s_alarm_reminder
+                        primary: Tonight's alarm reminder
+                        secondary: "{{ 'On · ' ~ states('input_datetime.bedtime_reminders')[:5] ~ ' or In bed' if is_state(entity, 'on') else 'Off' }}"
+                        icon: mdi:alarm-check
                       - type: custom:frog-hint-card
                         hint: |-
                           A shower in the master bathroom in the late evening (Late evening time window under Times) moves tonight's bedtime to 30 min after its start, sooner or later than planned. Without a shower the usual bedtime stays. A shower more than 5 h after the bedtime is a morning one and changes nothing.
@@ -8082,6 +8143,26 @@ views:
                           {% endif %}
                         icon: mdi:fire
                         color: "{{ 'disabled' if is_state(entity, 'on') else 'green' }}"
+                  # The living room blinds, for the Satellite1's alarm, not the phone's (automations/blinds.yaml)
+                  - type: custom:frog-hint-card
+                    hint: |-
+                      When an alarm of the Satellite1 rings between 05:00 and 12:00 and the living room blinds are closed, their slats open by 2 steps, and 10 minutes after that to the default position. They never go up. Only blinds that are down with the slats shut, and not one that someone moved in between.
+
+                      Also with guests in the living room. The phone's alarm changes nothing here.
+                    card:
+                      <<: *sched_toggle_base
+                      color: *toggle_color
+                      tap_action: *toggle_tap_action
+                      hold_action: *toggle_hold_action
+                      type: *toggle_type
+                      vertical: false
+                      grid_options:
+                        columns: 12
+                        rows: 1
+                      entity: automation.blinds_open_at_the_satellite1_alarm
+                      primary: Blinds at the Satellite1 alarm
+                      secondary: "{{ 'On · 05:00 to 12:00, a little, then slats open after 10 min' if is_state(entity, 'on') else 'Off' }}"
+                      icon: mdi:blinds-open
                   - *curtains_alarm_master
                   - type: grid
                     columns: 3

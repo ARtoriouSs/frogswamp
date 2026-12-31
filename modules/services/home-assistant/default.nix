@@ -10,6 +10,15 @@ let
   configDir = ./config;
   # Mounted as /dev/bus/usb in the container, see the Bluetooth recovery below
   usbWatchDir = "/run/home-assistant/usb-watch";
+  alarmMelodies =
+    pkgs.runCommand "satellite-alarm-melodies"
+      {
+        nativeBuildInputs = [ (pkgs.python3.withPackages (ps: [ ps.numpy ])) ];
+      }
+      ''
+        mkdir $out
+        python3 ${./alarm_melodies.py} $out
+      '';
   repoOwned = [
     "configuration.yaml"
     "packages"
@@ -69,6 +78,7 @@ in
           "${cfg.secretsFile}:/config/secrets.yaml:ro"
           # a subfolder: integrations write their own files to www/
           "${configDir}/www:/config/www/frogswamp:ro"
+          "${alarmMelodies}:/config/www/frogswamp-alarm:ro"
           # Custom Sidebar reads its config only from this path
           "${configDir}/custom-sidebar-config.yaml:/config/www/custom-sidebar-config.yaml:ro"
           # Media → My media (homeassistant.media_dirs). The bot's /file inbox and the Jellyfin libraries

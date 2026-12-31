@@ -149,7 +149,7 @@ For telling voices apart, noticing a whisper and the wake word "Клод Сан�
 
 One-shot "do X when Y" by voice: "когда я вернусь, включи тёплые полы на 2 часа", "включи полотенцесушитель на час", "поставь таймер на 10 минут", "напомни через час…". Design: `docs/superpowers/specs/2026-11-19-voice-jobs-design.md`.
 
-- A job is JSON from Claude: `arm_when` (optional), `run_when`, `do`, `expires_in_min` (24 h by default, at most 30 days). Conditions: person, state, changed, numeric, time, time_window, room_presence. Actions: heat, turn_on (with `minutes` = a lease that turns it off), turn_off, set_temperature, notify, announce, coffee (one per job, through `script.coffee_order`). A new type is one parser and one checker in `claude_bridge/jobs.py`, plus a line in the prompt
+- A job is JSON from Claude: `arm_when` (optional), `run_when`, `do`, `expires_in_min` (24 h by default, at most 30 days). Conditions: person, state, changed, numeric, time, time_window, room_presence. Actions: heat, turn_on (with `minutes` = a lease that turns it off), turn_off, set_temperature, notify, announce, alarm, coffee (one per job, through `script.coffee_order`). A new type is one parser and one checker in `claude_bridge/jobs.py`, plus a line in the prompt
 - `entity_id` in a job may be an entity's name or alias: Claude's tools show it names without IDs. Only a full name counts; otherwise the error lists close names with their IDs
 - "Когда вернусь" first waits for the person to be away for 10 min, so the current presence and the door opening on the way out don't count
 - The engine (`claude_bridge/scheduler.py`) keeps jobs and leases in HA's `.storage/claude_bridge.jobs`. After a restart, leases that ended meanwhile are turned off at once and old jobs expire. A job is marked done before its actions run, so it never runs twice
@@ -159,8 +159,19 @@ One-shot "do X when Y" by voice: "когда я вернусь, включи т�
 - At night the Satellite1 goes to 25 % volume (`automations/voice_satellite.yaml`) and says no notifications but a water leak; it still answers, and still says timers and reminders. In the morning it gets its volume back
 - "Поставь таймер на 10 минут" said to the Satellite1 is not a job but HA's own timer: it rings there until "stop" or a button, and is lost when HA restarts. The same goes for "выключи телевизор через 30 минут". Other timers and reminders said there are jobs that push and are said aloud. On the phone and the dashboard timers are still jobs
 - Claude uses three scripts in `home-assistant/config/packages/voice_jobs.yaml`: *Add voice job*, *Voice jobs* (read only), *Cancel voice job*. They have to be exposed to Assist once, with aliases (Добавить задание, Задания, Отменить задание)
-- `sensor.voice_jobs`: active job count; attributes `jobs`, `recent`, `leases`. The Schedule tab shows them, with a tap to cancel
+- `sensor.voice_jobs`: active job count; attributes `jobs`, `recent`, `leases`, `alarms`. The Schedule tab shows them, with a tap to cancel
 - The **Announce** card (Assistant fold, Light & media tab, not on the Guest view) says a text on the Satellite1: now, at a time or after a delay up to 24 h (`script.announce` in `home-assistant/config/packages/voice_satellite.yaml`, dialog in `www/announce-dialog.js`). Later ones are voice jobs, so they are listed here and count toward the 10
+
+## Alarm clock
+
+"Поставь будильник на 7:30", "разбуди меня через час". An alarm is a voice job with the action `alarm`: one time and nothing else. When HA was down at that time, it still rings up to 15 minutes late.
+
+- `script.satellite_alarm` (`home-assistant/config/packages/voice_alarm.yaml`): a push with **Выключить** and **Ещё 10 минут**, then the Satellite1 says «Пора просыпаться!» (05:00 to 12:00) or «Будильник!» and plays a melody of 57 s, which gets louder for the first 25 s. With the Satellite1 offline, or when it fails to play, the phone rings through its alarm sound instead
+- It stops with "stop", the wake word, the Satellite1's button or the push. HA's own stop doesn't reach an announcement, so `script.satellite_alarm_stop` plays 0.3 s of silence, which replaces it
+- **Snooze**: within 15 minutes after it rang, "ещё 10 минут", "отложи на 20 минут", "дай поспать" (1 to 60 minutes, 10 when not said). `conversation.py` answers that without Claude, who doesn't know that it rang; anything longer or less clear goes to Claude. A second snooze replaces the first
+- It has its own volume (70 % until set) and puts the old one back, also after a restart in the middle. The mute switches of the Notifications tab don't silence it
+- The melodies are made at build time by `home-assistant/alarm_melodies.py`. A new one is a function there and an option of `input_select.satellite_alarm_melody`
+- Melody, volume, the next alarm and a test are in the Assistant fold of the Light & media tab. The living room blinds open at it, see [Schedule](../home-assistant/docs/schedule.md)
 
 ## Coffee
 
