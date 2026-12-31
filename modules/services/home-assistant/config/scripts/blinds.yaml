@@ -295,11 +295,8 @@ blind_run_left_door:
             - action: cover.stop_cover
               target:
                 entity_id: "{{ blind }}"
-            # The motor presses the slats once more by itself about 1.75 s after the stop. A try to cancel that
-            - delay: "00:00:01"
-            - action: cover.stop_cover
-              target:
-                entity_id: "{{ blind }}"
+            # The motor presses the slats once more by itself about 1.75 s after the stop. Leave it: with a second
+            # stop that cancels it the next move breaks
         # The Stop button. A position command right after a stop may be ignored by the motor
         - conditions: "{{ move == 'stop' }}"
           sequence:

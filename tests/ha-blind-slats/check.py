@@ -514,8 +514,8 @@ def test_unavailable_event_entity_makes_unknown():
 def test_ha_stop_while_the_slats_turn_makes_the_angle_unknown():
     # The Test tab's open: position 100, then a stop before the blind travels
     s = run(known_at(0, "close", pos_=0), {"kind": "set_position", "target": 100, "pos": 0, "ts": 100.0},
-            {"kind": "stop_call", "ts": 101.0}, ev("stop", 101.1, 100), {"kind": "stop_call", "ts": 102.0},
-            ev("stop", 102.1, 100), pos(1, 103.0))
+            {"kind": "stop_call", "ts": 101.0}, ev("stop", 101.1, 100),
+            ev("open", 102.8, 100), ev("stop", 102.9, 100), pos(1, 103.0))
     assert (s["angle"], s["known"], s["pos"]) == (None, False, 1)
     assert json.loads(str(macros.slats_to(s, 9, position=1)))[0] == "shut"
     # Close makes it known again
@@ -552,10 +552,7 @@ def test_timed_open_raises_waits_and_stops():
     scripts = yaml.safe_load(open(f"{CONFIG}/scripts/blinds.yaml"))
     choose = next(step["choose"] for step in scripts["blind_run_middle"]["sequence"] if "choose" in step)
     steps = next(c["sequence"] for c in choose if "open_timed" in c["conditions"])
-    assert [s.get("action", "delay") for s in steps] == [
-        "cover.set_cover_position", "delay", "cover.stop_cover", "delay", "cover.stop_cover"]
-    # Before the motor's own slat press, 1.75 s after the first stop
-    assert steps[3]["delay"] == "00:00:01"
+    assert [s.get("action", "delay") for s in steps] == ["cover.set_cover_position", "delay", "cover.stop_cover"]
     assert steps[0]["data"] == {"position": 100}
     delay = env.from_string(steps[1]["delay"]["milliseconds"])
     for value, expected in (("1.0", "1000"), ("0.57", "570"), ("1.29", "1290")):
