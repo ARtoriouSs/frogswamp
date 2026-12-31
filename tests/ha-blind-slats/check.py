@@ -512,7 +512,7 @@ def test_unavailable_event_entity_makes_unknown():
 
 
 def test_ha_stop_while_the_slats_turn_makes_the_angle_unknown():
-    # The Test tab's open: position 100, then a stop before the blind travels
+    # Position 100, then a stop before the blind travels, and the motor's own press after it
     s = run(known_at(0, "close", pos_=0), {"kind": "set_position", "target": 100, "pos": 0, "ts": 100.0},
             {"kind": "stop_call", "ts": 101.0}, ev("stop", 101.1, 100),
             ev("open", 102.8, 100), ev("stop", 102.9, 100), pos(1, 103.0))
@@ -546,36 +546,6 @@ def test_every_slat_sensor_hears_ha_stop_calls():
     for block in blocks:
         stop = next(t for t in block["triggers"] if t.get("id") == "stop_call")
         assert stop["event_data"] == {"domain": "cover", "service": "stop_cover"}
-
-
-def test_timed_open_raises_waits_and_stops():
-    scripts = yaml.safe_load(open(f"{CONFIG}/scripts/blinds.yaml"))
-    choose = next(step["choose"] for step in scripts["blind_run_middle"]["sequence"] if "choose" in step)
-    steps = next(c["sequence"] for c in choose if "open_timed" in c["conditions"])
-    assert [s.get("action", "delay") for s in steps] == ["cover.set_cover_position", "delay", "cover.stop_cover"]
-    assert steps[0]["data"] == {"position": 100}
-    delay = env.from_string(steps[1]["delay"]["milliseconds"])
-    for value, expected in (("1.0", "1000"), ("0.57", "570"), ("1.29", "1290")):
-        assert delay.render(states=lambda entity: value) == expected
-
-
-def test_the_test_tab_leaves_the_door_blind_alone():
-    scripts = yaml.safe_load(open(f"{CONFIG}/scripts/blinds.yaml"))
-    template = env.from_string(scripts["blinds_run"]["sequence"][0]["variables"]["base_blinds"])
-
-    def blinds(**data):
-        return template.render(door_open=False, **data).strip()
-
-    assert blinds(move="full_close", skip_door=True) == "['middle', 'right']"
-    assert blinds(move="open_timed", skip_door=True) == "['middle', 'right']"
-    assert blinds(move="full_close") == "['left_door', 'middle', 'right']"
-    timed = scripts["blinds_open_timed"]["sequence"][0]["data"]["variables"]
-    assert timed == {"move": "open_timed", "skip_door": True}
-    views = yaml.safe_load(open(f"{CONFIG}/dashboards/main.yaml"))["views"]
-    assert views[-1]["path"] == "test"
-    actions = [c["tap_action"] for c in views[-1]["sections"][0]["cards"] if "tap_action" in c]
-    assert [a["target"]["entity_id"] for a in actions] == ["script.blinds_run", "script.blinds_open_timed"]
-    assert actions[0]["data"]["variables"] == {"move": "full_close", "skip_door": True}
 
 
 failed = 0

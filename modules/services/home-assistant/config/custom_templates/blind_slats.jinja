@@ -151,7 +151,7 @@
   {#- The motor may never report this move, so the target stands in for the next report -#}
   {%- set ns.pos = input.target -%}
 {%- elif kind == 'stop_call' -%}
-  {#- HA stopped its own run while the slats still turned (the Test tab's timed open), so they are somewhere in between.
+  {#- HA stopped its own run while the slats still turned, so they are somewhere in between.
       The motor's own `stop` can't tell this: it also sends one when a Close on a lowered blind is done -#}
   {%- if ns.turn_end is not none and ts < ns.turn_end -%}
     {%- set ns.known = false -%}
