@@ -5739,6 +5739,22 @@ views:
                     tap_action:
                       action: fire-dom-event
                       frog_announce: {}
+                  # The Satellite1's messages (www/inbox-dialog.js, packages/satellite_inbox.yaml). Not on the Guest view
+                  - type: custom:mushroom-template-card
+                    entity: sensor.satellite_inbox
+                    primary: Inbox
+                    secondary: >-
+                      {% set unread = states(entity) | int(0) %}
+                      {% set new = (state_attr(entity, 'items') or []) | rejectattr('read') | list %}
+                      {{ 'No new messages' if unread == 0 else unread ~ ' unread · ' ~ (new[0].text | truncate(60, false, '…') if new else '') }}
+                    icon: "{{ 'mdi:inbox-full' if states(entity) | int(0) > 0 else 'mdi:inbox' }}"
+                    color: "{{ 'green' if states(entity) | int(0) > 0 else 'disabled' }}"
+                    grid_options:
+                      columns: full
+                      rows: 1
+                    tap_action:
+                      action: fire-dom-event
+                      frog_inbox: {}
                   # The Satellite1's alarm clock (packages/voice_alarm.yaml). Set by voice, cancelled under Voice jobs
                   - type: custom:mushroom-template-card
                     entity: sensor.voice_jobs

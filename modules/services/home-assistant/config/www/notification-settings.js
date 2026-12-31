@@ -20,7 +20,7 @@ const CHANNELS = [
   ]],
   ["Satellite1", "mdi:speaker-message", [
     ["satellite", "Say", "S", "Satellite1 · Say\nSay it aloud in the living room, only while someone is home. With nobody home it goes to the inbox instead.\nFrom bedtime or In bed to the wakeup only a water leak"],
-    ["satellite_guests", "Guests", "+G", "Satellite1 · Guests\nSay it aloud also while guest mode is on. Needs Say"],
+    ["satellite_guests", "Guests", "+G", "Satellite1 · Guests\nSay it aloud also while guest mode is on. Without it a Say notification goes to the inbox then. Needs Say"],
     ["satellite_inbox", "Inbox", "I", "Satellite1 · Inbox\nLeave it as a message, a green light on the ring, without a sound, at any hour.\nAsk the assistant to read the messages, to read the last one, or to clear them"],
   ]],
 ];

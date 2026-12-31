@@ -1,7 +1,7 @@
 # The Satellite1's inbox: notifications that wait to be asked for. script.send_notification adds the rows with Inbox on the
-# Notifications tab, and those with Say while nobody is home; a spoken reminder of the assistant too then. A green LED on the
+# Notifications tab, and those with Say while nobody is home, or in guest mode without Guests; a spoken reminder of the assistant too then. A green LED on the
 # ring for each unread one (automations/voice_satellite.yaml), nothing reminds of them. Read, or the last one, or cleared by
-# voice: custom_sentences/*/voice.yaml, which Claude has as tools too
+# voice or on the Inbox card (www/inbox-dialog.js): custom_sentences/*/voice.yaml, which Claude has as tools too
 template:
   - triggers:
       - trigger: event
@@ -10,8 +10,8 @@ template:
       - variables:
           change: "{{ dict(trigger.event.data) }}"
           old: "{{ state_attr('sensor.satellite_inbox', 'items') or [] }}"
-          # Newest first. A message with the tag of an older one replaces it, like on the phone. The last 10 read ones stay,
-          # so the last message can be repeated
+          # Newest first. A message with the tag of an older one replaces it, like on the phone. The last 50 read ones stay
+          # as the history, and so the last message can be repeated
           messages: >-
             {% if change.do == 'add' %}
               {% set tag = change.tag | string %}
@@ -25,10 +25,10 @@ template:
               {% endfor %}
               {% set new = ns.list %}
             {% endif %}
-            {% set read = (new | selectattr('read') | map(attribute='time') | list)[:10] %}
+            {% set read = (new | selectattr('read') | map(attribute='time') | list)[:50] %}
             {% set ns2 = namespace(list=[]) %}
             {% for item in new if not item.read or item.time in read %}{% set ns2.list = ns2.list + [item] %}{% endfor %}
-            {{ ns2.list[:60] }}
+            {{ ns2.list[:110] }}
     sensor:
       - name: Satellite1 inbox
         unique_id: repo_satellite_inbox
@@ -122,6 +122,21 @@ script:
           answer: "{{ {'text': answer.text | regex_replace('\\s+', ' ') | trim} }}"
       - stop: Read
         response_variable: answer
+
+  # The Inbox card
+  satellite_inbox_mark:
+    alias: "Satellite1: mark messages as read"
+    icon: mdi:email-check-outline
+    mode: queued
+    fields:
+      times:
+        description: "The time of each message (from sensor.satellite_inbox), or all"
+        required: true
+    sequence:
+      - event: frogswamp_satellite_inbox
+        event_data:
+          do: read
+          times: "{{ times }}"
 
   satellite_inbox_clear:
     alias: "Satellite1: clear the inbox"

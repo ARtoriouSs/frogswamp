@@ -167,9 +167,10 @@ One-shot "do X when Y" by voice: "когда я вернусь, включи т�
 
 Notifications that wait on the Satellite1 until someone asks (`home-assistant/config/packages/satellite_inbox.yaml`). Nothing reminds of them but a green LED on its ring for each unread one (12 at most, between the yellow ones of the waiting jobs).
 
-- What gets there: rows with **Inbox** on the Notifications tab, rows with **Say** while nobody is home (instead of speaking), and spoken timers and reminders of Claude then (they are said too). The mute of the voice notifications doesn't stop the Inbox boxes, Mute all does
+- What gets there: rows with **Inbox** on the Notifications tab, rows with **Say** that aren't spoken because nobody is home or because guest mode is on and the row has no **Guests**, and spoken timers and reminders of Claude while nobody is home (they are said too). The mute of the voice notifications doesn't stop the Inbox boxes, Mute all does
 - "Прочитай сообщения" reads all unread ones with their time, the oldest first, and marks them as read. "Прочитай последнее сообщение" reads the newest one, or repeats the last one when all are read. "Очисти сообщения" marks all as read in silence. Claude has the same three as tools for freer phrases; guests can't use them
-- `sensor.satellite_inbox`: how many are unread; `items` has them with the last 10 read ones, 60 at most. A message with the tag of an older one replaces it, like on the phone
+- The **Inbox** card (Assistant fold, Light & media tab, not on the Guest view) opens the unread messages, each with a button to mark it as read, and the read ones as the history (`www/inbox-dialog.js`)
+- `sensor.satellite_inbox`: how many are unread; `items` has them with the last 50 read ones. A message with the tag of an older one replaces it, like on the phone
 
 ## Alarm clock
 

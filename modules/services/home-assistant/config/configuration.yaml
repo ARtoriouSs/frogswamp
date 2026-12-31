@@ -105,6 +105,7 @@ frontend:
     - /local/frogswamp/hint-card.js?v=3
     - /local/frogswamp/vacation-dialog.js
     - /local/frogswamp/announce-dialog.js?v=1
+    - /local/frogswamp/inbox-dialog.js?v=1
     - /local/frogswamp/bar-card.js?v=6
     # Cards of unavailable entities go grey with a red outline
     - /local/frogswamp/unavailable-outline.js?v=1
@@ -122,7 +123,7 @@ frontend:
     - /local/frogswamp/cube-card.js?v=2
     - /local/frogswamp/ring-card.js?v=2
     - /local/frogswamp/daily-chart.js?v=49
-    - /local/frogswamp/notification-settings.js?v=32
+    - /local/frogswamp/notification-settings.js?v=33
     - /local/frogswamp/notification-history.js?v=4
     # Installed through the Marketplace, its config is custom-sidebar-config.yaml. The -public file reads that file,
     # the folder's custom-sidebar.js only waits for it
