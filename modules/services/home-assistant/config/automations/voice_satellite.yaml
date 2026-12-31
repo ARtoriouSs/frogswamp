@@ -113,7 +113,7 @@
       data:
         left: >-
           {% set ns = namespace(left=[]) %}
-          {% for job in (state_attr('sensor.voice_jobs', 'timeline') or [])[:24] %}
+          {% for job in (state_attr('sensor.voice_jobs', 'timeline') or [])[:12] %}
             {% set ns.left = ns.left + [[(as_datetime(job.runs or job.expires) - now()).total_seconds() | int, 0] | max] %}
           {% endfor %}
           {{ ns.left }}
@@ -125,6 +125,24 @@
           {% endfor %}
           {{ ns.next }}
         quiet: "{{ is_state('binary_sensor.satellite1_light_signals_off', 'on') }}"
+
+# A green LED for each unread message of the inbox (packages/satellite_inbox.yaml), between the yellow ones of the tasks
+- id: repo_voice_satellite_inbox
+  alias: "Voice: Satellite1 shows the inbox"
+  mode: restart
+  triggers:
+    - trigger: state
+      entity_id: sensor.satellite_inbox
+    - trigger: state
+      entity_id: assist_satellite.living_room_satellite1
+      from: unavailable
+  conditions:
+    - "{{ has_value('sensor.satellite_inbox') and has_value('assist_satellite.living_room_satellite1') }}"
+  actions:
+    - action: esphome.satellite1_c0d2d8_show_inbox
+      continue_on_error: true
+      data:
+        messages: "{{ states('sensor.satellite_inbox') | int(0) }}"
 
 # A notice in HA only (the bell). HA forgets notices on a restart, so it is made again at start
 - id: repo_voice_satellite_new_firmware

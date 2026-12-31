@@ -341,6 +341,13 @@ class JobScheduler:
             # the mute switches on the Notifications tab skip it, the job still counts as done
             muted = ("input_boolean.notifications_muted", "input_boolean.notifications_satellite_muted")
             if not any(self.hass.states.is_state(entity_id, "on") for entity_id in muted):
+                kind_title = next((word for word in ("Таймер", "Объявление") if job.title.startswith(word)), "Напоминание")
+                # nobody home hears it, so it waits in the inbox too
+                await call("script", "turn_on", {
+                    "entity_id": "script.satellite_inbox_add",
+                    "variables": {"title": kind_title, "message": action["message"],
+                                  "tag": f"voice-job-{job.id}", "only_away": True},
+                }, blocking=True)
                 await call("assist_satellite", "announce",
                            {"entity_id": action["entities"], "message": action["message"]}, blocking=True)
         return None

@@ -90,6 +90,13 @@ api:
       then:
         - lambda: light_signals::shown().set_tasks(left, countdown, quiet, millis());
         - script.execute: control_leds
+    # How many unread messages the inbox has, a green LED for each
+    - action: show_inbox
+      variables:
+        messages: int
+      then:
+        - lambda: light_signals::shown().set_inbox(messages);
+        - script.execute: control_leds
     - action: watch_ring
       variables:
         seconds: int

@@ -72,6 +72,14 @@ let
         "я сделал уборку": ("FrogCleaningDone", {"lang": "ru", "clean_area": "all"}),
         "я сделал уборку во всём доме": ("FrogCleaningDone", {"lang": "ru", "clean_area": "all"}),
         "я убрался": ("FrogCleaningDone", {"lang": "ru", "clean_area": "all"}),
+        "прочитай сообщения": ("FrogInboxRead", {"lang": "ru"}),
+        "Прочитай мне все новые уведомления.": ("FrogInboxRead", {"lang": "ru"}),
+        "есть новые сообщения?": ("FrogInboxRead", {"lang": "ru"}),
+        "какие у меня сообщения": ("FrogInboxRead", {"lang": "ru"}),
+        "прочитай последнее сообщение": ("FrogInboxLast", {"lang": "ru"}),
+        "очисти сообщения": ("FrogInboxClear", {"lang": "ru"}),
+        "удали все уведомления": ("FrogInboxClear", {"lang": "ru"}),
+        "отметь все сообщения как прочитанные": ("FrogInboxClear", {"lang": "ru"}),
         "стиралка разгружена": ("FrogLaundryUnloaded", {"lang": "ru"}),
         "Стиралка разгружена.": ("FrogLaundryUnloaded", {"lang": "ru"}),
         "сушилка уже разгружена": ("FrogLaundryUnloaded", {"lang": "ru"}),
@@ -118,6 +126,11 @@ let
         "we just tidied up around the table": ("FrogCleaningDone", {"clean_area": "around_the_table"}),
         "I cleaned": ("FrogCleaningDone", {"clean_area": "all"}),
         "I did the cleaning everywhere": ("FrogCleaningDone", {"clean_area": "all"}),
+        "read my messages": ("FrogInboxRead", {}),
+        "do I have any new messages": ("FrogInboxRead", {}),
+        "read the last message": ("FrogInboxLast", {}),
+        "clear all my notifications": ("FrogInboxClear", {}),
+        "mark all messages as read": ("FrogInboxClear", {}),
         "I unloaded the washing machine": ("FrogLaundryUnloaded", {}),
         "the dryer is unloaded": ("FrogLaundryUnloaded", {}),
         "we just took the laundry out of the washer": ("FrogLaundryUnloaded", {}),
@@ -146,7 +159,7 @@ let
     import jinja2
     for name, script in scripts.items():
         # FrogTimer says Claude's answer, FrogStart is a Russian-only joke
-        if name in ("FrogRoomTemperature", "FrogRoomHumidity", "FrogTimer", "FrogStart"):
+        if name in ("FrogRoomTemperature", "FrogRoomHumidity", "FrogTimer", "FrogStart", "FrogInboxRead", "FrogInboxLast"):
             continue
         env = jinja2.Environment()
         env.globals.update(states=lambda e: "off")

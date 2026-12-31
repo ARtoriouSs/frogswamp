@@ -101,11 +101,11 @@ int main(int argc, char **argv) {
   drawing.set_drawing(picture, 0);
   CHECK(pick(drawing, 0, Own::NONE, true).empty() && pick(drawing, 0).empty());
 
-  // every second LED first, then the gaps, each LED once
+  // tasks and messages take turns, each LED once
   std::set<int> places;
-  for (int task = 0; task < LEDS; task++) places.insert(task_led(task));
+  for (int i = 0; i < WAITING_MOST; i++) places.insert({task_led(i), inbox_led(i)});
   CHECK(places.size() == LEDS && *places.begin() == 0 && *places.rbegin() == LEDS - 1);
-  CHECK(task_led(0) == 0 && task_led(1) == 2 && task_led(11) == 22 && task_led(12) == 1 && task_led(23) == 23);
+  CHECK(task_led(0) == 0 && inbox_led(0) == 1 && task_led(1) == 2 && inbox_led(1) == 3 && inbox_led(11) == 23);
 
   const std::vector<int32_t> day{86400, 86400, 86400};
   Signals tasks;
@@ -113,7 +113,7 @@ int main(int argc, char **argv) {
   CHECK(pick(tasks, 0) == "tasks" && lit(look(tasks, 0)) == 3);
   CHECK(look(tasks, 0)[0] == YELLOW && look(tasks, 0)[1] == BLACK && look(tasks, 2000)[4] == YELLOW);
   tasks.set_tasks(std::vector<int32_t>(30, 86400), -1, false, 0);
-  CHECK(lit(look(tasks, 0)) == LEDS);
+  CHECK(lit(look(tasks, 0)) == WAITING_MOST && look(tasks, 0)[1] == BLACK);
   // breathes in the last hour only, and never goes fully dark
   tasks.set_tasks(std::vector<int32_t>{3700, 86400}, -1, false, 0);
   CHECK(look(tasks, 2000)[0] == YELLOW);
@@ -133,6 +133,26 @@ int main(int argc, char **argv) {
   CHECK(pick(tasks, 0).empty());
   tasks.set_tasks(std::vector<int32_t>{}, -1, false, 0);
   CHECK(pick(tasks, 0).empty());
+
+  Signals inbox;
+  inbox.set_inbox(2);
+  CHECK(pick(inbox, 0) == "inbox" && lit(look(inbox, 0)) == 2 && look(inbox, 0)[1] == GREEN && look(inbox, 2000)[3] == GREEN);
+  inbox.set_tasks(day, -1, false, 0);
+  CHECK(pick(inbox, 0) == "tasks and inbox" && lit(look(inbox, 0)) == 5 && look(inbox, 0)[0] == YELLOW && look(inbox, 0)[1] == GREEN);
+  inbox.set_inbox(99);
+  CHECK(lit(look(inbox, 0)) == 3 + WAITING_MOST);
+  CHECK(pick(inbox, 0, Own::OTHER).empty() && pick(inbox, 0, Own::NONE, false, true).empty());
+  // a new message removes a drawing, a read one doesn't
+  CHECK(inbox.set_drawing(picture, 0));
+  inbox.set_inbox(1);
+  CHECK(pick(inbox, 0) == "drawing");
+  inbox.set_inbox(2);
+  CHECK(pick(inbox, 0) == "tasks and inbox");
+  inbox.set_tasks(std::vector<int32_t>{}, -1, true, 0);
+  CHECK(pick(inbox, 0).empty());
+  inbox.set_tasks(std::vector<int32_t>{}, -1, false, 0);
+  inbox.set_inbox(-1);
+  CHECK(pick(inbox, 0).empty());
 
   // the last minute: full, half, empty, and the waiting tasks are back after it. Also over the end of the clock
   for (const uint32_t start : {0u, 0xFFFFF000u}) {

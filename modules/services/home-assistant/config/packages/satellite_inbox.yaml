@@ -1,0 +1,139 @@
+# The Satellite1's inbox: notifications that wait to be asked for. script.send_notification adds the rows with Inbox on the
+# Notifications tab, and those with Say while nobody is home; a spoken reminder of the assistant too then. A green LED on the
+# ring for each unread one (automations/voice_satellite.yaml), nothing reminds of them. Read, or the last one, or cleared by
+# voice: custom_sentences/*/voice.yaml, which Claude has as tools too
+template:
+  - triggers:
+      - trigger: event
+        event_type: frogswamp_satellite_inbox
+    actions:
+      - variables:
+          change: "{{ dict(trigger.event.data) }}"
+          old: "{{ state_attr('sensor.satellite_inbox', 'items') or [] }}"
+          # Newest first. A message with the tag of an older one replaces it, like on the phone. The last 10 read ones stay,
+          # so the last message can be repeated
+          messages: >-
+            {% if change.do == 'add' %}
+              {% set tag = change.tag | string %}
+              {% set kept = old | rejectattr('tag', 'eq', tag) | list if tag else old %}
+              {% set new = [{'time': trigger.event.time_fired.isoformat(), 'tag': tag, 'read': false,
+                             'text': change.text | string}] + kept %}
+            {% else %}
+              {% set ns = namespace(list=[]) %}
+              {% for item in old %}
+                {% set ns.list = ns.list + [dict(item, read=item.read or change.times == 'all' or item.time in change.times)] %}
+              {% endfor %}
+              {% set new = ns.list %}
+            {% endif %}
+            {% set read = (new | selectattr('read') | map(attribute='time') | list)[:10] %}
+            {% set ns2 = namespace(list=[]) %}
+            {% for item in new if not item.read or item.time in read %}{% set ns2.list = ns2.list + [item] %}{% endfor %}
+            {{ ns2.list[:60] }}
+    sensor:
+      - name: Satellite1 inbox
+        unique_id: repo_satellite_inbox
+        default_entity_id: sensor.satellite_inbox
+        icon: mdi:inbox
+        state: "{{ messages | rejectattr('read') | list | count }}"
+        attributes:
+          items: "{{ messages }}"
+
+script:
+  satellite_inbox_add:
+    alias: "Satellite1: message to the inbox"
+    icon: mdi:inbox-arrow-down
+    mode: queued
+    max: 20
+    fields:
+      title:
+        example: Стирка закончилась
+      message:
+        example: Разгрузи машинку
+      tag:
+        description: A later message with the same tag replaces this one
+      only_away:
+        description: Only while nobody is home
+    sequence:
+      - condition: template
+        value_template: >-
+          {{ not only_away | default(false) or (is_state('input_boolean.guests', 'off')
+             and not is_state('binary_sensor.alexander_home', 'on') and not is_state('binary_sensor.natallia_home', 'on')) }}
+      - variables:
+          text: >-
+            {{ ([title | default('', true) | string, message | default('', true) | string] | map('trim') | select | join('. '))
+               | replace('\n', '. ') | truncate(300, false, '…') }}
+      - condition: "{{ text | string | length > 0 }}"
+      - event: frogswamp_satellite_inbox
+        event_data:
+          do: add
+          text: "{{ text }}"
+          tag: "{{ tag | default('', true) }}"
+
+  # Returns the text to say and marks what it says as read
+  satellite_inbox_read:
+    alias: "Satellite1: read the inbox"
+    icon: mdi:email-open-outline
+    mode: queued
+    fields:
+      which:
+        description: all (the unread ones, the oldest first) or last
+        example: all
+      lang:
+        example: ru
+    sequence:
+      - variables:
+          english: "{{ lang | default('ru', true) == 'en' }}"
+          items: "{{ state_attr('sensor.satellite_inbox', 'items') or [] }}"
+          unread: "{{ items | rejectattr('read') | list }}"
+          # the last one again when it was read already
+          chosen: "{{ (unread or items)[:1] if which | default('all') == 'last' else unread | reverse | list }}"
+          answer:
+            text: >-
+              {% macro at(item) -%}
+                {%- set moment = as_local(as_datetime(item.time)) -%}
+                {%- set clock = moment.strftime('%H:%M') -%}
+                {%- set days = (now().date() - moment.date()).days -%}
+                {%- set months = ['января', 'февраля', 'марта', 'апреля', 'мая', 'июня', 'июля', 'августа', 'сентября', 'октября', 'ноября', 'декабря'] -%}
+                {%- if english -%}{{ 'At ' if days == 0 else 'Yesterday at ' if days == 1 else moment.strftime('%-d %B at ') }}{{ clock }}
+                {%- else -%}{{ 'В ' if days == 0 else 'Вчера в ' if days == 1 else moment.day ~ ' ' ~ months[moment.month - 1] ~ ' в ' }}{{ clock }}{%- endif -%}
+              {%- endmacro %}
+              {% macro say(item) -%}
+                {{ at(item) }}. {{ item.text }}{{ '' if item.text[-1:] in ['.', '!', '?', '…'] else '.' }}
+              {%- endmacro %}
+              {% set n = chosen | count %}
+              {% if which | default('all') == 'last' %}
+                {% if n == 0 %}{{ 'There are no messages' if english else 'Сообщений нет' }}
+                {% else %}{{ ('' if unread else 'No new ones. The last one: ' if english else 'Новых нет. Последнее: ') ~ say(chosen[0]) }}{% endif %}
+              {% elif n == 0 %}{{ 'No new messages' if english else 'Новых сообщений нет' }}
+              {% else %}
+                {% set one = n % 10 == 1 and n % 100 != 11 %}
+                {% set few = n % 10 in [2, 3, 4] and n % 100 not in [12, 13, 14] %}
+                {% if english %}{{ n }} new message{{ '' if n == 1 else 's' }}.
+                {% else %}{{ 'Одно новое сообщение' if n == 1 else n ~ (' новое сообщение' if one else ' новых сообщения' if few else ' новых сообщений') }}.{% endif %}
+                {% for item in chosen %} {{ say(item) }}{% endfor %}
+              {% endif %}
+      - if: "{{ chosen | count > 0 }}"
+        then:
+          - event: frogswamp_satellite_inbox
+            event_data:
+              do: read
+              times: "{{ chosen | map(attribute='time') | list }}"
+      - variables:
+          answer: "{{ {'text': answer.text | regex_replace('\\s+', ' ') | trim} }}"
+      - stop: Read
+        response_variable: answer
+
+  satellite_inbox_clear:
+    alias: "Satellite1: clear the inbox"
+    icon: mdi:email-check-outline
+    mode: queued
+    sequence:
+      - variables:
+          answer:
+            count: "{{ states('sensor.satellite_inbox') | int(0) }}"
+      - event: frogswamp_satellite_inbox
+        event_data:
+          do: read
+          times: all
+      - stop: Cleared
+        response_variable: answer

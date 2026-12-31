@@ -12,6 +12,7 @@ const RECIPIENTS = {
   telegram_partner: "Telegram · Partner",
   telegram_guest: "Telegram · Guest",
   satellite: "Satellite1",
+  satellite_inbox: "Satellite1 inbox",
 };
 const SIGNS = { satellite_light: "Satellite light", cube: "Cube", tree: "Tree", balcony: "Balcony lights" };
 

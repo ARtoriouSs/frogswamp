@@ -143,6 +143,30 @@ intents:
         slots:
           lang: ru
           clean_area: all
+  # The Satellite1's inbox (packages/satellite_inbox.yaml)
+  FrogInboxRead:
+    data:
+      - sentences:
+          - "<read_out> [мне] [(все|мои)] [новые] <messages>"
+          - "проверь [(все|мои)] [новые] <messages>"
+          - "(есть|какие) [ли] [у меня] [новые] <messages>"
+          - "что (во входящих|в инбоксе)"
+        slots:
+          lang: ru
+  FrogInboxLast:
+    data:
+      - sentences:
+          - "<read_out> [мне] (последнее|крайнее) [новое] (сообщение|уведомление)"
+          - "какое [было] последнее (сообщение|уведомление)"
+        slots:
+          lang: ru
+  FrogInboxClear:
+    data:
+      - sentences:
+          - "(очисти|почисти|удали|сотри|убери|сбрось) [все] [мои] [новые] <messages>"
+          - "(отметь|пометь) [все] <messages> [как] (прочитанными|прочитанные)"
+        slots:
+          lang: ru
   # "Стиралка разгружена": marks the washing machine and the dryer as unloaded (script.laundry_unloaded)
   FrogTvVolumeBig:
     data:
@@ -242,6 +266,8 @@ lists:
       - in: "(большой ванной|мастер ванной|мастер санузле)"
         out: master_bathroom
 expansion_rules:
+  read_out: "(прочитай|прочти|зачитай|озвучь|расскажи|скажи)"
+  messages: "(сообщения|уведомления|входящие|инбокс)"
   laundry_object: "(стиралку|стиральную (машину|машинку)|машинку|сушилку|сушильную (машину|машинку)|бельё|белье)"
   laundry_subject: "(стиралка|стиральная (машина|машинка)|машинка|сушилка|сушильная (машина|машинка)|бельё|белье)"
   laundry_from: "(стиралки|стиральной (машины|машинки)|машинки|сушилки|сушильной (машины|машинки))"

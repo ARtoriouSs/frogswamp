@@ -1,11 +1,11 @@
-// The Notifications tab: who gets each notification, by push, Telegram and aloud on the Satellite1. Loaded by frontend.extra_module_url in
+// The Notifications tab: who gets each notification, by push, Telegram, aloud on the Satellite1 or in its inbox. Loaded by frontend.extra_module_url in
 // configuration.yaml. The rows come from sensor.notification_catalog (custom_templates/notifications.jinja), each
 // row writes its own input_text.notification_<id>, a child row (a device or an integration) its
 // input_text.notification_<id>_<key>. script.send_notification reads the same values. Test sends a [TEST] copy.
 // A battery row also has the % that triggers it (another row its own level_unit, like hours), in input_number.notification_level_<id>[_<key>], 0 is not set
 //   type: custom:frog-notification-settings
 //   catalog: sensor.notification_catalog
-const TOKENS = ["push_admin", "push_partner", "push_guest", "telegram_admin", "telegram_partner", "telegram_guest", "satellite", "satellite_guests"];
+const TOKENS = ["push_admin", "push_partner", "push_guest", "telegram_admin", "telegram_partner", "telegram_guest", "satellite", "satellite_guests", "satellite_inbox"];
 // The columns: channel, its icon, and per token the long name, the letter of a narrow card and the tooltip.
 const CHANNELS = [
   ["Push", "mdi:bell", [
@@ -19,8 +19,9 @@ const CHANNELS = [
     ["telegram_guest", "Guest", "G", "Telegram · Guest\nGuests with active access to the bot"],
   ]],
   ["Satellite1", "mdi:speaker-message", [
-    ["satellite", "Say", "S", "Satellite1 · Say\nSay it aloud in the living room, only while someone is home.\nFrom bedtime or In bed to the wakeup only a water leak"],
+    ["satellite", "Say", "S", "Satellite1 · Say\nSay it aloud in the living room, only while someone is home. With nobody home it goes to the inbox instead.\nFrom bedtime or In bed to the wakeup only a water leak"],
     ["satellite_guests", "Guests", "+G", "Satellite1 · Guests\nSay it aloud also while guest mode is on. Needs Say"],
+    ["satellite_inbox", "Inbox", "I", "Satellite1 · Inbox\nLeave it as a message, a green light on the ring, without a sound, at any hour.\nAsk the assistant to read the messages, to read the last one, or to clear them"],
   ]],
 ];
 const HINTS = Object.fromEntries(CHANNELS.flatMap(([, , columns]) => columns.map(([token, , , hint]) => [token, hint])));
@@ -373,8 +374,8 @@ class FrogNotificationSettings extends HTMLElement {
     root.innerHTML = `<style>
       :host { display: block; }
       ha-card { padding: 12px 16px; }
-      .grid, .head { display: grid; grid-template-columns: minmax(0, 1fr) 44px 56px 8px repeat(3, 48px) 12px repeat(3, 48px) 12px repeat(2, 48px) repeat(${SIGNS.length}, 12px 48px); align-items: stretch; }
-      :host(.narrow) :is(.grid, .head) { grid-template-columns: minmax(0, 1fr) repeat(2, minmax(18px, 22px)) 4px repeat(3, minmax(18px, 24px)) 4px repeat(3, minmax(18px, 24px)) 4px repeat(2, minmax(18px, 24px)) repeat(${SIGNS.length}, 4px minmax(18px, 24px)); }
+      .grid, .head { display: grid; grid-template-columns: minmax(0, 1fr) 44px 56px 8px repeat(3, 48px) 12px repeat(3, 48px) 12px repeat(3, 48px) repeat(${SIGNS.length}, 12px 48px); align-items: stretch; }
+      :host(.narrow) :is(.grid, .head) { grid-template-columns: minmax(0, 1fr) repeat(2, minmax(18px, 22px)) 4px repeat(3, minmax(18px, 24px)) 4px repeat(3, minmax(18px, 24px)) 4px repeat(3, minmax(18px, 24px)) repeat(${SIGNS.length}, 4px minmax(18px, 24px)); }
       :host(.narrow) ha-card { padding: 12px 10px; }
       /* Stays under HA's top bar while the rows scroll. Solid, as a theme's card can be see-through */
       .head { grid-column: 1 / -1; position: sticky; z-index: 2; top: calc(var(--header-height, 56px) + var(--safe-area-inset-top, 0px)); padding: 8px 0 6px;
@@ -435,7 +436,7 @@ class FrogNotificationSettings extends HTMLElement {
         color: var(--primary-text-color); background: var(--card-background-color, #222);
         border: 1px solid var(--divider-color); box-shadow: 0 4px 16px rgba(0, 0, 0, 0.4);
       }
-    </style><ha-card><div class="legend">A admin · P partner · G guest · S say on the Satellite1 · +G also with guests · L satellite light · C cube · T tree · B balcony. Tap a letter for more</div><div class="grid">
+    </style><ha-card><div class="legend">A admin · P partner · G guest · S say on the Satellite1 · +G also with guests · I inbox of the Satellite1 · L satellite light · C cube · T tree · B balcony. Tap a letter for more</div><div class="grid">
       <div class="head">
         <span></span><span class="channel"><ha-icon icon="mdi:message-text-outline"></ha-icon><span class="label">Text</span></span><span class="channel"><ha-icon icon="mdi:palette-outline"></ha-icon><span class="label">Effects</span></span><span></span>${channels}
         <span></span><span></span><span></span><span></span>${people}

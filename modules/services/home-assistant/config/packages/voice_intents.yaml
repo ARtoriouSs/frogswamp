@@ -192,6 +192,44 @@ intent_script:
         response_variable: answer
     speech:
       text: "{{ action_response.response.speech.plain.speech }}"
+  # The Satellite1's inbox (packages/satellite_inbox.yaml). Claude has these three as tools, without slots
+  FrogInboxRead:
+    description: >-
+      Reads all unread messages of the voice satellite's inbox (notifications that were left there) and marks them as read.
+      Returns the text to say
+    action:
+      - action: script.satellite_inbox_read
+        data:
+          which: all
+          lang: "{{ lang | default('ru') }}"
+        response_variable: answer
+      - stop: Done
+        response_variable: answer
+    speech:
+      text: "{{ action_response.text }}"
+  FrogInboxLast:
+    description: Reads only the last message of the voice satellite's inbox and marks it as read. Returns the text to say
+    action:
+      - action: script.satellite_inbox_read
+        data:
+          which: last
+          lang: "{{ lang | default('ru') }}"
+        response_variable: answer
+      - stop: Done
+        response_variable: answer
+    speech:
+      text: "{{ action_response.text }}"
+  FrogInboxClear:
+    description: Marks all messages of the voice satellite's inbox as read without reading them
+    action:
+      - action: script.satellite_inbox_clear
+        response_variable: answer
+      - stop: Done
+        response_variable: answer
+    speech:
+      text: >-
+        {% if action_response.count %}{{ 'Cleared the messages' if lang | default('ru') == 'en' else 'Очистил сообщения' }}
+        {%- else %}{{ 'There are no new messages' if lang | default('ru') == 'en' else 'Новых сообщений и так нет' }}{% endif %}
   FrogLaundryUnloaded:
     action:
       - action: script.laundry_unloaded

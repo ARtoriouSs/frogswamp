@@ -32,7 +32,7 @@ template:
             {{ ([entry] + (state_attr('sensor.notification_history', 'items') or []))[:150] }}
 
 # A comma-separated list of push_admin, push_partner, push_guest, telegram_admin, telegram_partner, telegram_guest,
-# satellite (said aloud), satellite_guests (also while guest mode is on). The mute switches below override them all.
+# satellite (said aloud), satellite_guests (also while guest mode is on), satellite_inbox (packages/satellite_inbox.yaml). The mute switches below override them all.
 # Empty is the default from the catalogue, none is nobody. No initial, so HA restores them after a restart
 input_text:
   notification_water_leak:
@@ -1731,7 +1731,7 @@ script:
           present: "{{ picked | reject('match', '.*_(' ~ away | join('|') ~ ')$') | list if away | count > 0 else picked }}"
           tokens: >-
             {% if is_state('input_boolean.notifications_muted', 'on') %}[]
-            {% elif is_state('input_boolean.notifications_satellite_muted', 'on') %}{{ present | reject('match', 'satellite') | list }}
+            {% elif is_state('input_boolean.notifications_satellite_muted', 'on') %}{{ present | reject('in', ['satellite', 'satellite_guests']) | list }}
             {% else %}{{ present }}{% endif %}
           # Said aloud on the Satellite1: only while someone is home, with guest mode on only the rows with Guests, and at
           # night only a water leak. Timers and reminders don't come through here, claude_bridge says them
@@ -1741,6 +1741,11 @@ script:
                and (is_state('input_boolean.guests', 'off') or 'satellite_guests' in tokens)
                and (is_state('input_boolean.guests', 'on') or is_state('binary_sensor.alexander_home', 'on')
                     or is_state('binary_sensor.natallia_home', 'on')) }}
+          # In its inbox: a row with Inbox, and one with Say while nobody is home to hear it
+          inbox: >-
+            {{ 'satellite_inbox' in tokens
+               or ('satellite' in tokens and not say and not is_state('binary_sensor.alexander_home', 'on')
+                   and not is_state('binary_sensor.natallia_home', 'on')) }}
           # A home event (gate events) follows the cube's and the tree's Events switches, the tree's other signs its
           # Alerts switch (Light & media tab)
           event_row: >-
@@ -1809,7 +1814,8 @@ script:
           - stop: Nobody picked, or muted
       # For the log (sensor.notification_history). The satellite is a recipient only when it speaks
       - variables:
-          recipients: "{{ tokens | reject('match', 'satellite') | list + (['satellite'] if say else []) }}"
+          recipients: "{{ tokens | reject('match', 'satellite') | list
+                          + (['satellite'] if say else []) + (['satellite_inbox'] if inbox else []) }}"
       - if: "{{ recipients | count > 0 or cube | count > 0 or tree | count > 0 or balcony | count > 0 or satellite_light | count > 0 }}"
         then:
           - event: frogswamp_notification_sent
@@ -1865,6 +1871,14 @@ script:
                 preset: "{{ satellite_light.preset }}"
                 duration: "{{ satellite_light.duration if satellite_light.duration != 'while' or has_ongoing else 10 }}"
                 ongoing: "{{ ongoing if has_ongoing else {} }}"
+      - if: "{{ inbox }}"
+        then:
+          - action: script.satellite_inbox_add
+            continue_on_error: true
+            data:
+              title: "{{ title }}"
+              message: "{{ message }}"
+              tag: "{{ android.tag | default('') }}"
       # On its own too: it takes as long as the speech
       - if: "{{ say }}"
         then:

@@ -80,6 +80,7 @@ Every exposed entity has Russian aliases, often also English ones (*Settings →
 | [сделай] [сильно / намного / очень] тише (громче) | make it [much] quieter (louder) | script *TV volume steps* on the living room TV, 0.5 s apart: 7 steps, with сильно / намного / очень 15; one step is too little to hear |
 | включи / выключи полотенцесушитель в … | turn on / off the towel heater in the … | on: `script.heat_by_voice`, off: guest towel heat or master relay |
 | стиралка / сушилка разгружена, я разгрузил стиралку, достала бельё | the washing machine is unloaded, I unloaded the dryer | script *Laundry: unloaded*: both machines, no second reminder |
+| прочитай / проверь сообщения, есть новые сообщения; прочитай последнее сообщение; очисти сообщения | read my messages; read the last message; clear the messages | the Satellite1's inbox: all unread, the last one, or all marked as read in silence |
 | какая температура в спальне / прихожей | what's the temperature in the bedroom / hall | answers from `sensor.room_temperature_bedroom` / `sensor.room_temperature_hall` |
 
 Heat turns on for 2 h. "на час", "на полтора часа", "на 3 часа" ("for 3 hours") set the length, "без ограничения по времени", "без таймера", "пока не выключу" ("without a time limit") turn it on without a lease. A length that isn't in the `heat_minutes` list goes to Claude, which makes a voice job. Without a length a longer lease that is running stays; a length that is said is exact.
@@ -161,6 +162,14 @@ One-shot "do X when Y" by voice: "когда я вернусь, включи т�
 - Claude uses three scripts in `home-assistant/config/packages/voice_jobs.yaml`: *Add voice job*, *Voice jobs* (read only), *Cancel voice job*. They have to be exposed to Assist once, with aliases (Добавить задание, Задания, Отменить задание)
 - `sensor.voice_jobs`: active job count; attributes `jobs`, `recent`, `leases`, `alarms`. The Schedule tab shows them, with a tap to cancel
 - The **Announce** card (Assistant fold, Light & media tab, not on the Guest view) says a text on the Satellite1: now, at a time or after a delay up to 24 h (`script.announce` in `home-assistant/config/packages/voice_satellite.yaml`, dialog in `www/announce-dialog.js`). Later ones are voice jobs, so they are listed here and count toward the 10
+
+## Inbox
+
+Notifications that wait on the Satellite1 until someone asks (`home-assistant/config/packages/satellite_inbox.yaml`). Nothing reminds of them but a green LED on its ring for each unread one (12 at most, between the yellow ones of the waiting jobs).
+
+- What gets there: rows with **Inbox** on the Notifications tab, rows with **Say** while nobody is home (instead of speaking), and spoken timers and reminders of Claude then (they are said too). The mute of the voice notifications doesn't stop the Inbox boxes, Mute all does
+- "Прочитай сообщения" reads all unread ones with their time, the oldest first, and marks them as read. "Прочитай последнее сообщение" reads the newest one, or repeats the last one when all are read. "Очисти сообщения" marks all as read in silence. Claude has the same three as tools for freer phrases; guests can't use them
+- `sensor.satellite_inbox`: how many are unread; `items` has them with the last 10 read ones, 60 at most. A message with the tag of an older one replaces it, like on the phone
 
 ## Alarm clock
 

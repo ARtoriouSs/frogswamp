@@ -149,6 +149,27 @@ intents:
           lang: en
           clean_area: all
   # "The washing machine is unloaded": marks the washing machine and the dryer as unloaded (script.laundry_unloaded)
+  # The Satellite1's inbox (packages/satellite_inbox.yaml)
+  FrogInboxRead:
+    data:
+      - sentences:
+          - "read [me] [(all|my)] [the] [new] <messages>"
+          - "(check|do I have|are there) [(any|my|the)] [new] <messages>"
+        slots:
+          lang: en
+  FrogInboxLast:
+    data:
+      - sentences:
+          - "read [me] [(the|my)] (last|latest) [new] (message|notification)"
+        slots:
+          lang: en
+  FrogInboxClear:
+    data:
+      - sentences:
+          - "(clear|delete) [all] [(the|my)] [new] <messages>"
+          - "mark [all] [(the|my)] <messages> as read"
+        slots:
+          lang: en
   FrogLaundryUnloaded:
     data:
       - sentences:
@@ -234,6 +255,7 @@ lists:
       - in: "(master bathroom|main bathroom)"
         out: master_bathroom
 expansion_rules:
+  messages: "(messages|notifications|inbox)"
   laundry: "(washing machine|washer|dryer|tumble dryer|laundry)"
   cleaned: "(cleaned [up]|tidied [up]|(did|have done|finished) the cleaning)"
   no_limit: "(without a time limit|with no time limit|without a timer|without a lease|until I turn it off)"

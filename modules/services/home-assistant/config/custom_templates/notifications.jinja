@@ -362,12 +362,13 @@
 ] | to_json -}}
 {%- endmacro %}
 
-{# satellite is said aloud on the Satellite1, satellite_guests also while guest mode is on (script.send_notification) #}
+{# satellite is said aloud on the Satellite1, satellite_guests also while guest mode is on, satellite_inbox
+   leaves it as a message there (script.send_notification) #}
 {# The picked tokens of a setting, in the fixed order. none means nobody. A value with no known token (empty,
    unavailable, a typo) means the default, so a broken setting never silences a notification #}
 {% macro notification_parse(value, default) -%}
 {%- set known = ['push_admin', 'push_partner', 'push_guest', 'telegram_admin', 'telegram_partner', 'telegram_guest',
-                'satellite', 'satellite_guests'] -%}
+                'satellite', 'satellite_guests', 'satellite_inbox'] -%}
 {%- set raw = (value or '') | string | trim | lower -%}
 {%- set picked = known | select('in', raw.split(',') | map('trim') | list) | list -%}
 {%- if raw != 'none' and picked | count == 0 -%}

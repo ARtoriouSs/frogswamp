@@ -162,14 +162,16 @@ class Countdown {
   uint32_t end_ = 0, length_ = 1;
 };
 
-// Every second LED first, then the ones between them
-inline int task_led(int task) { return task < LEDS / 2 ? task * 2 : (task - LEDS / 2) * 2 + 1; }
+// The waiting tasks have every second LED, the messages of the inbox the ones between them
+constexpr int WAITING_MOST = LEDS / 2;
+inline int task_led(int task) { return task * 2; }
+inline int inbox_led(int message) { return message * 2 + 1; }
 
 // Which light of the device itself is on, see satellite1.yaml
 enum class Own { NONE, TIMER, OTHER };
 
 // What HA asked for. The newest signal shows, an older one that still runs comes back after it. Under them the countdown,
-// the drawing and the waiting tasks. A drawing has no end, but any other light removes it for good
+// the drawing, and the waiting tasks with the inbox. A drawing has no end, but any other light removes it for good
 class Signals {
  public:
   void show(const std::string &name, uint32_t now, uint32_t duration) {
@@ -197,12 +199,19 @@ class Signals {
     const auto before = tasks_.size();
     tasks_.clear();
     for (const auto seconds : left) {
-      if (tasks_.size() < LEDS) tasks_.push_back(seconds);
+      if (tasks_.size() < WAITING_MOST) tasks_.push_back(seconds);
     }
     tasks_at_ = now;
     quiet_ = quiet;
     countdown_.set(next, now);
     if (tasks_.size() > before && !quiet) drawn_ = false;
+  }
+
+  // How many unread messages the inbox has
+  void set_inbox(int messages) {
+    const int before = inbox_;
+    inbox_ = std::clamp(messages, 0, WAITING_MOST);
+    if (inbox_ > before && !quiet_) drawn_ = false;
   }
 
   // The device's own timer, 0 when there is none
@@ -220,7 +229,9 @@ class Signals {
     else if (announcing) view_ = "";
     else if (counts) view_ = "countdown";
     else if (drawn_) view_ = "drawing";
-    else if (!tasks_.empty() && !quiet_ && !lamp) view_ = "tasks";
+    else if (quiet_ || lamp) view_ = "";
+    else if (!tasks_.empty()) view_ = inbox_ > 0 ? "tasks and inbox" : "tasks";
+    else if (inbox_ > 0) view_ = "inbox";
     return view_;
   }
 
@@ -252,17 +263,18 @@ class Signals {
     if (view_ == "timer countdown") timer_.draw(now, leds);
     else if (view_ == "countdown") countdown_.draw(now, leds);
     else if (view_ == "drawing") std::copy(drawing_, drawing_ + LEDS, leds);
-    else if (view_ == "tasks") draw_tasks(now, leds);
+    else if (view_ == "tasks" || view_ == "inbox" || view_ == "tasks and inbox") draw_waiting(now, leds);
     else draw(signal(), signals_.empty() ? 0 : now - signals_.back().start, leds);
   }
 
  private:
-  // One yellow LED for a task. In its last hour it breathes, once in 4 s
-  void draw_tasks(uint32_t now, Rgb *leds) const {
+  // One yellow LED for a task, a green one for a message. In a task's last hour its LED breathes, once in 4 s
+  void draw_waiting(uint32_t now, Rgb *leds) const {
     std::fill(leds, leds + LEDS, BLACK);
     const float breath = 0.1f + 0.9f * (0.5f + 0.5f * std::cos(now % 4000 / 4000.0f * 6.2832f));
     const int32_t passed = (now - tasks_at_) / 1000;
     for (size_t i = 0; i < tasks_.size(); i++) leds[task_led(i)] = scale(YELLOW, tasks_[i] - passed < 3600 ? breath : 1.0f);
+    for (int i = 0; i < inbox_; i++) leds[inbox_led(i)] = GREEN;
   }
 
   struct Signal {
@@ -274,6 +286,7 @@ class Signals {
   bool drawn_ = false;
   std::vector<int32_t> tasks_;
   uint32_t tasks_at_ = 0;
+  int inbox_ = 0;
   bool quiet_ = false;
   Countdown countdown_, timer_;
   bool counting_ = false;

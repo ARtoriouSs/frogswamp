@@ -39,6 +39,8 @@ recorder:
       - sensor.arm_mode_automation_activity
       # Its own log of the last 150, HA restores it after a restart
       - sensor.notification_history
+      # The Satellite1's messages, HA restores them
+      - sensor.satellite_inbox
       # The LEDs of the ring, many times a second while its card is open (www/ring-card.js)
       - sensor.living_room_satellite1_ring_pixels
       # The last 300 errors of the robot, HA restores it too
@@ -120,8 +122,8 @@ frontend:
     - /local/frogswamp/cube-card.js?v=2
     - /local/frogswamp/ring-card.js?v=2
     - /local/frogswamp/daily-chart.js?v=49
-    - /local/frogswamp/notification-settings.js?v=31
-    - /local/frogswamp/notification-history.js?v=3
+    - /local/frogswamp/notification-settings.js?v=32
+    - /local/frogswamp/notification-history.js?v=4
     # Installed through the Marketplace, its config is custom-sidebar-config.yaml. The -public file reads that file,
     # the folder's custom-sidebar.js only waits for it
     - /local/community/custom-sidebar/custom-sidebar-plugin-public.js
